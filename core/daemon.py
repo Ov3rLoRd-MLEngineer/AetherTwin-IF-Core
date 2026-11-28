@@ -125,6 +125,8 @@ class Daemon:
         self.contexts: dict[str, str] = {}  # module -> dernier contexte publié pour l'assistant
         self.states: dict[str, dict[str, Any]] = {}  # module -> dernier état publié (déjà filtré par le module)
         self.apps: dict[str, subprocess.Popen[bytes]] = {}  # module -> application de bureau lancée
+        self.app_log_dir = REPO_ROOT / "logs"
+        self.app_exits: dict[str, dict[str, Any]] = {}  # module -> dernière fin non demandée de son application
         self.fuma = Fuma(now=now)
         self.scheduler = GpuScheduler(self.inoue)
         self.modules: dict[str, ManagedModule] = {}
@@ -294,17 +296,52 @@ class Daemon:
         proc = self.apps.get(name)
         return proc is not None and proc.poll() is None
 
+    def app_log_path(self, name: str) -> Path:
+        """Journal de l'application de bureau : sa sortie, ses erreurs et, si elle plante, sa pile Python."""
+        return self.app_log_dir / f"app_{name}.log"
+
     def start_app(self, name: str) -> bool:
-        """Lance l'application (`python -m <module>` depuis la racine du dépôt). `False` si elle tourne déjà."""
+        """Lance l'application (`python -m <module>` depuis la racine du dépôt). `False` si elle tourne déjà.
+
+        `-X faulthandler` : même un plantage natif (violation d'accès dans une DLL) écrit la pile Python de chaque
+        thread dans le journal de l'application. Le journal précédent est gardé en `.1`."""
         spec = self.app_spec(name)
         if spec is None:
             raise ValueError(f"le module {name} n'a pas d'application de bureau")
         if self.app_running(name):
             return False
-        self.apps[name] = subprocess.Popen([self._python, "-m", spec["module"]], cwd=str(REPO_ROOT),
-                                           stdin=subprocess.DEVNULL)
+        log_path = self.app_log_path(name)
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        if log_path.exists():
+            with contextlib.suppress(OSError):
+                log_path.replace(log_path.with_suffix(".log.1"))
+        log = log_path.open("ab")
+        env = {**os.environ, "PYTHONUNBUFFERED": "1", "PYTHONIOENCODING": "utf-8"}
+        try:
+            proc = subprocess.Popen([self._python, "-X", "faulthandler", "-m", spec["module"]],  # noqa: S603
+                                    cwd=str(REPO_ROOT), stdin=subprocess.DEVNULL, stdout=log,
+                                    stderr=subprocess.STDOUT, env=env)
+        finally:
+            log.close()  # le processus garde sa propre copie du fichier
+        self.apps[name] = proc
+        self.app_exits.pop(name, None)
         self.bus.publish(Event(f"module.{name}.app", {"running": True, "label": spec["label"]}))
+        threading.Thread(target=self._watch_app, args=(name, proc), daemon=True, name=f"app-{name}").start()
         return True
+
+    def _watch_app(self, name: str, proc: subprocess.Popen[bytes]) -> None:
+        """Annonce la fin de l'application quand elle se ferme seule (fermeture normale ou plantage)."""
+        code = proc.wait()
+        if self.apps.get(name) is not proc:
+            return  # fermée par `stop_app`, qui a déjà publié
+        self.apps.pop(name, None)
+        payload: dict[str, Any] = {"running": False, "exit_code": code}
+        if code != 0:
+            payload["closed"] = "plantage" if code < 0 or code >= 0xC0000000 else "erreur"
+            payload["log"] = str(self.app_log_path(name).relative_to(REPO_ROOT)) \
+                if self.app_log_path(name).is_relative_to(REPO_ROOT) else str(self.app_log_path(name))
+        self.app_exits[name] = payload
+        self.bus.publish(Event(f"module.{name}.app", payload))
 
     def stop_app(self, name: str, timeout_s: float = 6.0) -> str:
         """Ferme l'application **doucement** (demande de fermeture de fenêtre : elle enregistre ce qu'elle doit),
@@ -492,6 +529,7 @@ class Daemon:
             "vram_comfort_gb": m.manifest.vram_comfort_gb, "experimental": m.manifest.experimental,
             "triggers": list(m.manifest.triggers.processes), "health": m.last_health, "error": m.last_error,
             "app": (self.app_spec(name) or {}).get("label"), "app_running": self.app_running(name),
+            "app_exit": self.app_exits.get(name),
         } for name, m in sorted(self.modules.items())]
 
 

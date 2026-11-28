@@ -345,7 +345,10 @@ function refreshGameButtons() {
   $("app-toggle").textContent = hud.app_running ? "Fermer WoW Assistant" : "Lancer WoW Assistant";
   $("app-toggle").className = hud.app_running ? "ghost" : "";
   $("app-toggle").disabled = false;
-  $("app-line").textContent = hud.app_running ? "ouvert" : "fermé";
+  const exit = hud.app_exit;  // fermée seule en erreur : on le dit, avec le journal à lire
+  $("app-line").textContent = hud.app_running ? "ouvert"
+    : exit && exit.closed ? `fermé — ${exit.closed === "plantage" ? "a planté" : "s'est arrêté en erreur"}`
+      + ` (code ${exit.exit_code}) : voir ${exit.log}` : "fermé";
   $("hud-toggle").textContent = hud.active ? "Arrêter gaming_hud" : "Activer gaming_hud";
   $("hud-toggle").className = hud.active ? "ghost" : "";
   $("hud-toggle").disabled = false;

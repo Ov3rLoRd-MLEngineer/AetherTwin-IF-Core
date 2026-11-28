@@ -308,3 +308,21 @@ def test_os_label_tells_windows_11_apart(system: str, release: str, version: str
     from core.daemon import os_label
 
     assert os_label(system, release, version) == expected
+
+
+def test_desktop_app_crash_is_announced_with_its_log(tmp_path: Path) -> None:
+    """Une application de bureau qui s'arrête seule en erreur : le Hub l'annonce (code, journal) et garde sa
+    sortie d'erreur. `json.tool` sur une entrée vide sort en erreur, comme une application qui plante."""
+    daemon = Daemon(make_modules(tmp_path / "modules", extra={"app": {"label": "Démo", "module": "json.tool"}}),
+                    monitor=GpuMonitor(UnknownBackend()), process_names=Processes(),
+                    llm=LlmRouter(transport=ollama_stopped))
+    daemon.app_log_dir = tmp_path / "logs"
+    daemon.reload_modules()
+    events: list[Event] = []
+    daemon.bus.subscribe("module.demo.app", events.append)
+    assert daemon.start_app("demo") is True
+    assert wait_for(lambda: any(e.payload.get("running") is False for e in events), timeout=20)
+    end = next(e.payload for e in events if e.payload.get("running") is False)
+    assert end["exit_code"] != 0 and end["closed"] == "erreur" and end["log"].endswith("app_demo.log")
+    assert "Expecting value" in daemon.app_log_path("demo").read_text("utf-8")
+    assert not daemon.app_running("demo")
