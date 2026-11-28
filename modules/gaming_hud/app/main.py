@@ -415,7 +415,8 @@ def main():
     pos = ui.app_window_position()
     if pos:
         settings.set("app.pos", [int(pos[0]), int(pos[1])])
-        settings.save()
+    settings.set("app.size", [int(ui.W), int(ui.H)])   # taille choisie par l'utilisateur, reprise au lancement
+    settings.save()
     # filet de sécurité : si un thread ou un processus enfant bloque la fermeture, on force la sortie après 4 s
     import threading
     killer = threading.Timer(4.0, lambda: os._exit(0))

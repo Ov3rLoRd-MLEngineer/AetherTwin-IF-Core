@@ -41,6 +41,8 @@ class UI:
     """Affichage Pygame"""
 
     W, H = 1620, 860
+    MIN_W, MIN_H = 1440, 820          # en dessous, la fiche d'équipement (taille fixe) serait coupée
+    BOTTOM_MARGIN = 84                # hauteur réservée à la barre d'onglets
     TABS = TAB_NAMES
     FONT_SCALE = 1.0   # à ajuster si la police du jeu paraît trop petite / grande
     TOP, BOTTOM = 62, 776
@@ -60,8 +62,10 @@ class UI:
         self.overlay_error = ""
         self._ov_mouse = None
         mousepos.provider = self.mouse_pos
+        self.W, self.H = self.saved_size(settings)
+        # Fenêtre redimensionnable : l'interface se recalcule à la nouvelle taille (voir `_on_resize`).
         try:
-            self.screen = pygame.display.set_mode((self.W, self.H), pygame.SCALED | pygame.RESIZABLE)
+            self.screen = pygame.display.set_mode((self.W, self.H), pygame.RESIZABLE)
         except pygame.error:
             self.screen = pygame.display.set_mode((self.W, self.H))
         pygame.display.set_caption("WoW Assistant")
@@ -95,8 +99,12 @@ class UI:
         self.fonts = self._load_fonts()
         self.background = self._build_background()
 
-        self.W, self.H = UI.W, UI.H
+        self.W, self.H = self.screen.get_size()
+        self.BOTTOM = self.H - self.BOTTOM_MARGIN
         self.active_tab = 0
+        self.tab_order = self.saved_tab_order(settings, len(self.TABS))   # ordre d'affichage des onglets
+        self._tab_rects = []              # [(rect, onglet)] de la dernière image, dans l'ordre affiché
+        self._tab_drag = None             # Ctrl + glisser un onglet : {"tab": onglet, "x": position de la souris}
         self.scroll = {}                 # clé de zone -> décalage
         self.inputs = {}                 # clé de champ -> texte saisi
         self.focus = None                # champ de saisie actif
@@ -811,7 +819,9 @@ class UI:
         for font, pad, min_w in (("small", 26, 92), ("small", 16, 70), ("small", 10, 56), ("tiny", 10, 48)):
             if sum(max(min_w, self.width(n, font) + pad) for n in self.TABS) <= available:
                 break
-        for index, name in enumerate(self.TABS):
+        self._tab_rects = []
+        for index in self.tab_order:
+            name = self.TABS[index]
             width = max(min_w, self.width(name, font) + pad)
             active = index == self.active_tab
             rect = pygame.Rect(x, y - (4 if active else 0), width, 38 if active else 34)
@@ -821,7 +831,13 @@ class UI:
                              border_bottom_left_radius=6, border_bottom_right_radius=6)
             self.text(name, font, "text" if active else "gray", rect.center, anchor="center", shadow=True)
             self.click(rect, lambda i=index: self._switch_tab(i))
+            self.tip(rect, "Ctrl + glisser : déplacer l'onglet")
+            self._tab_rects.append((rect, index))
             x += width + 5
+        if self._tab_drag:
+            marker = self.tab_drop_marker()
+            if marker is not None:
+                pygame.draw.rect(self.screen, C["gold"], (marker - 2, y - 6, 4, 42), border_radius=2)
 
         # en-tête : état de la synchronisation (à gauche des boutons de l'onglet Personnage)
         right_edge = self.W - 24
@@ -926,15 +942,77 @@ class UI:
         self.active_tab = index
         self.focus = None
 
+    # ------------------------------------------------------------------ taille de la fenêtre et ordre des onglets
+    @classmethod
+    def saved_size(cls, settings):
+        """Dernière taille enregistrée de la fenêtre, jamais sous le minimum ; sinon la taille d'origine."""
+        size = settings.get("app.size") if settings else None
+        if isinstance(size, (list, tuple)) and len(size) == 2 and all(isinstance(v, int) for v in size):
+            return max(cls.MIN_W, size[0]), max(cls.MIN_H, size[1])
+        return cls.W, cls.H
+
+    @staticmethod
+    def saved_tab_order(settings, count):
+        """Ordre enregistré des onglets s'il contient bien chaque onglet une fois, sinon l'ordre d'origine."""
+        order = settings.get("ui.tab_order") if settings else None
+        if isinstance(order, list) and sorted(order) == list(range(count)):
+            return list(order)
+        return list(range(count))
+
+    def _on_resize(self, width, height):
+        """Nouvelle taille de la fenêtre : on redessine à cette taille (pas d'étirement)."""
+        w, h = max(self.MIN_W, int(width)), max(self.MIN_H, int(height))
+        surface = pygame.display.get_surface()
+        if surface is None or surface.get_size() != (w, h):   # trop petite (on revient au minimum) ou pas encore suivie
+            surface = pygame.display.set_mode((w, h), pygame.RESIZABLE)
+        self.screen = surface
+        self.W, self.H = self.screen.get_size()
+        self.BOTTOM = self.H - self.BOTTOM_MARGIN
+        self.background = self._build_background()
+        if self.settings:
+            self.settings.set("app.size", [self.W, self.H])
+
+    def tab_drop_index(self, x):
+        """Place (dans l'ordre affiché, sans l'onglet déplacé) où l'onglet tombera si on le lâche en `x`."""
+        others = [rect for rect, tab in self._tab_rects if tab != self._tab_drag["tab"]]
+        return sum(1 for rect in others if rect.centerx < x)
+
+    def tab_drop_marker(self):
+        others = [rect for rect, tab in self._tab_rects if tab != self._tab_drag["tab"]]
+        if not others:
+            return None
+        place = self.tab_drop_index(self._tab_drag["x"])
+        return others[place].x - 3 if place < len(others) else others[-1].right + 3
+
+    def move_tab(self, tab, place):
+        """Range l'onglet `tab` à la place `place` de l'ordre affiché, et l'enregistre."""
+        order = [t for t in self.tab_order if t != tab]
+        order.insert(max(0, min(place, len(order))), tab)
+        self.tab_order = order
+        if self.settings:
+            self.settings.set("ui.tab_order", order)
+            self.settings.save()
+
     # ================================================================== onglet Personnage
+    def dashboard_columns(self):
+        """(x, largeur) des trois colonnes de l'onglet Personnage pour la largeur actuelle de la fenêtre.
+        À 1620 px : 460, 460 et 628, comme avant ; plus large, tout s'élargit ; la fiche garde au moins 628."""
+        gap, avail = 16, self.W - 40
+        sheet_w = max(628, round(avail * 628 / 1580))
+        col_w = (avail - sheet_w - 2 * gap) // 2
+        x1, x2 = 20, 20 + col_w + gap
+        return (x1, col_w), (x2, col_w), (x2 + col_w + gap, self.W - 20 - (x2 + col_w + gap))
+
     def _draw_dashboard(self, ctx):
         c = ctx.character
-        self._draw_character(c, (20, self.TOP, 460, 300))
-        self._draw_professions(ctx.craft, (20, self.TOP + 310, 460, 200))
-        self._draw_session(ctx.session, (20, self.TOP + 520, 460, self.BOTTOM - self.TOP - 520))
-        self._draw_sheet(c, (972, self.TOP, 628, self.BOTTOM - self.TOP))
-        self._draw_quests(ctx.quests, (496, self.TOP, 460, 400))
-        self._draw_inventory(ctx.inventory, ctx.craft, (496, self.TOP + 410, 460, self.BOTTOM - self.TOP - 410))
+        (x1, w1), (x2, w2), (x3, w3) = self.dashboard_columns()
+        body = self.BOTTOM - self.TOP
+        self._draw_character(c, (x1, self.TOP, w1, 300))
+        self._draw_professions(ctx.craft, (x1, self.TOP + 310, w1, 200))
+        self._draw_session(ctx.session, (x1, self.TOP + 520, w1, body - 520))
+        self._draw_sheet(c, (x3, self.TOP, w3, body))
+        self._draw_quests(ctx.quests, (x2, self.TOP, w2, 400))
+        self._draw_inventory(ctx.inventory, ctx.craft, (x2, self.TOP + 410, w2, body - 410))
 
     def _draw_character(self, c, rect):
         x, y, w, h = rect
@@ -969,7 +1047,8 @@ class UI:
             self.text(format_duration(c.played_total), "medium", "text", (x + 130, y + 234))
             self.text(f"Ce niveau : {format_duration(c.played_level)}", "small", "light_gray", (x + 16, y + 266))
         else:
-            self.text("en attente (reçu après la connexion en jeu)", "small", "gray", (x + 130, y + 238))
+            self.text(self.fit("en attente (reçu après la connexion en jeu)", "small", w - 146), "small", "gray",
+                      (x + 130, y + 238))
 
     def _draw_professions(self, craft, rect):
         x, y, w, h = rect
@@ -1389,6 +1468,12 @@ class UI:
             self.use("app")
 
     def _handle_event(self, event):
+        if event.type == getattr(pygame, "WINDOWSIZECHANGED", -1):
+            if self.cur == "app":
+                self._on_resize(event.x, event.y)
+            return True
+        if self.cur == "app" and self._handle_tab_drag(event):
+            return True
         in_menu = (self._menu is not None and self._menu["win"] == self.cur and hasattr(event, "pos")
                    and self._menu["rect"].collidepoint(event.pos))
         if (self.mode == "overlay" and self.manager and not self.modal and not in_menu
@@ -1432,9 +1517,9 @@ class UI:
             if self.mode == "overlay":
                 return True
             if pygame.K_1 <= event.key <= pygame.K_9 and event.key - pygame.K_1 < len(self.TABS):
-                self._switch_tab(event.key - pygame.K_1)
+                self._switch_tab(self.tab_order[event.key - pygame.K_1])
             elif event.key == pygame.K_0 and len(self.TABS) >= 10:
-                self._switch_tab(9)
+                self._switch_tab(self.tab_order[9])
 
         elif event.type == pygame.MOUSEWHEEL:
             pos = self.mouse_pos()
@@ -1461,6 +1546,27 @@ class UI:
         elif event.type == pygame.MOUSEBUTTONUP and event.button == 1:
             self._drag = None
         return True
+
+    def _handle_tab_drag(self, event):
+        """Ctrl + clic gauche maintenu sur un onglet, glisser, lâcher : l'onglet change de place."""
+        if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1 and pygame.key.get_mods() & pygame.KMOD_CTRL:
+            for rect, tab in self._tab_rects:
+                if rect.collidepoint(event.pos):
+                    self._tab_drag = {"tab": tab, "x": event.pos[0]}
+                    self._menu = None
+                    return True
+            return False
+        if not self._tab_drag:
+            return False
+        if event.type == pygame.MOUSEMOTION:
+            self._tab_drag["x"] = event.pos[0]
+            return True
+        if event.type == pygame.MOUSEBUTTONUP and event.button == 1:
+            place = self.tab_drop_index(event.pos[0])
+            tab, self._tab_drag = self._tab_drag["tab"], None
+            self.move_tab(tab, place)
+            return True
+        return False
 
     # ------------------------------------------------------------------ barres de défilement glissables
     def _start_scrollbar_drag(self, pos):

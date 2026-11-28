@@ -407,3 +407,50 @@ def test_strata_server_is_one_click_and_local(app) -> None:
     assert servers == [{"url": llm.STRATA_ENDPOINT, "api_key": "", "enabled": True, "provider": "Strata"}]
     app.draw(app.test_ctx)
     shot(app, "settings_llm_strata")
+
+
+# ------------------------------------------------------------- fenêtre redimensionnable, onglets déplaçables
+def test_window_resize_relayouts_instead_of_stretching(app) -> None:
+    assert app.dashboard_columns() == ((20, 460), (496, 460), (972, 628))   # 1620 px : la mise en page d'origine
+    app._handle_event(pygame.event.Event(pygame.WINDOWSIZECHANGED, x=1920, y=1080))
+    assert (app.W, app.H) == (1920, 1080) and app.BOTTOM == 1080 - app.BOTTOM_MARGIN
+    (x1, w1), (x2, w2), (x3, w3) = app.dashboard_columns()
+    assert w1 == w2 > 460 and w3 > 628 and x3 + w3 == 1920 - 20                # tout s'élargit, jusqu'au bord
+    assert app.settings.get("app.size") == [1920, 1080]
+    app.screen = pygame.Surface((app.W, app.H))
+    app.draw(app.test_ctx)                                                      # se dessine à la nouvelle taille
+    app._handle_event(pygame.event.Event(pygame.WINDOWSIZECHANGED, x=800, y=500))
+    assert (app.W, app.H) == (app.MIN_W, app.MIN_H)                             # jamais sous le minimum
+
+
+def test_saved_size_and_tab_order_are_validated() -> None:
+    from ui import UI
+
+    class Store(dict):
+        def get(self, key, default=None):
+            return super().get(key, default)
+
+    assert UI.saved_size(Store({"app.size": [2000, 1100]})) == (2000, 1100)
+    assert UI.saved_size(Store({"app.size": [100, 100]})) == (UI.MIN_W, UI.MIN_H)
+    assert UI.saved_size(Store({"app.size": "grand"})) == (1620, 860)
+    assert UI.saved_tab_order(Store({"ui.tab_order": [2, 0, 1]}), 3) == [2, 0, 1]
+    assert UI.saved_tab_order(Store({"ui.tab_order": [0, 0, 1]}), 3) == [0, 1, 2]   # onglet en double : ignoré
+    assert UI.saved_tab_order(Store({"ui.tab_order": [1, 0]}), 3) == [0, 1, 2]      # nouvel onglet depuis : ignoré
+
+
+def test_ctrl_drag_moves_a_tab_and_keeps_it(app, monkeypatch) -> None:
+    first, second, third = (rect for rect, _ in app._tab_rects[:3])
+    moved = app.tab_order[0]
+    monkeypatch.setattr(pygame.key, "get_mods", lambda: pygame.KMOD_LCTRL)
+    active = app.active_tab
+    app._handle_event(pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=first.center))
+    assert app.active_tab == active                     # Ctrl + clic ne change pas d'onglet : il le saisit
+    app._handle_event(pygame.event.Event(pygame.MOUSEMOTION, pos=(third.centerx + 1, third.centery), rel=(0, 0),
+                                         buttons=(1, 0, 0)))
+    app.draw(app.test_ctx)                              # le repère doré se dessine pendant le déplacement
+    app._handle_event(pygame.event.Event(pygame.MOUSEBUTTONUP, button=1, pos=(third.centerx + 1, third.centery)))
+    assert app.tab_order[2] == moved and app._tab_drag is None
+    assert app.settings.get("ui.tab_order") == app.tab_order
+    monkeypatch.setattr(pygame.key, "get_mods", lambda: 0)
+    app._handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_3, mod=0, unicode="3"))
+    assert app.active_tab == moved                      # la touche 3 suit l'ordre affiché
