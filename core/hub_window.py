@@ -77,22 +77,42 @@ def stop_hub(port: int) -> bool:
         return False
 
 
+def confirm_stop() -> bool:
+    """Boîte Windows « Arrêter le Hub ? » (Oui / Non), au premier plan. Ailleurs que sous Windows : oui."""
+    if sys.platform != "win32":
+        return True
+    import ctypes
+
+    yes, flags = 6, 0x4 | 0x20 | 0x40000 | 0x10000   # MB_YESNO | MB_ICONQUESTION | MB_TOPMOST | MB_SETFOREGROUND
+    text = "\n".join(("La fenêtre du Hub est fermée.", "", "Arrêter le Hub AetherTwin ?",
+                      "Les modules et WoW Assistant lancés par le Hub seront fermés.", "",
+                      "Non : le Hub continue et sa fenêtre se rouvre."))
+    return ctypes.windll.user32.MessageBoxW(None, text, TITLE, flags) == yes
+
+
 def stop_hub_when_closed(port: int, is_open: Callable[[], bool] = window_open, stop: Callable[[int], bool] = stop_hub,
+                         confirm: Callable[[], bool] = confirm_stop, reopen: Callable[[int], bool] | None = None,
                          poll_s: float = 2.0, appear_s: float = 30.0, sleep: Callable[[float], None] = time.sleep
                          ) -> bool:
-    """Attend que la fenêtre se ferme, puis arrête le Hub. Deux lectures « fermée » de suite évitent un faux départ
-    (le navigateur relance parfois ses processus) ; si la fenêtre n'apparaît jamais, on ne touche à rien."""
-    waited = 0.0
-    while not is_open():
-        if waited >= appear_s:
+    """Attend que la fenêtre se ferme, demande confirmation, puis arrête le Hub ; « Non » rouvre la fenêtre et on
+    recommence. Deux lectures « fermée » de suite évitent un faux départ (le navigateur relance parfois ses
+    processus) ; si la fenêtre n'apparaît jamais, on ne touche à rien. Vrai si le Hub a été arrêté."""
+    reopen = reopen or open_window
+    while True:
+        waited = 0.0
+        while not is_open():
+            if waited >= appear_s:
+                return False
+            sleep(poll_s)
+            waited += poll_s
+        closed = 0
+        while closed < 2:
+            sleep(poll_s)
+            closed = closed + 1 if not is_open() else 0
+        if confirm():
+            return stop(port)
+        if not reopen(port):   # repli sur le navigateur : plus de fenêtre à surveiller, le Hub continue
             return False
-        sleep(poll_s)
-        waited += poll_s
-    closed = 0
-    while closed < 2:
-        sleep(poll_s)
-        closed = closed + 1 if not is_open() else 0
-    return stop(port)
 
 
 def spawn(port: int) -> None:

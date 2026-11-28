@@ -1934,4 +1934,5 @@ Il a autorisé les téléchargements nécessaires.
 - WoW Assistant s'arrêtait au survol d'un onglet : l'infobulle ajoutée le jour même était une chaîne au lieu de
   `{"rows": …}` (lu dans `logs/app_gaming_hud.log`). Corrigé, et un test survole les infobulles de chaque onglet.
 - Console du Hub : le lanceur se relance réduit et se ferme seul à l'arrêt du Hub (reste ouvert sur une erreur) ;
-  fermer la fenêtre du Hub l'arrête (`core/hub_window.py`, sauf `--keep-hub`). Raccourci du bureau : « réduit ».
+  fermer la fenêtre du Hub demande confirmation (boîte Windows Oui / Non ; Non rouvre la fenêtre) puis l'arrête
+  (`core/hub_window.py`, sauf `--keep-hub`). Raccourci du bureau : « réduit ».

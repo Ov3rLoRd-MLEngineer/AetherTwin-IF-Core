@@ -74,14 +74,24 @@ def test_closing_the_window_stops_the_hub() -> None:
     states = iter([False, True, True, False, True, False, False])   # apparaît, se ferme un instant, puis pour de bon
     stopped: list[int] = []
     assert hub_window.stop_hub_when_closed(5761, is_open=lambda: next(states), stop=lambda port: stopped.append(port)
-                                           or True, sleep=lambda s: None) is True
+                                           or True, confirm=lambda: True, sleep=lambda s: None) is True
     assert stopped == [5761]
+
+
+def test_answering_no_keeps_the_hub_and_reopens_the_window() -> None:
+    """« Non » à la confirmation : le Hub continue, la fenêtre se rouvre ; « Oui » à la fermeture suivante."""
+    states = iter([True, False, False, True, False, False])
+    answers, stopped, reopened = iter([False, True]), [], []
+    assert hub_window.stop_hub_when_closed(
+        5761, is_open=lambda: next(states), stop=lambda port: stopped.append(port) or True,
+        confirm=lambda: next(answers), reopen=lambda port: reopened.append(port) or True, sleep=lambda s: None) is True
+    assert reopened == [5761] and stopped == [5761]
 
 
 def test_hub_is_left_alone_if_the_window_never_appears() -> None:
     stopped: list[int] = []
     assert hub_window.stop_hub_when_closed(5761, is_open=lambda: False, stop=stopped.append,
-                                           sleep=lambda s: None) is False
+                                           confirm=lambda: True, sleep=lambda s: None) is False
     assert stopped == []
 
 
