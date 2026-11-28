@@ -68,3 +68,22 @@ def test_favicon_and_png_are_served() -> None:
     assert png.status_code == 200 and png.headers["content-type"] == "image/png"
     page = client.get("/").text
     assert re.search(r'id="btn-theme"', page) and "Aether<em>Twin</em>" in page
+
+
+def test_closing_the_window_stops_the_hub() -> None:
+    states = iter([False, True, True, False, True, False, False])   # apparaît, se ferme un instant, puis pour de bon
+    stopped: list[int] = []
+    assert hub_window.stop_hub_when_closed(5761, is_open=lambda: next(states), stop=lambda port: stopped.append(port)
+                                           or True, sleep=lambda s: None) is True
+    assert stopped == [5761]
+
+
+def test_hub_is_left_alone_if_the_window_never_appears() -> None:
+    stopped: list[int] = []
+    assert hub_window.stop_hub_when_closed(5761, is_open=lambda: False, stop=stopped.append,
+                                           sleep=lambda s: None) is False
+    assert stopped == []
+
+
+def test_window_open_looks_for_the_hub_profile(tmp_path: Path) -> None:
+    assert hub_window.window_open(tmp_path / "aucun-navigateur-ici") is False

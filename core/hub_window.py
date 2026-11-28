@@ -5,7 +5,8 @@ Le tableau de bord s'ouvre dans sa propre fenêtre d'application (Edge ou Chrome
 la barre des tâches. Sans Edge ni Chrome, il s'ouvre dans le navigateur par défaut.
 
 Le démon lance ce module avec `--open` (raccourci « Lancer AetherTwin ») ; il attend que le Hub réponde avant
-d'ouvrir la fenêtre.
+d'ouvrir la fenêtre. Fermer la fenêtre arrête le Hub (sauf `--keep-hub`) : la fenêtre **est** le Hub pour
+l'utilisateur, et la console du lanceur se ferme alors d'elle-même.
 """
 from __future__ import annotations
 
@@ -14,7 +15,10 @@ import socket
 import subprocess
 import sys
 import time
+import urllib.request
 import webbrowser
+from collections.abc import Callable
+from pathlib import Path
 
 from core.app_window import REPO_ROOT, brand_window, open_app
 
@@ -49,6 +53,48 @@ def open_window(port: int) -> bool:
     return True
 
 
+def window_open(profile: Path = PROFILE) -> bool:
+    """Vrai tant qu'un processus du navigateur tourne avec le profil de la fenêtre du Hub (`--user-data-dir`)."""
+    import psutil
+
+    marker = f"--user-data-dir={profile}".lower()
+    for proc in psutil.process_iter(["cmdline"]):
+        try:
+            if any(marker == str(arg).lower() for arg in proc.info["cmdline"] or ()):
+                return True
+        except (psutil.Error, TypeError):
+            continue
+    return False
+
+
+def stop_hub(port: int) -> bool:
+    """Demande au Hub de s'arrêter (même chose que le bouton « Arrêter le Hub »)."""
+    request = urllib.request.Request(f"http://127.0.0.1:{port}/shutdown", data=b"", method="POST")
+    try:
+        with urllib.request.urlopen(request, timeout=5):  # noqa: S310 — boucle locale seulement
+            return True
+    except OSError:
+        return False
+
+
+def stop_hub_when_closed(port: int, is_open: Callable[[], bool] = window_open, stop: Callable[[int], bool] = stop_hub,
+                         poll_s: float = 2.0, appear_s: float = 30.0, sleep: Callable[[float], None] = time.sleep
+                         ) -> bool:
+    """Attend que la fenêtre se ferme, puis arrête le Hub. Deux lectures « fermée » de suite évitent un faux départ
+    (le navigateur relance parfois ses processus) ; si la fenêtre n'apparaît jamais, on ne touche à rien."""
+    waited = 0.0
+    while not is_open():
+        if waited >= appear_s:
+            return False
+        sleep(poll_s)
+        waited += poll_s
+    closed = 0
+    while closed < 2:
+        sleep(poll_s)
+        closed = closed + 1 if not is_open() else 0
+    return stop(port)
+
+
 def spawn(port: int) -> None:
     """Lance la fenêtre dans un processus à part (appelé par le démon : il ne l'attend pas)."""
     subprocess.Popen([sys.executable, "-m", "core.hub_window", "--port", str(port)],  # noqa: S603 — chemin fixe
@@ -58,11 +104,13 @@ def spawn(port: int) -> None:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Fenêtre du Hub AetherTwin.")
     parser.add_argument("--port", type=int, default=5750)
+    parser.add_argument("--keep-hub", action="store_true", help="fermer la fenêtre n'arrête pas le Hub")
     args = parser.parse_args(argv)
     if not wait_for_hub(args.port):
         print(f"Le Hub ne répond pas sur le port {args.port}.")
         return 1
-    open_window(args.port)
+    if open_window(args.port) and not args.keep_hub:
+        stop_hub_when_closed(args.port)
     return 0
 
 

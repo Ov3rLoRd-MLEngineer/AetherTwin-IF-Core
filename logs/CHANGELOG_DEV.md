@@ -1931,3 +1931,7 @@ Il a autorisé les téléchargements nécessaires.
   libération (reproduit : `event.window` devenu un `float`). Les compteurs de références étaient faussés et l'appli
   plantait au hasard dans `python311.dll` (journal de Windows : depuis le 23/11). L'objet est désormais gardé
   (`UI.app_sdl_window`). Vérifié : 0 plantage sur 8 lancements, contre 3 sur 7 avant.
+- WoW Assistant s'arrêtait au survol d'un onglet : l'infobulle ajoutée le jour même était une chaîne au lieu de
+  `{"rows": …}` (lu dans `logs/app_gaming_hud.log`). Corrigé, et un test survole les infobulles de chaque onglet.
+- Console du Hub : le lanceur se relance réduit et se ferme seul à l'arrêt du Hub (reste ouvert sur une erreur) ;
+  fermer la fenêtre du Hub l'arrête (`core/hub_window.py`, sauf `--keep-hub`). Raccourci du bureau : « réduit ».

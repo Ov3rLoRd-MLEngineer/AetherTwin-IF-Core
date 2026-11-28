@@ -89,6 +89,7 @@ if ($Shortcut) {
         $link.WorkingDirectory = $s[2]
         $link.Description = $s[3]
         $link.IconLocation = $icon
+        if ($s[0] -eq "AetherTwin") { $link.WindowStyle = 7 }   # console du Hub réduite dès le départ
         $link.Save()
         Write-Host "Raccourci « $($s[0]) » créé sur le bureau."
     }
