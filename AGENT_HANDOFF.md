@@ -11,10 +11,10 @@ Les phrases sont courtes. Rien n'est implicite.
 4. **Ne charge pas tout le dépôt.** Ouvre seulement les fichiers de ta tâche.
 5. `modules/gaming_hud/app/ui.py` fait 93 Ko : n'ouvre que la partie utile.
 
-## Où on en est (mis à jour le 27/11/2026)
+## Où on en est (mis à jour le 29/11/2026)
 
 - J0 à J9 faits. Le projet est soumis au concours : tag et Release `v0.1.0-concours` sur `395c74b`, dépôt
-  public, CI Windows verte sur `main`. **Ne touche jamais** au tag ni à la branche `concours`.
+  public, CI verte sur `main` sous Windows **et** Ubuntu (depuis le 28/11). **Ne touche jamais** au tag ni à la branche `concours`.
 - Tous les tests de Jérémy sont validés (25/11), dont le **relais réel** : en fin de quota, l'agent local a pris
   le relais et a demandé s'il fallait poursuivre ou attendre.
 - Revue « comme un juge » le 26/11 : `docs/REVUE_JURY.md` (74/100, plan d'amélioration en § 6, réponses de
@@ -30,6 +30,11 @@ Les phrases sont courtes. Rien n'est implicite.
   échoue en 500, redémarre Ollama avant de soupçonner le code.
 - HandSegNet/FootSegNet n'ont vu que des images SDXL : les ratés sur des pages de manga sont hors domaine.
 - Modules annexes (`pixel_studio`, `circuit_lab`, `artcraft`) : en pause, sauf demande de Jérémy.
+- 28/11 : Ubuntu 26.04 installée sous WSL sur le poste. Elle sert aux agents par le module `linux_wsl` (MCP
+  `aethertwin_linux`, branché chez Hermes et dans Claude Code local) et à essayer la CI Ubuntu en local.
+  Appelle WSL avec `wsl.exe -d Ubuntu --exec …` : avec `--`, le shell de la distribution relit la ligne.
+- Avant chaque push : `ruff check .`, toute la suite `tests`, puis `scripts/gen_architecture_map.py` si une
+  fonction publique a changé (sinon `test_architecture_map` fait rougir la CI).
 
 ## Historique de cette section (16/11/2026)
 
