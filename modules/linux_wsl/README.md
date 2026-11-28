@@ -4,7 +4,8 @@ Le module `linux_wsl` met l'Ubuntu installée sous WSL à disposition des agents
 d'autres : compiler, lancer une suite de tests sous Linux, se servir d'un outil qui n'existe que sous Linux.
 
 Il passe par le serveur MCP **`aethertwin_linux`** (stdio, aucune écoute réseau), branché chez Hermes Agent par le
-bouton « Brancher sur Hermes » (onglet **Outils → Ubuntu (WSL)** du Hub). Le Hub lui-même ne lance rien dans Ubuntu :
+bouton « Brancher sur Hermes » (onglet **Outils → Ubuntu (WSL)** du Hub) et donné à Claude Code local par le lanceur
+de l'onglet **Développement** (option « Pont MCP », quand WSL est installé). Le Hub lui-même ne lance rien dans Ubuntu :
 il montre l'état de la distribution et le journal de ce que les agents y ont fait.
 
 ## Outils des agents

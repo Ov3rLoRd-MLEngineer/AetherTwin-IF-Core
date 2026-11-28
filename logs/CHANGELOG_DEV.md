@@ -1958,3 +1958,6 @@ Il a autorisé les téléchargements nécessaires.
   bouton « Brancher sur Hermes »). Utilisateur normal, jamais root, durée bornée côté Linux, journal de chaque
   action. Arguments passés par `wsl.exe --exec` : sans lui, `$1` arrivait vide (développé par le shell de la
   distribution). 17 tests, dont les scripts bash essayés pour de vrai sous Linux.
+- Claude Code local reçoit aussi `aethertwin_linux` (28/11, demandé par Jérémy) : le lanceur de l'onglet
+  Développement l'ajoute à sa configuration MCP quand WSL est là. Essai réel : qwen3-coder 30b lance une
+  commande dans Ubuntu par le MCP et répond juste (18 s).

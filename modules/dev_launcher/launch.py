@@ -17,6 +17,7 @@ from typing import Any
 from modules.dev_launcher.catalog import MODEL_ID
 
 BRIDGE = Path(__file__).with_name("bridge_mcp.py")
+LINUX_MCP = Path(__file__).resolve().parents[1] / "linux_wsl" / "mcp_server.py"   # Ubuntu (WSL), module linux_wsl
 INHERITED_SESSION_VARS = ("CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_CHILD_SESSION", "CLAUDE_CODE_SESSION_ID",
                           "CLAUDE_CODE_HOST_SESSION_ID", "CLAUDE_CODE_MESSAGING_SOCKET", "CLAUDE_CODE_MESSAGING_TOKEN",
                           "CLAUDE_CODE_SIMPLE", "CLAUDE_CODE_MAX_OUTPUT_TOKENS", "CLAUDE_EFFORT")
@@ -83,12 +84,18 @@ def route_env(route: str, model: str, context: int, ollama_url: str, omniroute_u
     }
 
 
-def mcp_config(path: Path, role: str = "claude") -> Path:
-    """Configuration MCP passée à Claude Code (`--mcp-config`) : le pont vers Hermes et le Hub."""
+def mcp_config(path: Path, role: str = "claude", linux: bool | None = None) -> Path:
+    """Configuration MCP passée à Claude Code (`--mcp-config`) : le pont vers Hermes et le Hub, et l'Ubuntu locale
+    (`aethertwin_linux`) quand WSL est là (`linux=None` : détecté)."""
     python = sys.executable
     if python.lower().endswith("pythonw.exe"):
         python = python[:-5] + ".exe"
-    data = {"mcpServers": {"aethertwin": {"command": python, "args": ["-I", str(BRIDGE), role]}}}
+    servers = {"aethertwin": {"command": python, "args": ["-I", str(BRIDGE), role]}}
+    if linux is None:
+        linux = sys.platform == "win32" and bool(shutil.which("wsl.exe"))
+    if linux and LINUX_MCP.is_file():
+        servers["aethertwin_linux"] = {"command": python, "args": ["-I", str(LINUX_MCP)]}
+    data = {"mcpServers": servers}
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data, indent=1), encoding="utf-8")
     return path

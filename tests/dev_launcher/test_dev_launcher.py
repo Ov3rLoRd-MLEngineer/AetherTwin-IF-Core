@@ -67,6 +67,10 @@ def test_batch_script_and_launch_files(tmp_path: Path) -> None:
     mcp = launch.mcp_config(tmp_path / "mcp.json")
     config = json.loads(mcp.read_text(encoding="utf-8"))["mcpServers"]["aethertwin"]
     assert config["args"][-1] == "claude" and config["args"][1].endswith("bridge_mcp.py")
+    linux = json.loads(launch.mcp_config(tmp_path / "l.json", linux=True).read_text(encoding="utf-8"))["mcpServers"]
+    assert linux["aethertwin_linux"]["args"] == ["-I", str(launch.LINUX_MCP)] and launch.LINUX_MCP.is_file()
+    without = json.loads(launch.mcp_config(tmp_path / "n.json", linux=False).read_text(encoding="utf-8"))
+    assert list(without["mcpServers"]) == ["aethertwin"]
     script = launch.batch_script(env, tmp_path, ["claude.cmd"], "Claude Code", mcp)
     assert f'cd /d "{tmp_path}"' in script and '--model "qwen3-coder:30b"' in script and "--mcp-config" in script
     assert "--tools" not in script and "--strict-mcp-config" not in script
