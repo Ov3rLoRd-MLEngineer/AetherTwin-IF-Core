@@ -33,6 +33,20 @@ def _send(conn: Connection, lock: threading.Lock, message: dict[str, Any]) -> No
         conn.send_bytes(json.dumps(message, ensure_ascii=False).encode("utf-8"))
 
 
+def _hang_up(conn: Connection) -> None:
+    """Coupe vraiment la connexion. Sous Linux, `close()` seul ne réveille pas un autre thread bloqué dans une
+    lecture sur ce socket et n'envoie rien à l'autre bout : ni le Hub ni le module ne voient la fin. `shutdown`
+    agit sur le socket lui-même (la copie du descripteur sert seulement à l'atteindre)."""
+    with contextlib.suppress(OSError, ValueError):
+        sock = socket.socket(fileno=os.dup(conn.fileno()))
+        try:
+            sock.shutdown(socket.SHUT_RDWR)
+        finally:
+            sock.close()
+    with contextlib.suppress(OSError):
+        conn.close()
+
+
 def _recv(conn: Connection) -> dict[str, Any]:
     message = json.loads(conn.recv_bytes(maxlength=8 * 1024 * 1024).decode("utf-8"))
     if not isinstance(message, dict):
@@ -77,8 +91,7 @@ class EventBus:
         with self._lock:
             remotes, self._remotes = self._remotes, []
         for remote in remotes:
-            with contextlib.suppress(OSError):
-                remote.conn.close()
+            _hang_up(remote.conn)
         if self._listener is not None and self.address is not None:
             with contextlib.suppress(OSError):  # débloque accept(), qui attend une connexion
                 socket.create_connection(self.address, timeout=1).close()
@@ -153,8 +166,7 @@ class EventBus:
         with self._lock:
             if remote in self._remotes:
                 self._remotes.remove(remote)
-        with contextlib.suppress(OSError):
-            remote.conn.close()
+        _hang_up(remote.conn)
 
 
 class BusClient:
@@ -207,5 +219,4 @@ class BusClient:
 
     def close(self) -> None:
         self.closed = True
-        with contextlib.suppress(OSError):
-            self._conn.close()
+        _hang_up(self._conn)

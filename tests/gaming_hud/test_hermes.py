@@ -29,6 +29,7 @@ def fake_home(tmp_path: Path, api=True, mcp=False, skill=False) -> Path:
     home = tmp_path / "hermes"
     (home / "bin").mkdir(parents=True)
     (home / "bin" / "hermes.exe").write_bytes(b"")
+    (home / "bin" / "hermes").write_bytes(b"")          # nom de l'exécutable hors de Windows
     (home / "gateway_state.json").write_text(json.dumps({"code_version": "0.23.2", "gateway_state": "running",
                                                          "pid": os.getpid()}), encoding="utf-8")
     env = "OPENAI_API_KEY=secret-ne-pas-afficher\n" + ("API_SERVER_ENABLED=true\nAPI_SERVER_KEY=" + KEY + "\n" if api

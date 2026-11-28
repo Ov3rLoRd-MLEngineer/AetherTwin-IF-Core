@@ -518,7 +518,7 @@ Ces réponses sont des témoignages, sans capture ni journal versés au dépôt.
 | Affectation **par carte** dans Inoue | faite (`single_card`), plus un budget de **RAM** |
 | Variante `qwen3-coder:30b-a3b-64k` | tranchée le 28/11 (Ollama 0.40.19) : elle charge en 14,8 s, contexte 65 536, 21,9 Go tout en VRAM sur les deux cartes, 133,5 tok/s |
 | Suite de tests résistante à la saturation de RAM | sans objet : les tests lourds sont déjà opt-in ; la saturation venait de deux suites lancées en parallèle |
-| Portage Ubuntu de la CI | non fait (pas de Linux ni d'accès aux journaux de la CI sur ce poste) |
+| Portage Ubuntu de la CI | fait le 28/11 : Ubuntu installée sous WSL à la demande de Jérémy, 11 échecs trouvés puis corrigés (dont deux vrais défauts sous Linux : le bus ne voyait pas les déconnexions, `system_info` demandait un attribut propre à Windows) ; `ubuntu-latest` ajouté à la CI |
 | Installation tracée sur Windows 11 | témoignage de Jérémy versé au README, sans capture |
 
 ## Annexe A — script de contention (lancé le 26/11/2026, hors du dépôt)

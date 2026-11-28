@@ -124,13 +124,14 @@ def test_game_export_and_jeu_sprites(tmp_path: Path, monkeypatch: pytest.MonkeyP
         pygame.quit()
 
 
-def test_games_get_the_studio_sprites_folder(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_games_get_the_studio_sprites_folder(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     from core import config
     from modules.calc_cas import module as calc_module
 
+    folder = str(tmp_path / "pixel")                    # chemin absolu sur tous les systèmes (« D:/x » ne l'est pas)
     monkeypatch.setattr(config, "section",
-                        lambda name, path=None: {"data_dir": "D:/x/pixel"} if name == "pixel_studio" else {})
-    assert calc_module.pixel_sprites_dir() == Path("D:/x/pixel/sprites")
+                        lambda name, path=None: {"data_dir": folder} if name == "pixel_studio" else {})
+    assert calc_module.pixel_sprites_dir() == Path(folder) / "sprites"
     monkeypatch.setattr(config, "section", lambda name, path=None: {})
     assert calc_module.pixel_sprites_dir().parts[-3:] == ("data", "pixel_studio", "sprites")
 

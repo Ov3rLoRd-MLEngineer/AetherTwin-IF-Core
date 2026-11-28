@@ -1736,7 +1736,8 @@ class UI:
         pygame.draw.rect(self.screen, (9, 9, 12), rect, border_radius=4)
         if not item:
             pygame.draw.rect(self.screen, (52, 52, 58), rect, 1, border_radius=4)
-            self.text(SLOT_SHORT.get(slot_id, label[:4]), "tiny", (78, 78, 86), rect.center, anchor="center")
+            self.text(self.fit(SLOT_SHORT.get(slot_id, label[:4]), "tiny", rect.w - 4), "tiny", (78, 78, 86),
+                      rect.center, anchor="center")   # police plus large sous Linux : le libellé tient dans la case
             return
         quality = QUALITY_COLORS.get(item.get("quality", 1), (255, 255, 255))
         icon = self.icons.get(item["id"], size - 6)

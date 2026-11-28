@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import io
 import json
+import sys
 import zipfile
 from pathlib import Path
 
@@ -156,6 +157,7 @@ def test_module_speak_and_profiles(tmp_path: Path, monkeypatch: pytest.MonkeyPat
     assert module.run("vbcable", {})["url"] == "https://vb-audio.com/Cable/"
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="voix de secours de Windows (SAPI) seulement")
 def test_module_fallback_to_windows_voice(tmp_path: Path) -> None:
     module, _ = make(tmp_path)  # Piper absent du dossier temporaire
     engine, voice, note = module.service._engine_for(module.service.profiles.get("aether"))

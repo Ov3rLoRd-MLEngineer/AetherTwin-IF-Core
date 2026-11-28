@@ -11,9 +11,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Le projet vise Windows (WebView2, pywinpty, Piper, chemins) ; Ubuntu : 10 tests propres à Windows,
-        # portage en cours (voir PROJECT_STATUS.md).
-        os: [windows-latest]
+        # Le projet vise Windows (WebView2, pywinpty, Piper, chemins) ; Ubuntu passe aussi depuis le 28/11
+        # (essayé en local sous WSL, Ubuntu 26.04 et Python 3.11) : les tests propres à Windows s'y sautent.
+        os: [windows-latest, ubuntu-latest]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

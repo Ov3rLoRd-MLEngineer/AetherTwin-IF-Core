@@ -65,6 +65,12 @@ def _doc_suffix(node: ast.AST) -> str:
     return f" — {summary}" if summary else ""
 
 
+def _order(path: Path) -> list[str]:
+    """Ordre des chemins de Windows (morceau par morceau, casse ignorée) : la carte est la même sur tous les
+    systèmes (sous Linux, `sorted` seul met les majuscules d'abord)."""
+    return [part.lower() for part in path.parts]
+
+
 def git_ignored(paths: list[Path]) -> set[Path]:
     """Chemins ignorés par Git (réglages locaux, caches…) : la carte doit être la même sur tous les postes."""
     # Sans dossier .git propre au projet, ne pas demander à Git : un dépôt parent répondrait à sa place.
@@ -86,7 +92,7 @@ def tree_lines() -> list[str]:
         if not base.is_dir():
             continue
         out.append(f"{name}/")
-        candidates = sorted(base.rglob("*"))
+        candidates = sorted(base.rglob("*"), key=_order)
         ignored = git_ignored(candidates)
         for path in candidates:
             parts = path.relative_to(ROOT).parts
@@ -106,7 +112,7 @@ def generate() -> str:
     lines = ["## Arborescence (générée)", "", *tree_lines(), "", "## Signatures publiques (générées)", "",
              "*Non listé : `modules/gaming_hud/app/` (code d'origine de WoW Assistant, voir la partie « flux »).*", ""]
     for name in CODE_DIRS:
-        for path in sorted((ROOT / name).rglob("*.py")) if (ROOT / name).is_dir() else []:
+        for path in sorted((ROOT / name).rglob("*.py"), key=_order) if (ROOT / name).is_dir() else []:
             if SKIP & set(path.parts) or (path.name == "__init__.py" and not path.read_text("utf-8").strip()):
                 continue
             if path.relative_to(ROOT).as_posix().startswith(SIGNATURES_EXCLUDED):

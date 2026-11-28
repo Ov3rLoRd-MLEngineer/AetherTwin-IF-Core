@@ -16,6 +16,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 import threading
 import time
 import urllib.error
@@ -214,7 +215,9 @@ class SystemSampler:
 
 def process_counts() -> dict[str, int]:
     processes = threads = handles = 0
-    for proc in psutil.process_iter(["num_threads", "num_handles"]):
+    # `num_handles` n'existe que sous Windows : psutil refuse de le demander ailleurs
+    attrs = ["num_threads", "num_handles"] if sys.platform == "win32" else ["num_threads"]
+    for proc in psutil.process_iter(attrs):
         processes += 1
         threads += proc.info.get("num_threads") or 0
         handles += proc.info.get("num_handles") or 0
@@ -479,8 +482,16 @@ def set_power_plan(guid: str, runner: Callable[..., Any] = subprocess.run) -> li
 
 
 # ---------------------------------------------------------------- fenêtres de Windows et outils
+def windows_start(target: str) -> None:
+    """`os.startfile` : il n'existe que sous Windows ; ailleurs, une erreur claire plutôt qu'un plantage."""
+    start = getattr(os, "startfile", None)
+    if start is None:
+        raise ValueError("ouverture réservée à Windows")
+    start(target)
+
+
 def open_windows(target: str, drive: str = "", starter: Callable[[str], Any] | None = None) -> str:
-    starter = starter or os.startfile  # type: ignore[attr-defined]
+    starter = starter or windows_start
     if target == "lecteur":
         if not re.fullmatch(r"[A-Za-z]:", drive or ""):
             raise ValueError("lecteur invalide")
@@ -511,7 +522,7 @@ def appx_installed(family: str) -> bool:
 
 
 def launch_tool(key: str, starter: Callable[[str], Any] | None = None) -> str:
-    starter = starter or os.startfile  # type: ignore[attr-defined]
+    starter = starter or windows_start
     tool = TOOLS.get(key)
     if not tool:
         raise ValueError("outil inconnu")
