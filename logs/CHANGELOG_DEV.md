@@ -1919,3 +1919,10 @@ Il a autorisé les téléchargements nécessaires.
   avant l'étape avec le Hub.
 - Résultat (Ollama 0.40.19) : Ollama seul ne plante plus mais tombe à 1,6 et 6,8 tok/s ; le Hub met en file en
   0,12 s puis sert en 16,4 s une fois la place libérée. Détails dans `docs/HARDWARE_FIT.md`.
+- WoW Assistant plantait au lancement depuis le Hub (violation d'accès dans `python311.dll`, journal d'applications
+  de Windows) sans laisser de trace : le Hub lance désormais l'application avec `-X faulthandler` et sa sortie dans
+  `logs/app_gaming_hud.log`, et annonce une fin non demandée (code, journal) dans le tableau de bord. Cause à lire
+  dans ce journal au prochain plantage.
+- WoW Assistant : fenêtre redimensionnable (l'interface se recalcule, minimum 1440 × 820) et onglets déplaçables
+  avec Ctrl + glisser (ordre enregistré).
+- Variante `qwen3-coder:30b-a3b-64k` vérifiée : 14,8 s de chargement, contexte 65 536, 21,9 Go en VRAM, 133,5 tok/s.

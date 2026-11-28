@@ -506,7 +506,7 @@ Ces réponses sont des témoignages, sans capture ni journal versés au dépôt.
 
 | Action du § 6 | État |
 |---|---|
-| Script de contention dans le dépôt, résultats dans `HARDWARE_FIT.md` | fait (`scripts/contention_demo.py`, relancé le 27/11) |
+| Script de contention dans le dépôt, résultats dans `HARDWARE_FIT.md` | fait (`scripts/contention_demo.py`) ; refait le 28/11 avec un occupant actif : Ollama seul tombe à 1,6 et 6,8 tok/s, le Hub met en file en 0,12 s |
 | Visite en 5 minutes en haut du README | faite (sans lien vidéo ni chiffres de contention, à la demande de Jérémy) |
 | Relais aligné, nombre de tests, `AGENT_HANDOFF.md` | faits |
 | CI rouge du tag expliquée | faite dans le README |
@@ -516,7 +516,7 @@ Ces réponses sont des témoignages, sans capture ni journal versés au dépôt.
 | Détection de Windows 11 | faite |
 | Noms de consoles commerciales | retirés (`c8_*.js`, `PROJECT_STATUS.md`) |
 | Affectation **par carte** dans Inoue | faite (`single_card`), plus un budget de **RAM** |
-| Variante `qwen3-coder:30b-a3b-64k` | non tranchée : Ollama 0.40.18 plante aussi sur `qwen3-27b` le 27/11 |
+| Variante `qwen3-coder:30b-a3b-64k` | tranchée le 28/11 (Ollama 0.40.19) : elle charge en 14,8 s, contexte 65 536, 21,9 Go tout en VRAM sur les deux cartes, 133,5 tok/s |
 | Suite de tests résistante à la saturation de RAM | sans objet : les tests lourds sont déjà opt-in ; la saturation venait de deux suites lancées en parallèle |
 | Portage Ubuntu de la CI | non fait (pas de Linux ni d'accès aux journaux de la CI sur ce poste) |
 | Installation tracée sur Windows 11 | témoignage de Jérémy versé au README, sans capture |
