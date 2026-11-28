@@ -68,6 +68,7 @@ def test_desktop_app_start_stop_and_notify(tmp_path) -> None:
     from core.module_api import Event
 
     daemon = make_app_hub(tmp_path)
+    daemon.app_log_dir = tmp_path / "logs"  # jamais dans les journaux du dépôt
     daemon.start()
     client = TestClient(create_app(daemon))
     try:
