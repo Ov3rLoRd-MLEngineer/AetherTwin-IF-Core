@@ -846,7 +846,7 @@ class UI:
                              border_bottom_left_radius=6, border_bottom_right_radius=6)
             self.text(name, font, "text" if active else "gray", rect.center, anchor="center", shadow=True)
             self.click(rect, lambda i=index: self._switch_tab(i))
-            self.tip(rect, "Ctrl + glisser : déplacer l'onglet")
+            self.tip(rect, {"rows": [("Ctrl + glisser : déplacer l'onglet", C["light_gray"], "")]})
             self._tab_rects.append((rect, index))
             x += width + 5
         if self._tab_drag:
@@ -1401,6 +1401,8 @@ class UI:
         return {"rows": rows, "border": quality, "footer": "Clic : ouvrir sur Wowhead" if url else ""}
 
     def _draw_tip(self, tip, mouse):
+        if isinstance(tip, str):          # texte seul : une ligne (une infobulle mal formée ne doit pas tout arrêter)
+            tip = {"rows": [(tip, C["light_gray"], "")]}
         max_w = 400
         font = self.fonts["small"]
         line_h = font.get_linesize() + 2

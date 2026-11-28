@@ -478,3 +478,16 @@ def test_no_temporary_window_object_in_the_app() -> None:
              if "Window.from_display_module()" in line and "self._app_window = " not in line
              and not line.lstrip().startswith(("#", "(`", "\"", "'")) and "`" not in line]
     assert not calls, f"objet Window temporaire (plantage) : {calls} — utiliser UI.app_sdl_window()"
+
+
+def test_hovering_tooltips_never_stops_the_app(app, monkeypatch) -> None:
+    """Survol des infobulles de chaque onglet (dont la barre d'onglets) : aucune ne doit lever d'exception.
+    Le 28/11, l'infobulle des onglets était une chaîne et arrêtait l'appli au premier survol."""
+    for index in range(len(app.TABS)):
+        app._switch_tab(index)
+        monkeypatch.setattr(app, "mouse_pos", lambda: (-9999, -9999))
+        app.draw(app.test_ctx)
+        rects = [pygame.Rect(rect) for rect, _ in app._tips]
+        for rect in rects[:: max(1, len(rects) // 12)] + [r for r, _ in app._tab_rects[:2]]:
+            monkeypatch.setattr(app, "mouse_pos", lambda r=rect: r.center)
+            app.draw(app.test_ctx)
