@@ -799,10 +799,10 @@ class UI:
         self._view3d = self._embed = None
         mouse = self.mouse_pos()
 
-        self.text("WoW Assistant", "huge", "gold", (28, 12), shadow=True)
+        brand_right = self._draw_brand((24, 5))
         flavor = features.flavor()
         if flavor != "retail":
-            self.text(features.label(), "medium", "label", (self.fonts["huge"].size("WoW Assistant")[0] + 44, 22))
+            self.text(features.label(), "medium", "label", (brand_right + 16, 22))
         pygame.draw.line(self.screen, C["header_border"], (24, 50), (self.W - 24, 50), 1)
 
         self._scrollbars = []
@@ -957,6 +957,72 @@ class UI:
         self.active_tab = index
         self.focus = None
 
+    # ------------------------------------------------------------------ en-tête aux couleurs d'AetherTwin
+    BRAND_ACCENT = ((46, 196, 214), (143, 227, 238), (242, 165, 65))   # cyan → clair → ambre, comme le Hub
+    BRAND_MUTED = (143, 154, 171)
+
+    @staticmethod
+    def _brand_font(files, size, bold=False):
+        """Police Segoe UI de Windows (légère, grasse…) ; sinon la police système."""
+        folder = os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts")
+        for name in files:
+            path = os.path.join(folder, name)
+            if os.path.isfile(path):
+                try:
+                    return pygame.font.Font(path, size)
+                except (pygame.error, OSError):
+                    pass
+        return pygame.font.SysFont("segoeui,arial,dejavusans", size, bold=bold)
+
+    def _brand_surfaces(self):
+        """Logo, « WoW Assistant - », « Aether » (léger), « Twin » (gras, dégradé) : préparés une fois."""
+        cached = self._cache.get("brand")
+        if cached:
+            return cached
+        logo = None
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "core", "web", "logo-256.png")
+        if os.path.isfile(path):
+            try:
+                logo = pygame.transform.smoothscale(pygame.image.load(path).convert_alpha(), (40, 40))
+            except pygame.error:
+                logo = None
+        light = self._brand_font(("segoeuil.ttf", "segoeuisl.ttf", "segoeui.ttf"), 30)
+        bold = self._brand_font(("segoeuib.ttf", "seguisb.ttf"), 30, bold=True)
+        aether = light.render("Aether", True, (232, 237, 243))
+        twin = bold.render("Twin", True, (255, 255, 255)).convert_alpha()
+        width = twin.get_width()
+        ramp = pygame.Surface(twin.get_size(), pygame.SRCALPHA)
+        (r1, g1, b1), (r2, g2, b2), (r3, g3, b3) = self.BRAND_ACCENT
+        for px in range(width):                       # dégradé horizontal : cyan, cyan clair à 55 %, ambre
+            k = px / max(1, width - 1)
+            if k < 0.55:
+                f = k / 0.55
+                color = (r1 + (r2 - r1) * f, g1 + (g2 - g1) * f, b1 + (b2 - b1) * f)
+            else:
+                f = (k - 0.55) / 0.45
+                color = (r2 + (r3 - r2) * f, g2 + (g3 - g2) * f, b2 + (b3 - b2) * f)
+            pygame.draw.line(ramp, (*(int(v) for v in color), 255), (px, 0), (px, twin.get_height()))
+        twin.blit(ramp, (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
+        app_name = light.render("WoW Assistant", True, (232, 237, 243))
+        dash = light.render(" - ", True, self.BRAND_MUTED)
+        cached = {"logo": logo, "app": app_name, "dash": dash, "aether": aether, "twin": twin,
+                  "ascent": light.get_ascent()}
+        self._cache["brand"] = cached
+        return cached
+
+    def _draw_brand(self, pos):
+        """En-tête « WoW Assistant - AetherTwin » ; rend l'abscisse de son bord droit."""
+        b = self._brand_surfaces()
+        x, y = pos
+        if b["logo"] is not None:
+            self.screen.blit(b["logo"], (x, y))
+            x += b["logo"].get_width() + 10
+        top = y + 20 - b["ascent"] // 2 - 4
+        for key in ("app", "dash", "aether", "twin"):
+            self.screen.blit(b[key], (x, top))
+            x += b[key].get_width()
+        return x
+
     # ------------------------------------------------------------------ taille de la fenêtre et ordre des onglets
     @classmethod
     def saved_size(cls, settings):
@@ -1022,21 +1088,60 @@ class UI:
         x1, x2 = 20, 20 + col_w + gap
         return (x1, col_w), (x2, col_w), (x2 + col_w + gap, self.W - 20 - (x2 + col_w + gap))
 
+    PANEL_GAP = 10
+
+    @staticmethod
+    def split_column(total, panels, gap=10):
+        """Hauteurs des panneaux d'une colonne : `panels` = [(minimum, besoin du contenu)].
+        Si tout tient, l'espace en trop est partagé à parts égales ; sinon chacun reçoit son minimum plus une part
+        de ce qu'il reste, proportionnelle à ce qui lui manque. La somme (écarts compris) vaut toujours `total`."""
+        space = total - gap * (len(panels) - 1)
+        mins = [m for m, _ in panels]
+        wants = [max(m, w) for m, w in panels]
+        if sum(wants) <= space:
+            extra = space - sum(wants)
+            heights = [w + extra // len(panels) for w in wants]
+        elif sum(mins) >= space:
+            heights = [max(1, space * m // max(1, sum(mins))) for m in mins]
+        else:
+            room, short = space - sum(mins), [w - m for m, w in zip(mins, wants)]
+            heights = [m + room * s // max(1, sum(short)) for m, s in zip(mins, short)]
+        heights[-1] += space - sum(heights)       # l'arrondi va au dernier panneau : la colonne tombe juste
+        return heights
+
+    def dashboard_heights(self, ctx):
+        """(gauche, milieu) : hauteurs des panneaux de l'onglet Personnage pour le contenu affiché à cet instant."""
+        body, gap = self.BOTTOM - self.TOP, self.PANEL_GAP
+        professions = len(ctx.craft.professions) if ctx.craft and ctx.craft.professions else 1
+        session = ctx.session
+        session_lines = 2 if session and (session["seconds"] or session["levels"] or session["money"]) else 1
+        left = self.split_column(body - 300 - gap, [(48 + 24 + 14, 48 + 24 * professions + 14),
+                                                    (48 + 24 + 14, 48 + 24 * session_lines + 14)], gap)
+        quests = len(ctx.quests.quests) or 1
+        inv = ctx.inventory
+        items = len(inv.top_items(60)) if inv is not None else 0
+        recipes = 34 if ctx.craft is not None and ctx.craft.recipes else 0
+        middle = self.split_column(body, [(62 + 26 * 3 + 12, 62 + 26 * quests + 12),
+                                          (96 + 22 * 3 + recipes + 12, 96 + 22 * max(1, items) + recipes + 12)], gap)
+        return [300] + left, middle
+
     def _draw_dashboard(self, ctx):
         c = ctx.character
         (x1, w1), (x2, w2), (x3, w3) = self.dashboard_columns()
-        body = self.BOTTOM - self.TOP
-        self._draw_character(c, (x1, self.TOP, w1, 300))
-        self._draw_professions(ctx.craft, (x1, self.TOP + 310, w1, 200))
-        self._draw_session(ctx.session, (x1, self.TOP + 520, w1, body - 520))
+        body, gap = self.BOTTOM - self.TOP, self.PANEL_GAP
+        (h_char, h_prof, h_sess), (h_quest, h_inv) = self.dashboard_heights(ctx)
+        self._draw_character(c, (x1, self.TOP, w1, h_char))
+        self._draw_professions(ctx.craft, (x1, self.TOP + h_char + gap, w1, h_prof))
+        self._draw_session(ctx.session, (x1, self.TOP + h_char + h_prof + 2 * gap, w1, h_sess))
         self._draw_sheet(c, (x3, self.TOP, w3, body))
-        self._draw_quests(ctx.quests, (x2, self.TOP, w2, 400))
-        self._draw_inventory(ctx.inventory, ctx.craft, (x2, self.TOP + 410, w2, body - 410))
+        self._draw_quests(ctx.quests, (x2, self.TOP, w2, h_quest))
+        self._draw_inventory(ctx.inventory, ctx.craft, (x2, self.TOP + h_quest + gap, w2, h_inv))
 
     def _draw_character(self, c, rect):
         x, y, w, h = rect
         self.frame(rect)
-        self.text(self.fit(c.name or "—", "title", w - 30), "title", c.class_color, (x + 16, y + 10), shadow=True)
+        self.text(self.fit(c.name or "—", "title", w - 30), "title", c.class_color, (x + w // 2, y + 10),
+                  anchor="midtop", shadow=True)
         who = " ".join(part for part in (c.class_name, c.spec) if part)
         self.text(f"Niveau {c.level}  ·  {who}", "medium", "text", (x + 16, y + 52))
         line = f"{c.race or '—'}  ·  "
@@ -1074,11 +1179,16 @@ class UI:
         self.frame(rect, "Métiers")
         py = y + 48
         if craft and craft.professions:
-            for name, info in list(craft.professions.items())[:6]:
+            rows = max(1, (h - 48 - 14) // 24)
+            name_w = min(170, int((w - 32) * 0.42))           # nom | barre | niveau : tout tient dans le cadre
+            value_w = self.width("999/999", "small") + 8
+            bar_x = x + 16 + name_w + 10
+            bar_w = max(20, x + w - 16 - value_w - 8 - bar_x)
+            for name, info in list(craft.professions.items())[:rows]:
                 level, maxl = info["level"], info.get("max_level", 0)
-                self.text(self.fit(name, "small", 170), "small", "text", (x + 16, py))
+                self.text(self.fit(name, "small", name_w), "small", "text", (x + 16, py))
                 if maxl:
-                    self.bar((x + 200, py + 3, 190, 12), 100 * level / maxl, C["green"], (28, 46, 32))
+                    self.bar((bar_x, py + 3, bar_w, 12), 100 * level / maxl, C["green"], (28, 46, 32))
                 self.text(f"{level}/{maxl}" if maxl else str(level), "small", "light_gray",
                           (x + w - 16, py), anchor="topright")
                 py += 24
@@ -1108,18 +1218,29 @@ class UI:
             self.text(f"{ready} à rendre", "small", "green", (x + w - 16, y + 40), anchor="topright")
         ordered = sorted(tracker.quests, key=lambda q: 0 if q["status"] == "complete" else 1)
         py = y + 62
-        for quest in ordered[:12]:
+        rows = max(1, (h - 62 - 12) // 26)
+        if len(ordered) > rows:
+            rows = max(1, rows - 1)                           # une ligne pour « … et N autres »
+        inner = w - 32
+        zone_w = int(inner * 0.30)                            # nom | état | zone, à la largeur du panneau
+        labels = [f"{QuestTracker.progress(q)[0]}/{QuestTracker.progress(q)[1]}"
+                  if QuestTracker.progress(q)[1] and q["status"] == "incomplete" else QuestTracker.status_label(q)
+                  for q in ordered[:rows]]
+        label_w = min(int(inner * 0.28), max(40, *(self.width(lb, "small") for lb in labels)) + 4)
+        name_w = inner - zone_w - label_w - 16
+        for quest in ordered[:rows]:
             done, count = QuestTracker.progress(quest)
             color = {"complete": "green", "failed": "red"}.get(quest["status"], "text")
-            self.text(self.fit(f"[{quest['level']}] {quest['name']}", "small", w - 290), "small", color, (x + 16, py))
+            self.text(self.fit(f"[{quest['level']}] {quest['name']}", "small", name_w), "small", color, (x + 16, py))
             label = QuestTracker.status_label(quest)
             if count and quest["status"] == "incomplete":
                 label = f"{done}/{count}"
-            self.text(label, "small", color, (x + w - 250, py))
-            self.text(self.fit(quest["zone"], "small", 120), "small", "gray", (x + w - 135, py))
+            self.text(self.fit(label, "small", label_w), "small", color, (x + 16 + name_w + 8, py))
+            self.text(self.fit(quest["zone"], "small", zone_w), "small", "gray", (x + w - 16 - zone_w, py))
             py += 26
-        if len(tracker.quests) > 12:
-            self.text(f"… et {len(tracker.quests) - 12} autres  (onglet Journal des quêtes)", "small", "gray", (x + 16, py))
+        if len(ordered) > rows:
+            self.text(self.fit(f"… et {len(ordered) - rows} autres  (onglet Journal des quêtes)", "small", inner),
+                      "small", "gray", (x + 16, py))
 
     def _draw_inventory(self, inv, craft, rect):
         x, y, w, h = rect
@@ -1130,7 +1251,8 @@ class UI:
         self.bar((x + 16, y + 46, w - 32, 14), percent, C["red"] if percent >= 95 else C["green"], (28, 46, 32))
         self.text(f"{used}/{total} emplacements  ·  {inv.free_slots()} libres", "small", "light_gray", (x + 16, y + 66))
         py = y + 96
-        for item in inv.top_items(6):
+        recipes = 34 if craft is not None and craft.recipes else 0
+        for item in inv.top_items(max(1, (h - 96 - recipes - 12) // 22)):
             color = QUALITY_COLORS.get(item.get("quality", 1), (255, 255, 255))
             self.text(self.fit(item["name"], "small", w - 130), "small", color, (x + 16, py))
             self.text(f"x{item['quantity']}", "small", "light_gray", (x + w - 16, py), anchor="topright")

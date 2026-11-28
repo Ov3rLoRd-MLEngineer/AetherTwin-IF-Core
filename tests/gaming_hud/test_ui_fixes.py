@@ -491,3 +491,21 @@ def test_hovering_tooltips_never_stops_the_app(app, monkeypatch) -> None:
         for rect in rects[:: max(1, len(rects) // 12)] + [r for r, _ in app._tab_rects[:2]]:
             monkeypatch.setattr(app, "mouse_pos", lambda r=rect: r.center)
             app.draw(app.test_ctx)
+
+
+# ------------------------------------------------------------- onglet Personnage : hauteurs selon le contenu
+def test_split_column_shares_space_by_content() -> None:
+    from ui import UI
+
+    assert UI.split_column(500, [(100, 150), (100, 200)], gap=10) == [220, 270]   # tout tient : 70 de plus chacun
+    tight = UI.split_column(300, [(100, 300), (100, 140)], gap=10)              # trop court : selon le manque
+    assert sum(tight) == 290 and tight[0] > tight[1] >= 100
+    assert sum(UI.split_column(150, [(100, 120), (100, 120)], gap=10)) == 140   # sous les minimums : ça tombe juste
+
+
+def test_dashboard_panels_fill_the_column_exactly(app) -> None:
+    for size in ((1440, 1400), (1440, 820), (1920, 1080)):
+        app._handle_event(pygame.event.Event(pygame.WINDOWSIZECHANGED, x=size[0], y=size[1]))
+        left, middle = app.dashboard_heights(app.test_ctx)
+        body = app.BOTTOM - app.TOP
+        assert sum(left) + 2 * app.PANEL_GAP == body and sum(middle) + app.PANEL_GAP == body

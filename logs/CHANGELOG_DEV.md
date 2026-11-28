@@ -1936,3 +1936,6 @@ Il a autorisé les téléchargements nécessaires.
 - Console du Hub : le lanceur se relance réduit et se ferme seul à l'arrêt du Hub (reste ouvert sur une erreur) ;
   fermer la fenêtre du Hub demande confirmation (boîte Windows Oui / Non ; Non rouvre la fenêtre) puis l'arrête
   (`core/hub_window.py`, sauf `--keep-hub`). Raccourci du bureau : « réduit ».
+- WoW Assistant, onglet Personnage : hauteurs des panneaux calculées selon leur contenu à chaque image (espace en
+  trop partagé, ou réparti selon ce qui manque) ; barres des métiers et colonnes des quêtes à la largeur du panneau ;
+  pseudo centré. En-tête « WoW Assistant - AetherTwin » avec le logo et la charte du Hub (Twin en dégradé).
