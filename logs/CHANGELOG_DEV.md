@@ -1926,3 +1926,8 @@ Il a autorisé les téléchargements nécessaires.
 - WoW Assistant : fenêtre redimensionnable (l'interface se recalcule, minimum 1440 × 820) et onglets déplaçables
   avec Ctrl + glisser (ordre enregistré).
 - Variante `qwen3-coder:30b-a3b-64k` vérifiée : 14,8 s de chargement, contexte 65 536, 21,9 Go en VRAM, 133,5 tok/s.
+- **Cause du plantage de WoW Assistant trouvée et corrigée** : `Window.from_display_module()` créait un objet
+  temporaire ; pygame 2.6.1 garde son adresse dans la fenêtre SDL et la donne aux événements de fenêtre après sa
+  libération (reproduit : `event.window` devenu un `float`). Les compteurs de références étaient faussés et l'appli
+  plantait au hasard dans `python311.dll` (journal de Windows : depuis le 23/11). L'objet est désormais gardé
+  (`UI.app_sdl_window`). Vérifié : 0 plantage sur 8 lancements, contre 3 sur 7 avant.

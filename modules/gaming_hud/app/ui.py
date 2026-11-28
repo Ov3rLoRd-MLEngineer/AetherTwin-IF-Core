@@ -69,6 +69,11 @@ class UI:
         except pygame.error:
             self.screen = pygame.display.set_mode((self.W, self.H))
         pygame.display.set_caption("WoW Assistant")
+        self._app_window = None
+        try:
+            self.app_sdl_window()             # ancré tout de suite : voir `app_sdl_window`
+        except Exception:
+            pass
 
         self.links = links or LinkResolver()
         self.icons = icons or IconCache()
@@ -702,11 +707,23 @@ class UI:
         except Exception:
             pass
 
+    def app_sdl_window(self, renew=False):
+        """L'objet `Window` de la fenêtre principale, **gardé** tant que l'appli vit.
+
+        pygame 2.6 range l'adresse de cet objet dans la fenêtre SDL et la donne à chaque événement de fenêtre
+        (`event.window`). Un objet temporaire (`Window.from_display_module().position = …`) est libéré aussitôt :
+        les événements suivants pointent alors vers une mémoire réutilisée, les compteurs de références de Python
+        sont faussés et l'appli finit par planter au hasard dans python311.dll (constaté du 23 au 28/11).
+        `renew` : après un `set_mode`, le nouvel objet est créé avant que l'ancien ne soit libéré."""
+        if renew or getattr(self, "_app_window", None) is None:
+            from pygame._sdl2.video import Window
+            self._app_window = Window.from_display_module()
+        return self._app_window
+
     def raise_app(self):
         """Remet la fenêtre principale au premier plan."""
         try:
-            from pygame._sdl2.video import Window
-            win = Window.from_display_module()
+            win = self.app_sdl_window()
             win.restore()
             win.focus()
         except Exception:
@@ -714,15 +731,13 @@ class UI:
 
     def app_window_position(self):
         try:
-            from pygame._sdl2.video import Window
-            return tuple(Window.from_display_module().position)
+            return tuple(self.app_sdl_window().position)
         except Exception:
             return None
 
     def move_app(self, pos):
         try:
-            from pygame._sdl2.video import Window
-            Window.from_display_module().position = (int(pos[0]), int(pos[1]))
+            self.app_sdl_window().position = (int(pos[0]), int(pos[1]))
         except Exception:
             pass
 
@@ -965,6 +980,10 @@ class UI:
         surface = pygame.display.get_surface()
         if surface is None or surface.get_size() != (w, h):   # trop petite (on revient au minimum) ou pas encore suivie
             surface = pygame.display.set_mode((w, h), pygame.RESIZABLE)
+            try:
+                self.app_sdl_window(renew=True)
+            except Exception:
+                pass
         self.screen = surface
         self.W, self.H = self.screen.get_size()
         self.BOTTOM = self.H - self.BOTTOM_MARGIN

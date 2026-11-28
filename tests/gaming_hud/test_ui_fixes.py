@@ -454,3 +454,27 @@ def test_ctrl_drag_moves_a_tab_and_keeps_it(app, monkeypatch) -> None:
     monkeypatch.setattr(pygame.key, "get_mods", lambda: 0)
     app._handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_3, mod=0, unicode="3"))
     assert app.active_tab == moved                      # la touche 3 suit l'ordre affiché
+
+
+# ------------------------------------------------------------- plantage aléatoire dans python311.dll (23-28/11)
+def test_main_window_object_is_kept_for_window_events(app) -> None:
+    """pygame 2.6 donne aux événements de fenêtre l'objet `Window` rangé dans la fenêtre SDL : il doit rester vivant.
+    Avec un objet temporaire, `event.window` pointait vers une mémoire réutilisée (constaté : un float)."""
+    from pygame._sdl2.video import Window
+
+    window = app.app_sdl_window()
+    app.move_app((40, 40))
+    assert app.app_sdl_window() is window and app.app_window_position() is not None
+    pygame.display.set_caption("essai")
+    for event in pygame.event.get():
+        if getattr(event, "window", None) is not None:
+            assert isinstance(event.window, Window)
+
+
+def test_no_temporary_window_object_in_the_app() -> None:
+    app_dir = Path(__file__).resolve().parents[2] / "modules" / "gaming_hud" / "app"
+    calls = [f"{path.name}:{n}" for path in app_dir.glob("*.py")
+             for n, line in enumerate(path.read_text("utf-8").splitlines(), 1)
+             if "Window.from_display_module()" in line and "self._app_window = " not in line
+             and not line.lstrip().startswith(("#", "(`", "\"", "'")) and "`" not in line]
+    assert not calls, f"objet Window temporaire (plantage) : {calls} — utiliser UI.app_sdl_window()"
