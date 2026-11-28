@@ -1942,3 +1942,8 @@ Il a autorisé les téléchargements nécessaires.
 - WoW Assistant, en-tête : « WoW » en lettres d'or dessinées par le code (police à empattements, dégradé à reflet,
   contour et ombre ; aucune image du jeu), « Assistant » en dégradé comme « Twin ». Niveau · classe et
   race · faction · royaume centrés sous le pseudo.
+- WoW Assistant, style « premium » (appli et overlay) : titres des panneaux, bandeaux et onglets en lettres d'or
+  (police à empattements, dégradé, contour, ombre), cadres à liseré bronze en dégradé, coins ornés, ombre douce
+  (pas en overlay : elle ferait un halo magenta), boutons en dégradé, réduire / fermer en rouge. Barre d'onglets
+  toujours dans la fenêtre, état de la synchro raccourci avant le titre (texte entier au survol), panneau
+  Personnage et widget Personnage centrés. Tests : onglets et en-tête sans chevauchement, cadre d'overlay opaque.

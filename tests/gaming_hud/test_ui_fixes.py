@@ -509,3 +509,43 @@ def test_dashboard_panels_fill_the_column_exactly(app) -> None:
         left, middle = app.dashboard_heights(app.test_ctx)
         body = app.BOTTOM - app.TOP
         assert sum(left) + 2 * app.PANEL_GAP == body and sum(middle) + app.PANEL_GAP == body
+
+
+@pytest.mark.parametrize("size", [(1440, 820), (1620, 900), (1920, 1080)])
+def test_tab_bar_and_header_never_overlap(app, size) -> None:
+    """Police des titres plus large : les onglets tiennent dans la fenêtre sans se chevaucher, et l'état de la
+    synchronisation s'arrête avant le titre « WoW Assistant - AetherTwin »."""
+    app._handle_event(pygame.event.Event(pygame.WINDOWSIZECHANGED, x=size[0], y=size[1]))
+    app.screen = pygame.Surface((app.W, app.H))
+    app.test_ctx.status_lines = ["Fichier SavedVariables lu il y a 48 min  |  Sync auto désactivée (/ha auto 5)" * 2]
+    app.draw(app.test_ctx)
+    rects = sorted(r for r, _ in app._tab_rects)
+    assert len(rects) == len(app.TABS) and rects[-1].right <= app.W - 20
+    assert all(a.right <= b.left for a, b in zip(rects, rects[1:], strict=False))
+    assert all(r.w >= 36 for r in rects)
+    status = [r for r, tip in app._tips if r.top < 50 and isinstance(tip, dict) and "Sync" in tip["rows"][0][0]]
+    assert status and status[0].left >= app._brand_right                   # raccourcie, texte entier au survol
+
+
+def test_tab_widths_trim_the_widest_first() -> None:
+    from ui import UI
+
+    assert UI.tab_widths([50, 60, 70], 40, 300) == [50, 60, 70]
+    assert UI.tab_widths([50, 200, 70], 40, 250) == [50, 130, 70]           # les libellés courts restent entiers
+    assert sum(UI.tab_widths([300] * 5, 40, 200)) == 200
+
+
+def test_gold_titles_use_the_title_font(app) -> None:
+    rect = app.text("Quêtes (6/35)", "medium", "gold", (100, 100), anchor="center", shadow=True)
+    assert rect.w == app.title_width("Quêtes (6/35)", "medium")
+    assert ("Quêtes (6/35)", "medium", None) in app._cache["titles"]
+
+
+def test_overlay_frames_have_no_translucent_edge(app) -> None:
+    """En overlay, le magenta est rendu transparent : un pixel à demi transparent dessus deviendrait un halo violet.
+    Le cadre de l'overlay n'a donc que des pixels pleins ou vides (pas d'ombre douce)."""
+    surf = app._frame_surface(220, 120, shadow=False)
+    alphas = {surf.get_at((x, y)).a for x in range(surf.get_width()) for y in range(surf.get_height())}
+    assert alphas <= {0, 255}
+    shadowed = app._frame_surface(220, 120)
+    assert any(0 < shadowed.get_at((x, y)).a < 255 for x in range(0, 236, 3) for y in range(0, 136, 3))

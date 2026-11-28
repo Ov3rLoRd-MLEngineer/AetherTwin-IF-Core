@@ -184,11 +184,8 @@ class WidgetManager:
             ui.frame(rect)
             self._hits.append((rect, spec.id, "body"))
             bar = pygame.Rect(x + 3, y + 3, w - 6, TITLE_H - 6)
-            pygame.draw.rect(ui.screen, C["header"], bar, border_radius=5)
-            pygame.draw.rect(ui.screen, C["header_border"], bar, 1, border_radius=5)
             shrunk = self.focus_active and e["focus"] == "shrink"
-            ui.text(ui.fit(spec.title, "small", w - 90), "small", "gray" if shrunk else "gold",
-                    (x + 12, y + TITLE_H // 2), anchor="midleft", shadow=True)
+            ui.title_bar(bar, spec.title, dim=shrunk)
             self._hits.append((bar, spec.id, "title"))
             if not self.locked:
                 bx = x + w - 10
@@ -234,9 +231,8 @@ class WidgetManager:
     @staticmethod
     def _icon_button(ui, rect, kind):
         hover = rect.collidepoint(mousepos.get())
-        color = C["gold"] if hover else C["light_gray"]
-        pygame.draw.rect(ui.screen, (30, 30, 36), rect, border_radius=3)
-        pygame.draw.rect(ui.screen, color, rect, 1, border_radius=3)
+        color = (255, 255, 255) if hover else (250, 226, 220)
+        ui.screen.blit(ui.red_button_surface(rect.size, hover), rect.topleft)   # réduire / fermer : fond rouge
         cx, cy = rect.center
         if kind in ("x", "+", "-"):
             pygame.draw.line(ui.screen, color, (cx - 3, cy), (cx + 3, cy), 1) if kind != "x" else None

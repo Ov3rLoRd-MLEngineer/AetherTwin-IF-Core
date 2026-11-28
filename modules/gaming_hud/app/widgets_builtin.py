@@ -24,18 +24,20 @@ from widgets import WidgetSpec
 def draw_character(ui, ctx, rect):
     c = ctx.character
     x, y, w, h = rect
-    ui.text(ui.fit(c.display_title, "medium", w), "medium", c.class_color, (x, y), shadow=True)
+    cx = x + w // 2                                      # tout est centré, comme dans l'onglet Personnage
+    ui.text(ui.fit(c.display_title, "medium", w), "medium", c.class_color, (cx, y), anchor="midtop", shadow=True)
     who = " ".join(p for p in (c.class_name, c.spec) if p)
-    ui.text(ui.fit(f"Niveau {c.level} · {who}", "small", w), "small", "text", (x, y + 24))
+    ui.text(ui.fit(f"Niveau {c.level} · {who}", "small", w), "small", "text", (cx, y + 24), anchor="midtop")
     ui.bar((x, y + 50, w, 12), c.xp_percent, C["xp"], C["xp_back"])
     ui.text(f"{c.xp_percent:.0f} %" + (f"  ·  repos {c.rested_xp:,}".replace(",", " ") if c.rested_xp else ""), "tiny",
-            "light_gray", (x, y + 64))
+            "light_gray", (cx, y + 64), anchor="midtop")
     gold = Character.split_money(c.money)[0]
-    ui.text(f"{gold:,} or".replace(",", " "), "small", "gold", (x, y + 84))
-    ui.text(f"Niv. d'objet {c.ilvl:g}", "small", "text", (x + w, y + 84), anchor="topright")
-    ui.text(ui.fit("Zone : " + (c.location or "—"), "small", w), "small", "light_gray", (x, y + 108))
+    ui.centered_line([(f"{gold:,} or".replace(",", " "), "small", "gold"), ("   ·   ", "small", "gray"),
+                      (f"Niv. d'objet {c.ilvl:g}", "small", "text")], cx, y + 84, w)
+    ui.text(ui.fit("Zone : " + (c.location or "—"), "small", w), "small", "light_gray", (cx, y + 108), anchor="midtop")
     if c.played_total:
-        ui.text("Temps de jeu : " + format_duration(c.played_total), "tiny", "gray", (x, y + 132))
+        ui.text(ui.fit("Temps de jeu : " + format_duration(c.played_total), "tiny", w), "tiny", "gray", (cx, y + 132),
+                anchor="midtop")
 
 
 def draw_equipment(ui, ctx, rect):

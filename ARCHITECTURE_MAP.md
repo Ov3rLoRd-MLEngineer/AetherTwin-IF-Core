@@ -736,6 +736,7 @@ Le démon : centre de l'architecture en étoile.
   - `def deactivate(self, name: str, timeout_s: float=8.0) -> None` — Arrêt propre (ordre sur le bus), puis arrêt forcé si le module ne répond pas. Rend la VRAM.
   - `def app_spec(self, name: str) -> dict[str, str] | None` — `"app": {"label": …, "module": …}` du manifeste : un module Python fixe (validé au chargement du
   - `def app_running(self, name: str) -> bool`
+  - `def app_log_path(self, name: str) -> Path` — Journal de l'application de bureau : sa sortie, ses erreurs et, si elle plante, sa pile Python.
   - `def start_app(self, name: str) -> bool` — Lance l'application (`python -m <module>` depuis la racine du dépôt). `False` si elle tourne déjà.
   - `def stop_app(self, name: str, timeout_s: float=6.0) -> str` — Ferme l'application **doucement** (demande de fermeture de fenêtre : elle enregistre ce qu'elle doit),
   - `def notify(self, name: str, command: str, payload: dict[str, Any] | None=None) -> None` — Commande sans réponse attendue (ex. `showcase`).
@@ -846,6 +847,10 @@ Fenêtre du Hub : `python -m core.hub_window [--port 5750]`.
 
 - `def wait_for_hub(port: int, timeout_s: float=30.0) -> bool`
 - `def open_window(port: int) -> bool` — Ouvre la fenêtre du Hub ; `False` si elle a dû s'ouvrir dans le navigateur par défaut.
+- `def window_open(profile: Path=PROFILE) -> bool` — Vrai tant qu'un processus du navigateur tourne avec le profil de la fenêtre du Hub (`--user-data-dir`).
+- `def stop_hub(port: int) -> bool` — Demande au Hub de s'arrêter (même chose que le bouton « Arrêter le Hub »).
+- `def confirm_stop() -> bool` — Boîte Windows « Arrêter le Hub ? » (Oui / Non), au premier plan. Ailleurs que sous Windows : oui.
+- `def stop_hub_when_closed(port: int, is_open: Callable[[], bool]=window_open, stop: Callable[[int], bool]=stop_hub, confirm: Callable[[], bool]=confirm_stop, reopen: Callable[[int], bool] | None=None, poll_s: float=2.0, appear_s: float=30.0, sleep: Callable[[float], None]=time.sleep) -> bool` — Attend que la fenêtre se ferme, demande confirmation, puis arrête le Hub ; « Non » rouvre la fenêtre et on
 - `def spawn(port: int) -> None` — Lance la fenêtre dans un processus à part (appelé par le démon : il ne l'attend pas).
 - `def main(argv: list[str] | None=None) -> int`
 

@@ -199,6 +199,8 @@ class UI:
 
     def text(self, text, font, color, pos, anchor="topleft", shadow=False, raw=False):
         """Affiche un texte (traduit si l'interface est en anglais ; `raw` : saisie de l'utilisateur, telle quelle)."""
+        if shadow and color == "gold" and font in self.TITLE_FONTS:
+            return self.title(text, font, pos, anchor, raw=raw)     # titres dorés : police des titres, en or
         color = self.color(color)
         text = self._glyphs(text if raw else i18n.tr(text))
         surface = self.fonts[font].render(text, True, color)
@@ -238,21 +240,58 @@ class UI:
         return lines or [""]
 
     def frame(self, rect, title=None):
-        """Cadre à bordure métallique, comme les fenêtres du jeu."""
-        x, y, w, h = rect
-        pygame.draw.rect(self.screen, C["frame_lo"], (x - 2, y - 2, w + 4, h + 4), border_radius=7)
-        pygame.draw.rect(self.screen, C["frame"], (x - 1, y - 1, w + 2, h + 2), 2, border_radius=7)
-        pygame.draw.rect(self.screen, C["panel"], (x + 1, y + 1, w - 2, h - 2), border_radius=6)
-        pygame.draw.line(self.screen, C["frame_hi"], (x + 6, y), (x + w - 6, y), 1)
+        """Cadre à liseré doré, ombre douce et coins ornés (dessinés ici, aucune image du jeu)."""
+        x, y, w, h = (int(v) for v in rect)
+        if w > 4 and h > 4:
+            self.screen.blit(self._frame_surface(w, h, shadow=getattr(self, "mode", "app") != "overlay"),
+                             (x - 8, y - 8))
         if title:
             self.header((x + 10, y + 8, w - 20, 26), title)
 
     def header(self, rect, text):
-        """Bandeau de section (titre doré centré)."""
-        x, y, w, h = rect
-        pygame.draw.rect(self.screen, C["header"], rect, border_radius=6)
-        pygame.draw.rect(self.screen, C["header_border"], rect, 1, border_radius=6)
-        self.text(text, "medium", "gold", (x + w // 2, y + h // 2), anchor="center", shadow=True)
+        """Bandeau de section : fond en dégradé, liseré bronze, losanges aux bouts, titre en or centré."""
+        x, y, w, h = (int(v) for v in rect)
+        self.screen.blit(self._header_surface(w, h), (x, y))
+        self.title(text, "medium", (x + w // 2, y + h // 2), anchor="center")
+
+    def centered_line(self, pieces, cx, y, max_width=None):
+        """Une ligne de morceaux [(texte, police, couleur)] centrée sur cx, posés sur une même ligne de base
+        (les polices de tailles différentes restent alignées). Le dernier morceau est raccourci s'il déborde."""
+        pieces = [(self._glyphs(i18n.tr(t)), f, col) for t, f, col in pieces]
+        if max_width:
+            head = sum(self.fonts[f].size(t)[0] for t, f, _ in pieces[:-1])
+            last, f, col = pieces[-1]
+            pieces[-1] = (self.fit(last, f, max(20, max_width - head), raw=True), f, col)
+        total = sum(self.fonts[f].size(t)[0] for t, f, _ in pieces)
+        base = y + max(self.fonts[f].get_ascent() for _, f, _ in pieces)
+        px = cx - total // 2
+        for t, f, col in pieces:
+            self.text(t, f, col, (px, base - self.fonts[f].get_ascent()), raw=True)
+            px += self.fonts[f].size(t)[0]
+
+    def title_bar(self, rect, text, dim=False):
+        """Barre de titre d'un widget de l'overlay : bandeau du Hub, losange à gauche, titre en or centré (gris quand
+        le mode Focus l'a réduit), raccourci pour laisser la place aux boutons de droite."""
+        x, y, w, h = (int(v) for v in rect)
+        self.screen.blit(self._header_surface(w, h, right_mark=False), (x, y))
+        shown = self.title_fit(text, "small", w - 120)
+        self.title(shown, "small", (x + w // 2, y + h // 2), anchor="center", color="gray" if dim else None, raw=True)
+
+    def _header_surface(self, w, h, right_mark=True):
+        cache = self._cache.setdefault("headers", {})
+        if (w, h, right_mark) not in cache:
+            surf = self._rounded_gradient((w, h), (52, 46, 36), (26, 24, 24), 6)
+            border = self._rounded_gradient((w, h), *self.BRONZE, 6)
+            inner = pygame.Surface((w, h), pygame.SRCALPHA)
+            pygame.draw.rect(inner, (255, 255, 255, 255), (1, 1, w - 2, h - 2), border_radius=5)
+            border.blit(inner, (0, 0), special_flags=pygame.BLEND_RGBA_SUB)      # ne garde que le liseré
+            surf.blit(border, (0, 0))
+            self._shine(surf, (255, 232, 170, 40), (6, 1), (w - 7, 1))
+            for cx in (7, w - 8) if right_mark else (7,):
+                cy = h // 2
+                pygame.draw.polygon(surf, self.ORNAMENT, [(cx, cy - 4), (cx + 4, cy), (cx, cy + 4), (cx - 4, cy)])
+            cache[(w, h, right_mark)] = surf
+        return cache[(w, h, right_mark)]
 
     def bar(self, rect, percent, fill, back):
         x, y, w, h = rect
@@ -286,9 +325,8 @@ class UI:
         if self._track_y is not None:
             self._track_y = max(self._track_y, rect.bottom)
         hover = rect.collidepoint(self.mouse_pos())
-        pygame.draw.rect(self.screen, (44, 40, 30) if active else (28, 28, 33), rect, border_radius=5)
-        pygame.draw.rect(self.screen, C["gold"] if active else (C["frame_hi"] if hover else C["frame"]), rect,
-                         2 if active else 1, border_radius=5)
+        if rect.w > 4 and rect.h > 4:
+            self.screen.blit(self._button_surface(rect.size, active, hover), rect.topleft)
         self.text(self.fit(label, font, rect.w - 12), font, "text" if active else "light_gray", rect.center,
                   anchor="center")
         self.click(rect, fn)
@@ -802,7 +840,8 @@ class UI:
         brand_right = self._draw_brand((24, 5))
         flavor = features.flavor()
         if flavor != "retail":
-            self.text(features.label(), "medium", "label", (brand_right + 16, 22))
+            brand_right = self.text(features.label(), "medium", "label", (brand_right + 16, 22)).right
+        self._brand_right = brand_right                   # l'état de la synchro s'arrête avant le titre
         pygame.draw.line(self.screen, C["header_border"], (24, 50), (self.W - 24, 50), 1)
 
         self._scrollbars = []
@@ -826,25 +865,111 @@ class UI:
                 break
 
     # ------------------------------------------------------------------ barre d'onglets + état
+    @staticmethod
+    def tab_widths(wanted, min_w, available):
+        """Largeurs des onglets : celles voulues si elles tiennent ; sinon on rogne d'abord les plus larges (les
+        libellés courts restent entiers), jamais sous 36 px. La barre ne dépasse pas `available`."""
+        widths = [max(min_w, w) for w in wanted]
+        while sum(widths) > available and max(widths) > 36:
+            widths[widths.index(max(widths))] -= 1
+        return widths
+
+    def title_fit(self, text, font, max_width):
+        """Comme `fit`, dans la police des titres (le texte rendu est déjà traduit : à afficher avec raw=True)."""
+        f = self.title_font(font)
+        text = self._glyphs(i18n.tr(text))
+        if f.size(text)[0] <= max_width:
+            return text
+        while text and f.size(text + self.ellipsis)[0] > max_width:
+            text = text[:-1]
+        return text + self.ellipsis
+
+    def _button_surface(self, size, active, hover):
+        """Bouton : dégradé sombre, liseré bronze (or s'il est actif), reflet en haut."""
+        cache = self._cache.setdefault("buttons", {})
+        key = (size, active, hover)
+        if key not in cache:
+            if len(cache) > 400:
+                cache.clear()
+            w, h = size
+            top, bottom = ((66, 56, 34), (34, 30, 24)) if active else (((44, 42, 42), (24, 24, 27)) if hover
+                                                                      else ((34, 33, 36), (19, 19, 22)))
+            surf = self._rounded_gradient((w, h), top, bottom, 5)
+            lo, hi = self.BRONZE if active or hover else ((112, 98, 72), (60, 54, 44))
+            border = self._rounded_gradient((w, h), lo, hi, 5)
+            inner = pygame.Surface((w, h), pygame.SRCALPHA)
+            thick = 2 if active else 1
+            pygame.draw.rect(inner, (255, 255, 255, 255), (thick, thick, w - 2 * thick, h - 2 * thick), border_radius=4)
+            border.blit(inner, (0, 0), special_flags=pygame.BLEND_RGBA_SUB)
+            surf.blit(border, (0, 0))
+            self._shine(surf, (255, 236, 180, 36 if active or hover else 22), (5, thick), (w - 6, thick))
+            cache[key] = surf
+        return cache[key]
+
+    def red_button_surface(self, size, hover):
+        """Petit bouton rouge (réduire, fermer) : dégradé rouge, liseré clair, plus vif au survol."""
+        cache = self._cache.setdefault("red_buttons", {})
+        if (size, hover) not in cache:
+            w, h = size
+            top, bottom = ((214, 64, 52), (140, 28, 24)) if hover else ((168, 44, 38), (100, 20, 18))
+            surf = self._rounded_gradient((w, h), top, bottom, 4)
+            border = self._rounded_gradient((w, h), (236, 140, 120), (120, 36, 30), 4)
+            inner = pygame.Surface((w, h), pygame.SRCALPHA)
+            pygame.draw.rect(inner, (255, 255, 255, 255), (1, 1, w - 2, h - 2), border_radius=3)
+            border.blit(inner, (0, 0), special_flags=pygame.BLEND_RGBA_SUB)
+            surf.blit(border, (0, 0))
+            cache[(size, hover)] = surf
+        return cache[(size, hover)]
+
+    def _tab_surface(self, size, active, hover):
+        """Onglet du bas : dégradé, liseré bronze (doré et plus épais pour l'onglet actif), reflet, coins arrondis
+        en bas ; l'onglet actif porte un filet d'or qui le relie au contenu."""
+        cache = self._cache.setdefault("tabs", {})
+        key = (size, active, hover)
+        if key not in cache:
+            w, h = size
+            top, bottom = ((70, 58, 32), (30, 27, 22)) if active else (((40, 38, 36), (20, 20, 23)) if hover
+                                                                      else ((30, 29, 32), (16, 16, 19)))
+            surf = pygame.Surface((w, h), pygame.SRCALPHA)
+            fill = self._rounded_gradient((w, h + 8), top, bottom, 7)
+            surf.blit(fill, (0, -8))                                   # coins arrondis seulement en bas
+            lo, hi = self.BRONZE if active else ((110, 96, 70), (58, 52, 42))
+            border = self._rounded_gradient((w, h + 8), lo, hi, 7)
+            inner = pygame.Surface((w, h + 8), pygame.SRCALPHA)
+            thick = 2 if active else 1
+            pygame.draw.rect(inner, (255, 255, 255, 255), (thick, thick, w - 2 * thick, h + 8 - 2 * thick),
+                             border_radius=6)
+            border.blit(inner, (0, 0), special_flags=pygame.BLEND_RGBA_SUB)
+            surf.blit(border, (0, -8))
+            if active:
+                pygame.draw.line(surf, self.ORNAMENT, (4, 0), (w - 5, 0), 2)
+                self._shine(surf, (255, 236, 180, 60), (6, 3), (w - 7, 3))
+            cache[key] = surf
+        return cache[key]
+
     def _draw_tab_bar(self, ctx):
         x, y = 24, self.BOTTOM + 8
         # les onglets tiennent sur la largeur : marges réduites, puis police plus petite si besoin
         available = self.W - 48 - 5 * (len(self.TABS) - 1)
         font, pad, min_w = "small", 26, 92
-        for font, pad, min_w in (("small", 26, 92), ("small", 16, 70), ("small", 10, 56), ("tiny", 10, 48)):
-            if sum(max(min_w, self.width(n, font) + pad) for n in self.TABS) <= available:
+        for font, pad, min_w in (("small", 26, 92), ("small", 16, 70), ("small", 10, 56), ("tiny", 10, 48),
+                                 ("mini", 8, 40)):
+            if sum(max(min_w, self.title_width(n, font) + pad) for n in self.TABS) <= available:
                 break
+        widths = self.tab_widths([self.title_width(n, font) + pad for n in self.TABS], min_w, available)
         self._tab_rects = []
         for index in self.tab_order:
             name = self.TABS[index]
-            width = max(min_w, self.width(name, font) + pad)
+            width = widths[index]
+            name = self.title_fit(name, font, width - 8)
             active = index == self.active_tab
+            hover = not active and pygame.Rect(x, y, width, 34).collidepoint(self.mouse_pos())
             rect = pygame.Rect(x, y - (4 if active else 0), width, 38 if active else 34)
-            pygame.draw.rect(self.screen, (34, 32, 26) if active else (22, 22, 26), rect,
-                             border_bottom_left_radius=6, border_bottom_right_radius=6)
-            pygame.draw.rect(self.screen, C["gold"] if active else C["frame"], rect, 2 if active else 1,
-                             border_bottom_left_radius=6, border_bottom_right_radius=6)
-            self.text(name, font, "text" if active else "gray", rect.center, anchor="center", shadow=True)
+            self.screen.blit(self._tab_surface(rect.size, active, hover), rect.topleft)
+            if active:
+                self.title(name, font, rect.center, anchor="center", raw=True)
+            else:
+                self.title(name, font, rect.center, anchor="center", color="light_gray" if hover else "gray", raw=True)
             self.click(rect, lambda i=index: self._switch_tab(i))
             self.tip(rect, {"rows": [("Ctrl + glisser : déplacer l'onglet", C["light_gray"], "")]})
             self._tab_rects.append((rect, index))
@@ -860,12 +985,18 @@ class UI:
             right_edge = self._draw_header_buttons()
         ry = 8
         for i, line in enumerate(getattr(ctx, "status_lines", None) or []):
-            self.text(self.fit(line, "small", max(200, right_edge - 360)), "small", "gray" if i == 0 else "orange",
-                      (right_edge, ry), anchor="topright")
+            room = right_edge - getattr(self, "_brand_right", 340) - 24
+            if room < 60:
+                break
+            shown = self.fit(line, "small", room)
+            where = self.text(shown, "small", "gray" if i == 0 else "orange", (right_edge, ry), anchor="topright")
+            if shown != self._glyphs(i18n.tr(line)):      # raccourcie : le texte entier au survol
+                self.tip(where, {"rows": [(line, C["light_gray"], "")]})
             ry += 20
         note, until = self.refresh_note
-        if note and time.time() < until:
-            self.text(note, "small", "green", (right_edge, ry), anchor="topright")
+        room = right_edge - getattr(self, "_brand_right", 340) - 24
+        if note and time.time() < until and room >= 60:
+            self.text(self.fit(note, "small", room), "small", "green", (right_edge, ry), anchor="topright")
         ids = [it["id"] for it in ctx.character.equipment.values()]
         if ids:
             ready, total = self.icons.stats(ids)
@@ -1027,25 +1158,136 @@ class UI:
     METAL_GOLD = [(0.0, (255, 246, 200)), (0.38, (247, 205, 96)), (0.52, (214, 146, 38)),
                   (0.60, (176, 104, 22)), (0.82, (232, 170, 60)), (1.0, (128, 72, 18))]
 
+    # or plus simple pour les petits titres : le reflet du grand « WoW » brouillerait des lettres de 15 à 24 px
+    TITLE_GOLD = [(0.0, (255, 242, 190)), (0.45, (255, 210, 80)), (1.0, (200, 132, 30))]
+
     @classmethod
-    def _metal_text(cls, font, text):
+    def _metal_text(cls, font, text, stops=None, outline=2):
         """Lettres d'or martelé, dessinées ici (aucune image du jeu) : dégradé vertical à reflet, liseré clair,
-        contour brun sombre et ombre portée. Rend (surface, ascent dans la surface)."""
-        face = cls._gradient_text(font, text, cls.METAL_GOLD, vertical=True)
+        contour brun sombre et ombre portée. Rend (surface, ascent dans la surface) ; la marge vaut 3 px."""
+        face = cls._gradient_text(font, text, stops or cls.METAL_GOLD, vertical=True)
         dark = font.render(text, True, (44, 24, 8)).convert_alpha()
         shine = font.render(text, True, (255, 250, 225)).convert_alpha()
         shadow = font.render(text, True, (0, 0, 0)).convert_alpha()
         shadow.set_alpha(150)
         pad, (w, h) = 3, face.get_size()
         out = pygame.Surface((w + 2 * pad + 2, h + 2 * pad + 3), pygame.SRCALPHA)
-        out.blit(shadow, (pad + 2, pad + 3))
-        for dx in range(-2, 3):                       # contour de 2 px
-            for dy in range(-2, 3):
-                if (dx or dy) and dx * dx + dy * dy <= 5:
+        out.blit(shadow, (pad + outline, pad + outline + 1))
+        for dx in range(-outline, outline + 1):       # contour sombre
+            for dy in range(-outline, outline + 1):
+                if (dx or dy) and dx * dx + dy * dy <= outline * outline + 1:
                     out.blit(dark, (pad + dx, pad + dy))
-        out.blit(shine, (pad, pad - 1))               # liseré clair en haut des lettres
+        if outline > 1:
+            out.blit(shine, (pad, pad - 1))           # liseré clair en haut des lettres
         out.blit(face, (pad, pad))
         return out, font.get_ascent() + pad
+
+    # ------------------------------------------------------------------ titres en or et cadres « premium »
+    TITLE_FONTS = ("medium", "large", "title", "huge")
+    TITLE_SIZES = {"mini": 11, "tiny": 12, "small": 15, "medium": 18, "large": 24, "title": 30, "huge": 34}
+
+    def title_font(self, key):
+        """Police des titres : celle du jeu si elle est installée, sinon une police à empattements de Windows."""
+        fonts = self._cache.setdefault("title_fonts", {})
+        if key not in fonts:
+            size = int(self.TITLE_SIZES[key] * self.FONT_SCALE) + (0 if self.using_game_font else 1)
+            friz = WoWConfig.font_path("FRIZQT__.TTF")
+            font = None
+            if friz:
+                try:
+                    font = pygame.font.Font(friz, size)
+                except (pygame.error, OSError):
+                    font = None
+            fonts[key] = font or self._brand_font(("palab.ttf", "constanb.ttf", "georgiab.ttf", "cambriab.ttf"),
+                                                  size, bold=True)
+        return fonts[key]
+
+    def title_width(self, text, font):
+        return self.title_font(font).size(self._glyphs(i18n.tr(text)))[0]
+
+    def title(self, text, font, pos, anchor="topleft", color=None, raw=False):
+        """Titre dans la police des titres : en or (contour, ombre) sans `color`, sinon de cette couleur avec ombre.
+        Rend le rectangle du texte (sans la marge du contour)."""
+        text = self._glyphs(text if raw else i18n.tr(text))
+        cache = self._cache.setdefault("titles", {})
+        key = (text, font, color)
+        if key not in cache:
+            if len(cache) > 600:
+                cache.clear()
+            f = self.title_font(font)
+            if color is None:
+                cache[key] = self._metal_text(f, text, self.TITLE_GOLD if font != "huge" else None,
+                                              outline=1 if font in ("tiny", "small", "medium") else 2)[0]
+            else:
+                plain = f.render(text, True, self.color(color))
+                out = pygame.Surface((plain.get_width() + 8, plain.get_height() + 9), pygame.SRCALPHA)
+                out.blit(f.render(text, True, (0, 0, 0)), (4, 5))
+                out.blit(plain, (3, 3))
+                cache[key] = out
+        surf = cache[key]
+        rect = pygame.Rect(0, 0, surf.get_width() - 8, surf.get_height() - 9)
+        setattr(rect, anchor, pos)
+        if self._track_y is not None:
+            self._track_y = max(self._track_y, rect.bottom)
+        self.screen.blit(surf, (rect.x - 3, rect.y - 3))
+        return rect
+
+    @staticmethod
+    def _shine(surf, rgba, start, end):
+        """Reflet translucide fondu dans la surface. `pygame.draw` remplacerait les pixels au lieu de les mélanger :
+        le fond (le magenta transparent de l'overlay) passerait au travers."""
+        (x0, y0), (x1, _) = start, end
+        line = pygame.Surface((max(1, x1 - x0 + 1), 1), pygame.SRCALPHA)
+        line.fill(rgba)
+        surf.blit(line, (x0, y0))
+
+    @staticmethod
+    def _rounded_gradient(size, top, bottom, radius):
+        """Rectangle arrondi rempli d'un dégradé vertical (surface avec transparence)."""
+        w, h = size
+        surf = pygame.Surface((w, h), pygame.SRCALPHA)
+        for y in range(h):
+            k = y / max(1, h - 1)
+            pygame.draw.line(surf, tuple(int(a + (b - a) * k) for a, b in zip(top, bottom)) + (255,), (0, y), (w, y))
+        mask = pygame.Surface((w, h), pygame.SRCALPHA)
+        pygame.draw.rect(mask, (255, 255, 255, 255), (0, 0, w, h), border_radius=radius)
+        surf.blit(mask, (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
+        return surf
+
+    BRONZE = ((190, 152, 78), (92, 72, 40))         # liseré doré, du haut (éclairé) vers le bas
+    ORNAMENT = (232, 190, 96)
+
+    def _corner_marks(self, surf, rect, length=12):
+        """Équerres dorées aux quatre coins et petit losange : la touche « cadre de jeu »."""
+        x, y, w, h = rect
+        gold, dark = self.ORNAMENT, (40, 28, 12)
+        for cx, cy, sx, sy in ((x, y, 1, 1), (x + w - 1, y, -1, 1), (x, y + h - 1, 1, -1), (x + w - 1, y + h - 1, -1, -1)):
+            for color, off in ((dark, 1), (gold, 0)):
+                pygame.draw.line(surf, color, (cx + off * sx, cy + off * sy), (cx + (length + off) * sx, cy + off * sy), 2)
+                pygame.draw.line(surf, color, (cx + off * sx, cy + off * sy), (cx + off * sx, cy + (length + off) * sy), 2)
+            pygame.draw.polygon(surf, gold, [(cx + 3 * sx, cy), (cx + 6 * sx, cy + 3 * sy), (cx + 3 * sx, cy + 6 * sy),
+                                             (cx, cy + 3 * sy)])
+
+    def _frame_surface(self, w, h, shadow=True):
+        """Cadre prêt à poser (ombre, liseré bronze en dégradé, fond en dégradé, reflet, coins) : un par taille.
+        Sans `shadow` en overlay : une ombre translucide sur le magenta transparent laisserait un halo violet."""
+        cache = self._cache.setdefault("frames", {})
+        if (w, h, shadow) in cache:
+            return cache[(w, h, shadow)]
+        if len(cache) > 300:
+            cache.clear()
+        m = 8
+        surf = pygame.Surface((w + 2 * m, h + 2 * m), pygame.SRCALPHA)
+        for i, alpha in enumerate((18, 28, 40, 60) if shadow else ()):  # ombre douce, décalée vers le bas
+            pygame.draw.rect(surf, (0, 0, 0, alpha), (m - 6 + i, m - 4 + i + 2, w + 12 - 2 * i, h + 12 - 2 * i),
+                             border_radius=10)
+        pygame.draw.rect(surf, (6, 6, 8), (m - 3, m - 3, w + 6, h + 6), border_radius=9)
+        surf.blit(self._rounded_gradient((w + 4, h + 4), *self.BRONZE, 8), (m - 2, m - 2))
+        surf.blit(self._rounded_gradient((w - 2, h - 2), (27, 26, 31), (13, 13, 16), 6), (m + 1, m + 1))
+        self._shine(surf, (255, 232, 170, 46), (m + 8, m + 2), (m + w - 9, m + 2))   # reflet sous le liseré
+        self._corner_marks(surf, (m - 2, m - 2, w + 4, h + 4))
+        cache[(w, h, shadow)] = surf
+        return surf
 
     def _draw_brand(self, pos):
         """En-tête « WoW Assistant - AetherTwin » ; rend l'abscisse de son bord droit."""
@@ -1183,13 +1425,10 @@ class UI:
         self.text(self.fit(f"Niveau {c.level}  ·  {who}", "medium", w - 30), "medium", "text", (x + w // 2, y + 52),
                   anchor="midtop")
         # race · faction · royaume, centrés sous le pseudo (chaque morceau garde sa couleur)
-        pieces = [(f"{c.race or '—'}  ·  ", "light_gray"), (c.faction or "—", c.faction_color)]
+        pieces = [(f"{c.race or '—'}  ·  ", "small", "light_gray"), (c.faction or "—", "small", c.faction_color)]
         if c.realm:
-            pieces.append((f"  ·  {c.realm}", "gray"))
-        px = x + w // 2 - sum(self.width(t, "small") for t, _ in pieces) // 2
-        for text, color in pieces:
-            self.text(text, "small", color, (px, y + 82))
-            px += self.width(text, "small")
+            pieces.append((f"  ·  {c.realm}", "small", "gray"))
+        self.centered_line(pieces, x + w // 2, y + 82, w - 30)
 
         self.bar((x + 16, y + 112, w - 32, 18), c.xp_percent, C["xp"], C["xp_back"])
         if c.xp_max:
@@ -1198,21 +1437,23 @@ class UI:
                 text += f"   repos : {c.rested_xp:,}".replace(",", " ")
         else:
             text = "Niveau maximum"
-        self.text(text, "small", "light_gray", (x + 16, y + 134))
+        self.text(self.fit(text, "small", w - 30), "small", "light_gray", (x + w // 2, y + 134), anchor="midtop")
 
+        # tout le bas du panneau est centré, comme le pseudo
         gold, silver, cop = Character.split_money(c.money)
-        self.text("Or", "small", "gray", (x + 16, y + 168))
-        self.text(f"{gold:,} or".replace(",", " "), "medium", "gold", (x + 28 + self.width("Or", "small"), y + 164))
-        self.text(f"{silver} arg  {cop} cu", "small", "light_gray", (x + 180, y + 168))
-        self.text(self.fit(f"Zone : {c.location or '—'}", "small", w - 32), "small", "light_gray", (x + 16, y + 200))
-
-        self.text("Temps de jeu", "small", "gray", (x + 16, y + 238))
+        self.centered_line([("Or   ", "small", "gray"), (f"{gold:,} or".replace(",", " "), "medium", "gold"),
+                            (f"     {silver} arg  {cop} cu", "small", "light_gray")], x + w // 2, y + 164, w - 30)
+        self.text(self.fit(f"Zone : {c.location or '—'}", "small", w - 32), "small", "light_gray",
+                  (x + w // 2, y + 200), anchor="midtop")
         if c.played_total:
-            self.text(format_duration(c.played_total), "medium", "text", (x + 130, y + 234))
-            self.text(f"Ce niveau : {format_duration(c.played_level)}", "small", "light_gray", (x + 16, y + 266))
+            self.centered_line([("Temps de jeu   ", "small", "gray"), (format_duration(c.played_total), "medium", "text")],
+                               x + w // 2, y + 234, w - 30)
+            self.text(f"Ce niveau : {format_duration(c.played_level)}", "small", "light_gray", (x + w // 2, y + 266),
+                      anchor="midtop")
         else:
-            self.text(self.fit("en attente (reçu après la connexion en jeu)", "small", w - 146), "small", "gray",
-                      (x + 130, y + 238))
+            self.centered_line([("Temps de jeu   ", "small", "gray"),
+                                ("en attente (reçu après la connexion en jeu)", "small", "gray")], x + w // 2, y + 238,
+                               w - 30)
 
     def _draw_professions(self, craft, rect):
         x, y, w, h = rect
