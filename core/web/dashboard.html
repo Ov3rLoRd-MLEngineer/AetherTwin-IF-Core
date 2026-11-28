@@ -25,6 +25,7 @@
   <script src="/static/circuit_tool.js" defer></script>
   <script src="/static/artcraft_tool.js" defer></script>
   <script src="/static/labs_tool.js" defer></script>
+  <script src="/static/linux_tool.js" defer></script>
   <link rel="stylesheet" href="/static/segnet.css">
   <script src="/static/deps.js" defer></script>
 </head>
@@ -387,7 +388,7 @@
       </section>
     </div>
 
-    <!-- Outils (modules calc_cas, pixel_studio et voice) -->
+    <!-- Outils (modules calc_cas, pixel_studio, voice, labos, linux_wsl, ArtCraft) -->
     <div data-subtabs class="panel" data-panel="outils" hidden>
       <section data-sub="Calculatrice" class="calc-tool">
         <div class="calc-tool-head">
@@ -456,6 +457,29 @@
           <button id="data-window" type="button" title="Fenêtre séparée, redimensionnable">Ouvrir l'explorateur</button>
         </div>
         <iframe id="data-frame" class="pixel-frame" title="Explorateur de données Æther" src="about:blank"></iframe>
+      </section>
+      <section data-sub="Ubuntu (WSL)" class="linux-tool">
+        <div class="calc-tool-head">
+          <h2>Ubuntu (WSL)</h2>
+          <span class="muted">l'Ubuntu locale, outil des agents (serveur MCP « aethertwin_linux »)</span>
+          <span class="grow"></span>
+          <a class="guide-link" href="/static/guide.html?g=linux_wsl" target="_blank" rel="noopener" title="Ouvrir le guide dans une nouvelle fenêtre">📖 Guide</a>
+          <button id="linux-refresh" type="button" class="ghost">Actualiser</button>
+        </div>
+        <p id="linux-status" class="muted">…</p>
+        <p class="muted">Les agents y lancent des commandes avec ton utilisateur Linux (jamais root, <code>sudo</code> échoue
+          faute de mot de passe) et n'écrivent de fichiers que dans ton dossier personnel Linux. Chaque action est notée ici.</p>
+        <h3>Dernières actions des agents</h3>
+        <div class="linux-journal-wrap">
+          <table class="events">
+            <thead><tr><th>Heure</th><th>Type</th><th>Détail</th><th>Résultat</th></tr></thead>
+            <tbody id="linux-journal"></tbody>
+          </table>
+        </div>
+        <p class="muted calc-hermes">
+          <span id="linux-hermes-state">Hermes : …</span>
+          <button id="linux-hermes" type="button" class="ghost" hidden>Brancher sur Hermes</button>
+        </p>
       </section>
       <section data-sub="ArtCraft" class="artcraft-tool">
         <div class="calc-tool-head">

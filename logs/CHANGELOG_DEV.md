@@ -1947,3 +1947,14 @@ Il a autorisé les téléchargements nécessaires.
   (pas en overlay : elle ferait un halo magenta), boutons en dégradé, réduire / fermer en rouge. Barre d'onglets
   toujours dans la fenêtre, état de la synchro raccourci avant le titre (texte entier au survol), panneau
   Personnage et widget Personnage centrés. Tests : onglets et en-tête sans chevauchement, cadre d'overlay opaque.
+- CI sous Ubuntu (28/11) : Ubuntu 26.04 installée sous WSL, Python 3.11 par `uv`, dépôt cloné à part. 11 échecs
+  corrigés : le bus coupe vraiment ses connexions (`shutdown` avant `close` : sous Linux, `close` seul ne réveille
+  pas la lecture en cours et l'autre bout ne voit rien), `system_info` ne demande `num_handles` que sous Windows et
+  `os.startfile` échoue proprement ailleurs, libellé d'emplacement ajusté à sa case (police plus large), carte
+  d'architecture triée comme sous Windows, tests écrits pour Windows rendus portables ou sautés. `ubuntu-latest`
+  ajouté à la CI. CI Windows rouge du 28/11 : carte d'architecture périmée, verte depuis 451c497.
+- Ubuntu pour les agents (28/11) : module `linux_wsl`, serveur MCP `aethertwin_linux` (état, commande bash,
+  lecture, écriture dans le dossier personnel), section « Ubuntu (WSL) » de l'onglet Outils (état, journal,
+  bouton « Brancher sur Hermes »). Utilisateur normal, jamais root, durée bornée côté Linux, journal de chaque
+  action. Arguments passés par `wsl.exe --exec` : sans lui, `$1` arrivait vide (développé par le shell de la
+  distribution). 17 tests, dont les scripts bash essayés pour de vrai sous Linux.

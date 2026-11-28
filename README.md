@@ -175,6 +175,7 @@ Le scénario de la vidéo de deux minutes est dans [`docs/DEMO_SCRIPT.md`](docs/
 | `genesis_lab` | Le Professeur : programmes du CP à la terminale, cours, schémas, exercices corrigés, simulations (dont des simulations écrites par le modèle local) ; calculs scientifiques vérifiés | testé en réel |
 | `calc_cas` | Calculatrice à calcul formel (SymPy), graphes, géométrie dynamique, Python en bac à sable, outils pour les agents, serveur MCP | testé en réel |
 | `data_lab`, `chem_lab` | Tableur à formules et labo de chimie (équilibrage exact, pH, titrages), avec outils MCP | testés ; plusieurs feuilles et cinétique **en cours** |
+| `linux_wsl` | L'Ubuntu locale (WSL) comme outil des agents : commandes bash, lecture et écriture de fichiers, serveur MCP ; utilisateur normal, jamais root, journal dans le Hub | testé en réel (28/11) |
 | `voice` | Voix locale : synthèse Piper, écoute Whisper, effets, studio audio ; conversion de voix kNN-VC **avec consentement** | testé ; modulateur en direct et micro NVIDIA Broadcast **en cours** |
 | `mangastudio` | **Hand & Foot SegNet** (onglet Studio image) : les modèles de segmentation publiés par l'auteur, avec leurs fiches, leurs dépôts ([HandSegNet](https://github.com/Ov3rLoRd-MLEngineer/handsegnet-anime-sdxl), [FootSegNet](https://github.com/Ov3rLoRd-MLEngineer/footsegnet-anime-sdxl)), l'installation des poids en un clic et l'outil de masque ; nœuds ComfyUI | masques réels ; jamais chargé dans un vrai ComfyUI |
 | `if_game` | **AetherTwin I&F Hommage** : « Fuma et Inoue : les Gardiens de l'Éther », exploration calme en vue RPG 16 bits, en hommage à Inoue et Fuma ; le modèle propose les lieux, le code valide | joué par Jérémy (démo technique) |
@@ -199,7 +200,7 @@ Le détail brique par brique, avec les dates des essais : [`PROJECT_STATUS.md`](
   vers le bac à sable Python (`python_run`), une analyse vers le tableur. La réponse finale reprend le
   résultat réel, pas une estimation du modèle.
 - Les mêmes outils sont servis en **MCP** (`aethertwin_calc`, `aethertwin_donnees`, `aethertwin_chimie`,
-  `aethertwin_pixel`, `aethertwin_voice`). Claude Code local et Hermes Agent s'en servent comme d'outils
+  `aethertwin_pixel`, `aethertwin_voice`, `aethertwin_linux`). Claude Code local et Hermes Agent s'en servent comme d'outils
   natifs.
 - **OBS se pilote aussi en MCP** (`aethertwin-obs`, `modules/gaming_hud/obs_mcp.py`, 25/11) : scènes,
   captures de fenêtre ou d'écran, logo, réglages vidéo, captures d'image et enregistrement, par le serveur
@@ -283,9 +284,9 @@ l'environnement.
 
 **Pas vérifié :**
 
-- La CI GitHub sous Ubuntu : 10 tests propres à Windows (chemins, Piper, pywinpty), portage en cours. La CI
-  tourne sous Windows, la plateforme visée. Celle du tag `v0.1.0-concours` est rouge : son workflow lançait
-  encore Ubuntu (et une erreur de YAML), corrigés ensuite sur `main`.
+- La CI du tag `v0.1.0-concours` est rouge : son workflow lançait Ubuntu avant le portage (et avait une erreur de
+  YAML). Sur `main`, la CI tourne sous Windows **et** Ubuntu depuis le 28/11 (portage essayé d'abord en local
+  sous WSL : Ubuntu 26.04, Python 3.11) ; les quelques tests propres à Windows s'y sautent.
 - Inoue par carte et les commandes GPU des modules : testés, pas encore essayés avec un vrai module PyTorch.
 - Les adaptateurs de jeu `log_tail` et `screen_ocr` sur un vrai jeu.
 - Les nœuds `mangastudio` dans un vrai ComfyUI.

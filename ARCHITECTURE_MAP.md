@@ -232,6 +232,7 @@ core/
     labs_tool.js
     LICENSE.xterm-addon-fit.txt
     LICENSE.xterm.txt
+    linux_tool.js
     logic_app.js
     logic_sim.js
     logo-256.png
@@ -452,6 +453,14 @@ modules/
     manifest.json
     module.py
     world.py
+  linux_wsl/
+    __init__.py
+    agent.py
+    manifest.json
+    mcp_server.py
+    module.py
+    README.md
+    wsl.py
   mangastudio/
     __init__.py
     comfyui_nodes/
@@ -618,6 +627,9 @@ tests/
   if_game/
     __init__.py
     test_if_game.py
+  linux_wsl/
+    __init__.py
+    test_linux_wsl.py
   mangastudio/
     __init__.py
     test_mangastudio.py
@@ -833,6 +845,7 @@ Moniteur GPU : mesure la topologie réelle au lieu de la présumer.
 - `def stop_process(pid: int, name: str) -> dict[str, Any]` — Ferme un processus sur demande (clic), si son nom correspond toujours et s'il n'est pas protégé.
 - `def power_plans(runner: Callable[..., Any]=subprocess.run) -> list[dict[str, Any]]`
 - `def set_power_plan(guid: str, runner: Callable[..., Any]=subprocess.run) -> list[dict[str, Any]]`
+- `def windows_start(target: str) -> None` — `os.startfile` : il n'existe que sous Windows ; ailleurs, une erreur claire plutôt qu'un plantage.
 - `def open_windows(target: str, drive: str='', starter: Callable[[str], Any] | None=None) -> str`
 - `def tools_state() -> list[dict[str, Any]]`
 - `def appx_installed(family: str) -> bool`
@@ -2011,6 +2024,51 @@ Module du Hub : le jeu « Fuma & Inoue : Les Gardiens de l'Éther ».
 - `def talk_prompt(world: World, who: str) -> str`
 - `def view(world: World) -> dict[str, Any]` — Ce que l'interface affiche.
 - `def bag(inventory: list[str]) -> list[list[Any]]` — Inventaire regroupé : [[objet, nombre]], du plus fréquent au plus rare (l'ordre d'arrivée départage).
+
+### `modules/linux_wsl/__init__.py`
+
+Ubuntu locale (WSL) mise à disposition des agents du Hub : commandes, fichiers, journal, serveur MCP.
+
+*(aucun symbole public)*
+
+### `modules/linux_wsl/agent.py`
+
+Ubuntu (WSL) comme outil des agents locaux : bus du Hub et serveur MCP `aethertwin_linux`.
+
+- `def wsl() -> Wsl`
+- `def call_tool(name: str, arguments: dict[str, Any] | None=None, backend: Wsl | None=None) -> dict[str, Any]`
+
+### `modules/linux_wsl/mcp_server.py`
+
+Serveur MCP (stdio) de l'Ubuntu locale (WSL), pour Hermes Agent ou tout client MCP. Aucune écoute réseau.
+
+*(aucun symbole public)*
+
+### `modules/linux_wsl/module.py`
+
+Module du Hub : l'Ubuntu locale (WSL) mise à disposition des agents (serveur MCP « aethertwin_linux »).
+
+- **`class LinuxWslModule(ModuleBase)`**
+  - `def start(self) -> None`
+  - `def stop(self) -> None`
+  - `def health(self) -> Health`
+  - `def hermes(self, register: bool=False) -> dict[str, Any]`
+  - `def handle_event(self, event: Event) -> None`
+  - `def run(self, command: str, p: dict[str, Any]) -> Any` — Exécute une commande (aussi appelée directement par les tests).
+
+### `modules/linux_wsl/wsl.py`
+
+Ubuntu sous WSL, pour les agents du Hub : état, commandes, fichiers.
+
+- `def clip(text: str, limit: int=MAX_OUTPUT) -> tuple[str, bool]` — Garde le début et la fin d'une sortie trop longue (la fin porte souvent l'erreur).
+- **`class Wsl`**
+  - `def note(self, entry: dict[str, Any]) -> None` — Journal des actions des agents (une ligne JSON par action).
+  - `def recent(self, limit: int=30) -> list[dict[str, Any]]`
+  - `def distros(self) -> list[dict[str, Any]]` — Distributions installées (`wsl -l -v`) : nom, état, version de WSL, par défaut ou non.
+  - `def status(self) -> dict[str, Any]`
+  - `def run(self, command: str, cwd: str=WORKDIR, timeout: float=DEFAULT_TIMEOUT) -> dict[str, Any]`
+  - `def read_file(self, path: str, max_bytes: int=200000) -> dict[str, Any]`
+  - `def write_file(self, path: str, content: str, append: bool=False) -> dict[str, Any]`
 
 ### `modules/mangastudio/__init__.py`
 

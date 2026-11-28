@@ -5,3 +5,5 @@
   border: 0; border-radius: 12px; background: #15181d;
   box-shadow: 0 18px 50px rgba(0, 0, 0, .45), 0 0 0 1px rgba(255, 255, 255, .06);
 }
+.linux-journal-wrap { max-height: 360px; overflow: auto; }
+.linux-tool .linux-cmd { font-family: ui-monospace, Consolas, monospace; white-space: pre-wrap; word-break: break-word; }
