@@ -988,27 +988,64 @@ class UI:
                 logo = None
         light = self._brand_font(("segoeuil.ttf", "segoeuisl.ttf", "segoeui.ttf"), 30)
         bold = self._brand_font(("segoeuib.ttf", "seguisb.ttf"), 30, bold=True)
-        aether = light.render("Aether", True, (232, 237, 243))
-        twin = bold.render("Twin", True, (255, 255, 255)).convert_alpha()
-        width = twin.get_width()
-        ramp = pygame.Surface(twin.get_size(), pygame.SRCALPHA)
-        (r1, g1, b1), (r2, g2, b2), (r3, g3, b3) = self.BRAND_ACCENT
-        for px in range(width):                       # dégradé horizontal : cyan, cyan clair à 55 %, ambre
-            k = px / max(1, width - 1)
-            if k < 0.55:
-                f = k / 0.55
-                color = (r1 + (r2 - r1) * f, g1 + (g2 - g1) * f, b1 + (b2 - b1) * f)
-            else:
-                f = (k - 0.55) / 0.45
-                color = (r2 + (r3 - r2) * f, g2 + (g3 - g2) * f, b2 + (b3 - b2) * f)
-            pygame.draw.line(ramp, (*(int(v) for v in color), 255), (px, 0), (px, twin.get_height()))
-        twin.blit(ramp, (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
-        app_name = light.render("WoW Assistant", True, (232, 237, 243))
-        dash = light.render(" - ", True, self.BRAND_MUTED)
-        cached = {"logo": logo, "app": app_name, "dash": dash, "aether": aether, "twin": twin,
-                  "ascent": light.get_ascent()}
+        serif = self._brand_font(("palab.ttf", "constanb.ttf", "georgiab.ttf", "cambriab.ttf"), 36, bold=True)
+        accent = list(zip((0.0, 0.55, 1.0), self.BRAND_ACCENT))
+        space = light.render(" ", True, (0, 0, 0)).get_width()
+        parts = [                                     # (surface, ascent, espace après) : alignées sur une même ligne de base
+            (*self._metal_text(serif, "WoW"), space),
+            (self._gradient_text(bold, "Assistant", accent), bold.get_ascent(), 0),
+            (light.render(" - ", True, self.BRAND_MUTED), light.get_ascent(), 0),
+            (light.render("Aether", True, (232, 237, 243)), light.get_ascent(), 0),
+            (self._gradient_text(bold, "Twin", accent), bold.get_ascent(), 0),
+        ]
+        cached = {"logo": logo, "parts": parts}
         self._cache["brand"] = cached
         return cached
+
+    @staticmethod
+    def _ramp_color(stops, k):
+        """Couleur à la position k (0 → 1) d'un dégradé [(position, (r, g, b))…]."""
+        for (k0, c0), (k1, c1) in zip(stops, stops[1:]):
+            if k <= k1:
+                f = (k - k0) / max(1e-6, k1 - k0)
+                return tuple(int(a + (b - a) * f) for a, b in zip(c0, c1))
+        return stops[-1][1]
+
+    @classmethod
+    def _gradient_text(cls, font, text, stops, vertical=False):
+        """Texte peint d'un dégradé (horizontal par défaut), comme « Twin » sur le logo."""
+        surf = font.render(text, True, (255, 255, 255)).convert_alpha()
+        w, h = surf.get_size()
+        ramp = pygame.Surface((w, h), pygame.SRCALPHA)
+        span = (h if vertical else w) - 1
+        for i in range(span + 1):
+            color = (*cls._ramp_color(stops, i / max(1, span)), 255)
+            pygame.draw.line(ramp, color, (0, i) if vertical else (i, 0), (w, i) if vertical else (i, h))
+        surf.blit(ramp, (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
+        return surf
+
+    METAL_GOLD = [(0.0, (255, 246, 200)), (0.38, (247, 205, 96)), (0.52, (214, 146, 38)),
+                  (0.60, (176, 104, 22)), (0.82, (232, 170, 60)), (1.0, (128, 72, 18))]
+
+    @classmethod
+    def _metal_text(cls, font, text):
+        """Lettres d'or martelé, dessinées ici (aucune image du jeu) : dégradé vertical à reflet, liseré clair,
+        contour brun sombre et ombre portée. Rend (surface, ascent dans la surface)."""
+        face = cls._gradient_text(font, text, cls.METAL_GOLD, vertical=True)
+        dark = font.render(text, True, (44, 24, 8)).convert_alpha()
+        shine = font.render(text, True, (255, 250, 225)).convert_alpha()
+        shadow = font.render(text, True, (0, 0, 0)).convert_alpha()
+        shadow.set_alpha(150)
+        pad, (w, h) = 3, face.get_size()
+        out = pygame.Surface((w + 2 * pad + 2, h + 2 * pad + 3), pygame.SRCALPHA)
+        out.blit(shadow, (pad + 2, pad + 3))
+        for dx in range(-2, 3):                       # contour de 2 px
+            for dy in range(-2, 3):
+                if (dx or dy) and dx * dx + dy * dy <= 5:
+                    out.blit(dark, (pad + dx, pad + dy))
+        out.blit(shine, (pad, pad - 1))               # liseré clair en haut des lettres
+        out.blit(face, (pad, pad))
+        return out, font.get_ascent() + pad
 
     def _draw_brand(self, pos):
         """En-tête « WoW Assistant - AetherTwin » ; rend l'abscisse de son bord droit."""
@@ -1017,10 +1054,10 @@ class UI:
         if b["logo"] is not None:
             self.screen.blit(b["logo"], (x, y))
             x += b["logo"].get_width() + 10
-        top = y + 20 - b["ascent"] // 2 - 4
-        for key in ("app", "dash", "aether", "twin"):
-            self.screen.blit(b[key], (x, top))
-            x += b[key].get_width()
+        baseline = y + 20 + 11                        # ligne de base commune, centrée sur le logo
+        for surf, ascent, after in b["parts"]:
+            self.screen.blit(surf, (x, baseline - ascent))
+            x += surf.get_width() + after
         return x
 
     # ------------------------------------------------------------------ taille de la fenêtre et ordre des onglets
@@ -1143,13 +1180,16 @@ class UI:
         self.text(self.fit(c.name or "—", "title", w - 30), "title", c.class_color, (x + w // 2, y + 10),
                   anchor="midtop", shadow=True)
         who = " ".join(part for part in (c.class_name, c.spec) if part)
-        self.text(f"Niveau {c.level}  ·  {who}", "medium", "text", (x + 16, y + 52))
-        line = f"{c.race or '—'}  ·  "
-        self.text(line, "small", "light_gray", (x + 16, y + 82))
-        offset = self.fonts["small"].size(line)[0]
-        self.text(c.faction or "—", "small", c.faction_color, (x + 16 + offset, y + 82))
+        self.text(self.fit(f"Niveau {c.level}  ·  {who}", "medium", w - 30), "medium", "text", (x + w // 2, y + 52),
+                  anchor="midtop")
+        # race · faction · royaume, centrés sous le pseudo (chaque morceau garde sa couleur)
+        pieces = [(f"{c.race or '—'}  ·  ", "light_gray"), (c.faction or "—", c.faction_color)]
         if c.realm:
-            self.text(c.realm, "small", "gray", (x + w - 16, y + 82), anchor="topright")
+            pieces.append((f"  ·  {c.realm}", "gray"))
+        px = x + w // 2 - sum(self.width(t, "small") for t, _ in pieces) // 2
+        for text, color in pieces:
+            self.text(text, "small", color, (px, y + 82))
+            px += self.width(text, "small")
 
         self.bar((x + 16, y + 112, w - 32, 18), c.xp_percent, C["xp"], C["xp_back"])
         if c.xp_max:

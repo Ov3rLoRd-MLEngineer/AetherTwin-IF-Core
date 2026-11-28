@@ -1939,3 +1939,6 @@ Il a autorisé les téléchargements nécessaires.
 - WoW Assistant, onglet Personnage : hauteurs des panneaux calculées selon leur contenu à chaque image (espace en
   trop partagé, ou réparti selon ce qui manque) ; barres des métiers et colonnes des quêtes à la largeur du panneau ;
   pseudo centré. En-tête « WoW Assistant - AetherTwin » avec le logo et la charte du Hub (Twin en dégradé).
+- WoW Assistant, en-tête : « WoW » en lettres d'or dessinées par le code (police à empattements, dégradé à reflet,
+  contour et ombre ; aucune image du jeu), « Assistant » en dégradé comme « Twin ». Niveau · classe et
+  race · faction · royaume centrés sous le pseudo.
