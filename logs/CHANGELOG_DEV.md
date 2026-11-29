@@ -2106,3 +2106,24 @@ Il a autorisé les téléchargements nécessaires.
   - Le fil de téléchargement démarre et s'arrête sous le même verrou.
   - PROJECT_STATUS : ordre et validations de Jérémy gardés. Seule correction : une colonne en trop sur la ligne 76.
 - **Tests :** ruff propre ; Windows : 1248 réussis, 8 ignorés ; Ubuntu (WSL) : 1238 réussis, 18 ignorés. Essai : ligne 86.
+
+## 2026-11-29 21:30 — Vue 3D du personnage dans l'overlay
+
+- **Agent :** Cloud
+- **Fichiers :**
+  - `model3d.py` : un modèle par canal, `url(channel)`, `current(channel)`, `model.json?ch=`.
+  - `web3d/viewer.html` : la page suit son canal.
+  - `webwidget.py` : `extra_hosts`.
+  - `widgets_builtin.py` : `equipment_3d`, bascule Image / 3D, erreur et « Réessayer ».
+  - `main.py` : la fenêtre `perso3d` est masquée quand le widget ne la demande pas.
+  - Tests.
+- **Raison :** demande de Jérémy : la vue 3D du personnage dans l'overlay, comme dans l'appli.
+- **Décisions :**
+  - L'overlay est une fenêtre à couleur-clé, où une vue web incrustée n'est pas fiable. La vue 3D y passe donc par le
+    même mécanisme que les widgets web : processus isolé, fenêtre posée sur la zone transparente du widget Équipement,
+    qui suit le widget et se masque avec lui (mode Focus, widget fermé, overlay caché).
+  - Canal « overlay » séparé : la vue 3D de l'appli garde sa sélection (monture, transmoglyphe…).
+  - Seul hôte autorisé en plus : 127.0.0.1, le serveur local de la vue 3D.
+- **Vérifié en vrai :** la fenêtre s'ouvre à l'endroit demandé, affiche la page du canal overlay, puis se masque.
+  Personnage en 3D dans l'overlay en jeu : essai 87.
+- **Tests :** ruff propre ; Windows : 1250 réussis, 8 ignorés ; Ubuntu (WSL) : 1240 réussis, 18 ignorés.

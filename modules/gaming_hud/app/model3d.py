@@ -22,6 +22,7 @@ import sys
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -141,6 +142,7 @@ class Viewer3D:
         self.visible = False
         self.error = ""
         self.browser_opened = False   # repli : page ouverte dans le navigateur par défaut
+        self.channels = {}            # autres canaux (« overlay ») : {nom: [modèle, version]}
 
     # ------------------------------------------------------------------ cycle de vie
     def start(self):
@@ -167,8 +169,9 @@ class Viewer3D:
             self.server.server_close()
             self.server = None
 
-    def url(self):
-        return f"http://127.0.0.1:{self.start()}/viewer.html"
+    def url(self, channel="app"):
+        base = f"http://127.0.0.1:{self.start()}/viewer.html"
+        return base if channel == "app" else f"{base}?ch={channel}"
 
     # ------------------------------------------------------------------ vue incrustée
     @staticmethod
@@ -255,21 +258,34 @@ class Viewer3D:
         self.visible = False
         self.stop()
 
-    def show(self, model):
+    def show(self, model, channel="app"):
+        """Ce que montre la page du canal : « app » (vue de l'appli) ou un autre (fenêtre 3D de l'overlay)."""
         with self.lock:
-            if model != self.model:
+            if channel != "app":
+                current = self.channels.setdefault(channel, [{"kind": "none"}, 0])
+                if model != current[0]:
+                    current[0], current[1] = model, current[1] + 1
+            elif model != self.model:
                 self.model = model
                 self.version += 1
 
+    def current(self, channel="app"):
+        with self.lock:
+            if channel == "app":
+                return dict(self.model, version=self.version)
+            model, version = self.channels.get(channel, ({"kind": "none"}, 0))
+            return dict(model, version=version)
+
     # ------------------------------------------------------------------ requêtes
     def _handle(self, req):
-        path = req.path.split("?", 1)[0].lstrip("/")
+        path, _, query = req.path.partition("?")
+        path = path.lstrip("/")
         try:
             if path in ("", "viewer.html"):
                 return self._send_file(req, os.path.join(PAGE_DIR, "viewer.html"))
             if path == "model.json":
-                with self.lock:
-                    body = json.dumps(dict(self.model, version=self.version)).encode("utf-8")
+                channel = urllib.parse.parse_qs(query).get("ch", ["app"])[0]
+                body = json.dumps(self.current(channel if channel.isalnum() else "app")).encode("utf-8")
                 return self._send(req, 200, body, TYPES[".json"])
             if path == "jquery.js":
                 return self._send_cached(req, JQUERY, "jquery-3.7.1.min.js")

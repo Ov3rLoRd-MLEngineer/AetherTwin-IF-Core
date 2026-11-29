@@ -48,6 +48,7 @@ class WebHost:
         self._last = {}
         self._workdir = tempfile.mkdtemp(prefix="wowassistant_web_")
         self.storage_root = os.path.join(os.path.dirname(HOST_SCRIPT), "cache", "web")
+        self.extra_hosts = set()          # hôtes servis par l'appli (vue 3D sur 127.0.0.1)
 
     # ------------------------------------------------------------------ réglages
     def allowed_hosts(self):
@@ -56,7 +57,7 @@ class WebHost:
             host = urlparse(str(self.settings.get(key, ""))).hostname
             if host:
                 hosts.append(host.lower())
-        return sorted(set(hosts))
+        return sorted(set(hosts) | self.extra_hosts)
 
     def resolve_url(self, wid, url):
         """Open WebUI : l'appli de bureau et « open-webui serve » écoutent sur 8080, Docker sur 3000. Si l'adresse

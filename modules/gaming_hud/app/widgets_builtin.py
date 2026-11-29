@@ -111,13 +111,44 @@ def equipment_layout(rect):
     return size, pos, model
 
 
+VIEW3D_ID = "perso3d"          # fenêtre web (processus isolé) de la vue 3D du widget Équipement
+
+
+def equipment_3d(ui, c, model):
+    """Vue 3D du personnage dans l'overlay : la zone du modèle devient transparente et la fenêtre 3D (processus
+    isolé, comme les widgets web) s'y place. Rend True si la vue 3D occupe la zone (rien d'autre à dessiner)."""
+    manager, host = getattr(ui, "manager", None), getattr(ui, "webhost", None)
+    if (getattr(ui, "cur", "app") != "overlay" or manager is None or host is None or not ui.view3d_enabled()
+            or not (c.name and c.realm) or ui.state.get("eq3d_flat")):
+        return False
+    key = f"3d:char:{c.realm}:{c.name}"
+    ui.media.request(key, lambda: ui.character_3d(c.realm, c.name))
+    found = ui.media.value(key)
+    if found:
+        ui.viewer3d.show(found, "overlay")
+    elif ui.media.state(key) == "erreur":
+        ui.viewer3d.show({"kind": "none", "message": "Vue 3D : " + ui.media.error(key)}, "overlay")
+    else:
+        ui.viewer3d.show({"kind": "none", "message": "Chargement du modèle…"}, "overlay")
+    host.extra_hosts.add("127.0.0.1")
+    manager.web_state[VIEW3D_ID] = {"rect": tuple(model), "enabled": True, "url": ui.viewer3d.url("overlay")}
+    if host.errors.get(VIEW3D_ID) or not host.is_running(VIEW3D_ID):
+        return False                               # en attendant la fenêtre (ou en erreur) : l'image Battle.net
+    from overlay import COLOR_KEY
+    pygame.draw.rect(ui.screen, COLOR_KEY, model)  # transparent : la fenêtre 3D est vue (et pilotée) à travers
+    return True
+
+
 def draw_equipment(ui, ctx, rect):
     c = ctx.character
     size, pos, model = equipment_layout(rect)
     mx, my, mw, mh = model
     if mw > 60 and mh > 80:
         tint = tuple(int(v * 0.16) + 18 for v in c.class_color)
-        if c.name and c.realm and ui.media is not None and ui.media.available():
+        view = pygame.Rect(mx, my + 70, mw, mh - 70)            # sous le niveau d'objet et les stats
+        if equipment_3d(ui, c, view):
+            pygame.draw.rect(ui.screen, (8, 8, 11), (mx, my, mw, 70), border_radius=4)
+        elif c.name and c.realm and ui.media is not None and ui.media.available():
             key = f"char:{c.realm}:{c.name}"          # le personnage en pied, au centre comme dans le jeu
             ui.media.request(key, lambda: ui.media.bnet.character_render(c.realm, c.name))
             ui.media_view(model, key, "Votre personnage", tint, "person")
@@ -128,6 +159,21 @@ def draw_equipment(ui, ctx, rect):
         ui.text("niveau d'objet", "tiny", "gray", (cx, my + 36), anchor="midtop")
         stats = f"Crit {c.crit:g}%  ·  Hâte {c.haste:g}%  ·  Maît. {c.mastery:g}%"
         ui.text(ui.fit(stats, "tiny", mw - 8), "tiny", "light_gray", (cx, my + 54), anchor="midtop")
+        if getattr(ui, "cur", "app") == "overlay" and ui.view3d_enabled() and c.name and c.realm:
+            flat = bool(ui.state.get("eq3d_flat"))       # bascule Image Battle.net / vue 3D
+            pill = (mx + mw - 54, my + 4, 50, 20)
+            ui.pill(pill, "3D" if flat else "Image", False,
+                    lambda: ui.state.update(eq3d_flat=not ui.state.get("eq3d_flat")), font="tiny")
+            ui.tip(pygame.Rect(pill), {"rows": [("Vue 3D (visionneuse de Wowhead)" if flat else "Image Battle.net",
+                                                 C["gold"], ""),
+                                                ("Glisser : tourner · molette : zoom · Ctrl + glisser : déplacer",
+                                                 C["light_gray"], "")]})
+            err = ui.webhost.errors.get(VIEW3D_ID) if getattr(ui, "webhost", None) else None
+            if err and not flat:
+                for i, line in enumerate(ui.wrap("Vue 3D : " + err, "tiny", mw - 8)[:3]):
+                    ui.text(line, "tiny", "red", (mx + 4, my + mh - 50 + i * 15))
+                ui.pill((mx + 4, my + mh - 24, 80, 20), "Réessayer", False, lambda: ui.webhost.retry(VIEW3D_ID),
+                        font="tiny")
     labels = {slot: label for side in EQUIPMENT_LAYOUT.values() for slot, label in side}
     for slot, (sx, sy) in pos.items():
         ui._draw_slot((sx, sy), slot, labels[slot], c.equipment.get(slot), size)

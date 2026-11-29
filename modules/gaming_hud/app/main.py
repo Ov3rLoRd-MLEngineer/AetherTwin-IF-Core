@@ -26,7 +26,7 @@ from hotkeys import Hotkeys
 from vision import VisionManager
 from voice import VoiceManager
 from webwidget import WebHost
-from widgets_builtin import WEB_URL_SETTINGS
+from widgets_builtin import VIEW3D_ID, WEB_URL_SETTINGS
 from widgets import WidgetManager
 from widgets_builtin import ChatState, build_specs
 from settings import Settings
@@ -406,8 +406,11 @@ def main():
             ui.draw_overlay(ctx)
         # widgets web : leurs fenêtres (processus isolés) suivent la position des widgets de l'overlay
         origin = (overlay_state["geometry"][1] if overlay_state.get("geometry") else (0, 0))
-        wants = {wid: dict(state, enabled=manager.entry(wid)["enabled"], url=settings.get(WEB_URL_SETTINGS.get(wid, ""), ""))
+        wants = {wid: dict(state, enabled=state.get("enabled", True),
+                           url=state.get("url") or settings.get(WEB_URL_SETTINGS.get(wid, ""), ""))
                  for wid, state in manager.web_state.items()}
+        # vue 3D du widget Équipement : masquée quand le widget ne la demande pas, arrêtée si l'option est coupée
+        wants.setdefault(VIEW3D_ID, {"rect": None, "enabled": ui.view3d_enabled(), "url": ""})
         webhost.sync(wants, origin, ui.overlay_on and overlay_state["visible"])
         pygame.display.flip()
         clock.tick(30)

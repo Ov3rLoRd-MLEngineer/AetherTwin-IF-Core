@@ -79,7 +79,7 @@
   }
 
   function poll() {
-    fetch("/model.json", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (m) {
+    fetch("/model.json" + location.search, { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (m) {
       if (m.version === version) { return; }
       version = m.version;
       if (typeof ZamModelViewer === "undefined") { say("Visionneuse injoignable (réseau ?)"); return; }

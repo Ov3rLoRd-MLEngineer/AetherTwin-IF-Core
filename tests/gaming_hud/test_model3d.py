@@ -148,3 +148,25 @@ def test_preview_boxes_register_the_embedded_view(app, enabled) -> None:
         app._embed = None
         app.view3d_box((100, 100, 300, 400), "npc:1", lambda: None)
         assert app._embed is None
+
+
+def test_overlay_channel_has_its_own_model(tmp_path: Path) -> None:
+    viewer = model3d.Viewer3D(str(tmp_path / "cache"), opener=lambda request, timeout=30: io.BytesIO(b""))
+    try:
+        assert viewer.url("overlay").endswith("/viewer.html?ch=overlay")
+        base = viewer.url().rsplit("/", 1)[0]
+        viewer.show({"kind": "model", "id": 1, "type": 8})                       # l'appli montre une monture...
+        viewer.show({"kind": "character", "race": 4, "items": []}, "overlay")    # ...l'overlay, le personnage
+        viewer.show({"kind": "character", "race": 4, "items": []}, "overlay")    # identique : pas de nouvelle version
+
+        def fetch(query):
+            with urllib.request.urlopen(base + "/model.json" + query, timeout=5) as r:
+                return json.loads(r.read())
+
+        assert fetch("")["id"] == 1 and fetch("")["version"] == 1
+        over = fetch("?ch=overlay")
+        assert over["kind"] == "character" and over["version"] == 1
+        assert fetch("?ch=../x")["id"] == 1                                       # canal invalide : celui de l'appli
+        assert b"location.search" in (Path(model3d.PAGE_DIR) / "viewer.html").read_bytes()
+    finally:
+        viewer.close()

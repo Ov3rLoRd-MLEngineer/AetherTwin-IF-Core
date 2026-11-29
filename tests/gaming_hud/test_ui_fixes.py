@@ -759,3 +759,58 @@ def test_icon_queue_serves_what_is_on_screen_first(tmp_path, monkeypatch) -> Non
             break
         threading.Event().wait(0.02)
     assert done == [("item", 1), ("currency", 2), ("item", 3), ("item", 5), ("item", 4), ("item", 2)]
+
+
+def test_equipment_widget_hosts_the_3d_view_in_the_overlay(app, monkeypatch) -> None:
+    import widgets_builtin as wb
+    from overlay import COLOR_KEY
+
+    c = app.test_ctx.character
+    c.realm = "Ysondre"
+    shown = []
+
+    class FakeViewer:
+        def show(self, model, channel="app"):
+            shown.append((channel, model["kind"]))
+
+        def url(self, channel="app"):
+            return "http://127.0.0.1:1/viewer.html?ch=" + channel
+
+    class FakeMedia:
+        def request(self, key, loader):
+            pass
+
+        def value(self, key):
+            return {"kind": "character", "race": 1, "items": []}
+
+        def available(self):
+            return True
+
+        def surface(self, key):
+            return None
+
+        def state(self, key):
+            return "ok"
+
+    app.viewer3d, app.media = FakeViewer(), FakeMedia()
+    monkeypatch.setattr(app, "view3d_enabled", lambda: True)
+    running = {"perso3d": False}
+    monkeypatch.setattr(app.webhost, "is_running", lambda wid: running.get(wid, False))
+    rect = (0, 0, 520, 900)
+    _size, _pos, model = wb.equipment_layout(rect)
+    view = (model[0], model[1] + 70, model[2], model[3] - 70)
+
+    wb.draw_equipment(app, app.test_ctx, rect)                    # fenêtre de l'appli : pas de vue 3D d'overlay
+    assert "perso3d" not in app.manager.web_state and not shown
+    monkeypatch.setattr(app, "cur", "overlay")
+    wb.draw_equipment(app, app.test_ctx, rect)                    # overlay : la fenêtre 3D est demandée
+    want = app.manager.web_state["perso3d"]
+    assert want["rect"] == view and want["url"].endswith("?ch=overlay") and ("overlay", "character") in shown
+    assert "127.0.0.1" in app.webhost.allowed_hosts()
+    running["perso3d"] = True
+    wb.draw_equipment(app, app.test_ctx, rect)                    # fenêtre ouverte : zone transparente
+    assert app.screen.get_at((view[0] + 5, view[1] + 5))[:3] == COLOR_KEY
+    app.state["eq3d_flat"] = True                                 # « Image » : plus de fenêtre 3D demandée
+    del app.manager.web_state["perso3d"]
+    wb.draw_equipment(app, app.test_ctx, rect)
+    assert "perso3d" not in app.manager.web_state
