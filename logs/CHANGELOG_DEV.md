@@ -2063,3 +2063,13 @@ Il a autorisé les téléchargements nécessaires.
     remis en CRLF.
 - **Tests :** ruff propre ; Windows : 1246 réussis, 8 ignorés (carte d'architecture régénérée). Ubuntu (WSL) : 1238 réussis,
   18 ignorés. Essais en jeu : lignes 81 à 84 ; 73 à 75 validées ; 76 à refaire.
+
+## 2026-11-29 19:05 — CI Windows : profondeur d'affichage 32 bits
+
+- **Agent :** Cloud
+- **Fichiers :** `modules/gaming_hud/app/ui.py`.
+- **Raison :** échec de la CI Windows sur 1188f3e (journal lu une fois connecté) : `test_hovering_tooltips_never_stops_the_app`,
+  « no standard masks exist for given bitdepth with alpha ». Après un `set_mode` sans profondeur, le pilote sans
+  affichage du runner peut prendre une profondeur sans alpha, et `pygame.Surface(..., SRCALPHA)` échoue.
+- **Décision :** profondeur 32 bits demandée aux trois `set_mode` et à la surface des infobulles.
+- **Tests :** ruff propre ; gaming_hud : 292 réussis sous Windows, 290 sous Ubuntu (WSL).

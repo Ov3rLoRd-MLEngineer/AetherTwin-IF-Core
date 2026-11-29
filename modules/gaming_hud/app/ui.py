@@ -65,9 +65,9 @@ class UI:
         self.W, self.H = self.saved_size(settings)
         # Fenêtre redimensionnable : l'interface se recalcule à la nouvelle taille (voir `_on_resize`).
         try:
-            self.screen = pygame.display.set_mode((self.W, self.H), pygame.RESIZABLE)
+            self.screen = pygame.display.set_mode((self.W, self.H), pygame.RESIZABLE, 32)   # 32 bits : surfaces alpha
         except pygame.error:
-            self.screen = pygame.display.set_mode((self.W, self.H))
+            self.screen = pygame.display.set_mode((self.W, self.H), 0, 32)
         pygame.display.set_caption("WoW Assistant")
         self._app_window = None
         try:
@@ -1411,7 +1411,7 @@ class UI:
         w, h = max(self.MIN_W, int(width)), max(self.MIN_H, int(height))
         surface = pygame.display.get_surface()
         if surface is None or surface.get_size() != (w, h):   # trop petite (on revient au minimum) ou pas encore suivie
-            surface = pygame.display.set_mode((w, h), pygame.RESIZABLE)
+            surface = pygame.display.set_mode((w, h), pygame.RESIZABLE, 32)
             try:
                 self.app_sdl_window(renew=True)
             except Exception:
@@ -1920,7 +1920,7 @@ class UI:
             ty = self.H - height - 8
         tx, ty = max(8, tx), max(8, ty)
 
-        box = pygame.Surface((width, height), pygame.SRCALPHA)
+        box = pygame.Surface((width, height), pygame.SRCALPHA, 32)   # profondeur explicite (pilote sans affichage)
         pygame.draw.rect(box, (10, 10, 16, 238), (0, 0, width, height), border_radius=5)
         pygame.draw.rect(box, (*border, 255), (0, 0, width, height), 1, border_radius=5)
         self.screen.blit(box, (tx, ty))
