@@ -151,6 +151,41 @@ class GamingHudModule(ModuleBase):
             raw = self.adapter.read_state()
         return overlay_view(self.adapter.privacy_filter(raw, PRIVACY_SHOWCASE), gpus, showcase=True)
 
+    def widget_schema(self) -> dict[str, Any]:
+        """Carte de l'Accueil, générée par le Hub : bâtie sur l'état **déjà filtré** (rien de privé en Showcase)."""
+        last = self.last_state or {}
+        state = last.get("state") or {}
+        c = state.get("character") or {}
+        jeu: list[dict[str, Any]] = []
+        if c.get("name"):
+            jeu.append({"type": "text", "text": f"{c['name']}, niveau {c.get('level', '?')} "
+                                                f"{c.get('class', '')} {c.get('specialization', '')}"})
+            zone, subzone = c.get("zone") or "", c.get("subzone") or ""
+            if zone:
+                where = f"{zone} - {subzone}" if subzone and subzone != zone else zone
+                jeu.append({"type": "text", "text": f"Zone : {where}"})
+            try:
+                xp, xp_max = float(c.get("xp") or 0), float(c.get("xpMax") or 0)
+            except (TypeError, ValueError):
+                xp, xp_max = 0.0, 0.0
+            if xp_max > 0:
+                jeu.append({"type": "gauge", "label": "Expérience", "value": round(100 * xp / xp_max, 1),
+                            "max": 100, "unit": "%"})
+        else:
+            jeu.append({"type": "text", "text": last.get("context") or last.get("error") or "Aucune donnée de jeu."})
+        if last.get("omitted"):
+            jeu.append({"type": "list", "label": "Sections trop lourdes pour le bus", "items": last["omitted"]})
+        jeu.append({"type": "button", "label": "Relire maintenant", "command": "refresh", "notify": True})
+        shown = ("Showcase actif : l'état passe par le filtre de diffusion (or, chemins ; noms si l'option est "
+                 "cochée)." if self.showcase else "Showcase inactif (il s'active seul quand OBS démarre).")
+        diffusion = [
+            {"type": "text", "text": shown},
+            {"type": "button", "label": "Couper le Showcase" if self.showcase else "Activer le Showcase",
+             "command": "showcase", "payload": {"on": not self.showcase}, "notify": True},
+        ]
+        return {"title": "WoW Assistant", "sections": [{"title": "Jeu", "widgets": jeu},
+                                                       {"title": "Diffusion", "widgets": diffusion}]}
+
     def health(self) -> Health:
         if self.adapter is None:
             return Health(ok=True, degraded=True, detail=f"aucun adaptateur : {self.adapter_error}")

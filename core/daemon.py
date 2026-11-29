@@ -31,10 +31,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from core import config
+from core import config, widget_schema
 from core.bus import EventBus
 from core.guardians.fuma import Fuma
 from core.guardians.inoue import Decision, Inoue, Verdict
+from core.hardware import windows_watch
 from core.hardware.gpu_monitor import GpuMonitor
 from core.llm_router import LlmConfig, LlmRouter
 from core.module_api import (
@@ -103,6 +104,7 @@ class ManagedModule:
     busy_s: float = 0.0
     heartbeat_at: float = 0.0  # 0 = jamais reçu (ancien module ou démarrage)
     pending: int = 0  # commandes envoyées sans réponse
+    triggered_by: list[str] = field(default_factory=list)  # déclencheurs qui l'ont activé (processus, fenêtres)
 
     def running(self) -> bool:
         return self.proc is not None and self.proc.poll() is None
@@ -114,7 +116,9 @@ class Daemon:
     def __init__(self, modules_root: Path | None = None, monitor: GpuMonitor | None = None,
                  process_names: Callable[[], set[str] | None] = psutil_process_names,
                  now: Callable[[], float] = time.time, python: str = sys.executable,
-                 llm: LlmRouter | None = None, knowledge: Any = None) -> None:
+                 llm: LlmRouter | None = None, knowledge: Any = None,
+                 window_titles: Callable[[], list[str] | None] = windows_watch.window_titles,
+                 foreground: Callable[[], str | None] = windows_watch.foreground_process) -> None:
         self.modules_root = modules_root or REPO_ROOT / "modules"
         self.monitor = monitor or GpuMonitor()
         self.bus = EventBus()
@@ -137,6 +141,10 @@ class Daemon:
         self._started_at = now()
         self._now = now
         self.process_watch_degraded = False
+        self._window_titles, self._foreground = window_titles, foreground
+        self.window_watch_degraded = False
+        self.foreground: str | None = None  # programme au premier plan (jamais le titre : il peut être privé)
+        self.widgets: dict[str, dict[str, Any]] = {}  # module -> interface générée (schéma validé)
         self._pending: dict[str, tuple[threading.Event, dict[str, Any]]] = {}
         self.knowledge = knowledge  # core.knowledge.service.KnowledgeService, ou None (pas de base)
         if knowledge is not None and getattr(knowledge, "nightly", False):
@@ -204,6 +212,8 @@ class Daemon:
             module = self.modules[name]
             self.fuma.unwatch(name)
             was_active, module.active, module.auto, module.waiting_vram = module.active, False, False, False
+            module.triggered_by = []
+            self.widgets.pop(name, None)
             proc = module.proc
         if proc is not None and proc.poll() is None:
             self.bus.publish(Event(f"module.{name}.cmd.stop"))
@@ -272,6 +282,11 @@ class Daemon:
             module.busy = str(event.payload.get("busy", ""))[:60]
             module.busy_s = float(event.payload.get("busy_s") or 0.0)
             module.heartbeat_at = self._now()
+        elif parts[2] == "widgets":
+            try:
+                self.widgets[parts[1]] = widget_schema.validate(event.payload.get("schema"))
+            except widget_schema.WidgetSchemaError as exc:
+                module.last_error = f"interface : {exc}"
         elif parts[2] == "state":
             self.states[parts[1]] = {**event.payload, "received_at": self._now()}
             if event.payload.get("context"):
@@ -486,14 +501,24 @@ class Daemon:
                 self.bus.publish(Event("process.started", {"name": name}))
             for name in sorted(stopped):
                 self.bus.publish(Event("process.stopped", {"name": name}))
-            for module in list(self.modules.values()):
-                triggers = {p.lower() for p in module.manifest.triggers.processes}
-                if not triggers:
-                    continue
-                if triggers & names and not module.active and not module.waiting_vram:
-                    self.activate(module.manifest.name, auto=True)
-                elif module.auto and not triggers & names:
-                    self.deactivate(module.manifest.name)
+        titles = self._window_titles()
+        self.window_watch_degraded = titles is None
+        self.foreground = self._foreground()
+        for module in list(self.modules.values()):
+            processes = {p.lower() for p in module.manifest.triggers.processes}
+            windows = module.manifest.triggers.windows
+            watched = (bool(processes) and names is not None) or (bool(windows) and titles is not None)
+            if not watched:  # rien d'observable pour ce module : on ne change rien
+                continue
+            hits = sorted(processes & names) if names is not None else []
+            hits += [f"fenêtre « {p} »" for p in windows_watch.matching(windows, titles or [])]
+            if hits and not module.active and not module.waiting_vram:
+                # le titre de la fenêtre ne sort pas : seulement le motif du manifeste qui l'a reconnue
+                self.bus.publish(Event("trigger.matched", {"module": module.manifest.name, "by": hits}))
+                self.activate(module.manifest.name, auto=True)
+                module.triggered_by = hits
+            elif module.auto and not hits:
+                self.deactivate(module.manifest.name)
         restarted = self.fuma.tick()
         alerts = self.fuma.check_gpus(self.monitor.snapshot())
         for alert in alerts:
@@ -509,7 +534,9 @@ class Daemon:
             "os": self.os_name,
             "uptime_s": round(self._now() - self._started_at, 1),
             "gpu_backend": self.monitor.backend_name,
-            "degraded": {"gpu": not self.monitor.snapshot(), "process_watch": self.process_watch_degraded},
+            "degraded": {"gpu": not self.monitor.snapshot(), "process_watch": self.process_watch_degraded,
+                         "window_watch": self.window_watch_degraded},
+            "foreground": self.foreground,
             "inoue": self.inoue.state(),
             "fuma": self.fuma.state(),
             "llm": self.llm.state(),
@@ -523,7 +550,9 @@ class Daemon:
             "active": m.active, "running": m.running(), "auto": m.auto, "waiting_vram": m.waiting_vram,
             "starts": m.starts, "vram_min_gb": m.manifest.vram_min_gb,
             "vram_comfort_gb": m.manifest.vram_comfort_gb, "experimental": m.manifest.experimental,
-            "triggers": list(m.manifest.triggers.processes), "health": m.last_health, "error": m.last_error,
+            "triggers": list(m.manifest.triggers.processes), "window_triggers": list(m.manifest.triggers.windows),
+            "triggered_by": m.triggered_by, "has_widgets": name in self.widgets,
+            "health": m.last_health, "error": m.last_error,
             "app": (self.app_spec(name) or {}).get("label"), "app_running": self.app_running(name),
             "app_exit": self.app_exits.get(name),
         } for name, m in sorted(self.modules.items())]

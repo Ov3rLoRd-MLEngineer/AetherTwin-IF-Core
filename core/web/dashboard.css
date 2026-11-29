@@ -281,3 +281,13 @@ kbd { font-family: var(--mono); font-size: 12px; padding: 1px 6px; border-radius
 .hommage-controls { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding-top: 8px;
   border-top: 1px solid var(--line); }
 .hommage .question { font-size: 17px; }
+/* Accueil : interfaces générées à la volée (widgets.js) */
+.gen-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+.gen-card { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; background: var(--bg); }
+.gen-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.gen-head h3 { margin: 0 0 4px; }
+.gen-section h4 { margin: 10px 0 4px; font-size: 0.85em; text-transform: uppercase; letter-spacing: .04em; opacity: .75; }
+.gen-text { margin: 4px 0; }
+.gen-gauge-head { display: flex; justify-content: space-between; gap: 8px; }
+.gen-list ul { margin: 4px 0; padding-left: 18px; }
+.gen-section button { margin: 6px 6px 0 0; }

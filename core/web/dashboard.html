@@ -26,6 +26,7 @@
   <script src="/static/artcraft_tool.js" defer></script>
   <script src="/static/labs_tool.js" defer></script>
   <script src="/static/linux_tool.js" defer></script>
+  <script src="/static/widgets.js" defer></script>
   <link rel="stylesheet" href="/static/segnet.css">
   <script src="/static/deps.js" defer></script>
 </head>
@@ -77,6 +78,12 @@
             <ul id="load-history" class="load-list"><li class="muted">Aucune décision pour l'instant.</li></ul>
           </div>
         </div>
+      </section>
+      <section data-sub="Vue d'ensemble" id="gen-section" class="gen" hidden>
+        <h2>Modules actifs</h2>
+        <p class="muted small">Interface assemblée par le Hub à partir de ce que chaque module décrit (textes, jauges,
+          listes, boutons). Un module s'active seul quand son programme ou sa fenêtre apparaît.</p>
+        <div id="gen-widgets" class="gen-cards"></div>
       </section>
       <section data-sub="Vue d'ensemble" class="half">
         <h2>Cartes graphiques</h2>

@@ -139,8 +139,10 @@ Fais une tâche à la fois. Après chaque tâche : tests, changelog, commit.
 
 **Tâches 1 à 7 : faites le 16/11/2026.** Le tableau reste pour référence. Restes connus du J2 :
 
-- Détection des fenêtres (`pygetwindow`) : en cours. Seuls les processus sont observés.
-- Interface générée à la volée depuis `widget_schema()` : en cours. Elle dépend du port de `ui.py` (J3).
+- Détection des fenêtres : **faite le 29/11** (`core/hardware/windows_watch.py`, appels Win32 directs, sans
+  `pygetwindow`). Les déclencheurs `windows` des manifestes activent les modules ; le titre ne sort jamais du Hub.
+- Interface générée à la volée depuis `widget_schema()` : **faite le 29/11**, dans le Hub web (Accueil, « Modules
+  actifs ») plutôt que dans `ui.py` : schéma validé par `core/widget_schema.py`, rendu par `core/web/widgets.js`.
 - (Fait depuis, le 17/11 : `core/llm_router.py` pilote Ollama pour Inoue, et `/ask` répond.)
 
 Comment écrire un module : un dossier `modules/<nom>/` avec `manifest.json` et une classe qui hérite de

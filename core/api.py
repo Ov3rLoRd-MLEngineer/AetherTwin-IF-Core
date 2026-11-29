@@ -42,7 +42,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
-from core import config
+from core import config, widget_schema
 from core.daemon import REPO_ROOT, Daemon
 from core.guardians.inoue import Verdict
 from core.hardware import system_info as sysinfo
@@ -260,6 +260,13 @@ def create_app(daemon: Daemon) -> FastAPI:
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         return {"sent": True}
+
+    @app.get("/widgets")
+    def widgets() -> list[dict[str, Any]]:
+        """Interfaces générées des modules actifs (schémas validés), pour l'Accueil."""
+        return [{"module": name, **schema}
+                for name, schema in sorted(daemon.widgets.items())
+                if name in daemon.modules and daemon.modules[name].active and not widget_schema.is_empty(schema)]
 
     @app.get("/modules/{name}/state")
     def module_state(name: str) -> dict[str, Any]:

@@ -166,6 +166,7 @@ core/
     asus_fan_probe.ps1
     gpu_monitor.py
     system_info.py
+    windows_watch.py
   hub_window.py
   knowledge/
     __init__.py
@@ -258,9 +259,11 @@ core/
     terminal.js
     voice.css
     voice.js
+    widgets.js
     xterm-addon-fit.js
     xterm.css
     xterm.js
+  widget_schema.py
 modules/
   __init__.py
   artcraft/
@@ -581,6 +584,7 @@ tests/
     test_strata.py
     test_system_info.py
     test_translate.py
+    test_windows_widgets.py
   data/
     .gitkeep
     scantrad/
@@ -853,6 +857,14 @@ Moniteur GPU : mesure la topologie réelle au lieu de la présumer.
 - `def read_bios_fans(out: Path) -> dict[str, Any]` — Lance la lecture des courbes du BIOS avec élévation (Windows demande l'autorisation). Lecture seule.
 - `def bios_fans(out: Path) -> dict[str, Any] | None`
 
+### `core/hardware/windows_watch.py`
+
+Fenêtres ouvertes sous Windows : titres des fenêtres visibles et programme au premier plan.
+
+- `def window_titles() -> list[str] | None` — Titres non vides des fenêtres visibles de premier niveau, ou None hors de Windows / en cas d'échec.
+- `def foreground_process() -> str | None` — Nom du programme dont la fenêtre est au premier plan (ex. « Wow.exe »), ou None.
+- `def matching(patterns: Iterable[str], titles: Iterable[str]) -> list[str]` — Motifs (déclencheurs `windows` d'un manifeste) trouvés dans au moins un titre, sans tenir compte de la casse.
+
 ### `core/hub_window.py`
 
 Fenêtre du Hub : `python -m core.hub_window [--port 5750]`.
@@ -1052,6 +1064,14 @@ Traduction générale vers le français : texte, image (capture, photo) ou messa
 - `def read_image(chat: Chat, image: bytes, lang: str='auto', model: str='qwen2.5vl:7b') -> str` — Texte d'une image (PNG, JPEG ou WebP), lu par le modèle de vision. L'image est réduite à ~1,3 Mpx : au-delà,
 - `def voice_available() -> bool`
 - `def transcribe(audio: bytes, lang: str='auto', model_name: str='small') -> dict[str, str]` — Message vocal → texte, sur cette machine (faster-whisper, sur le processeur en int8 : la VRAM reste aux
+
+### `core/widget_schema.py`
+
+Interface générée à la volée : petit schéma JSON fourni par un module, assemblé par le Hub.
+
+- **`class WidgetSchemaError(ValueError)`** — Schéma illisible : pas un objet, type de widget inconnu, bouton sans commande valable…
+- `def validate(raw: Any) -> dict[str, Any]` — Schéma propre et borné, prêt à afficher. Lève `WidgetSchemaError` s'il est illisible.
+- `def is_empty(schema: dict[str, Any]) -> bool`
 
 ### `modules/artcraft/__init__.py`
 
@@ -1751,6 +1771,7 @@ Module du Hub : lit l'état du jeu par un `GameAdapter` et le publie sur le bus.
   - `def start(self) -> None`
   - `def stop(self) -> None`
   - `def overlay_snapshot(self) -> dict[str, Any]` — Ce que la page d'overlay affiche. TOUJOURS filtré en mode Showcase, quel que soit le mode du module :
+  - `def widget_schema(self) -> dict[str, Any]` — Carte de l'Accueil, générée par le Hub : bâtie sur l'état **déjà filtré** (rien de privé en Showcase).
   - `def health(self) -> Health`
   - `def handle_event(self, event: Event) -> None`
   - `def set_showcase(self, on: bool) -> None`

@@ -1965,3 +1965,7 @@ Il a autorisé les téléchargements nécessaires.
   programme occupe les cartes. Carte 1 occupée → carte 0 choisie ; deux cartes pleines → en file, puis accordé
   quand la place revient. `core/scheduler.py` retiré (aucun module ne s'en servait ; la file d'Inoue fait ce
   travail), décision de Jérémy. Ses tests partent avec lui, ceux du bus restent (`tests/core/test_bus.py`).
+- Fenêtres et interface générée (29/11) : le Hub voit les fenêtres ouvertes (Win32 direct) et active les modules
+  par leurs déclencheurs `windows` (WoW Assistant : « World of Warcraft ») ; les modules décrivent leur interface
+  (`widget_schema` : textes, jauges, listes, boutons), validée par `core/widget_schema.py` et affichée sur
+  l'Accueil (« Modules actifs »). Essai réel : fenêtre ouverte → module actif et carte en 3 s, fermée → arrêt.

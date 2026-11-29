@@ -11,12 +11,13 @@ et le relance s'il reste bloqué au-delà de `command_timeout_s` (manifeste) ou 
 from __future__ import annotations
 
 import importlib
+import json
 import sys
 import threading
 import time
 from pathlib import Path
 
-from core import config
+from core import config, widget_schema
 from core.bus import BusClient
 from core.module_api import Event, ModuleBase, load_manifest
 
@@ -62,7 +63,25 @@ def run(module_dir: Path, client: BusClient | None = None, health_interval_s: fl
             except OSError:
                 return
 
+    widgets_sent = [""]
+
+    def emit_widgets() -> None:
+        """Interface générée à la volée (`widget_schema`) : envoyée au démarrage puis quand elle change."""
+        try:
+            schema = widget_schema.validate(module.widget_schema())
+        except Exception as exc:  # noqa: BLE001 — un schéma raté est signalé une fois, le module continue
+            digest = f"erreur:{exc}"
+            if digest != widgets_sent[0]:
+                widgets_sent[0] = digest
+                emit("error", stage="widget_schema", error=f"{type(exc).__name__}: {exc}")
+            return
+        digest = json.dumps(schema, sort_keys=True, ensure_ascii=False, default=str)
+        if digest != widgets_sent[0]:
+            widgets_sent[0] = digest
+            emit("widgets", schema=schema)
+
     emit("started", health=module.health().to_dict())
+    emit_widgets()
     threading.Thread(target=heartbeat, name="heartbeat", daemon=True).start()
     next_health = time.monotonic() + health_interval_s
     code = 0
@@ -82,6 +101,7 @@ def run(module_dir: Path, client: BusClient | None = None, health_interval_s: fl
                     busy["cmd"] = ""
             if time.monotonic() >= next_health:
                 emit("health", **module.health().to_dict())
+                emit_widgets()
                 next_health = time.monotonic() + health_interval_s
     finally:
         beating.set()
