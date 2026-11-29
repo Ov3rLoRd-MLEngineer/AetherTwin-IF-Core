@@ -272,9 +272,11 @@ def _draw_value(ui, rect, market, items, title, empty):
         quantity = item.get("quantity", item.get("count", 1))
         ui.icon("item", item["id"], (row.x + 2, row.y + 2, 32, 32), border=quality, fallback=name)
         ui.text(ui.fit(f"{name}  x{quantity}", "small", row.w - 420), "small", quality, (row.x + 44, row.y + 8))
-        ui.text(_money(price) if price else "prix inconnu", "small", "light_gray" if price else "gray",
-                (row.right - 230, row.y + 8), anchor="topright")
-        ui.text(_money(line_total) if price else "", "small", "gold", (row.right - 70, row.y + 8), anchor="topright")
+        if price:
+            ui.money(price, "small", (row.right - 250, row.y + 8), color="light_gray")
+            ui.money(line_total, "small", (row.right - 80, row.y + 8), color="gold")
+        else:
+            ui.text("prix inconnu", "small", "gray", (row.right - 250, row.y + 8), anchor="topright")
         ui.text(source or "", "tiny", "gray", (row.right - 6, row.y + 10), anchor="topright")
         ui.tip(row, lambda iid=item["id"], nm=name, q=quality: _item_tip(ui, market, iid, nm, q))
         ui.link(row, item_url(item["id"]))
@@ -304,7 +306,9 @@ def _draw_profit(ui, rect, market, craft):
     ui.text("Composants de base au prix de l'HdV · vente moins 5 % de commission", "tiny", "gray", (x + 16, y + 70))
     ui.pill((x + w - 226, y + 44, 210, 32), "Conseil (Hermes)", False,
             lambda: _ask_profit(ui, rows))
-    cols = ((w - 470, "Coût"), (w - 330, "Vente nette"), (w - 190, "Bénéfice"))
+    # trois colonnes de montants alignées à droite, larges assez pour « 12 345 [or] 67 [arg] 89 [cu] »
+    col = 170
+    cols = ((w - 34 - 2 * col, "Coût"), (w - 34 - col, "Vente nette"), (w - 34, "Bénéfice"))
     for cx, label in cols:
         ui.text(label, "tiny", "label", (x + cx, y + 96), anchor="topright")
     area = pygame.Rect(x + 10, y + 116, w - 20, h - 128)
@@ -317,16 +321,18 @@ def _draw_profit(ui, rect, market, craft):
         if hover(row):
             pygame.draw.rect(ui.screen, C["row_hover"], row, border_radius=4)
         ui.icon("item", r["out"], (row.x + 2, row.y + 2, 28, 28), border=C["frame"], fallback=r["name"])
-        ui.text(ui.fit(f"{r['name']}  ·  {r['profession']}", "small", row.w - 560), "small", "text",
+        ui.text(ui.fit(f"{r['name']}  ·  {r['profession']}", "small", cols[0][0] - col - 50), "small", "text",
                 (row.x + 40, row.y + 7))
-        ui.text(_money(r["cost"]), "small", "light_gray", (x + cols[0][0], row.y + 7), anchor="topright")
-        ui.text(_money(r["value"]) if r["value"] is not None else "prix inconnu", "small",
-                "light_gray" if r["value"] is not None else "gray", (x + cols[1][0], row.y + 7), anchor="topright")
+        ui.money(r["cost"], "small", (x + cols[0][0], row.y + 7), color="light_gray")
+        if r["value"] is not None:
+            ui.money(r["value"], "small", (x + cols[1][0], row.y + 7), color="light_gray")
+        else:
+            ui.text("prix inconnu", "small", "gray", (x + cols[1][0], row.y + 7), anchor="topright")
         if r["profit"] is None:
             ui.text("incomplet", "small", "gray", (x + cols[2][0], row.y + 7), anchor="topright")
         else:
-            ui.text(_signed(r["profit"]), "small", "green" if r["profit"] > 0 else "red",
-                    (x + cols[2][0], row.y + 7), anchor="topright")
+            ui.money(abs(r["profit"]), "small", (x + cols[2][0], row.y + 7),
+                     color="green" if r["profit"] > 0 else "red", sign="+" if r["profit"] > 0 else "-")
         tip = [(r["name"], C["gold"], "")]
         if r["missing"]:
             tip.append(("Sans prix : " + ", ".join(r["missing"][:4]), C["orange"], ""))

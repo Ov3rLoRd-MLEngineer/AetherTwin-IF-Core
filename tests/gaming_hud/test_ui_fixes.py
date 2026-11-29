@@ -612,3 +612,96 @@ def test_metal_theme_and_toolbar_medallion(app) -> None:
     kinds = {kind for _rect, wid, kind in manager._hits if wid == "barre"}
     assert {"title", "resize", "body"} <= kinds
     app.set_metal("or")
+
+
+def test_game_money_codes_become_coins(app) -> None:
+    from theme import money_from_wow_text
+
+    text = (r"3200|TInterface\MoneyFrame\UI-GoldIcon:0:0:2:0|t 24|TInterface\MoneyFrame\UI-SilverIcon:0:0:2:0|t "
+            r"13|TInterface\MoneyFrame\UI-CopperIcon:0:0:2:0|t")
+    assert money_from_wow_text(text) == 3200 * 10000 + 24 * 100 + 13
+    assert money_from_wow_text("1195") is None and money_from_wow_text("12 victoires") is None
+    width = app.money(32002413, "small", (500, 10))
+    assert width > 0 and app.coin("gold", 10).get_size() == (10, 10)
+    assert app.money(0, "small", (500, 10)) > 0                       # « 0 » et une pièce de cuivre
+
+
+def test_notebook_question_points_hermes_to_the_players_tool(app) -> None:
+    sent = []
+
+    class FakeLLM:
+        def is_configured(self):
+            return True
+
+        def ask(self, prompt, images=None, history=None):
+            sent.append(prompt)
+            return None
+
+    chat = app.chat
+    chat.llm, chat.include_player = FakeLLM(), True
+    chat.uses_hermes = lambda: False
+    chat.submit("qui ai-je noté dans le carnet ?", app.test_ctx)
+    assert "wow_players" in sent[-1] and "Contexte joueur" in sent[-1]
+    chat.job = None
+    chat.submit("que faire maintenant ?", app.test_ctx)
+    assert "wow_players" not in sent[-1]
+
+
+def test_toy_detail_shows_wowhead_effect_and_flavor_text(tmp_path) -> None:
+    import json as json_mod
+
+    from wowhead import ItemTexts, tooltip_lines
+
+    html = ('<table><tr><td><b class="q3">Frenzyheart Brew</b><br>Jouet<br>'
+            '<span class="q2">Utilisation : Vous rend ivre de bonheur.</span><br>'
+            '<span class="q">« Une bi&egrave;re fruit&eacute;e. »</span></td></tr></table>')
+    assert tooltip_lines(html) == ["Jouet", "Utilisation : Vous rend ivre de bonheur.", "« Une bière fruitée. »"]
+    calls = []
+
+    def fetch(url):
+        calls.append(url)
+        return json_mod.dumps({"tooltip": html}).encode("utf-8")
+
+    texts = ItemTexts(str(tmp_path / "t.json"), enabled=True, fetch=fetch)
+    texts._load(38294, texts._key(38294))
+    assert "locale=2" in calls[0] and texts.get(38294)[1].startswith("Utilisation")
+    again = ItemTexts(str(tmp_path / "t.json"), enabled=False)
+    assert again.get(38294) == texts.get(38294)                       # gardé sur disque
+
+
+def test_reputations_fold_by_expansion_with_badges_emblems_and_currency_icons(app) -> None:
+    import tabs_data
+
+    assert tabs_data.expansion_badge("The War Within")[0] == "TWW"
+    assert tabs_data.expansion_badge("Légion")[0] == "LEG" and tabs_data.expansion_badge("Autres") is None
+    data = app.test_ctx.data
+    data.factions = [{"name": "Les Assemblées de la terre", "group": "The War Within", "kind": "renown", "cur": 5,
+                      "max": 10, "label": "Renom 3", "reaction": 5},
+                     {"name": "Cénarion", "group": "Classique", "kind": "normal", "cur": 1, "max": 3, "reaction": 6}]
+    data.currencies = [{"id": 3008, "name": "Valorstones", "group": "The War Within", "quantity": 12, "max": 2000}]
+    asked = []
+    app.icon = lambda kind, ident, rect, **kw: asked.append((kind, ident))
+    rect = (0, 0, 1600, 900)
+    tabs_data.draw_reputations(app, app.test_ctx, rect)
+    assert ("currency", 3008) in asked
+    assert ("emblem", "Cénarion") in {k[:2] for k in app._cache if isinstance(k, tuple)}
+    rows = tabs_data._grouped(data.factions, "")
+    shown, counts, collapsed = tabs_data._collapsible(app, "rep_collapsed", rows)
+    assert len(shown) == 4 and counts["The War Within"] == 1
+    tabs_data._toggle(collapsed, "Classique")()
+    shown, _counts, _c = tabs_data._collapsible(app, "rep_collapsed", rows)
+    assert [e if k == "group" else e["name"] for k, e in shown] == ["The War Within", "Les Assemblées de la terre",
+                                                                    "Classique"]
+    tabs_data.draw_reputations(app, app.test_ctx, rect)                # replié : se dessine sans erreur
+
+
+def test_equipment_slots_follow_window_size_and_character_has_portrait(app) -> None:
+    import widgets_builtin as wb
+
+    small, pos_small, _m = wb.equipment_layout((0, 0, 260, 470))
+    big, pos_big, model = wb.equipment_layout((0, 0, 520, 900))
+    assert big > small and pos_big[10][0] == 520 - big                 # colonne droite collée au bord
+    assert pos_big[16][1] > pos_big[9][1] and model[2] > 200           # armes sous la dernière ligne, modèle au centre
+    wb.draw_equipment(app, app.test_ctx, (0, 0, 520, 900))
+    wb.draw_character(app, app.test_ctx, (0, 0, 300, 170))
+    assert any(isinstance(k, tuple) and k[0] == "portrait" for k in app._cache)

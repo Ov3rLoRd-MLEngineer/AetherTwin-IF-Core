@@ -317,3 +317,61 @@ class IconCache:
         if display:
             self._display[key] = display
             self._save_json(self.display_names_file, self._display)
+
+
+
+# ===========================================================================
+#  Texte des infobulles (effets, texte d'ambiance) : jouets, héritage...
+# ===========================================================================
+WOWHEAD_LOCALES = {"fr": 2, "en": 0, "de": 3, "es": 6, "it": 9, "pt": 8, "ru": 7}
+
+
+def tooltip_lines(tooltip_html):
+    """HTML de l'infobulle Wowhead → lignes de texte (sans le nom de l'objet, en tête)."""
+    import html as html_mod
+    text = re.sub(r"<!--.*?-->", "", str(tooltip_html or ""), flags=re.S)
+    text = re.sub(r"(?i)<br\s*/?>|</(?:tr|div|td|table|p)>", "\n", text)
+    text = html_mod.unescape(re.sub(r"<[^>]+>", "", text))
+    lines = [re.sub(r"\s+", " ", line).strip() for line in text.split("\n")]
+    lines = [line for line in lines if line]
+    return lines[1:] if lines else []
+
+
+class ItemTexts:
+    """Lignes d'infobulle des objets (Wowhead), téléchargées en arrière-plan et gardées sur disque."""
+
+    def __init__(self, path=None, enabled=None, locale="fr", fetch=None):
+        self.path = path or os.path.join(WoWConfig.ICON_CACHE_DIR, "item_texts.json")
+        self.enabled = WoWConfig.ONLINE_ICONS if enabled is None else enabled
+        self.locale = locale
+        self._fetch = fetch or IconCache._http_get
+        self._data = IconCache._load_json(self.path)
+        self._pending = set()
+        self._lock = threading.Lock()
+
+    def _key(self, item_id):
+        return f"{self.locale}:{int(item_id)}"
+
+    def get(self, item_id):
+        """Lignes connues (liste), ou None pendant le téléchargement (lancé ici au premier appel)."""
+        key = self._key(item_id)
+        if key in self._data:
+            return self._data[key]
+        if self.enabled:
+            with self._lock:
+                if key not in self._pending:
+                    self._pending.add(key)
+                    threading.Thread(target=self._load, args=(item_id, key), daemon=True).start()
+        return None
+
+    def _load(self, item_id, key):
+        url = WoWConfig.WOWHEAD_TOOLTIP_URL.format(id=int(item_id)) + f"&locale={WOWHEAD_LOCALES.get(self.locale, 0)}"
+        try:
+            data = json.loads(self._fetch(url).decode("utf-8"))
+            self._data[key] = tooltip_lines(data.get("tooltip", ""))[:14]
+            IconCache._save_json(self.path, self._data)
+        except Exception:      # réseau, format : on retentera au prochain lancement
+            pass
+        finally:
+            with self._lock:
+                self._pending.discard(key)

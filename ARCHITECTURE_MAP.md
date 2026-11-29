@@ -353,7 +353,9 @@ modules/
         HermesAssistant.toc
         Media/
           arrow.tga
-          book.tga
+          book_bordeaux.tga
+          book_patine.tga
+          book_sellier.tga
           btn.tga
           btnedge.tga
           corner.tga
@@ -550,6 +552,7 @@ modules/
       wavlm_modules.py
 scripts/
   __init__.py
+  addon_leather.py
   build_release.py
   contention_demo.py
   extract_ui_strings.py
@@ -2603,6 +2606,19 @@ Code repris de kNN-VC (MIT) : WavLM-Large (Microsoft, MIT) et générateur HiFi-
   - `def forward(self, query, key: Optional[Tensor], value: Optional[Tensor], key_padding_mask: Optional[Tensor]=None, incremental_state: Optional[Dict[str, Dict[str, Optional[Tensor]]]]=None, need_weights: bool=True, static_kv: bool=False, attn_mask: Optional[Tensor]=None, before_softmax: bool=False, need_head_weights: bool=False, position_bias: Optional[Tensor]=None) -> Tuple[Tensor, Optional[Tensor], Optional[Tensor]]` — Input shape: Time x Batch x Channel
   - `def apply_sparse_mask(self, attn_weights, tgt_len: int, src_len: int, bsz: int)`
 
+### `scripts/addon_leather.py`
+
+Couvertures de cuir du carnet (addon) : trois cuirs au choix, dessinés par le code (appelé par gen_addon_media.py).
+
+- `def noise(size, scale, seed)`
+- `def emboss(height: Image.Image, strength: float=1.0) -> Image.Image` — Ombrage d'un relief (lumière en haut à gauche) : renvoie une carte L centrée sur 128.
+- `def shade(img: Image.Image, light: Image.Image, amount: float) -> Image.Image` — Applique une carte de lumière (128 = neutre) en éclaircissant / assombrissant.
+- `def pebble(size, cell, seed)` — Grain de cuir « galuchat » : cellules de Voronoï (plis entre petites bosses).
+- `def base_leather(color, dark, light, seed, pebble_cell=None, wrinkles=0.0)`
+- `def stitches(img, inset, color, style, groove=True)` — Coutures : rainure marquée dans le cuir, trous d'aiguille, points de fil en relief avec ombre.
+- `def tooled_border(img, inset, depth=0.5)` — Filets estampés à chaud (cuir repoussé) entre la couture et les pages.
+- `def cover(style: str) -> Image.Image` — Couverture seule (RGBA 1024 x 512), coutures comprises.
+
 ### `scripts/build_release.py`
 
 Construit l'archive installable d'AetherTwin à partir d'un commit Git, et peut la vérifier à neuf.
@@ -2646,7 +2662,7 @@ Textures de l'addon HermesAssistant (en jeu), dessinées par le code : rien n'es
 - `def corner() -> Image.Image` — Ornement d'angle (haut gauche) : équerre dorée, volute et perle.
 - `def arrow() -> Image.Image`
 - `def panel() -> Image.Image`
-- `def book() -> Image.Image` — Livre ouvert : couverture de cuir surpiquée d'or, deux pages de vieux papier, reliure, coins dorés.
+- `def book(style: str) -> Image.Image` — Livre ouvert : couverture de cuir (trois cuirs au choix, addon_leather.py), pages de vieux papier, reliure.
 - `def divider() -> Image.Image` — Séparateur orné (blanc, teinté à l'encre en jeu) : filet effilé, losange central, volutes.
 - `def ribbon() -> Image.Image` — Signet de soie rouge, bout en V, reflet sur la longueur.
 - `def button_fill() -> Image.Image` — Fond de bouton : pilule blanche, plus claire en haut (reflet), un peu plus sombre en bas (relief).

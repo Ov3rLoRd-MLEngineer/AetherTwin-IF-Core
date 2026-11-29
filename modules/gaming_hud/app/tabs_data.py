@@ -8,7 +8,7 @@ import pygame
 
 from character import format_duration
 from tabutil import format_age, format_remaining, hover, message
-from theme import C, EVENT_COLORS
+from theme import C, EVENT_COLORS, clean_wow_text, money_from_wow_text
 from wowhead import achievement_url, currency_url
 
 _LEGACY_NAMES = ("prouesse", "feats of strength", "héritage", "heritage", "legacy")
@@ -220,6 +220,119 @@ def _grouped(entries, query):
     return rows
 
 
+# Insigne d'extension dessiné ici (sigle + couleur) : aucun logo officiel n'est copié dans le dépôt.
+EXPANSION_BADGES = (
+    (("the war within", "khaz algar"), "TWW", (196, 120, 40)),
+    (("dragonflight", "îles aux dragons"), "DF", (60, 150, 190)),
+    (("shadowlands", "ombreterre"), "SL", (120, 130, 150)),
+    (("battle for azeroth",), "BfA", (60, 100, 190)),
+    (("legion", "légion"), "LEG", (70, 180, 60)),
+    (("warlords of draenor", "draenor"), "WoD", (170, 70, 40)),
+    (("mists of pandaria", "pandarie"), "MoP", (60, 160, 120)),
+    (("cataclysm",), "CATA", (200, 80, 30)),
+    (("wrath of the lich king", "lich king", "norfendre"), "WotLK", (90, 160, 220)),
+    (("burning crusade", "outreterre"), "TBC", (90, 190, 70)),
+    (("midnight",), "MID", (130, 90, 200)),
+    (("classique", "classic", "azeroth"), "AZ", (190, 160, 90)),
+    (("guilde", "guild"), "GLD", (80, 170, 80)),
+)
+
+
+def expansion_badge(group):
+    """(sigle, couleur) de l'extension d'un groupe de réputations/monnaies, ou None pour « Autres »."""
+    low = str(group or "").lower()
+    for words, abbr, color in EXPANSION_BADGES:
+        if any(word in low for word in words):
+            return abbr, color
+    return None
+
+
+def _draw_badge(ui, rect, abbr, color):
+    """Petit écusson : plaque arrondie à la couleur de l'extension, liseré du métal, sigle en relief."""
+    rect = pygame.Rect(rect)
+    pygame.draw.rect(ui.screen, tuple(int(c * 0.45) for c in color), rect, border_radius=6)
+    pygame.draw.rect(ui.screen, color, rect.inflate(-6, -6), 1, border_radius=4)
+    pygame.draw.rect(ui.screen, ui.metal_ring(), rect, 2, border_radius=6)
+    ui.text(abbr, "small", (255, 244, 220), rect.center, anchor="center", shadow=True)
+
+
+def faction_emblem(ui, rect, name, color):
+    """Emblème de faction : disque à la couleur de la réaction, anneau du métal, initiales.
+    L'API du jeu ne donne pas d'icône pour la plupart des factions : rien n'est inventé ni copié."""
+    rect = pygame.Rect(rect)
+    key = ("emblem", name, color, rect.w, getattr(ui, "metal", "or"))
+    surf = ui._cache.get(key)
+    if surf is None:
+        size = rect.w
+        surf = pygame.Surface((size, size), pygame.SRCALPHA)
+        r = size // 2
+        for i in range(r, 0, -1):                      # dégradé radial : centre clair, bord sombre
+            k = i / r
+            pygame.draw.circle(surf, tuple(int(c * (0.75 - 0.45 * k)) for c in color), (r, r), i)
+        pygame.draw.circle(surf, ui.metal_ring(), (r, r), r - 1, 2)
+        words = [w for w in str(name).replace("'", " ").replace("-", " ").split() if w[:1].isalpha()
+                 and w.lower() not in {"de", "du", "des", "la", "le", "les", "l", "d", "of", "the"}]
+        initials = "".join(w[0] for w in words[:2]).upper() or "?"
+        label = ui.fonts["small"].render(initials, True, (250, 244, 230))
+        surf.blit(label, label.get_rect(center=(r, r)))
+        ui._cache[key] = surf
+    ui.screen.blit(surf, rect.topleft)
+
+
+def _group_header(ui, area, ry, rh, group, count, collapsed, toggle):
+    """Ligne de groupe repliable : triangle, écusson d'extension, nom, nombre."""
+    row = pygame.Rect(area.x + 4, ry + 2, area.w - 24, rh - 6)
+    if hover(row):
+        pygame.draw.rect(ui.screen, C["row_hover"], row, border_radius=4)
+    cx, cy = row.x + 10, row.centery
+    tri = ([(cx - 4, cy - 6), (cx + 5, cy), (cx - 4, cy + 6)] if collapsed
+           else [(cx - 6, cy - 4), (cx + 6, cy - 4), (cx, cy + 5)])
+    pygame.draw.polygon(ui.screen, C["gold"], tri)
+    x = row.x + 24
+    badge = expansion_badge(group)
+    if badge:
+        _draw_badge(ui, (x, cy - 13, 58, 26), *badge)
+        x += 68
+    ui.text(ui.fit(group, "medium", row.right - x - 60), "medium", "gold", (x, cy - 11), shadow=True)
+    ui.text(str(count), "small", "gray", (row.right - 8, cy - 9), anchor="topright")
+    pygame.draw.line(ui.screen, C["header_border"], (area.x + 6, ry + rh - 2), (area.right - 20, ry + rh - 2), 1)
+    ui.click(row, toggle)
+    ui.tip(row, {"rows": [(group, C["gold"], f"{count}")],
+                 "footer": "Clic : déplier" if collapsed else "Clic : replier"})
+
+
+def _collapsible(ui, key, rows):
+    """Lignes affichées : un groupe replié ne garde que son en-tête. Rend [(kind, entry, count)]."""
+    collapsed = ui.state.setdefault(key, set())
+    out, counts, current = [], {}, None
+    for kind, entry in rows:
+        if kind == "group":
+            current = entry
+            counts[entry] = 0
+            out.append(("group", entry))
+        else:
+            counts[current] = counts.get(current, 0) + 1
+            if current not in collapsed:
+                out.append((kind, entry))
+    return out, counts, collapsed
+
+
+def _toggle(collapsed, group):
+    def fn():
+        collapsed.symmetric_difference_update({group})
+    return fn
+
+
+def _fold_buttons(ui, rect, key, rows):
+    """« Tout replier » / « Tout déplier » en haut à droite du cadre."""
+    groups = {entry for kind, entry in rows if kind == "group"}
+    collapsed = ui.state.setdefault(key, set())
+    x, y, w, _h = rect
+    ui.pill((x + w - 236, y + 44, 106, 28), "Tout replier", bool(groups) and groups <= collapsed,
+            lambda: collapsed.update(groups))
+    ui.pill((x + w - 124, y + 44, 106, 28), "Tout déplier", not collapsed, collapsed.clear)
+
+
 def draw_reputations(ui, ctx, rect):
     x, y, w, h = rect
     data = ctx.data
@@ -227,57 +340,66 @@ def draw_reputations(ui, ctx, rect):
     right = (x + 816, y, w - 816, h)
 
     ui.frame(left, f"Réputations ({len(data.factions)})")
-    query = ui.input_box((left[0] + 16, left[1] + 44, 340, 28), "rep_search", "Rechercher une faction…")
+    query = ui.input_box((left[0] + 16, left[1] + 44, 300, 28), "rep_search", "Rechercher une faction…")
     area = pygame.Rect(left[0] + 10, left[1] + 82, left[2] - 20, left[3] - 94)
     rows = _grouped(data.factions, query)
     if not rows:
         message(ui, area, ["Aucune réputation exportée", "(les groupes repliés dans le jeu ne sont pas lus : tapez /ha save)"])
     else:
-        top = ui.scroll_begin("reps", area, sum(34 if r[0] == "group" else 52 for r in rows))
+        _fold_buttons(ui, left, "rep_collapsed", rows)
+        shown, counts, collapsed = _collapsible(ui, "rep_collapsed", rows)
+        top = ui.scroll_begin("reps", area, sum(40 if r[0] == "group" else 54 for r in shown))
         ry = top
-        for kind, entry in rows:
-            rh = 34 if kind == "group" else 52
+        for kind, entry in shown:
+            rh = 40 if kind == "group" else 54
             if ry + rh >= area.y and ry <= area.bottom:
                 if kind == "group":
-                    ui.text(entry, "medium", "gold", (area.x + 8, ry + 8), shadow=True)
-                    pygame.draw.line(ui.screen, C["header_border"], (area.x + 6, ry + rh - 3), (area.right - 20, ry + rh - 3), 1)
+                    _group_header(ui, area, ry, rh, entry, counts.get(entry, 0), entry in collapsed,
+                                  _toggle(collapsed, entry))
                 else:
                     color = (90, 160, 255) if entry["kind"] == "renown" else (230, 160, 230) if entry["kind"] == "friend" \
                         else _REACTION_COLORS.get(entry.get("reaction", 4), (150, 150, 150))
-                    ui.text(ui.fit(entry["name"], "small", 380), "small", "text", (area.x + 12, ry + 4))
+                    faction_emblem(ui, (area.x + 10, ry + 6, 40, 40), entry["name"], color)
+                    tx = area.x + 60
+                    ui.text(ui.fit(entry["name"], "small", 360), "small", "text", (tx, ry + 4))
                     ui.text(entry.get("label", ""), "small", color, (area.right - 28, ry + 4), anchor="topright")
                     need = max(1, entry.get("max", 1))
-                    ui.bar((area.x + 12, ry + 28, area.w - 190, 12), 100 * min(entry.get("cur", 0), need) / need, color, (32, 32, 38))
+                    ui.bar((tx, ry + 28, area.right - 190 - tx + area.x, 12), 100 * min(entry.get("cur", 0), need) / need,
+                           color, (32, 32, 38))
                     ui.text(f"{entry.get('cur', 0):,} / {need:,}".replace(",", " "), "tiny", "light_gray",
                             (area.right - 28, ry + 26), anchor="topright")
             ry += rh
         ui.scroll_end()
 
     ui.frame(right, f"Monnaies ({len(data.currencies)})")
-    cquery = ui.input_box((right[0] + 16, right[1] + 44, 320, 28), "cur_search", "Rechercher une monnaie…")
+    cquery = ui.input_box((right[0] + 16, right[1] + 44, max(120, right[2] - 270), 28), "cur_search",
+                          "Rechercher une monnaie…")
     area = pygame.Rect(right[0] + 10, right[1] + 82, right[2] - 20, right[3] - 94)
     rows = _grouped(data.currencies, cquery)
     if not rows:
         message(ui, area, ["Aucune monnaie exportée", "(tapez /ha save en jeu)"])
         return
-    top = ui.scroll_begin("currencies", area, sum(34 if r[0] == "group" else 48 for r in rows))
+    _fold_buttons(ui, right, "cur_collapsed", rows)
+    shown, counts, collapsed = _collapsible(ui, "cur_collapsed", rows)
+    top = ui.scroll_begin("currencies", area, sum(40 if r[0] == "group" else 48 for r in shown))
     ry = top
-    for kind, entry in rows:
-        rh = 34 if kind == "group" else 48
+    for kind, entry in shown:
+        rh = 40 if kind == "group" else 48
         if ry + rh >= area.y and ry <= area.bottom:
             if kind == "group":
-                ui.text(entry, "medium", "gold", (area.x + 8, ry + 8), shadow=True)
-                pygame.draw.line(ui.screen, C["header_border"], (area.x + 6, ry + rh - 3), (area.right - 20, ry + rh - 3), 1)
+                _group_header(ui, area, ry, rh, entry, counts.get(entry, 0), entry in collapsed, _toggle(collapsed, entry))
             else:
                 row = pygame.Rect(area.x + 4, ry, area.w - 24, rh - 4)
                 if hover(row):
                     pygame.draw.rect(ui.screen, C["row_hover"], row, border_radius=4)
-                ui.text(ui.fit(entry["name"], "small", row.w - 170), "small", "text", (row.x + 8, ry + 4))
+                ui.icon("currency", entry.get("id"), (row.x + 6, row.y + 4, 36, 36), fallback=entry["name"])
+                tx = row.x + 52
+                ui.text(ui.fit(entry["name"], "small", row.right - tx - 150), "small", "text", (tx, ry + 4))
                 maxq = entry.get("max", 0)
                 ui.text(f"{entry['quantity']:,}".replace(",", " ") + (f" / {maxq:,}".replace(",", " ") if maxq else ""),
                         "small", "gold", (row.right - 8, ry + 4), anchor="topright")
                 if entry.get("weeklyMax"):
-                    ui.text(f"cette semaine : {entry.get('weekly', 0)}/{entry['weeklyMax']}", "tiny", "gray", (row.x + 8, ry + 26))
+                    ui.text(f"cette semaine : {entry.get('weekly', 0)}/{entry['weeklyMax']}", "tiny", "gray", (tx, ry + 26))
                 ui.link(row, currency_url(entry.get("id")))
         ry += rh
     ui.scroll_end()
@@ -607,5 +729,9 @@ def _draw_statistics(ui, ctx, rect):
             pygame.draw.rect(ui.screen, C["panel_alt"], (area.x + 2, ry, area.w - 22, 28))
         label = stat["name"] + (f"   ({cat_name})" if cat_name else "")
         ui.text(ui.fit(label, "small", area.w - 230), "small", "text", (area.x + 12, ry + 5))
-        ui.text(stat["value"], "small", "gold", (area.right - 30, ry + 5), anchor="topright")
+        copper = money_from_wow_text(stat["value"])
+        if copper is not None:                    # montant du jeu (codes d'icônes de pièces) : dessiné avec nos pièces
+            ui.money(copper, "small", (area.right - 30, ry + 5), color="gold")
+        else:
+            ui.text(clean_wow_text(str(stat["value"])), "small", "gold", (area.right - 30, ry + 5), anchor="topright")
     ui.scroll_end()

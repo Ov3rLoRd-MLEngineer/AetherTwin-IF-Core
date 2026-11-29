@@ -2758,6 +2758,56 @@ class UI:
             y += 22
         return y + 6
 
+    # ------------------------------------------------------------------ montants : pièces d'or, d'argent et de cuivre
+    COINS = {"gold": ((255, 222, 90), (176, 120, 10)), "silver": ((236, 238, 244), (128, 132, 142)),
+             "copper": ((232, 150, 92), (136, 70, 30))}
+
+    def coin(self, kind, size):
+        """Pièce dessinée ici (aucune image du jeu) : disque à dégradé, liseré sombre, reflet."""
+        key = ("coin", kind, size)
+        surf = self._cache.get(key)
+        if surf is None:
+            light, dark = self.COINS[kind]
+            surf = pygame.Surface((size, size), pygame.SRCALPHA)
+            r = size / 2
+            for i in range(size):
+                k = i / max(1, size - 1)
+                color = tuple(int(a + (b - a) * k) for a, b in zip(light, dark))
+                half = (r * r - (i + 0.5 - r) ** 2) ** 0.5 if abs(i + 0.5 - r) < r else 0
+                if half:
+                    pygame.draw.line(surf, color, (r - half, i), (r + half - 1, i))
+            pygame.draw.circle(surf, (*dark, 255), (int(r), int(r)), int(r), 1)
+            pygame.draw.circle(surf, (255, 255, 255, 120), (int(r * 0.7), int(r * 0.7)), max(1, int(r * 0.25)))
+            self._cache[key] = surf
+        return surf
+
+    def money(self, copper, font, pos, anchor="topright", color="text", sign=""):
+        """Montant avec pièces (or, argent, cuivre ; les unités nulles sont omises). Rend la largeur dessinée.
+        anchor : topright (colonnes alignées à droite) ou topleft."""
+        copper = int(copper or 0)
+        g, s, c = copper // 10000, (copper // 100) % 100, copper % 100
+        parts = [(f"{g:,}".replace(",", " "), "gold")] if g else []
+        if s or (g and c):
+            parts.append((str(s), "silver"))
+        if c or not parts:
+            parts.append((str(c), "copper"))
+        size = max(9, int(self.fonts[font].get_height() * 0.62))
+        widths = [self.width(text, font) + 2 + size for text, _k in parts]
+        sign_w = self.width(sign, font) if sign else 0
+        total = sum(widths) + 6 * (len(parts) - 1) + sign_w
+        x, y = pos
+        if anchor == "topright":
+            x -= total
+        if sign:
+            self.text(sign, font, color, (x, y))
+            x += sign_w
+        cy = y + self.fonts[font].get_height() // 2
+        for (text, kind), wpart in zip(parts, widths):
+            self.text(text, font, color, (x, y))
+            self.screen.blit(self.coin(kind, size), (x + wpart - size, cy - size // 2))
+            x += wpart + 6
+        return total
+
     # ------------------------------------------------------------------ métal du thème (or, bronze, argent)
     def apply_metal(self, name=None):
         """Applique le métal choisi aux titres, cadres, boutons et au médaillon de la barre ; vide les caches."""

@@ -21,14 +21,62 @@ from widgets import WidgetSpec
 # ===========================================================================
 #  Personnage, équipement, session
 # ===========================================================================
+def character_portrait(ui, c, rect):
+    """Visage du personnage (portrait Battle.net) dans un médaillon : anneau du métal, liseré de la couleur de classe,
+    niveau dans une pastille en bas à droite. Sans Battle.net : silhouette teintée de la classe."""
+    rect = pygame.Rect(rect)
+    size = rect.w
+    image = None
+    if c.name and c.realm and ui.media is not None and ui.media.available():
+        key = f"avatar:{c.realm}:{c.name}"
+        ui.media.request(key, lambda: ui.media.bnet.character_avatar(c.realm, c.name))
+        image = ui.media.surface(key)
+    cache_key = ("portrait", id(image), size, tuple(c.class_color), getattr(ui, "metal", "or"))
+    surf = ui._cache.get(cache_key)
+    if surf is None:
+        surf = pygame.Surface((size, size), pygame.SRCALPHA)
+        r = size // 2
+        pygame.draw.circle(surf, (14, 14, 18, 255), (r, r), r - 2)
+        face = pygame.Surface((size, size), pygame.SRCALPHA)
+        if image is not None:
+            iw, ih = image.get_size()
+            side = min(iw, ih)                          # carré centré sur le visage, puis réduit
+            crop = image.subsurface(((iw - side) // 2, 0, side, side))
+            face.blit(pygame.transform.smoothscale(crop, (size - 8, size - 8)), (4, 4))
+        else:
+            tint = tuple(int(v * 0.55) for v in c.class_color)
+            pygame.draw.circle(face, tint, (r, int(r * 0.78)), int(r * 0.36))
+            pygame.draw.ellipse(face, tint, (int(r * 0.42), int(r * 1.18), int(r * 1.16), int(r * 0.9)))
+        mask = pygame.Surface((size, size), pygame.SRCALPHA)
+        pygame.draw.circle(mask, (255, 255, 255, 255), (r, r), r - 4)
+        face.blit(mask, (0, 0), special_flags=pygame.BLEND_RGBA_MIN)
+        surf.blit(face, (0, 0))
+        pygame.draw.circle(surf, c.class_color, (r, r), r - 4, 2)
+        pygame.draw.circle(surf, ui.metal_ring(), (r, r), r - 1, 3)
+        ui._cache[cache_key] = surf
+    ui.screen.blit(surf, rect.topleft)
+    badge = pygame.Rect(0, 0, 26, 20)
+    badge.center = (rect.right - 8, rect.bottom - 8)
+    pygame.draw.rect(ui.screen, (14, 14, 18), badge, border_radius=9)
+    pygame.draw.rect(ui.screen, ui.metal_ring(), badge, 2, border_radius=9)
+    ui.text(str(c.level), "tiny", "gold", badge.center, anchor="center")
+
+
 def draw_character(ui, ctx, rect):
     c = ctx.character
     x, y, w, h = rect
-    cx = x + w // 2                                      # tout est centré, comme dans l'onglet Personnage
-    ui.text(ui.fit(c.display_title, "medium", w), "medium", c.class_color, (cx, y), anchor="midtop", shadow=True)
+    psize = 62 if w >= 240 else 0                        # portrait en haut à gauche, le texte à sa droite
+    if psize:
+        character_portrait(ui, c, (x, y, psize, psize))
+    tx, tw = x + psize + (10 if psize else 0), w - psize - (10 if psize else 0)
+    cx = tx + tw // 2
+    ui.text(ui.fit(c.display_title, "medium", tw), "medium", c.class_color, (cx, y + 4), anchor="midtop", shadow=True)
     who = " ".join(p for p in (c.class_name, c.spec) if p)
-    ui.text(ui.fit(f"Niveau {c.level} · {who}", "small", w), "small", "text", (cx, y + 24), anchor="midtop")
-    ui.bar((x, y + 50, w, 12), c.xp_percent, C["xp"], C["xp_back"])
+    ui.text(ui.fit(f"Niveau {c.level} · {who}", "small", tw), "small", "text", (cx, y + 30), anchor="midtop")
+    cx = x + w // 2
+    shift = max(0, psize + 4 - 50)                      # sous le portrait : barre d'expérience et lignes suivantes
+    ui.bar((x, y + 50 + shift, w, 12), c.xp_percent, C["xp"], C["xp_back"])
+    y += shift
     ui.text(f"{c.xp_percent:.0f} %" + (f"  ·  repos {c.rested_xp:,}".replace(",", " ") if c.rested_xp else ""), "tiny",
             "light_gray", (cx, y + 64), anchor="midtop")
     gold = Character.split_money(c.money)[0]
@@ -40,27 +88,49 @@ def draw_character(ui, ctx, rect):
                 anchor="midtop")
 
 
+def equipment_layout(rect):
+    """Positions des emplacements dans la fenêtre : la taille des icônes suit la fenêtre (comme le panneau du jeu),
+    colonnes collées aux bords, armes centrées sous le personnage. Rend (taille, {slot: (x, y)}, zone du modèle)."""
+    x, y, w, h = rect
+    size = int(max(24, min(64, (h - 6) / 9.4, w / 5.2)))
+    rows = len(EQUIPMENT_LAYOUT["left"])
+    pitch = (h - 2 * size - 12) / max(1, rows - 1)       # 8 lignes réparties sur la hauteur, armes en dessous
+    pitch = max(size + 2, min(pitch, size * 1.6))
+    pos = {}
+    for row, (slot, _label) in enumerate(EQUIPMENT_LAYOUT["left"]):
+        pos[slot] = (x, int(y + row * pitch))
+    for row, (slot, _label) in enumerate(EQUIPMENT_LAYOUT["right"]):
+        pos[slot] = (x + w - size, int(y + row * pitch))
+    wy = int(y + (rows - 1) * pitch + size + 8)
+    weapons = EQUIPMENT_LAYOUT["bottom"]
+    gap = max(4, size // 4)
+    wx = x + (w - len(weapons) * size - (len(weapons) - 1) * gap) // 2
+    for i, (slot, _label) in enumerate(weapons):
+        pos[slot] = (wx + i * (size + gap), wy)
+    model = (x + size + 8, y, w - 2 * size - 16, wy - y - 6)
+    return size, pos, model
+
+
 def draw_equipment(ui, ctx, rect):
     c = ctx.character
-    x, y, w, h = rect
-    size = max(28, min(46, (h - 20) // 9 - 4, (w - 12) // 2 - 4))
-    pitch = size + 4
-    for row, (slot, label) in enumerate(EQUIPMENT_LAYOUT["left"]):
-        ui._draw_slot((x, y + row * pitch), slot, label, c.equipment.get(slot), size)
-    for row, (slot, label) in enumerate(EQUIPMENT_LAYOUT["right"]):
-        ui._draw_slot((x + w - size, y + row * pitch), slot, label, c.equipment.get(slot), size)
-    mid_x = x + size + 10
-    mid_w = w - 2 * size - 20
-    if mid_w > 60:
-        ui.text(f"{c.ilvl:g}", "large", "text", (mid_x + mid_w // 2, y + 8), anchor="midtop", shadow=True)
-        ui.text("niveau d'objet", "tiny", "gray", (mid_x + mid_w // 2, y + 38), anchor="midtop")
-        ui.text(f"Armure {c.armor}", "tiny", "light_gray", (mid_x + mid_w // 2, y + 64), anchor="midtop")
-        ui.text(f"Critique {c.crit:g}%", "tiny", "light_gray", (mid_x + mid_w // 2, y + 82), anchor="midtop")
-        ui.text(f"Hâte {c.haste:g}%", "tiny", "light_gray", (mid_x + mid_w // 2, y + 100), anchor="midtop")
-        ui.text(f"Maîtrise {c.mastery:g}%", "tiny", "light_gray", (mid_x + mid_w // 2, y + 118), anchor="midtop")
-    wy = y + 8 * pitch + 2
-    for i, (slot, label) in enumerate(EQUIPMENT_LAYOUT["bottom"]):
-        ui._draw_slot((x + w // 2 - size - 2 + i * (size + 4), wy), slot, label, c.equipment.get(slot), size)
+    size, pos, model = equipment_layout(rect)
+    mx, my, mw, mh = model
+    if mw > 60 and mh > 80:
+        tint = tuple(int(v * 0.16) + 18 for v in c.class_color)
+        if c.name and c.realm and ui.media is not None and ui.media.available():
+            key = f"char:{c.realm}:{c.name}"          # le personnage en pied, au centre comme dans le jeu
+            ui.media.request(key, lambda: ui.media.bnet.character_render(c.realm, c.name))
+            ui.media_view(model, key, "Votre personnage", tint, "person")
+        else:
+            ui.model_placeholder(model, "Votre personnage", tint, "person", note="image : API Battle.net")
+        cx = mx + mw // 2
+        ui.text(f"{c.ilvl:g}", "large", "text", (cx, my + 6), anchor="midtop", shadow=True)
+        ui.text("niveau d'objet", "tiny", "gray", (cx, my + 36), anchor="midtop")
+        stats = f"Crit {c.crit:g}%  ·  Hâte {c.haste:g}%  ·  Maît. {c.mastery:g}%"
+        ui.text(ui.fit(stats, "tiny", mw - 8), "tiny", "light_gray", (cx, my + 54), anchor="midtop")
+    labels = {slot: label for side in EQUIPMENT_LAYOUT.values() for slot, label in side}
+    for slot, (sx, sy) in pos.items():
+        ui._draw_slot((sx, sy), slot, labels[slot], c.equipment.get(slot), size)
 
 
 def draw_session(ui, ctx, rect):
@@ -181,6 +251,9 @@ MAX_FILE_CHARS = 60000
 MAX_IMAGE_BYTES = 8 * 1024 * 1024
 
 
+NOTEBOOK_WORDS = re.compile(r"carnet|\bnot[ée]s?\b|joueurs? (?:crois|rencontr)", re.I)
+
+
 class ChatState:
     """Historique de conversation (gardé dans chat_history.json) et envois à l'assistant. Partagé par l'onglet Hermes,
     le widget Assistant et le widget Coach : la même conversation partout."""
@@ -296,6 +369,10 @@ class ChatState:
                 f"\n\n----- {f['name']} -----\n{f['text']}\n----- fin de {f['name']} -----" for f in texts)
         if re.search(r"https?://", text):
             prompt += "\n\n(Lis les liens donnés avec ton outil web_extract avant de répondre.)"
+        if NOTEBOOK_WORDS.search(text):   # « carnet », « qui ai-je noté » : le bon outil, pas le bestiaire
+            prompt += ("\n\n(Carnet des rencontres = autres JOUEURS notés dans l'addon HermesAssistant : outil "
+                       "wow_players du serveur wow_assistant, avec noted_only si on demande qui est noté ; "
+                       "jamais wow_bestiary, qui ne contient que des créatures et PNJ.)")
         rules = self.player_rules(text)
         if rules:     # les corrections du joueur sont rappelées à chaque question : elles font foi
             prompt += "\n\nCorrections du joueur à respecter (elles font foi) :" + "".join(
@@ -303,7 +380,7 @@ class ChatState:
         if self.include_player and ctx is not None:
             c = ctx.character
             prompt = (f"Contexte joueur : {c.name}, niveau {c.level} {c.class_name} {c.spec}, zone {c.location or 'inconnue'}, "
-                      f"niveau d'objet {c.ilvl:g}.\n\n{text}")
+                      f"niveau d'objet {c.ilvl:g}.\n\n{prompt}")     # le contexte s'ajoute sans rien perdre
         if not self.llm.is_configured():
             self.messages.append({"role": "error", "text": "Assistant non configuré : Paramètres généraux > Assistant IA."})
         elif self.uses_hermes():
@@ -500,7 +577,8 @@ def build_specs():
     return [
         WidgetSpec("barre", "Barre d'outils", (640, 34), draw_toolbar, min_size=(560, 30), chrome=False, closable=False,
                    note="Boutons rapides de l'overlay"),
-        WidgetSpec("personnage", "Personnage", (300, 170), draw_character, focus="keep", note="Nom, niveau, expérience, or, zone"),
+        WidgetSpec("personnage", "Personnage", (300, 186), draw_character, focus="keep",
+                   note="Portrait, nom, niveau, expérience, or, zone"),
         WidgetSpec("equipement", "Équipement", (260, 470), draw_equipment, min_size=(200, 300), focus="hide",
                    note="Les 18 emplacements avec infobulles"),
         WidgetSpec("quetes", "Quêtes", (340, 300), draw_quests, focus="shrink", note="Quêtes suivies et objectifs"),

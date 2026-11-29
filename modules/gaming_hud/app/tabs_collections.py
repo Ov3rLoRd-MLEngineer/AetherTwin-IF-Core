@@ -6,6 +6,11 @@ import json
 
 import pygame
 
+try:
+    import i18n
+except ImportError:      # outils sans l'interface
+    i18n = None
+
 import model3d
 from character import CLASS_COLORS
 from icons_draw import draw_icon
@@ -149,7 +154,8 @@ def _detail(ui, rect, caption, tint, shape, title, title_color, lines, url, llm_
     ui.frame(rect, "Détail")
     rows = _text_rows(ui, lines, w - 36)
     box = _preview_box(rect, rows)
-    if icon:
+    if icon:              # une icône n'a pas besoin de toute la hauteur : place au texte (effets, ambiance)
+        box = (box[0], box[1], box[2], min(box[3], 150))
         _icon_preview(ui, box, icon[0], icon[1], fallback=title)
     elif media and ui.media is not None and ui.media.available():
         ui.media.request(*media)
@@ -326,11 +332,33 @@ def _simple_collection(ui, ctx, rect, view, title, entries, filter_key, search_k
         return
     name = it["name"] or ui.icons.display_name(it["id"]) or f"Objet {it['id']}"
     url = item_url(it["id"])
-    lines = detail_lines_fn(it)
+    lines = detail_lines_fn(it) + tooltip_detail(ui, it["id"])
     color = QUALITY_COLORS.get(it.get("quality", 1), C["gold"]) if it["owned"] else C["gold"]
     _detail(ui, right, caption, (46, 46, 56), "object", name, color, lines, url, f"{kind_label} : {name}",
             _context(kind_label, name, "obtenu" if it["owned"] else "pas encore obtenu", [t for t, _ in lines], url),
             icon=(it["id"], color if it["owned"] else C["frame"]))
+
+
+def tooltip_detail(ui, item_id):
+    """Effets et texte d'ambiance de l'objet (infobulle Wowhead, en cache) : lignes colorées comme dans le jeu."""
+    texts = getattr(ui, "item_texts", None)
+    if texts is None:
+        from wowhead import ItemTexts
+        texts = ui.item_texts = ItemTexts(enabled=bool(getattr(ui.icons, "enabled", False)),
+                                          locale=i18n.language() if i18n else "fr")
+    lines = texts.get(item_id)
+    if lines is None:
+        return [("Description : chargement depuis Wowhead…", C["gray"])] if texts.enabled else []
+    out = []
+    for line in lines:
+        low = line.lower()
+        if low.startswith(("utilisation", "use:", "équipé", "equip:", "chance", "chances")):
+            out.append((line, C["green"]))
+        elif line[:1] in "\"“«":
+            out.append((line, (255, 209, 0)))
+        else:
+            out.append((line, C["light_gray"]))
+    return out
 
 
 def _toys(ui, ctx, rect):

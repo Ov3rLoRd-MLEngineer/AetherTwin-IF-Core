@@ -75,7 +75,10 @@ function methods:GetVerticalScroll() return 0 end
 function methods:SetRotation(r) self.rotation = r end
 function methods:SetValue(v) self.value = v end
 function methods:CreateTexture() return NEWOBJ("Texture") end
-function methods:SetTexture(t) self.texture = t end
+function methods:SetTexture(t)
+  if self.kind ~= "Texture" then error("SetTexture appelé sur un " .. self.kind) end   -- comme en jeu
+  self.texture = t
+end
 function methods:SetDesaturated(v) self.desaturated = v end
 function methods:SetVertexColor(r, g, b, a) self.vertex = { r, g, b, a } end
 function methods:CreateFontString() return NEWOBJ("FontString") end
@@ -551,6 +554,10 @@ def test_book_summary_alphabetical_pages_and_player_spread() -> None:
     book.playerRight.next.scripts.OnClick(book.playerRight.next)
     book.endRight.home.scripts.OnClick(book.endRight.home)
     assert right.shown and nb.State().view == "home" and nb.State().filters["class"]["Mage"]
+    # icône « Chapitres » : retour direct au sommaire
+    nb.Step(1)
+    book.playerLeft.chapters.scripts.OnClick(book.playerLeft.chapters)
+    assert nb.State().view == "home"
     # « Précédent » depuis la première fiche : retour à la liste
     nb.Step(1)
     book.playerLeft.back.scripts.OnClick(book.playerLeft.back)
@@ -558,7 +565,8 @@ def test_book_summary_alphabetical_pages_and_player_spread() -> None:
     # blason : grand par défaut, filigrane au clic
     nb.Step(1)
     assert book.playerLeft.faction.shown and not book.playerLeft.factionBig.shown
-    book.playerLeft.crest.scripts.OnClick(book.playerLeft.crest)
+    book.playerLeft.crestButton.scripts.OnClick(book.playerLeft.crestButton)
+    assert book.playerLeft.crest.texture   # le blason de classe reste une texture
     assert book.playerLeft.factionBig.shown and not book.playerLeft.faction.shown
     assert g.HermesAssistantDB.settings.crestStyle == "filigrane"
     ns.commands.carnet("blason grand")
@@ -878,3 +886,14 @@ def test_metal_theme_recolors_titles_and_tints_gold_textures() -> None:
     assert tex.desaturated and tex.vertex[3] == 1.0
     ns.commands.theme("")                                        # sans argument : le métal suivant
     assert g.HermesAssistantDB.settings.metal == "or"
+
+
+def test_lua_texture_paths_use_escaped_backslashes() -> None:
+    """Chemin de texture dans une chaîne Lua : une barre oblique inverse seule (Interface puis une lettre) est un
+    échappement invalide, le fichier entier est rejeté par le jeu."""
+    bad = []
+    for path in ADDON_DIR.glob("*.lua"):
+        for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            if re.search(r"Interface\\[A-Za-z]", line) and not line.lstrip().startswith("--"):
+                bad.append(f"{path.name}:{n}")
+    assert not bad

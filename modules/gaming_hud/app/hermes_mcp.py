@@ -601,8 +601,9 @@ TOOLS = [
     ("wow_collections", "Collections du bataillon : montures, mascottes, jouets, héritages (compteurs, recherche).",
      {"kind": {"type": "string", "enum": ["mounts", "pets", "toys", "heirlooms", "decor"]},
       "query": {"type": "string", "description": "nom à chercher"}}, tool_collections),
-    ("wow_bestiary", "Bestiaire du joueur : créatures rencontrées et tuées, niveau, zones, points de vie, aptitudes "
-     "observées, butin (avec fréquence) et or moyen, note personnelle.",
+    ("wow_bestiary", "Bestiaire du joueur : CRÉATURES et PNJ (monstres, gardes...) croisés et tués, niveau, zones, "
+     "points de vie, aptitudes observées, butin (avec fréquence) et or moyen. Pas les autres joueurs ni le carnet "
+     "des rencontres : pour eux, wow_players.",
      {"query": {"type": "string", "description": "nom de la créature"}}, tool_bestiary),
     ("wow_recent_activity", "Derniers événements de jeu notés par l'addon et par WoW Assistant (niveaux, quêtes, "
      "butin...).", {}, tool_activity),

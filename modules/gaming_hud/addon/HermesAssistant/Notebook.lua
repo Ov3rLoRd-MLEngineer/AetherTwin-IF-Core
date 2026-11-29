@@ -985,7 +985,7 @@ local function build()
         GameTooltip:Show()
     end)
     crest:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    pl.crest = crest
+    pl.crestButton = crest
     pl.details = T.Text(pl, 12, true)
     pl.details:SetPoint("TOPLEFT", frameBox, "TOPRIGHT", 12, -2)
     pl.details:SetWidth(186)
@@ -1001,6 +1001,23 @@ local function build()
     footer(pl, 3)
     pl.back = pageTurn(pl, false, function() stepPlayer(-1) end, function() return N.NeighbourLabel(-1) end)
     pl.back:SetPoint("BOTTOMLEFT", 0, 2)
+    -- « Chapitres » : retour direct au sommaire, à côté de « Précédent »
+    local chapters = CreateFrame("Button", nil, pl)
+    chapters:SetSize(24, 24)
+    chapters:SetPoint("LEFT", pl.back, "RIGHT", 6, 0)
+    local icon = chapters:CreateTexture(nil, "ARTWORK")
+    icon:SetAllPoints()
+    icon:SetTexture("Interface\\Icons\\INV_Misc_Book_09")
+    icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    chapters:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+    chapters:SetScript("OnClick", function() ui.view, ui.page = "home", 1 refresh() end)
+    chapters:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:AddLine(NS.Translate("Chapitres"), 1, 0.82, 0.38)
+        GameTooltip:Show()
+    end)
+    chapters:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    pl.chapters = chapters
     f.playerLeft = pl
 
     -- fiche, page de droite : ce que vous renseignez

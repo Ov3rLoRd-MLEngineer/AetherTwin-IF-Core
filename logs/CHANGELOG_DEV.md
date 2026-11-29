@@ -2034,3 +2034,32 @@ Il a autorisé les téléchargements nécessaires.
   propositions montrées (aperçus hors dépôt), `book.tga` inchangé en attendant le choix.
 - **Tests :** Lua (lupa) : filtres par chapitre (ou / et), molette, Suivant / Précédent, page de fin, retour aux
   chapitres, blason, textures. Essai en jeu : ligne 80, à faire.
+
+## 2026-11-29 18:40 — Carnet, métal, pièces, réputations, jouets, Équipement et Personnage
+
+- **Agent :** Cloud
+- **Fichiers :**
+  - Addon : `Notebook.lua` (3 cuirs au choix, icône « Chapitres », correction Notebook.lua:667), `Theme.lua`, `Minimap.lua`,
+    `Waypoint.lua` (métal or / bronze / argent), médias `book_sellier|patine|bordeaux.tga` (`book.tga` retiré),
+    `scripts/addon_leather.py`, `scripts/gen_addon_media.py`.
+  - Appli : `ui.py` (texte sélectionnable et copiable, métal, médaillon, pièces dessinées), `widgets.py` et
+    `widgets_builtin.py` (barre à médaillon redimensionnable, Équipement qui suit la fenêtre, portrait du Personnage,
+    indice « carnet = wow_players »), `tabs_data.py` (réputations repliables par extension, écussons, emblèmes, icônes
+    des monnaies, montants des statistiques), `tabs_market.py` (rentabilité en colonnes et pièces),
+    `tabs_collections.py` et `wowhead.py` (effets et texte d'ambiance des jouets et objets d'héritage), `bnet.py`
+    (portrait), `theme.py`, `webwidget.py` (Open WebUI sur 127.0.0.1:8080), `hermes_bridge.py`, `hermes_mcp.py`,
+    skill `wow-coach`, `requirements.txt` (pywebview, Windows).
+- **Raison :** retours de Jérémy du 29/11 : erreur Lua, cuirs, métal, barre d'outils, Open WebUI, texte de Hermes,
+  Hermes qui cherchait le carnet dans le bestiaire, codes de pièces bruts, jouets, réputations, HV, Équipement et
+  Personnage.
+- **Décisions :**
+  - Écussons d'extension et emblèmes de faction dessinés ici (sigle, couleurs, initiales). Aucun logo officiel ni
+    kit presse n'est copié dans le dépôt (droits). L'API du jeu ne donne pas d'icône pour la plupart des factions.
+  - Textes des jouets : infobulle Wowhead dans la langue de l'appli, téléchargée en arrière-plan et gardée dans le
+    cache local (hors dépôt).
+  - Fenêtres de l'overlay : rendu Battle.net du personnage au centre de l'Équipement. La vue 3D reste dans l'appli,
+    car elle ne s'incruste pas encore dans l'overlay.
+  - Les fichiers CRLF de `app/` (stockés octet pour octet) avaient été réécrits en LF par les scripts de modification :
+    remis en CRLF.
+- **Tests :** ruff propre ; Windows : 1246 réussis, 8 ignorés (carte d'architecture régénérée). Ubuntu (WSL) : 1238 réussis,
+  18 ignorés. Essais en jeu : lignes 81 à 84 ; 73 à 75 validées ; 76 à refaire.

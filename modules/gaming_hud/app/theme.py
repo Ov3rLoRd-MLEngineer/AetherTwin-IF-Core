@@ -69,6 +69,23 @@ def clean_wow_text(text):
     return text
 
 
+_MONEY_CODE = re.compile(r"(\d[\d\s\u00a0\u202f.,]*)\s*\|T[^|]*?(Gold|Silver|Copper)Icon[^|]*\|t", re.I)
+_COIN_VALUE = {"gold": 10000, "silver": 100, "copper": 1}
+
+
+def money_from_wow_text(text):
+    """« 3200|T…GoldIcon…|t 24|T…SilverIcon…|t » (statistiques du jeu) → montant en cuivre ; None si ce n'en est pas."""
+    text = str(text or "")
+    found = _MONEY_CODE.findall(text)
+    if not found or _MONEY_CODE.sub("", text).strip():
+        return None
+    total = 0
+    for number, kind in found:
+        digits = re.sub(r"\D", "", number)
+        total += int(digits or 0) * _COIN_VALUE[kind.lower()]
+    return total
+
+
 def hex_to_rgb(value, default=(255, 255, 255)):
     try:
         return tuple(int(value[i:i + 2], 16) for i in (0, 2, 4))

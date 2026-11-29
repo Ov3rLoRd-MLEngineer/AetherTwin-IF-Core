@@ -187,6 +187,17 @@ class BattleNet:
                 return self.download(assets[key], f"char_{self.region}_{slug}_{character_name.lower()}_{key}", HOUR * 6)
         raise BnetError("aucun rendu proposé pour ce personnage")
 
+    def character_avatar(self, realm_name, character_name):
+        """Portrait (visage) du personnage : « avatar », à défaut « inset »."""
+        slug = self.realm(realm_name)["slug"]
+        name = urllib.parse.quote(character_name.lower())
+        media = self.get(f"/profile/wow/character/{slug}/{name}/character-media", "profile", max_age=HOUR * 6)
+        assets = {a.get("key"): a.get("value") for a in media.get("assets", []) if isinstance(a, dict)}
+        for key in ("avatar", "inset"):
+            if assets.get(key):
+                return self.download(assets[key], f"char_{self.region}_{slug}_{character_name.lower()}_{key}", HOUR * 6)
+        raise BnetError("aucun portrait proposé pour ce personnage")
+
     def _display_image(self, displays, key, what):
         """Image « zoom » du premier affichage de créature de la liste (montures, mascottes)."""
         if not displays:
