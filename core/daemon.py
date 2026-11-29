@@ -46,7 +46,6 @@ from core.module_api import (
     discover_manifests,
     load_manifest,
 )
-from core.scheduler import GpuScheduler
 from core.strata import StrataBackend, StrataConfig
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -128,7 +127,6 @@ class Daemon:
         self.app_log_dir = REPO_ROOT / "logs"
         self.app_exits: dict[str, dict[str, Any]] = {}  # module -> dernière fin non demandée de son application
         self.fuma = Fuma(now=now)
-        self.scheduler = GpuScheduler(self.inoue)
         self.modules: dict[str, ManagedModule] = {}
         self.manifest_errors: dict[str, str] = {}
         self.os_name = os_label()
@@ -161,7 +159,6 @@ class Daemon:
             self.stop_app(name)
         if self.knowledge is not None:
             self.knowledge.stop()
-        self.scheduler.shutdown()
         self.bus.stop()
 
     def reload_modules(self) -> None:
@@ -515,7 +512,6 @@ class Daemon:
             "degraded": {"gpu": not self.monitor.snapshot(), "process_watch": self.process_watch_degraded},
             "inoue": self.inoue.state(),
             "fuma": self.fuma.state(),
-            "scheduler": self.scheduler.state(),
             "llm": self.llm.state(),
             "knowledge": self.knowledge.state() if self.knowledge is not None else None,
             "manifest_errors": self.manifest_errors,

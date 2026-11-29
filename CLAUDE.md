@@ -57,7 +57,8 @@ docs/ research/ assets/ logs/
    Inoue refuse ou met en file d'attente ce qui dépasse le budget.
 3. **Marge de sécurité de 10 %** de la VRAM totale, jamais consommée.
 4. Vision et diffusion (scantrad, mangastudio) passent par la **file d'attente
-   GPU unique** (`core/scheduler.py`).
+   d'Inoue** : les commandes déclarées dans `gpu_commands` du manifeste attendent leur
+   place, sur une seule carte choisie par Inoue (`core/daemon.py`, `_acquire_gpu`).
 5. Ne présume jamais qu'un modèle tient : **mesure** (`ollama show`, `nvidia-smi`)
    et consigne dans `docs/HARDWARE_FIT.md`. Fixe toujours `num_ctx`.
 6. L'adresse de l'API Ollama est **configurable** (hôte:port). Jamais codée en dur.

@@ -1961,3 +1961,7 @@ Il a autorisé les téléchargements nécessaires.
 - Claude Code local reçoit aussi `aethertwin_linux` (28/11, demandé par Jérémy) : le lanceur de l'onglet
   Développement l'ajoute à sa configuration MCP quand WSL est là. Essai réel : qwen3-coder 30b lance une
   commande dans Ubuntu par le MCP et répond juste (18 s).
+- Inoue par carte, essai réel (29/11) : HandSegNet (PyTorch) lancé par un Hub de test pendant qu'un autre
+  programme occupe les cartes. Carte 1 occupée → carte 0 choisie ; deux cartes pleines → en file, puis accordé
+  quand la place revient. `core/scheduler.py` retiré (aucun module ne s'en servait ; la file d'Inoue fait ce
+  travail), décision de Jérémy. Ses tests partent avec lui, ceux du bus restent (`tests/core/test_bus.py`).

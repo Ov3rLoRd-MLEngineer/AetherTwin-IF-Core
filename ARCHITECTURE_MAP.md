@@ -176,7 +176,6 @@ core/
   mcp_stdio.py
   module_api.py
   module_runner.py
-  scheduler.py
   setup_jobs.py
   strata.py
   terminals.py
@@ -568,7 +567,7 @@ tests/
   core/
     __init__.py
     sleeper.py
-    test_bus_scheduler.py
+    test_bus.py
     test_daemon.py
     test_dashboard.py
     test_gpu_monitor.py
@@ -987,16 +986,6 @@ Lanceur d'un module dans son propre processus : `python -m core.module_runner <d
 
 - `def load_module_class(entry: str) -> type[ModuleBase]`
 - `def run(module_dir: Path, client: BusClient | None=None, health_interval_s: float=HEALTH_INTERVAL_S) -> int`
-
-### `core/scheduler.py`
-
-File d'attente GPU unique pour les tâches de vision et de diffusion (scantrad, mangastudio).
-
-- **`class VramRefused(RuntimeError)`** — La tâche demande plus de VRAM que le budget, ou n'a pas obtenu de place à temps.
-- **`class GpuScheduler`** — Exécute les tâches GPU une par une, dans l'ordre d'arrivée.
-  - `def submit(self, name: str, vram_gb: float, fn: Callable[[], Any]) -> Future[Any]` — Met une tâche en file. Le résultat (ou l'erreur) arrive par le `Future` retourné.
-  - `def state(self) -> dict[str, Any]`
-  - `def shutdown(self) -> None`
 
 ### `core/setup_jobs.py`
 

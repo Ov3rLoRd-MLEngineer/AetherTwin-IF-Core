@@ -161,7 +161,7 @@ Comment appeler un modèle local : toujours par `core/llm_router.py` (`LlmRouter
 | 3 | Bus d'événements | `core/bus.py`, `tests/core/test_bus.py` | Publication / abonnement entre processus, sur `127.0.0.1`. Un test envoie un événement d'un processus à un autre |
 | 4 | Inoue | `core/guardians/inoue.py`, `tests/core/test_inoue.py` | Budget = VRAM totale − 10 %. `request(module, gb)` rend `accordé`, `en file` ou `refusé`. Testé avec un moniteur GPU factice |
 | 5 | Fuma | `core/guardians/fuma.py`, `tests/core/test_fuma.py` | Watchdog : redémarre un module de test qui plante, avec un nombre maximal d'essais. Mode nocturne : plage horaire configurable, horloge injectée |
-| 6 | Ordonnanceur GPU | `core/scheduler.py` | File d'attente unique pour les tâches vision/diffusion |
+| 6 | Ordonnanceur GPU | ~~`core/scheduler.py`~~ | Retiré le 29/11 : la file d'Inoue (commandes `gpu_commands`, une carte choisie) fait ce travail en réel |
 | 7 | Daemon minimal | `core/daemon.py`, `tests/core/test_daemon.py` | Démarre sans GPU. Charge et décharge un module de test. Détecte le lancement et l'arrêt d'un processus de test. API FastAPI sur `127.0.0.1` : `/health`, `/modules`, `/events`, `/gpu`, `/ask` |
 
 ### J7 — `mangastudio` et `if_game` — **faits le 17/11/2026** (tableau gardé pour référence)

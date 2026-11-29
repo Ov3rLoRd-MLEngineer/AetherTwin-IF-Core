@@ -1,20 +1,16 @@
-"""Bus d'événements (dont un vrai second processus) et file d'attente GPU."""
+"""Bus d'événements (dont un vrai second processus)."""
 from __future__ import annotations
 
 import os
 import subprocess
 import sys
-import threading
 import time
 from pathlib import Path
 
 import pytest
 
 from core.bus import BusClient, EventBus
-from core.guardians.inoue import Inoue
-from core.hardware.gpu_monitor import GpuInfo, GpuMonitor
 from core.module_api import Event
-from core.scheduler import GpuScheduler, VramRefused
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -111,65 +107,3 @@ def test_client_notices_when_the_hub_stops() -> None:
     client.subscribe("x")
     hub.stop()
     assert wait_for(lambda: client.closed)
-
-
-# --------------------------------------------------------------------------- ordonnanceur GPU
-class FakeBackend:
-    name = "factice"
-
-    def read(self) -> list[GpuInfo]:
-        return [GpuInfo(0, "GPU", 20 * 1024, 0)]  # budget : 18 Go
-
-
-@pytest.fixture
-def scheduler():
-    sched = GpuScheduler(Inoue(GpuMonitor(FakeBackend())), wait_timeout_s=0.6, poll_s=0.02)
-    yield sched
-    sched.shutdown()
-
-
-def test_jobs_run_one_at_a_time_in_order_and_release_vram(scheduler: GpuScheduler) -> None:
-    order: list[str] = []
-    running = {"now": 0, "max": 0}
-
-    def job(name: str) -> str:
-        running["now"] += 1
-        running["max"] = max(running["max"], running["now"])
-        time.sleep(0.05)
-        order.append(name)
-        running["now"] -= 1
-        return name
-
-    futures = [scheduler.submit(n, 12, lambda n=n: job(n)) for n in ("a", "b", "c")]
-    assert [f.result(timeout=10) for f in futures] == ["a", "b", "c"]
-    assert order == ["a", "b", "c"] and running["max"] == 1
-    assert scheduler.inoue.allocated_gb() == 0 and scheduler.state()["done"] == 3
-
-
-def test_job_error_is_returned_and_vram_is_released(scheduler: GpuScheduler) -> None:
-    def boom() -> None:
-        raise ValueError("image illisible")
-
-    with pytest.raises(ValueError, match="illisible"):
-        scheduler.submit("casse", 4, boom).result(timeout=10)
-    assert scheduler.inoue.allocated_gb() == 0
-    assert scheduler.submit("suivant", 4, lambda: 42).result(timeout=10) == 42
-
-
-def test_job_larger_than_budget_is_refused(scheduler: GpuScheduler) -> None:
-    with pytest.raises(VramRefused):
-        scheduler.submit("geant", 19, lambda: None).result(timeout=10)
-
-
-def test_job_waits_for_vram_held_by_a_module(scheduler: GpuScheduler) -> None:
-    scheduler.inoue.request("mangastudio", 12)
-    future = scheduler.submit("scan", 10, lambda: "fait")
-    threading.Timer(0.15, lambda: scheduler.inoue.release("mangastudio")).start()
-    assert future.result(timeout=10) == "fait"
-
-
-def test_job_gives_up_after_the_wait_timeout(scheduler: GpuScheduler) -> None:
-    scheduler.inoue.request("mangastudio", 12)
-    with pytest.raises(VramRefused, match="pas de VRAM libre"):
-        scheduler.submit("scan", 10, lambda: None).result(timeout=10)
-    assert scheduler.inoue.state()["queue"] == []
