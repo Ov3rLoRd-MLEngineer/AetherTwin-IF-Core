@@ -300,7 +300,7 @@ function P.Refresh()
                 r.name:SetText(string.format("%s |cff999999×%d|r", name, item.count))
                 r.value:SetText(T.Money(item.total))
             elseif P.tab == "achats" then
-                r.name:SetText((item.deal and "|cff66ff66★|r " or "") .. name)
+                r.name:SetText((item.deal and "|TInterface\\RAIDFRAME\\ReadyCheck-Ready:12|t " or "") .. name)
                 r.value:SetText(item.price and T.Money(item.price) or "|cff999999pas vu|r")
             else
                 local st = AH.Stats(item.id)
@@ -407,7 +407,7 @@ NS.commands.hv = function(arg)
         local list = AH.ShoppingList()
         if #list == 0 then NS.Log("Liste d'achats vide : clic droit sur un objet dans l'onglet Prix.") end
         for _, item in ipairs(list) do
-            NS.Log(string.format("%s%s — %s (max %s)", item.deal and "★ " or "", item.name,
+            NS.Log(string.format("%s%s — %s (max %s)", item.deal and "(bonne affaire) " or "", item.name,
                 item.price and T.Money(item.price) or "pas vu", item.max and T.Money(item.max) or "—"))
         end
         return

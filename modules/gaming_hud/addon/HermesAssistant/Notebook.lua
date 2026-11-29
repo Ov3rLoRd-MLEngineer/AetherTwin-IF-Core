@@ -5,7 +5,7 @@
 --   contexte), puis se met à jour à chaque nouvelle rencontre. La note s'écrit tout de suite ou plus tard.
 -- * Un joueur noté qui rejoint votre groupe, votre raid ou votre champ de bataille : alerte à l'écran.
 -- * Infobulle d'un joueur noté : sa note et votre appréciation.
--- * /ha note [nom]  /ha carnet  /ha carnet auto groupe|bg on|off
+-- * /ha note [nom]  /ha carnet  /ha carnet auto groupe|bg on|off  /ha carnet blason grand|filigrane
 -- Données : HermesAssistantDB.players (lu par WoW Assistant après /reload). Les noms des autres joueurs restent
 -- sur votre PC : l'application les masque en mode Showcase et ne les publie jamais.
 local ADDON_NAME, NS = ...
@@ -329,20 +329,26 @@ end
 
 ---------------------------------------------------------------------------
 -- Le livre
---   Double page d'accueil : à gauche le SOMMAIRE (fiches spéciales, puis chapitres Factions / Races / Classes
---   construits à partir des fiches, avec leur nombre) ; à droite la LISTE ALPHABÉTIQUE du chapitre choisi, avec
---   lettrines, recherche rapide par pseudo et pages à tourner.
+--   Double page d'accueil : à gauche le SOMMAIRE (Toutes / Notées / 7 jours / Groupe, puis les trois chapitres
+--   Factions / Races / Classes toujours ouverts, construits à partir des fiches ; chaque liste défile à la molette et
+--   chaque entrée se coche ou se décoche) ; à droite la LISTE ALPHABÉTIQUE de ce qui est coché, avec lettrines,
+--   recherche rapide et pages à tourner.
 --   Double page d'un joueur : à gauche son PROFIL (portrait 3D s'il est à portée, sinon blason de classe), à droite
 --   la partie à renseigner (appréciation, note sur papier ligné, actions).
---   Bas de page : coins de page pour revenir en arrière et tourner les pages, numéros de page (la recherche trie en direct).
+--   Bas de page : « Précédent » / « Suivant » = fiche précédente / suivante de la liste ; après la dernière, une
+--   double page de fin (vierge à gauche) avec « Retour à la liste des chapitres ».
 ---------------------------------------------------------------------------
 local LIST_ROWS = 16
-local ui = { view = "home", cat = { kind = "all" }, page = 1, chapter = "class", query = "", key = nil, back = {} }
+local CHAPTER_ROWS = 4            -- lignes visibles par chapitre (deux colonnes) ; la molette fait défiler le reste
+local ui = { view = "home", special = "all", filters = { faction = {}, race = {}, class = {} },
+             offsets = { faction = 0, race = 0, class = 0 }, page = 1, query = "", key = nil }
 local book
 
 local SPECIAL = {
-    { kind = "all", label = "Toutes les fiches" }, { kind = "noted", label = "Joueurs notés" },
-    { kind = "recent", label = "Vus ces 7 derniers jours" }, { kind = "group", label = "Dans mon groupe" },
+    { kind = "all", label = "Toutes", title = "Toutes les fiches" },
+    { kind = "noted", label = "Notées", title = "Joueurs notés" },
+    { kind = "recent", label = "7 jours", title = "Vus ces 7 derniers jours" },
+    { kind = "group", label = "Groupe", title = "Dans mon groupe" },
 }
 local CHAPTERS = {
     { id = "faction", roman = "I", label = "Factions", field = "faction" },
@@ -350,21 +356,28 @@ local CHAPTERS = {
     { id = "class", roman = "III", label = "Classes", field = "class" },
 }
 
-local function inCategory(e, key, cat)
-    if cat.kind == "noted" then return e.noted or (e.note or "") ~= "" end
-    if cat.kind == "recent" then return (time() - (e.lastSeen or 0)) <= 7 * 86400 end
-    if cat.kind == "group" then return N.inGroup[key] and true or false end
-    if cat.kind == "field" then return (e[cat.field] or "?") == cat.value end
+local function special(e, key, kind)
+    if kind == "noted" then return e.noted or (e.note or "") ~= "" end
+    if kind == "recent" then return (time() - (e.lastSeen or 0)) <= 7 * 86400 end
+    if kind == "group" then return N.inGroup[key] and true or false end
     return true
 end
 
--- Fiches d'une catégorie, filtrées par la recherche (nom, royaume, guilde, classe, note), en ordre alphabétique.
-function N.Search(query, cat)
-    cat = cat or { kind = "all" }
+-- Une fiche passe si elle est dans la sélection de CHAQUE chapitre (chapitre sans sélection : tout passe).
+local function matches(e, key, filters, kind)
+    if not special(e, key, kind or "all") then return false end
+    for field, set in pairs(filters or {}) do
+        if next(set) and not set[e[field] or "?"] then return false end
+    end
+    return true
+end
+
+-- Fiches retenues par les filtres et la recherche (nom, royaume, guilde, classe, note), en ordre alphabétique.
+function N.Search(query, filters, kind)
     query = (query or ""):lower()
     local list = {}
     for key, e in pairs(store()) do
-        if inCategory(e, key, cat) then
+        if matches(e, key, filters, kind) then
             local hay = (key .. " " .. (e.guild or "") .. " " .. (e.class or "") .. " " .. (e.note or "")):lower()
             if query == "" or hay:find(query, 1, true) then list[#list + 1] = key end
         end
@@ -372,6 +385,8 @@ function N.Search(query, cat)
     table.sort(list, function(a, b) return a:lower() < b:lower() end)
     return list
 end
+
+local function currentList() return N.Search(ui.query, ui.filters, ui.special) end
 
 -- {valeur, nombre} d'un champ (faction, race, classe) parmi toutes les fiches : le sommaire se construit seul.
 function N.Counts(field)
@@ -386,9 +401,9 @@ function N.Counts(field)
     return out
 end
 
-local function countOf(cat)
+local function countSpecial(kind)
     local n = 0
-    for key, e in pairs(store()) do if inCategory(e, key, cat) then n = n + 1 end end
+    for key, e in pairs(store()) do if special(e, key, kind) then n = n + 1 end end
     return n
 end
 
@@ -417,14 +432,14 @@ local function inkRow(parent, width)
     hl:SetColorTexture(0.62, 0.42, 0.14, 0.16)
     b.sel = b:CreateTexture(nil, "BACKGROUND")
     b.sel:SetAllPoints()
-    b.sel:SetColorTexture(0.62, 0.42, 0.14, 0.24)
+    b.sel:SetColorTexture(0.62, 0.42, 0.14, 0.28)
     b.sel:Hide()
     b.dot = b:CreateTexture(nil, "ARTWORK")
     b.dot:SetSize(7, 7)
     b.dot:SetPoint("LEFT", 3, 0)
     b.text = T.Text(b, 12, true)
     b.text:SetPoint("LEFT", 14, 0)
-    b.text:SetPoint("RIGHT", -60, 0)
+    b.text:SetPoint("RIGHT", -28, 0)
     b.text:SetWordWrap(false)
     b.right = T.Text(b, 11, true)
     b.right:SetPoint("RIGHT", -3, 0)
@@ -454,7 +469,7 @@ local function divider(parent, width)
 end
 
 -- Bouton « tourner la page » : coin de page du grimoire du jeu (présent dans toutes les versions).
-local function pageTurn(parent, nextPage, onClick)
+local function pageTurn(parent, nextPage, onClick, tip)
     local b = CreateFrame("Button", nil, parent)
     b:SetSize(26, 26)
     local base = "Interface\\Buttons\\UI-SpellbookIcon-" .. (nextPage and "NextPage" or "PrevPage")
@@ -463,102 +478,99 @@ local function pageTurn(parent, nextPage, onClick)
     b:SetDisabledTexture(base .. "-Disabled")
     b:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
     b:SetScript("OnClick", onClick)
+    if tip then
+        b:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:AddLine(NS.Translate(type(tip) == "function" and tip() or tip), 1, 0.82, 0.38)
+            GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    end
     return b
 end
 
-local refresh, openPlayer, goBack
+local refresh, openPlayer, stepPlayer
 
 ---------------------------------------------------------------------------
--- Double page d'accueil
+-- Double page d'accueil : le sommaire (filtres) et la liste
 ---------------------------------------------------------------------------
-local function drawSummary(p)
-    local y = -62
-    local i = 0
-    local row = pool(p.rows, p, 340, inkRow)
-    local function add(label, count, cat, indent, r, g, b, x)
-        i = i + 1
-        local btn = row(i)
+local function selectionCount(set)
+    local n = 0
+    for _ in pairs(set) do n = n + 1 end
+    return n
+end
+
+local function classColorOf(value)
+    for _, e in pairs(store()) do
+        if e.class == value and e.classFile then return classRGB(e.classFile) end
+    end
+end
+
+local function drawChapter(p, ch, index)
+    local box = p.chapters[index]
+    local entries = N.Counts(ch.field)
+    local set = ui.filters[ch.field]
+    local perPage = CHAPTER_ROWS * 2
+    local maxOffset = math.max(0, math.ceil((#entries - perPage) / 2) * 2)
+    ui.offsets[ch.id] = math.max(0, math.min(ui.offsets[ch.id] or 0, maxOffset))
+    local offset = ui.offsets[ch.id]
+    local chosen = selectionCount(set)
+    box.head.text:SetText(ch.roman .. ". " .. NS.Translate(ch.label))
+    box.head.mark:SetText(chosen > 0 and string.format(NS.Translate("%d choisi(s) - effacer"), chosen) or "")
+    box.up:SetShown(offset > 0)
+    box.down:SetShown(offset < maxOffset)
+    local row = pool(box.rows, box, 168, inkRow)
+    local shown = 0
+    for k = offset + 1, math.min(#entries, offset + perPage) do
+        local entry = entries[k]
+        shown = shown + 1
+        local btn = row(shown)
+        local col, line = (shown - 1) % 2, math.floor((shown - 1) / 2)
         btn:ClearAllPoints()
-        btn:SetPoint("TOPLEFT", (x or 0) + (indent or 0), y)
-        btn:SetWidth(x and 168 or (340 - (indent or 0)))
-        btn.text:SetText(NS.Translate(label))
-        btn.right:SetText(tostring(count))
-        btn.dot:SetColorTexture(r or 0.45, g or 0.32, b or 0.15, (r and 1) or 0)
-        local selected = ui.cat.kind == cat.kind and ui.cat.value == cat.value
-        btn.sel:SetShown(selected)
+        btn:SetPoint("TOPLEFT", 8 + col * 172, -22 - line * 16)
+        btn.text:SetText(NS.Translate(entry[1]))
+        btn.right:SetText(tostring(entry[2]))
+        local r, g, b
+        if ch.field == "class" then r, g, b = classColorOf(entry[1]) end
+        btn.dot:SetColorTexture(r or 0.45, g or 0.32, b or 0.15, (r and 1) or 0.5)
+        local on = set[entry[1]] and true or false
+        btn.sel:SetShown(on)
+        btn.text:SetTextColor(on and 0.55 or T.INK[1], on and 0.16 or T.INK[2], on and 0.05 or T.INK[3])
+        btn.value = entry[1]
         btn:SetScript("OnClick", function()
-            ui.cat, ui.page, ui.view = cat, 1, "home"
+            set[entry[1]] = (not set[entry[1]]) and true or nil      -- clic : choisir / retirer
+            ui.page, ui.view = 1, "home"
             refresh()
         end)
         btn:Show()
-        return btn
     end
-    for _, s in ipairs(SPECIAL) do
-        add(s.label, countOf({ kind = s.kind }), { kind = s.kind })
-        y = y - 17
-    end
-    y = y - 6
-    local c = 0
-    for _, ch in ipairs(CHAPTERS) do
-        c = c + 1
-        local head = p.chapters[c]
-        if not head then
-            head = CreateFrame("Button", nil, p)
-            head:SetSize(340, 20)
-            head.text = T.InkTitle(head, 15)
-            head.text:SetPoint("LEFT", 0, 0)
-            head.mark = T.Text(head, 11, true)
-            head.mark:SetPoint("RIGHT", -3, 0)
-            p.chapters[c] = head
-        end
-        head:ClearAllPoints()
-        head:SetPoint("TOPLEFT", 0, y)
-        head.text:SetText(ch.roman .. ". " .. NS.Translate(ch.label))
-        local open = ui.chapter == ch.id
-        head.mark:SetText(open and "–" or "+")
-        head:SetScript("OnClick", function()
-            ui.chapter = (ui.chapter == ch.id) and nil or ch.id
-            refresh()
-        end)
-        y = y - 21
-        if open then
-            local entries = N.Counts(ch.field)
-            local two = #entries > 6                   -- beaucoup d'entrées : deux colonnes
-            for k, entry in ipairs(entries) do
-                local r, g, b
-                if ch.field == "class" then
-                    -- couleur de la classe : prise sur une fiche de cette classe
-                    for _, e in pairs(store()) do
-                        if e.class == entry[1] and e.classFile then r, g, b = classRGB(e.classFile) break end
-                    end
-                end
-                local col = two and ((k - 1) % 2) or 0
-                add(entry[1], entry[2], { kind = "field", field = ch.field, value = entry[1] }, 12, r, g, b,
-                    two and (12 + col * 170) or nil)
-                if not two or col == 1 or k == #entries then y = y - 17 end
-                if y < -320 then break end
-            end
-            if #entries == 0 then
-                add("(vide)", 0, { kind = "field", field = ch.field, value = "" }, 12)
-                y = y - 17
-            end
-            y = y - 4
-        end
-    end
-    hideFrom(p.rows, i + 1)
+    hideFrom(box.rows, shown + 1)
+    box.empty:SetShown(#entries == 0)
 end
 
-local function categoryTitle()
-    if ui.cat.kind == "field" then
-        local chapter = ({ faction = "Faction", race = "Race", class = "Classe" })[ui.cat.field] or ""
-        return NS.Translate(chapter) .. " : " .. tostring(ui.cat.value)
+local function drawSummary(p)
+    for kind, b in pairs(p.special) do b:SetSelected(ui.special == kind) end
+    for i, ch in ipairs(CHAPTERS) do drawChapter(p, ch, i) end
+end
+
+local function listTitle()
+    local parts = {}
+    for _, ch in ipairs(CHAPTERS) do
+        local values = {}
+        for v in pairs(ui.filters[ch.field]) do values[#values + 1] = NS.Translate(v) end
+        table.sort(values)
+        if #values > 0 then parts[#parts + 1] = table.concat(values, ", ") end
     end
-    for _, s in ipairs(SPECIAL) do if s.kind == ui.cat.kind then return NS.Translate(s.label) end end
-    return ""
+    local base
+    for _, s in ipairs(SPECIAL) do if s.kind == ui.special then base = NS.Translate(s.title) end end
+    if #parts == 0 then return base or "" end
+    local text = table.concat(parts, " · ")
+    if ui.special ~= "all" then text = base .. " · " .. text end
+    return text
 end
 
 local function drawList(p)
-    local keys = N.Search(ui.query, ui.cat)
+    local keys = currentList()
     -- suite de lignes : lettrine à chaque nouvelle initiale, puis les joueurs
     local items, last = {}, nil
     local players = store()
@@ -569,7 +581,7 @@ local function drawList(p)
     end
     local pages = math.max(1, math.ceil(#items / LIST_ROWS))
     ui.page = math.max(1, math.min(ui.page, pages))
-    p.heading:SetText(categoryTitle())
+    p.heading:SetText(listTitle())
     p.count:SetText(string.format(NS.Translate("%d fiche(s)"), #keys))
     local row = pool(p.rows, p, 340, inkRow)
     local first = (ui.page - 1) * LIST_ROWS
@@ -580,6 +592,7 @@ local function drawList(p)
         local btn = row(shown)
         btn:ClearAllPoints()
         btn:SetPoint("TOPLEFT", 0, -78 - (shown - 1) * 17)
+        btn.text:SetPoint("RIGHT", -60, 0)
         if item.letter then
             btn.text:SetFont(T.TitleFont(), 15, "")
             btn.text:SetTextColor(0.55, 0.22, 0.06)
@@ -593,9 +606,9 @@ local function drawList(p)
             local e = players[item.key]
             btn.text:SetFont(T.BodyFont(), 12, "")
             btn.text:SetTextColor(T.INK[1], T.INK[2], T.INK[3])
-            local mark = (e.rating == 1 and " |cff2e8b2e+|r") or (e.rating == -1 and " |cffb22222–|r") or ""
+            local mark = (e.rating == 1 and " |cff2e8b2e+|r") or (e.rating == -1 and " |cffb22222-|r") or ""
             btn.text:SetText(e.name .. " |cff7a6040" .. (e.realm or "") .. "|r" .. mark
-                .. ((e.note or "") ~= "" and " |cff8a6a3a¶|r" or ""))
+                .. ((e.note or "") ~= "" and " |TInterface\\Buttons\\UI-GuildButton-PublicNote-Up:12|t" or ""))
             btn.right:SetText((e.level and (e.level .. " ") or "") .. factionTag(e.faction))
             btn.dot:SetColorTexture(classRGB(e.classFile))
             btn.sel:SetShown(item.key == ui.key)
@@ -657,12 +670,18 @@ local function drawProfile(p, key, e)
             p.crest:SetTexCoord(0, 1, 0, 1)
         end
     end
+    -- blason de faction : « grand » (dans le coin, agrandi) ou « filigrane » (en transparence sur toute la page)
+    local style = NS.AccountDB().settings.crestStyle or "grand"
     if e.faction == "Horde" or e.faction == "Alliance" then
-        p.faction:SetTexture("Interface\\TargetingFrame\\UI-PVP-" .. e.faction)
-        p.faction:SetTexCoord(0, 0.62, 0, 0.62)
-        p.faction:Show()
+        for _, t in ipairs({ p.faction, p.factionBig }) do
+            t:SetTexture("Interface\\TargetingFrame\\UI-PVP-" .. e.faction)
+            t:SetTexCoord(0, 0.62, 0, 0.62)
+        end
+        p.faction:SetShown(style ~= "filigrane")
+        p.factionBig:SetShown(style == "filigrane")
     else
         p.faction:Hide()
+        p.factionBig:Hide()
     end
     local lines = {}
     lines[#lines + 1] = NS.Translate("Faction") .. " : " .. (e.faction and NS.Translate(e.faction) or "?")
@@ -703,24 +722,12 @@ local function pageFrame(parent, left)
     return p
 end
 
-local function footer(p, number, isLeft)
+local function footer(p, number)
     local n = T.Text(p, 11, true)
     n:SetPoint("BOTTOM", 0, 6)
     n:SetJustifyH("CENTER")
     n:SetTextColor(T.INK_SOFT[1], T.INK_SOFT[2], T.INK_SOFT[3])
     n:SetText("— " .. number .. " —")
-    if isLeft then
-        -- « Précédent » : même coin de page que pour tourner les pages, sans texte
-        local b = pageTurn(p, false, function() goBack() end)
-        b:SetPoint("BOTTOMLEFT", 0, 2)
-        b:SetScript("OnEnter", function(self)
-            GameTooltip:SetOwner(self, "ANCHOR_TOP")
-            GameTooltip:AddLine(NS.Translate("Précédent"), 1, 0.82, 0.38)
-            GameTooltip:Show()
-        end)
-        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
-        p.back = b
-    end
     return n
 end
 
@@ -745,7 +752,7 @@ local function build()
     ribbon:SetSize(22, 88)
     ribbon:SetPoint("TOP", f, "TOP", 18, 10)
     if UISpecialFrames then table.insert(UISpecialFrames, "HermesAssistantNotebook") end
-    local close = T.CloseButton(f)
+    local close = T.CloseButton(f, nil, { 0.42, 0.20, 0.10 })   -- contour couleur du cuir
     close:SetPoint("TOPRIGHT", -2, -2)
     book = f
 
@@ -756,12 +763,69 @@ local function build()
     hl.title:SetText(NS.Translate("Carnet des rencontres"))
     local d1 = divider(hl, 230)
     d1:SetPoint("TOP", 0, -30)
-    hl.sub = T.Text(hl, 11, true)
-    hl.sub:SetPoint("TOP", 0, -46)
-    hl.sub:SetTextColor(T.INK_SOFT[1], T.INK_SOFT[2], T.INK_SOFT[3])
-    hl.sub:SetText(NS.Translate("Sommaire"))
-    hl.rows, hl.chapters = {}, {}
-    footer(hl, 1, true)
+    hl.special = {}
+    for i, sp in ipairs(SPECIAL) do
+        local b = T.Button(hl, sp.label, 82, function()
+            if ui.special == sp.kind then return end
+            ui.special, ui.page, ui.view = sp.kind, 1, "home"
+            refresh()
+        end, true)
+        b:SetPoint("TOPLEFT", (i - 1) * 90, -42)
+        b:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:AddLine(NS.Translate(sp.title), 1, 0.82, 0.38)
+            GameTooltip:AddLine(string.format(NS.Translate("%d fiche(s)"), countSpecial(sp.kind)), 0.9, 0.9, 0.9)
+            GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        hl.special[sp.kind] = b
+    end
+    -- les trois chapitres, toujours ouverts, se partagent la page à parts égales
+    hl.chapters = {}
+    local top, height = -70, 90
+    for i, ch in ipairs(CHAPTERS) do
+        local box = CreateFrame("Frame", nil, hl)
+        box:SetSize(352, height)
+        box:SetPoint("TOPLEFT", 0, top - (i - 1) * height)
+        box.head = CreateFrame("Button", nil, box)
+        box.head:SetSize(300, 20)
+        box.head:SetPoint("TOPLEFT")
+        box.head.text = T.InkTitle(box.head, 15)
+        box.head.text:SetPoint("LEFT", 0, 0)
+        box.head.mark = T.Text(box.head, 10, true)
+        box.head.mark:SetPoint("LEFT", box.head.text, "RIGHT", 10, -1)
+        box.head.mark:SetTextColor(0.55, 0.20, 0.08)
+        box.head:SetScript("OnClick", function()
+            wipe(ui.filters[ch.field])                            -- clic sur le titre : tout décocher
+            ui.page = 1
+            refresh()
+        end)
+        local function arrow(dir, x)
+            local b = CreateFrame("Button", nil, box)
+            b:SetSize(18, 18)
+            b:SetPoint("TOPRIGHT", x, -1)
+            b:SetNormalTexture("Interface\\Buttons\\Arrow-" .. dir .. "-Up")
+            b:SetPushedTexture("Interface\\Buttons\\Arrow-" .. dir .. "-Down")
+            b:SetScript("OnClick", function()
+                ui.offsets[ch.id] = (ui.offsets[ch.id] or 0) + (dir == "Up" and -2 or 2)
+                refresh()
+            end)
+            return b
+        end
+        box.up, box.down = arrow("Up", -20), arrow("Down", 0)
+        box.rows = {}
+        box.empty = T.Text(box, 11, true)
+        box.empty:SetPoint("TOPLEFT", 14, -24)
+        box.empty:SetTextColor(T.INK_SOFT[1], T.INK_SOFT[2], T.INK_SOFT[3])
+        box.empty:SetText(NS.Translate("(aucune fiche)"))
+        box:EnableMouseWheel(true)
+        box:SetScript("OnMouseWheel", function(_, delta)
+            ui.offsets[ch.id] = (ui.offsets[ch.id] or 0) - delta * 2
+            refresh()
+        end)
+        hl.chapters[i] = box
+    end
+    footer(hl, 1)
     f.homeLeft = hl
 
     -- accueil, page de droite : la liste alphabétique
@@ -778,12 +842,11 @@ local function build()
     local hint = T.Text(search, 11, true)
     hint:SetPoint("LEFT", 6, 0)
     hint:SetTextColor(T.INK_SOFT[1], T.INK_SOFT[2], T.INK_SOFT[3], 0.75)
-    hint:SetText(NS.Translate("Recherche rapide : pseudo, guilde, note…"))
+    hint:SetText(NS.Translate("Recherche rapide : pseudo, guilde, note..."))
     search:SetScript("OnTextChanged", function(self, userInput)
         hint:SetShown(self:GetText() == "" and not self:HasFocus())
         if userInput then
-            ui.query, ui.page = self:GetText(), 1
-            if ui.query ~= "" then ui.cat = { kind = "all" } end     -- recherche rapide : dans tout le carnet
+            ui.query, ui.page = self:GetText(), 1                  -- la recherche porte sur ce qui est coché
             refresh()
         end
     end)
@@ -791,7 +854,7 @@ local function build()
     search:SetScript("OnEditFocusLost", function(self) hint:SetShown(self:GetText() == "") end)
     search:SetScript("OnEnterPressed", function(self)
         self:ClearFocus()
-        local keys = N.Search(ui.query, ui.cat)
+        local keys = currentList()
         if #keys == 1 then openPlayer(keys[1]) end           -- un seul résultat : on l'ouvre
     end)
     hr.search = search
@@ -802,7 +865,7 @@ local function build()
     hr.empty:SetPoint("TOP", 0, -110)
     hr.empty:SetWidth(320)
     hr.empty:SetJustifyH("CENTER")
-    hr.empty:SetText(NS.Translate("Aucune fiche ici.\nClic droit sur le portrait d'un joueur → « Ajouter au carnet »."))
+    hr.empty:SetText(NS.Translate("Aucune fiche ici.\nClic droit sur le portrait d'un joueur, puis « Ajouter au carnet »."))
     hr.prev = pageTurn(hr, false, function() ui.page = ui.page - 1 refresh() end)
     hr.prev:SetPoint("BOTTOMLEFT", 0, 0)
     hr.next = pageTurn(hr, true, function() ui.page = ui.page + 1 refresh() end)
@@ -811,7 +874,7 @@ local function build()
     hr.pageText:SetPoint("LEFT", hr.prev, "RIGHT", 6, 0)
     hr.pageText:SetWidth(76)
     hr.pageText:SetJustifyH("CENTER")
-    footer(hr, 2, false)
+    footer(hr, 2)
     f.homeRight = hr
 
     -- fiche, page de gauche : le profil
@@ -856,12 +919,30 @@ local function build()
     pl.crestNote:SetJustifyH("CENTER")
     pl.crestNote:SetText(NS.Translate("Portrait visible quand ce joueur est à portée"))
     pl.faction = pl:CreateTexture(nil, "ARTWORK")
-    pl.faction:SetSize(40, 40)
-    pl.faction:SetPoint("TOPRIGHT", 0, -84)
+    pl.faction:SetSize(64, 64)
+    pl.faction:SetPoint("TOPRIGHT", 4, 6)
+    pl.factionBig = pl:CreateTexture(nil, "BACKGROUND")
+    pl.factionBig:SetSize(300, 300)
+    pl.factionBig:SetPoint("CENTER", 0, -14)
+    pl.factionBig:SetAlpha(0.13)
+    -- clic sur le coin du blason : passe d'une présentation à l'autre
+    local crest = CreateFrame("Button", nil, pl)
+    crest:SetSize(64, 64)
+    crest:SetPoint("TOPRIGHT", 4, 6)
+    crest:SetScript("OnClick", function()
+        N.SetCrestStyle(NS.AccountDB().settings.crestStyle == "filigrane" and "grand" or "filigrane")
+    end)
+    crest:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+        GameTooltip:AddLine(NS.Translate("Blason : grand ou en filigrane (clic)"), 1, 0.82, 0.38)
+        GameTooltip:Show()
+    end)
+    crest:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    pl.crest = crest
     pl.details = T.Text(pl, 12, true)
-    pl.details:SetPoint("TOPLEFT", frameBox, "TOPRIGHT", 12, -4)
+    pl.details:SetPoint("TOPLEFT", frameBox, "TOPRIGHT", 12, -2)
     pl.details:SetWidth(186)
-    pl.details:SetSpacing(4)
+    pl.details:SetSpacing(9)
     local hTitle = T.InkTitle(pl, 14)
     hTitle:SetPoint("TOPLEFT", 0, -284)
     hTitle:SetText(NS.Translate("Rencontres"))
@@ -870,7 +951,9 @@ local function build()
     pl.history:SetWidth(350)
     pl.history:SetTextColor(T.INK_SOFT[1], T.INK_SOFT[2], T.INK_SOFT[3])
     pl.history:SetMaxLines(4)
-    footer(pl, 3, true)
+    footer(pl, 3)
+    pl.back = pageTurn(pl, false, function() stepPlayer(-1) end, function() return N.NeighbourLabel(-1) end)
+    pl.back:SetPoint("BOTTOMLEFT", 0, 2)
     f.playerLeft = pl
 
     -- fiche, page de droite : ce que vous renseignez
@@ -972,8 +1055,34 @@ local function build()
         end
     end, true)
     pr.remove:SetPoint("TOPRIGHT", 0, -326)
-    footer(pr, 4, false)
+    footer(pr, 4)
+    pr.next = pageTurn(pr, true, function() stepPlayer(1) end, function() return N.NeighbourLabel(1) end)
+    pr.next:SetPoint("BOTTOMRIGHT", 0, 2)
     f.playerRight = pr
+
+    -- double page de fin de liste : la gauche reste vierge (place pour plus tard)
+    local el = pageFrame(f, true)
+    footer(el, 5)
+    f.endLeft = el
+    local er = pageFrame(f, false)
+    er.title = T.InkTitle(er, 22)
+    er.title:SetPoint("TOP", 0, -120)
+    er.title:SetText(NS.Translate("Fin de la liste"))
+    local d5 = divider(er, 200)
+    d5:SetPoint("TOP", 0, -148)
+    er.count = T.Text(er, 12, true)
+    er.count:SetPoint("TOP", 0, -172)
+    er.count:SetJustifyH("CENTER")
+    er.count:SetTextColor(T.INK_SOFT[1], T.INK_SOFT[2], T.INK_SOFT[3])
+    er.back = pageTurn(er, false, function() stepPlayer(-1) end, function() return N.NeighbourLabel(-1) end)
+    er.back:SetPoint("BOTTOMLEFT", 0, 2)
+    er.home = T.Button(er, "Retour à la liste des chapitres", 220, function()
+        ui.view, ui.page = "home", 1
+        refresh()
+    end, true)
+    er.home:SetPoint("BOTTOMRIGHT", 0, 4)
+    footer(er, 6)
+    f.endRight = er
 
     f:SetScript("OnShow", function() refresh() end)
     f:Hide()
@@ -981,15 +1090,18 @@ end
 
 refresh = function()
     if not book or not book:IsShown() then return end
-    local home = ui.view == "home"
-    book.homeLeft:SetShown(home)
-    book.homeRight:SetShown(home)
-    book.playerLeft:SetShown(not home)
-    book.playerRight:SetShown(not home)
-    book.homeLeft.back:SetEnabled(#ui.back > 0)
-    if home then
+    local view = ui.view
+    book.homeLeft:SetShown(view == "home")
+    book.homeRight:SetShown(view == "home")
+    book.playerLeft:SetShown(view == "player")
+    book.playerRight:SetShown(view == "player")
+    book.endLeft:SetShown(view == "end")
+    book.endRight:SetShown(view == "end")
+    if view == "home" then
         drawSummary(book.homeLeft)
         drawList(book.homeRight)
+    elseif view == "end" then
+        book.endRight.count:SetText(string.format(NS.Translate("%d fiche(s) dans cette liste"), #currentList()))
     else
         local e = ui.key and store()[ui.key]
         if not e then ui.view = "home" return refresh() end
@@ -1000,29 +1112,51 @@ refresh = function()
 end
 
 openPlayer = function(key)
-    if ui.view ~= "player" or ui.key ~= key then
-        ui.back[#ui.back + 1] = { view = ui.view, key = ui.key, cat = ui.cat, page = ui.page }
-    end
     ui.view, ui.key = "player", key
     refresh()
 end
 
-goBack = function()
-    local prev = table.remove(ui.back)
-    if prev then
-        ui.view, ui.key, ui.cat, ui.page = prev.view, prev.key, prev.cat, prev.page
-    else
-        ui.view = "home"
-    end
+-- Blason de faction de la fiche : « grand » (coin de la page) ou « filigrane » (en transparence, toute la page).
+function N.SetCrestStyle(style)
+    NS.AccountDB().settings.crestStyle = (style == "filigrane") and "filigrane" or "grand"
+    NS.Log("Carnet : blason de faction « " .. NS.AccountDB().settings.crestStyle .. " ».")
     refresh()
 end
+
+-- Fiche voisine dans la liste affichée (filtres + recherche) : -1 précédente, +1 suivante.
+local function neighbour(delta)
+    local keys = currentList()
+    local index = ui.view == "end" and (#keys + 1) or 0
+    if ui.view == "player" then                              -- depuis le sommaire : on part du début
+        for i, k in ipairs(keys) do if k == ui.key then index = i end end
+    end
+    return keys, index + delta
+end
+
+function N.NeighbourLabel(delta)
+    local keys, index = neighbour(delta)
+    if index < 1 then return "Retour à la liste" end
+    if index > #keys then return "Fin de la liste" end
+    local e = store()[keys[index]]
+    return (delta < 0 and "Précédent : " or "Suivant : ") .. (e and e.name or "?")
+end
+
+stepPlayer = function(delta)
+    local keys, index = neighbour(delta)
+    if index < 1 then ui.view = "home"
+    elseif index > #keys then ui.view = "end"
+    else ui.view, ui.key = "player", keys[index] end
+    refresh()
+end
+N.Step = function(delta) stepPlayer(delta) end
 
 function N.Open(key)
     build()
     book:Show()
     if key and store()[key] then
-        -- la liste derrière la fiche : toutes les fiches, à la page de ce joueur
-        ui.cat, ui.query = { kind = "all" }, ""
+        -- la liste derrière la fiche : toutes les fiches, sans filtre
+        for _, set in pairs(ui.filters) do wipe(set) end
+        ui.special, ui.query = "all", ""
         book.homeRight.search:SetText("")
         openPlayer(key)
     else
@@ -1061,6 +1195,12 @@ NS.commands.carnet = function(arg)
     elseif what == "bg" then
         s.notebookBG = (value == "on")
         NS.Log("Carnet : joueurs des champs de bataille enregistrés seuls : " .. (s.notebookBG and "activé" or "désactivé"))
+    elseif (arg or ""):lower():match("^blason") then
+        local style = (arg or ""):lower():match("^blason%s+(%S+)")
+        if style ~= "grand" and style ~= "filigrane" then
+            style = (s.crestStyle == "filigrane") and "grand" or "filigrane"
+        end
+        N.SetCrestStyle(style)
     else
         N.Toggle()
     end

@@ -2019,3 +2019,18 @@ Il a autorisé les téléchargements nécessaires.
   traits (`CreateLine`), sans texture. Hors mode Raid, détail limité aux 5 derniers combats (taille du fichier).
 - **Tests :** Lua (lupa) : sorts, ratés, cycle, fenêtre d'analyse (4 onglets), boutons radio, mode Raid (30 combats
   gardés), lecture Retail par sort ; appli : combats du mode Raid et sorts lus par l'agent. Essai en jeu : ligne 79.
+
+## 2026-11-29 15:02 — Addon 2.0 : sommaire filtrant, Suivant, blason, boutons arrondis
+
+- **Agent :** Cloud
+- **Fichiers :** `Notebook.lua`, `Theme.lua` (`T.Button` arrondi en trois morceaux, `T.CloseButton` rond avec
+  contour), `Meter.lua` (boutons répartis), `AuctionPanel.lua`, `MeterDetail.lua`, `scripts/gen_addon_media.py`
+  (`btn`, `btnedge`, `round`, `ring`, `cross`), tests, `addon/README.md`, `PROJECT_STATUS.md`.
+- **Raison :** retours de Jérémy en jeu : flèche et pied-de-mouche affichés en carrés, croix de fermeture au contour
+  de la couleur de la fenêtre, trois chapitres ouverts qui filtrent la page de droite, interlignes de la fiche, deux
+  présentations du blason, « Suivant » et page de fin, boutons du compteur répartis et arrondis.
+- **Décisions :** caractères hors Latin-1 retirés des textes affichés (→, ¶, ★, −) ; « Précédent » / « Suivant »
+  suivent la liste filtrée, plus d'historique ; blason réglable (`settings.crestStyle`). Cuir et coutures : quatre
+  propositions montrées (aperçus hors dépôt), `book.tga` inchangé en attendant le choix.
+- **Tests :** Lua (lupa) : filtres par chapitre (ou / et), molette, Suivant / Précédent, page de fin, retour aux
+  chapitres, blason, textures. Essai en jeu : ligne 80, à faire.

@@ -354,12 +354,17 @@ modules/
         Media/
           arrow.tga
           book.tga
+          btn.tga
+          btnedge.tga
           corner.tga
+          cross.tga
           divider.tga
           icon.tga
           panel.tga
           paper.tga
           ribbon.tga
+          ring.tga
+          round.tga
         Meter.lua
         MeterDetail.lua
         Minimap.lua
@@ -2644,6 +2649,11 @@ Textures de l'addon HermesAssistant (en jeu), dessinées par le code : rien n'es
 - `def book() -> Image.Image` — Livre ouvert : couverture de cuir surpiquée d'or, deux pages de vieux papier, reliure, coins dorés.
 - `def divider() -> Image.Image` — Séparateur orné (blanc, teinté à l'encre en jeu) : filet effilé, losange central, volutes.
 - `def ribbon() -> Image.Image` — Signet de soie rouge, bout en V, reflet sur la longueur.
+- `def button_fill() -> Image.Image` — Fond de bouton : pilule blanche, plus claire en haut (reflet), un peu plus sombre en bas (relief).
+- `def button_edge() -> Image.Image` — Contour de bouton : anneau de 2 px qui suit la pilule.
+- `def round_fill() -> Image.Image`
+- `def ring() -> Image.Image`
+- `def cross() -> Image.Image`
 - `def write(img: Image.Image, name: str) -> Path`
 - `def main() -> None`
 

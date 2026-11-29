@@ -61,6 +61,12 @@ le livre du carnet s'agrandit d'un bloc. La taille est gardée pour le compte (`
 - **Clic droit** sur le portrait d'un joueur (cible, groupe, raid, nom dans la discussion) → « Ajouter au carnet ».
   La fiche se remplit seule : niveau, classe, race, faction, guilde et rang, lieu, contexte (groupe, donjon, champ de
   bataille…), date. Elle se complète à chaque nouvelle rencontre. La note s'écrit tout de suite ou plus tard.
+- **Sommaire** (page de gauche) : Toutes / Notées / 7 jours / Groupe, puis les chapitres Factions, Races, Classes
+  toujours ouverts. Chaque liste défile à la molette ; un clic coche ou décoche une entrée (plusieurs choix dans un
+  chapitre = l'un ou l'autre ; entre chapitres = les deux). La page de droite liste ce qui est coché.
+- **Fiche** : « Précédent » / « Suivant » passent à la fiche voisine de la liste ; après la dernière, une page de fin
+  avec « Retour à la liste des chapitres ». Blason de faction grand dans le coin ou en filigrane sur la page : clic
+  sur le blason ou `/ha carnet blason grand|filigrane`.
 - **Appréciation** : Sympa / Neutre / À éviter.
 - **Alerte** quand un joueur noté rejoint votre groupe, votre raid, ou se trouve sur votre champ de bataille (dans
   votre équipe ou chez l'adversaire, par le tableau des scores).

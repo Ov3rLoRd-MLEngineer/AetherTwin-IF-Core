@@ -89,57 +89,79 @@ function T.Border(frame, inset)
     end
 end
 
--- Bouton de fermeture : croix dorée sur rond rouge sombre.
-function T.CloseButton(frame, onClose)
+-- Texture découpée en trois (bouts arrondis gardés, milieu étiré) : boutons de toutes largeurs sans déformer
+-- les arrondis. Renvoie un objet avec SetColor(r, g, b, a).
+local function slice3(b, file, layer, sub)
+    local h = b:GetHeight() or 22
+    local cap = h / 2
+    local l, m, r = b:CreateTexture(nil, layer, nil, sub), b:CreateTexture(nil, layer, nil, sub),
+        b:CreateTexture(nil, layer, nil, sub)
+    for _, t in ipairs({ l, m, r }) do t:SetTexture(NS.media .. file) end
+    l:SetTexCoord(0, 0.25, 0, 1) m:SetTexCoord(0.25, 0.75, 0, 1) r:SetTexCoord(0.75, 1, 0, 1)
+    l:SetPoint("TOPLEFT") l:SetPoint("BOTTOMLEFT") l:SetWidth(cap)
+    r:SetPoint("TOPRIGHT") r:SetPoint("BOTTOMRIGHT") r:SetWidth(cap)
+    m:SetPoint("TOPLEFT", l, "TOPRIGHT") m:SetPoint("BOTTOMRIGHT", r, "BOTTOMLEFT")
+    return { l, m, r, SetColor = function(self, cr, cg, cb, ca)
+        for i = 1, 3 do self[i]:SetVertexColor(cr, cg, cb, ca or 1) end
+    end }
+end
+T.Slice3 = slice3
+
+-- Bouton de fermeture rond : disque rouge sombre, croix dorée, contour de la couleur de la fenêtre
+-- (edge = { r, g, b } ; or par défaut, cuir brun pour le carnet).
+function T.CloseButton(frame, onClose, edge)
+    edge = edge or T.GOLD_DARK
     local b = CreateFrame("Button", nil, frame)
-    b:SetSize(20, 20)
+    b:SetSize(22, 22)
     local bg = b:CreateTexture(nil, "BACKGROUND")
     bg:SetAllPoints()
-    bg:SetColorTexture(T.RED[1] * 0.6, T.RED[2] * 0.6, T.RED[3] * 0.6, 0.9)
-    local x = b:CreateFontString(nil, "OVERLAY")
-    x:SetFont(T.BodyFont(), 14, "OUTLINE")
-    x:SetText("x")
-    x:SetTextColor(T.GOLD[1], T.GOLD[2], T.GOLD[3])
-    x:SetPoint("CENTER", 0, 1)
-    b:SetScript("OnEnter", function() bg:SetColorTexture(T.RED[1], T.RED[2], T.RED[3], 1) end)
-    b:SetScript("OnLeave", function() bg:SetColorTexture(T.RED[1] * 0.6, T.RED[2] * 0.6, T.RED[3] * 0.6, 0.9) end)
+    bg:SetTexture(NS.media .. "round.tga")
+    local ring = b:CreateTexture(nil, "BORDER")
+    ring:SetAllPoints()
+    ring:SetTexture(NS.media .. "ring.tga")
+    local x = b:CreateTexture(nil, "ARTWORK")
+    x:SetSize(18, 18)
+    x:SetPoint("CENTER")
+    x:SetTexture(NS.media .. "cross.tga")
+    local function paint(hover)
+        local k = hover and 1 or 0.62
+        bg:SetVertexColor(T.RED[1] * k, T.RED[2] * k, T.RED[3] * k, 0.95)
+        local e = hover and T.GOLD or edge
+        ring:SetVertexColor(e[1], e[2], e[3], 1)
+        x:SetVertexColor(T.GOLD[1], T.GOLD[2], T.GOLD[3], 1)
+    end
+    paint(false)
+    b.ring, b.cross = ring, x
+    b:SetScript("OnEnter", function() paint(true) end)
+    b:SetScript("OnLeave", function() paint(false) end)
     b:SetScript("OnClick", function() if onClose then onClose() else frame:Hide() end end)
     return b
 end
 
--- Bouton texte doré (fond sombre). ink = true : variante pour le papier (texte brun, cadre doré pâle).
+-- Bouton texte aux bouts arrondis. Fond sombre et texte doré ; ink = true : variante pour le papier du carnet
+-- (fond ocre léger, texte brun). Sélectionné ou survolé : contour doré vif.
 function T.Button(parent, label, width, onClick, ink)
     local b = CreateFrame("Button", nil, parent)
     b:SetSize(width or 90, ink and 20 or 22)
-    local bg = b:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints()
-    local shine = b:CreateTexture(nil, "BORDER")           -- reflet en haut : relief léger
-    shine:SetPoint("TOPLEFT", 1, -1) shine:SetPoint("TOPRIGHT", -1, -1) shine:SetHeight(ink and 1 or 9)
-    shine:SetColorTexture(1, 0.9, 0.6, ink and 0 or 0.06)
-    local edges = {}
-    for i = 1, 4 do edges[i] = b:CreateTexture(nil, "ARTWORK") end
-    edges[1]:SetPoint("TOPLEFT") edges[1]:SetPoint("TOPRIGHT") edges[1]:SetHeight(1)
-    edges[2]:SetPoint("BOTTOMLEFT") edges[2]:SetPoint("BOTTOMRIGHT") edges[2]:SetHeight(1)
-    edges[3]:SetPoint("TOPLEFT") edges[3]:SetPoint("BOTTOMLEFT") edges[3]:SetWidth(1)
-    edges[4]:SetPoint("TOPRIGHT") edges[4]:SetPoint("BOTTOMRIGHT") edges[4]:SetWidth(1)
+    local fill = slice3(b, "btn.tga", "BACKGROUND")
+    local edge = slice3(b, "btnedge.tga", "BORDER")
     local selected, hover = false, false
     local function paint()
         local c = (selected or hover) and T.GOLD or T.GOLD_DARK
-        local a = ink and 0.8 or 1
-        for _, e in ipairs(edges) do e:SetColorTexture(c[1], c[2], c[3], a) end
+        edge:SetColor(c[1], c[2], c[3], ink and 0.85 or 1)
         if ink then
-            bg:SetColorTexture(0.75, 0.55, 0.22, (selected and 0.40) or (hover and 0.32) or 0.20)
+            fill:SetColor(0.80, 0.60, 0.26, (selected and 0.45) or (hover and 0.34) or 0.22)
         elseif selected then
-            bg:SetColorTexture(0.42, 0.26, 0.08, 0.95)
+            fill:SetColor(0.50, 0.31, 0.10, 0.97)
         elseif hover then
-            bg:SetColorTexture(0.30, 0.21, 0.10, 0.95)
+            fill:SetColor(0.36, 0.25, 0.12, 0.97)
         else
-            bg:SetColorTexture(0.17, 0.13, 0.10, 0.95)
+            fill:SetColor(0.21, 0.16, 0.12, 0.95)
         end
     end
     local fs = b:CreateFontString(nil, "OVERLAY")
     fs:SetFont(T.BodyFont(), 11, ink and "" or "OUTLINE")
-    fs:SetPoint("CENTER", 0, ink and 0 or 0)
+    fs:SetPoint("CENTER", 0, 0)
     fs:SetText(NS.Translate(label))
     if ink then fs:SetTextColor(T.INK[1], T.INK[2], T.INK[3]) else fs:SetTextColor(T.GOLD[1], T.GOLD[2], T.GOLD[3]) end
     b.label = fs

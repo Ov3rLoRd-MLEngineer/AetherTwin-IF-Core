@@ -327,7 +327,7 @@ local function buildCycleTab(body)
     c.head:SetPoint("TOPLEFT", 4, -2)
     c.note = T.Text(c, 10)
     c.note:SetPoint("TOPLEFT", c.head, "BOTTOMLEFT", 0, -4)
-    c.zoomOut = T.Button(c, "−", 26, function() D.state.zoom = math.max(6, D.state.zoom / 1.5) D.Refresh() end)
+    c.zoomOut = T.Button(c, "-", 26, function() D.state.zoom = math.max(6, D.state.zoom / 1.5) D.Refresh() end)
     c.zoomOut:SetPoint("TOPRIGHT", -32, 0)
     c.zoomIn = T.Button(c, "+", 26, function() D.state.zoom = math.min(120, D.state.zoom * 1.5) D.Refresh() end)
     c.zoomIn:SetPoint("TOPRIGHT", 0, 0)
@@ -636,7 +636,7 @@ local function drawCycle(page, record, detail)
     end
     local dur = math.max(record.duration or 0, events[#events] and events[#events].t or 0, 1)
     page.note:SetText(#events == 0 and NS.Translate("Aucun sort lancé enregistré pour ce joueur.")
-        or string.format(NS.Translate("%d sorts lancés en %s — molette : défiler, +/− : zoom"), #events, clock(dur)))
+        or string.format(NS.Translate("%d sorts lancés en %s — molette : défiler, + et - : zoom"), #events, clock(dur)))
     for i, l in ipairs(page.lanes) do
         local key = order[i]
         if key then

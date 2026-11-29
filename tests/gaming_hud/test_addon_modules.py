@@ -218,7 +218,8 @@ def test_toc_targets_every_game_version_and_lists_existing_files() -> None:
     assert set(files) == {p.name for p in ADDON_DIR.glob("*.lua")}
 
 
-@pytest.mark.parametrize("name", ["icon", "book", "paper", "panel", "corner", "arrow", "divider", "ribbon"])
+@pytest.mark.parametrize("name", ["icon", "book", "paper", "panel", "corner", "arrow", "divider", "ribbon",
+                                  "btn", "btnedge", "round", "ring", "cross"])
 def test_textures_are_uncompressed_power_of_two_tga(name: str) -> None:
     data = (ADDON_DIR / "Media" / f"{name}.tga").read_bytes()
     image_type, width, height, depth = data[2], *struct.unpack("<HH", data[12:16]), data[16]
@@ -506,18 +507,61 @@ def test_book_summary_alphabetical_pages_and_player_spread() -> None:
     assert first_page[0] == "A" and first_page[1].startswith("Ajoueur0")      # lettrine puis le joueur
     right.next.scripts.OnClick(right.next)
     assert right.pageText.text.startswith("2 / ")
-    # sommaire : chapitre « Classes » ouvert par défaut, entrée « Mage » → liste des 10 mages
-    mage = next(r for r in left.rows.values() if r.shown and r.text.text == "Mage")
+    # sommaire : les trois chapitres toujours ouverts ; cocher « Mage » filtre la page de droite
+    assert all(any(r.shown for r in c.rows.values()) for c in left.chapters.values())   # 3 chapitres remplis
+    classes_box = left.chapters[3]
+    mage = next(r for r in classes_box.rows.values() if r.shown and r.text.text == "Mage")
     assert mage.right.text == "10"
     mage.scripts.OnClick(mage)
-    assert nb.State().cat.value == "Mage" and nb.State().page == 1 and right.count.text == "10 fiche(s)"
+    assert nb.State().filters["class"]["Mage"] and nb.State().page == 1 and right.count.text == "10 fiche(s)"
+    # deux filtres dans le même chapitre : ou ; entre chapitres : et
+    pretre = next(r for r in classes_box.rows.values() if r.shown and r.value == "Prêtre")
+    pretre.scripts.OnClick(pretre)
+    assert right.count.text == "20 fiche(s)"
+    pretre.scripts.OnClick(pretre)                                       # second clic : décoché
+    assert right.count.text == "10 fiche(s)"
+    horde = next(r for r in left.chapters[1].rows.values() if r.shown and r.value == "Horde")
+    horde.scripts.OnClick(horde)
+    assert right.count.text == "5 fiche(s)"
+    horde.scripts.OnClick(horde)
+    # la molette fait défiler la liste d'un chapitre sans erreur
+    classes_box.scripts.OnMouseWheel(classes_box, -1)
     row = next(r for r in right.rows.values() if r.shown and r.scripts.OnClick)
     row.scripts.OnClick(row)                                             # le pseudo ouvre sa double page
     assert book.playerLeft.shown and book.playerRight.shown and not right.shown
-    assert book.playerLeft.name.text == "Ajoueur0" and "Mage" in book.playerLeft.who.text
-    book.playerLeft.back.scripts.OnClick(book.playerLeft.back)            # « Précédent » : retour à la liste
-    assert right.shown and nb.State().cat.value == "Mage"
-    # recherche rapide par pseudo : un seul résultat + Entrée → sa fiche
+    first = book.playerLeft.name.text
+    assert first == "Ajoueur0" and "Mage" in book.playerLeft.who.text
+    # « Suivant » : mage suivant de la liste filtrée ; « Précédent » revient
+    book.playerRight.next.scripts.OnClick(book.playerRight.next)
+    second = book.playerLeft.name.text
+    assert second != first and "Mage" in book.playerLeft.who.text
+    book.playerLeft.back.scripts.OnClick(book.playerLeft.back)
+    assert book.playerLeft.name.text == first
+    # au bout de la liste : double page de fin, gauche vierge, retour aux chapitres
+    for _ in range(10):
+        book.playerRight.next.scripts.OnClick(book.playerRight.next)
+    assert nb.State().view == "end" and book.endLeft.shown and book.endRight.shown
+    assert book.endRight.count.text.startswith("10 ")
+    book.endRight.back.scripts.OnClick(book.endRight.back)               # « Précédent » : dernier mage
+    assert nb.State().view == "player"
+    book.playerRight.next.scripts.OnClick(book.playerRight.next)
+    book.endRight.home.scripts.OnClick(book.endRight.home)
+    assert right.shown and nb.State().view == "home" and nb.State().filters["class"]["Mage"]
+    # « Précédent » depuis la première fiche : retour à la liste
+    nb.Step(1)
+    book.playerLeft.back.scripts.OnClick(book.playerLeft.back)
+    assert nb.State().view == "home"
+    # blason : grand par défaut, filigrane au clic
+    nb.Step(1)
+    assert book.playerLeft.faction.shown and not book.playerLeft.factionBig.shown
+    book.playerLeft.crest.scripts.OnClick(book.playerLeft.crest)
+    assert book.playerLeft.factionBig.shown and not book.playerLeft.faction.shown
+    assert g.HermesAssistantDB.settings.crestStyle == "filigrane"
+    ns.commands.carnet("blason grand")
+    assert book.playerLeft.faction.shown
+    # recherche rapide par pseudo : un seul résultat + Entrée → sa fiche (dans ce qui est coché)
+    nb.State().view = "home"
+    mage.scripts.OnClick(mage)                                           # on décoche : tout le carnet
     right.search.text = "Bjoueur1"
     right.search.scripts.OnTextChanged(right.search, True)
     right.search.scripts.OnEnterPressed(right.search)

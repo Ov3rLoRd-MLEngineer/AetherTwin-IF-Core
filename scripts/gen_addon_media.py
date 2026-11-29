@@ -12,7 +12,10 @@ puissances de deux (lus par toutes les versions du jeu, de Classic Era à Retail
 - `corner.tga` (64×64)    : ornement doré d'angle (retourné par coordonnées pour les quatre coins) ;
 - `arrow.tga` (128×128)   : flèche dorée du GPS, pointe vers le haut (tournée en jeu) ;
 - `divider.tga` (256×32)  : séparateur orné du carnet (blanc, teinté en jeu) ;
-- `ribbon.tga` (32×128)   : signet de soie rouge du carnet.
+- `ribbon.tga` (32×128)   : signet de soie rouge du carnet ;
+- `btn.tga` / `btnedge.tga` (64×32) : fond et contour des boutons, bouts arrondis (blancs, teintés en jeu, découpés
+  en trois : bouts 0–0,25 et 0,75–1, milieu étiré) ;
+- `round.tga` / `ring.tga` / `cross.tga` (32×32) : disque, anneau et croix du bouton de fermeture (blancs, teintés).
 
 Le hasard est fixé (graine) : relancer le script redonne les mêmes fichiers.
 """
@@ -267,6 +270,68 @@ def ribbon() -> Image.Image:
     return out.resize((32, 128), Image.LANCZOS)
 
 
+SS = 8   # suréchantillonnage : bords lisses une fois réduits
+
+
+def _pill(w: int, h: int, inset: float) -> Image.Image:
+    """Masque d'un rectangle aux bouts en demi-cercles, dessiné en grand puis réduit (anticrénelage)."""
+    big = Image.new("L", (w * SS, h * SS), 0)
+    i = inset * SS
+    ImageDraw.Draw(big).rounded_rectangle((i, i, w * SS - 1 - i, h * SS - 1 - i), radius=(h * SS - 2 * i) / 2, fill=255)
+    return big.resize((w, h), Image.LANCZOS)
+
+
+def _white(mask: Image.Image, shade: Image.Image | None = None) -> Image.Image:
+    out = Image.new("RGBA", mask.size, (255, 255, 255, 0))
+    if shade is not None:
+        out = Image.merge("RGBA", (shade, shade, shade, Image.new("L", mask.size, 0)))
+    out.putalpha(mask)
+    return out
+
+
+def button_fill() -> Image.Image:
+    """Fond de bouton : pilule blanche, plus claire en haut (reflet), un peu plus sombre en bas (relief)."""
+    w, h = 64, 32
+    shade = Image.new("L", (w, h))
+    shade.putdata([int(255 - 70 * (y / (h - 1)) ** 1.4 + (18 if y < h * 0.45 else 0))
+                   for y in range(h) for _ in range(w)])
+    return _white(_pill(w, h, 1.0), shade.point(lambda v: min(255, v)))
+
+
+def button_edge() -> Image.Image:
+    """Contour de bouton : anneau de 2 px qui suit la pilule."""
+    w, h = 64, 32
+    outer, inner = _pill(w, h, 0.5), _pill(w, h, 2.6)
+    return _white(ImageChops.subtract(outer, inner))
+
+
+def round_fill() -> Image.Image:
+    size = 32
+    big = Image.new("L", (size * SS, size * SS), 0)
+    ImageDraw.Draw(big).ellipse((SS, SS, size * SS - 1 - SS, size * SS - 1 - SS), fill=255)
+    shade = Image.new("L", (size, size))
+    shade.putdata([int(255 - 80 * (y / (size - 1)) ** 1.3) for y in range(size) for _ in range(size)])
+    return _white(big.resize((size, size), Image.LANCZOS), shade)
+
+
+def ring() -> Image.Image:
+    size = 32
+    big = Image.new("L", (size * SS, size * SS), 0)
+    ImageDraw.Draw(big).ellipse((SS // 2, SS // 2, size * SS - 1 - SS // 2, size * SS - 1 - SS // 2),
+                                outline=255, width=int(2.2 * SS))
+    return _white(big.resize((size, size), Image.LANCZOS))
+
+
+def cross() -> Image.Image:
+    size = 32
+    big = Image.new("L", (size * SS, size * SS), 0)
+    d = ImageDraw.Draw(big)
+    a, b = 10.5 * SS, (size - 10.5) * SS
+    d.line((a, a, b, b), fill=255, width=int(3 * SS))
+    d.line((a, b, b, a), fill=255, width=int(3 * SS))
+    return _white(big.resize((size, size), Image.LANCZOS))
+
+
 def write(img: Image.Image, name: str) -> Path:
     w, h = img.size
     if w & (w - 1) or h & (h - 1):
@@ -280,7 +345,9 @@ def write(img: Image.Image, name: str) -> Path:
 def main() -> None:
     for img, name in ((icon(), "icon.tga"), (book(), "book.tga"), (paper((256, 256), 5).convert("RGBA"), "paper.tga"),
                       (panel(), "panel.tga"), (corner(), "corner.tga"), (arrow(), "arrow.tga"),
-                      (divider(), "divider.tga"), (ribbon(), "ribbon.tga")):
+                      (divider(), "divider.tga"), (ribbon(), "ribbon.tga"), (button_fill(), "btn.tga"),
+                      (button_edge(), "btnedge.tga"), (round_fill(), "round.tga"), (ring(), "ring.tga"),
+                      (cross(), "cross.tga")):
         path = write(img, name)
         print(path.relative_to(ROOT), img.size)
 

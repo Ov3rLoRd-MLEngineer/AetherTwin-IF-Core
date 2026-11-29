@@ -458,7 +458,17 @@ end
 
 local function layout()
     if not win then return end
-    win.info:SetWidth((win:GetWidth() or 330) - 30)
+    local width = win:GetWidth() or 340
+    win.info:SetWidth(width - 30)
+    for _, row in ipairs(win.buttonRows or {}) do
+        local gap, n = 6, #row
+        local each = (width - 24 - gap * (n - 1)) / n
+        for i, b in ipairs(row) do
+            b:SetWidth(each)
+            b:ClearAllPoints()
+            b:SetPoint("BOTTOMLEFT", 12 + (i - 1) * (each + gap), row.y)
+        end
+    end
     MT.Refresh()
 end
 
@@ -526,19 +536,15 @@ local function build()
         return b
     end
     local dmg = radio("damage", "Dégâts", 62, "kind")
-    dmg:SetPoint("BOTTOMLEFT", 12, 38)
     local heal = radio("healing", "Soins", 56, "kind")
-    heal:SetPoint("LEFT", dmg, "RIGHT", 4, 0)
     local cur = radio("current", "Combat", 64, "segment")
-    cur:SetPoint("LEFT", heal, "RIGHT", 14, 0)
     local tot = radio("overall", "Total", 56, "segment")
-    tot:SetPoint("LEFT", cur, "RIGHT", 4, 0)
     local details = T.Button(win, "Analyse détaillée", 150, function()
         if NS.MeterDetail then NS.MeterDetail.Open() end
     end)
-    details:SetPoint("BOTTOMLEFT", 12, 10)
     local reset = T.Button(win, "Réinitialiser", 100, function() MT.Reset() MT.Refresh() end)
-    reset:SetPoint("BOTTOMRIGHT", -12, 10)
+    -- deux lignes de boutons réparties sur toute la largeur (recalculé quand la fenêtre change de taille)
+    win.buttonRows = { { y = 38, dmg, heal, cur, tot }, { y = 10, details, reset } }
     -- mode Raid : crâne en haut à gauche
     local raid = CreateFrame("Button", nil, win)
     raid:SetSize(20, 20)
@@ -563,7 +569,7 @@ local function build()
     win.raid = raid
     MT.RefreshRaidIcon()
     T.Resizable(win, { minW = 300, minH = 200, maxW = 700, maxH = 900, onResize = layout })
-    win:SetScript("OnShow", MT.Refresh)
+    win:SetScript("OnShow", layout)
     local elapsed = 0
     win:SetScript("OnUpdate", function(_, dt)
         elapsed = elapsed + dt
