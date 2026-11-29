@@ -29,6 +29,7 @@ import argparse
 import math
 import re
 import statistics
+import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
@@ -52,7 +53,7 @@ TABLES = {
     "creature_involvedrelation", "creature_questender", "gameobject_questrelation", "gameobject_queststarter",
     "gameobject_involvedrelation", "gameobject_questender", "creature", "gameobject", "creature_template",
     "gameobject_template", "locales_quest", "locales_creature", "locales_gameobject", "quest_template_locale",
-    "creature_template_locale", "gameobject_template_locale",
+    "creature_template_locale", "gameobject_template_locale", "creature_loot_template", "gameobject_loot_template",
 }
 
 
@@ -119,6 +120,7 @@ INSERT = re.compile(r"(?:INSERT|REPLACE)\s+(?:IGNORE\s+)?INTO\s+`?(\w+)`?\s*(\((
 def _create_columns(body: str) -> list[str]:
     """Colonnes d'un CREATE TABLE (une par ligne ou plusieurs sur la même), sans les clés ni les index."""
     out, depth, part = [], 0, []
+    body = re.sub(r"'(?:[^'\\]|\\.|'')*'", "''", body)       # commentaires : ni virgules ni parenthèses
     for ch in body:
         if ch == "(":
             depth += 1
@@ -195,6 +197,34 @@ def _cluster(points: list[tuple]) -> list[tuple]:
             for key, pts in groups]
 
 
+MAX_SOURCES = 6          # monstres ou coffres retenus par objet de quête (les plus fortes chances de butin)
+
+
+def _drops(data: dict[str, list[dict]], spawns: dict) -> dict[int, list[int]]:
+    """{objet: [PNJ (ou -objet du décor) qui le font tomber]} via les tables de butin (coffres : type 3, data1)."""
+    owners: dict[int, list[int]] = defaultdict(list)
+    for row in data.get("creature_template", []):
+        loot = _get(row, "LootId", "lootid", default=0) or 0
+        if loot:
+            owners[int(loot)].append(int(_get(row, "entry", "ID")))
+    chests: dict[int, list[int]] = defaultdict(list)
+    for row in data.get("gameobject_template", []):
+        if int(_get(row, "type", default=0) or 0) == 3 and _get(row, "data1"):
+            chests[int(_get(row, "data1"))].append(-int(_get(row, "entry", "ID")))
+    found: dict[int, dict[int, float]] = defaultdict(dict)
+    for table, by_loot in (("creature_loot_template", owners), ("gameobject_loot_template", chests)):
+        for row in data.get(table, []):
+            loot, item = _get(row, "entry", "Entry"), _get(row, "item", "Item")
+            if loot is None or not item:
+                continue
+            chance = abs(float(_get(row, "ChanceOrQuestChance", "Chance", default=0) or 0))
+            for npc in by_loot.get(int(loot), []):
+                if spawns.get(npc):
+                    found[int(item)][npc] = max(chance, found[int(item)].get(npc, 0))
+    return {item: [n for n, _ in sorted(by.items(), key=lambda kv: (-kv[1], kv[0]))[:MAX_SOURCES]]
+            for item, by in found.items()}
+
+
 def build_model(data: dict[str, list[dict]], locale: str | None = None) -> dict:
     loc = LOCALES.get(locale or "")
     names: dict[int, str] = {}
@@ -239,6 +269,7 @@ def build_model(data: dict[str, list[dict]], locale: str | None = None) -> dict:
             for row in data.get(table, []):
                 target[int(_get(row, "quest"))].append(sign * int(_get(row, "id")))
 
+    drops = _drops(data, spawns)
     addon = {int(_get(r, "ID")): r for r in data.get("quest_template_addon", [])}
     quests: dict[int, dict] = {}
     for row in data.get("quest_template", []):
@@ -253,6 +284,10 @@ def build_model(data: dict[str, list[dict]], locale: str | None = None) -> dict:
             target = _get(row, f"ReqCreatureOrGOId{i}", f"RequiredNpcOrGo{i}", default=0) or 0
             if target:
                 objectives.append(int(target))                   # négatif = objet du décor
+        for i in range(1, 7):                                    # objets à rapporter : qui les fait tomber
+            item = _get(row, f"ReqItemId{i}", f"RequiredItemId{i}", default=0) or 0
+            if item:
+                objectives.extend(n for n in drops.get(int(item), []) if spawns.get(n))
         quests[qid] = {
             "t": title, "lvl": max(0, int(_get(row, "QuestLevel", default=0) or 0)) or None,   # -1 : suit le joueur
             "min": int(_get(row, "MinLevel", default=0) or 0) or None, "races": races,
@@ -474,7 +509,9 @@ def main(argv: list[str] | None = None) -> int:
     log_size = 20 if args.flavor[0] in ("classic", "forever") else 25
     routes = [] if args.no_routes else build_routes(model, log_size)
     target = write_addon(args.out, args.flavor[0], render_pack(model, routes, args.flavor, args.source))
-    print(f"{len(model['quests'])} quêtes, {len(model['npcs'])} PNJ, {len(routes)} parcours → {target}")
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")    # console Windows (cp1252)
+    print(f"{len(model['quests'])} quêtes, {len(model['npcs'])} PNJ, {len(routes)} parcours -> {target}")
     print("Copiez le dossier AetherQuest_Data dans Interface/AddOns de la version visée (jamais dans le dépôt).")
     return 0
 

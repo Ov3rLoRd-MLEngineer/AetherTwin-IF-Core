@@ -2166,3 +2166,20 @@ Il a autorisé les téléchargements nécessaires.
   - Aucune donnée GPL dans le dépôt : `AetherQuest_Data/` est ignoré par git (testé), et les vidages des tests sont
     fictifs. Aucun vrai vidage n'a été téléchargé : il faut d'abord l'accord de Jérémy.
 - **Tests :** ruff propre ; Windows : 1263 réussis, 8 ignorés ; Ubuntu (WSL) : 1253 réussis, 18 ignorés. Essais en jeu : lignes 89 à 91.
+
+## 2026-11-29 23:55 — Aether Quest : premier paquet réel (Classic), objets à rapporter
+
+- **Agent :** Cloud
+- **Fichiers :** `scripts/aetherquest_data.py`, `tests/gaming_hud/test_aetherquest_data.py`.
+- **Raison :** accord de Jérémy pour télécharger `ClassicDB_1_12_1_z2815.sql.gz` (cMaNGOS classic-db, GPL-3.0, 12,96 Mo,
+  73 Mo décompressé), rangé hors du dépôt.
+- **Corrections trouvées sur la vraie base :**
+  - commentaires des colonnes (virgules, parenthèses) neutralisés avant de lire un CREATE TABLE ;
+  - affichage final sans caractère que la console Windows (cp1252) refuse.
+- **Ajout :** les objets à rapporter (`ReqItemId`) donnent aussi une zone d'objectifs. Ce sont les monstres (`LootId`) et
+  coffres (type 3, `data1`) qui les font tomber, 6 au plus, les plus fortes chances d'abord. Sans cela, un parcours
+  enchaînait « prendre » puis « rendre » sans passer par les objectifs.
+- **Résultat (local, jamais publié) :** 4245 quêtes, 1823 PNJ, 81 parcours (43 Alliance, 38 Horde), 1802 quêtes
+  avec une zone d'objectifs. Le fichier se compile ; l'addon `AetherQuest_Data` est copié dans Classic Era et Forever.
+  La base n'a pas de traduction française : titres en anglais tant que le jeu ne les a pas appris.
+- **Tests :** ruff propre ; tests du script et de l'addon verts.

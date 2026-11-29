@@ -203,3 +203,21 @@ def test_generated_data_never_goes_into_the_repository() -> None:
                              cwd=ROOT, capture_output=True)
     assert ignored.returncode == 0
     assert aq.DEFAULT_OUT == ROOT / "modules" / "gaming_hud" / "addon" / "AetherQuest_Data"
+
+
+def test_collected_items_point_to_the_creatures_and_chests_that_drop_them() -> None:
+    data = {
+        "quest_template": [{"entry": 1, "Title": "Collecte", "QuestLevel": 5, "ReqItemId1": 500}],
+        "creature_template": [{"entry": 10, "name": "Loup", "LootId": 10}, {"entry": 11, "name": "Ours", "LootId": 11},
+                              {"entry": 12, "name": "Absent", "LootId": 12}],
+        "creature": [{"id": 10, "map": 0, "position_x": 1, "position_y": 2},
+                     {"id": 11, "map": 0, "position_x": 500, "position_y": 500}],
+        "creature_loot_template": [{"entry": 10, "item": 500, "ChanceOrQuestChance": -80},
+                                   {"entry": 11, "item": 500, "ChanceOrQuestChance": -5},
+                                   {"entry": 12, "item": 500, "ChanceOrQuestChance": -90}],
+        "gameobject_template": [{"entry": 20, "name": "Caisse", "type": 3, "data1": 30}],
+        "gameobject": [{"id": 20, "map": 0, "position_x": 900, "position_y": 900}],
+        "gameobject_loot_template": [{"entry": 30, "item": 500, "ChanceOrQuestChance": -100}],
+    }
+    area = aq.build_model(data)["quests"][1]["area"]
+    assert set(area) == {(0, 900.0, 900.0), (0, 1.0, 2.0), (0, 500.0, 500.0)}   # le PNJ sans apparition est écarté
