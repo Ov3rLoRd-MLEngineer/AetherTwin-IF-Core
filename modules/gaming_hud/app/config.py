@@ -57,7 +57,7 @@ class WoWConfig:
     ICON_NAMES_FILE = os.path.join(BASE_DIR, "cache", "icon_names.json")
     ITEM_NAMES_FILE = os.path.join(BASE_DIR, "cache", "display_names.json")
     HTTP_TIMEOUT = 8
-    ICON_RETRY_SECONDS = 600
+    ICON_RETRY_SECONDS = 120     # nouvel essai après un échec (réseau, limite de Wowhead)
 
     # Dossier de l'addon (textures) et police du jeu (Friz Quadrata, si présente)
     ADDON_TEXTURES_DIR = None   # déduit plus bas

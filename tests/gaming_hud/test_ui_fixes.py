@@ -730,3 +730,32 @@ def test_wowhead_names_follow_app_language_and_pet_icons_come_from_battlenet(tmp
     cache.resolvers["battle-pet"] = lambda sid: "INV_Pet_MechanicalSquirrel"
     cache._download("battle-pet", 39)
     assert cache._names["battle-pet:39"] == "inv_pet_mechanicalsquirrel"
+
+
+def test_icon_queue_serves_what_is_on_screen_first(tmp_path, monkeypatch) -> None:
+    import threading
+
+    from wowhead import IconCache
+
+    cache = IconCache(str(tmp_path / "ic"), str(tmp_path / "n.json"), enabled=True,
+                      display_names_file=str(tmp_path / "dn.json"))
+    done, gate, started = [], threading.Event(), threading.Event()
+
+    def fake_download(kind, ident):
+        started.set()
+        gate.wait(5)
+        done.append((kind, ident))
+    monkeypatch.setattr(cache, "_download", fake_download)
+    monkeypatch.setattr("wowhead.WoWConfig.ICON_THROTTLE", 0)
+    cache.request(1)
+    assert started.wait(5)                     # le fil a pris le 1 et attend
+    for i in range(2, 6):
+        cache.request(i)
+    cache.request(3)                           # 3 de nouveau demandé : passe devant 5 et 4
+    cache.request(2, "currency")
+    gate.set()
+    for _ in range(100):
+        if len(done) == 6:
+            break
+        threading.Event().wait(0.02)
+    assert done == [("item", 1), ("currency", 2), ("item", 3), ("item", 5), ("item", 4), ("item", 2)]

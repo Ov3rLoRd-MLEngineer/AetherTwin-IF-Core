@@ -1070,10 +1070,8 @@ class UI:
             if marker is not None:
                 pygame.draw.rect(self.screen, C["gold"], (marker - 2, y - 6, 4, 42), border_radius=2)
 
-        # en-tête : état de la synchronisation (à gauche des boutons de l'onglet Personnage)
-        right_edge = self.W - 24
-        if self.active_tab == 0:
-            right_edge = self._draw_header_buttons()
+        # en-tête : boutons Overlay / Actualiser / Paramètres sur tous les onglets, état de la synchro à leur gauche
+        right_edge = self._draw_header_buttons()
         ry = 8
         for i, line in enumerate(getattr(ctx, "status_lines", None) or []):
             room = right_edge - getattr(self, "_brand_right", 340) - 24
@@ -1095,7 +1093,7 @@ class UI:
                       (self.W - 24, self.H - 18), anchor="topright")
 
     def _draw_header_buttons(self):
-        """Onglet Personnage : Overlay + Actualiser + Paramètres généraux, en haut à droite. Retourne le bord gauche utilisé."""
+        """Overlay + Actualiser + Paramètres généraux, en haut à droite de chaque onglet. Retourne le bord gauche utilisé."""
         settings_rect = pygame.Rect(self.W - 24 - 210, 10, 210, 34)
         refresh_rect = pygame.Rect(settings_rect.x - 8 - 130, 10, 130, 34)
         overlay_rect = pygame.Rect(refresh_rect.x - 8 - 150, 10, 150, 34)

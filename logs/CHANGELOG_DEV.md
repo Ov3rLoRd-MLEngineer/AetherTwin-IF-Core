@@ -2088,3 +2088,21 @@ Il a autorisé les téléchargements nécessaires.
   - Les noms lus sur Wowhead étaient demandés sans langue, donc en anglais. Ils sont maintenant demandés dans la
     langue de l'appli, gardés dans `display_names_fr.json`, et chargés pour les lignes visibles.
 - **Tests :** ruff propre ; Windows : 1247 réussis, 8 ignorés ; Ubuntu (WSL) : 1237 réussis, 18 ignorés. Essai en jeu : ligne 85.
+
+## 2026-11-29 20:30 — Icônes des monnaies, boutons d'en-tête partout, boutons du carnet
+
+- **Agent :** Cloud
+- **Fichiers :** `wowhead.py` (file des icônes : le plus récent d'abord), `config.py` (`ICON_RETRY_SECONDS` 600 → 120),
+  `ui.py`, `Notebook.lua`, tests, `PROJECT_STATUS.md`.
+- **Raison :** retours de Jérémy :
+  - monnaies sans icône alors que Wowhead en a ;
+  - boutons « Mode overlay » / « Actualiser » / « Paramètres généraux » à garder sur tous les onglets ;
+  - carnet : « Chapitres » en bouton texte avant la flèche, flèche suivante de la page 2 au bord droit.
+- **Constats :** le téléchargement d'une icône de monnaie marche, aussi dans l'interface. La file était servie dans
+  l'ordre d'arrivée, à 8 par seconde, derrière les mascottes et la transmoglyphe. Un échec bloquait en plus le nouvel
+  essai pendant 10 min.
+- **Décisions :**
+  - La file sert d'abord ce qui est à l'écran : un objet redemandé passe en tête.
+  - Le fil de téléchargement démarre et s'arrête sous le même verrou.
+  - PROJECT_STATUS : ordre et validations de Jérémy gardés. Seule correction : une colonne en trop sur la ligne 76.
+- **Tests :** ruff propre ; Windows : 1248 réussis, 8 ignorés ; Ubuntu (WSL) : 1238 réussis, 18 ignorés. Essai : ligne 86.

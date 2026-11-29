@@ -9,7 +9,7 @@ Liens Wowhead et icônes d'objets pour WoW Assistant
 """
 import json
 import os
-import queue
+import collections
 import re
 import threading
 import time
@@ -153,7 +153,7 @@ class IconCache:
         self._surfaces = {}
         self._failed = {}
         self._queued = set()
-        self._queue = queue.Queue()
+        self._queue = collections.deque()   # le plus récent d'abord : ce qui est à l'écran passe devant
         self._lock = threading.Lock()
         self._worker = None
         self.last_error = ""
@@ -250,22 +250,28 @@ class IconCache:
         item = (kind, ident)
         now = time.time()
         with self._lock:
-            if item in self._queued:
-                return
             if now - self._failed.get(item, 0) < WoWConfig.ICON_RETRY_SECONDS:
                 return
+            if item in self._queued:           # redemandé (encore à l'écran) : remonte en tête de file
+                if self._queue and self._queue[-1] == item:
+                    return
+                try:
+                    self._queue.remove(item)
+                except ValueError:             # en cours de téléchargement
+                    return
             self._queued.add(item)
-        self._queue.put(item)
-        if self._worker is None or not self._worker.is_alive():
-            self._worker = threading.Thread(target=self._run, daemon=True)
-            self._worker.start()
+            self._queue.append(item)
+            if self._worker is None:            # le fil s'arrête quand la file est vide (sous le même verrou)
+                self._worker = threading.Thread(target=self._run, daemon=True)
+                self._worker.start()
 
     def _run(self):
         while True:
-            try:
-                item = self._queue.get(timeout=5)
-            except queue.Empty:
-                return
+            with self._lock:
+                if not self._queue:
+                    self._worker = None
+                    return
+                item = self._queue.pop()
             try:
                 self._download(*item)
                 self._failed.pop(item, None)
