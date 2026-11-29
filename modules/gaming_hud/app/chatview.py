@@ -107,12 +107,14 @@ def draw_transcript(ui, chat, area, key, last_only=False, empty=""):
         ui.state[key + "_sig"] = signature
         ui.scroll[key] = 10 ** 9
     top = ui.scroll_begin(key, area, content_h)
-    py = top
-    for text, color, kind in rows:
-        lh = LINE_H[kind]
-        if text and area.y - lh < py < area.bottom:
-            ui.text(text, kind, color, (area.x + 4, py))
-        py += lh
+    lines, py = [], top
+    for text, _color, kind in rows:                     # texte sélectionnable à la souris (glisser, Ctrl+C, clic droit)
+        lines.append((text, kind, area.x + 4, py, LINE_H[kind]))
+        py += LINE_H[kind]
+    ui.selectable(key, area, lines)
+    for (text, color, kind), (_t, _k, x, y, lh) in zip(rows, lines, strict=True):
+        if text and area.y - lh < y < area.bottom:
+            ui.text(text, kind, color, (x, y))
     ui.scroll_end()
 
 

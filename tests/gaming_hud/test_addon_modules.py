@@ -75,6 +75,9 @@ function methods:GetVerticalScroll() return 0 end
 function methods:SetRotation(r) self.rotation = r end
 function methods:SetValue(v) self.value = v end
 function methods:CreateTexture() return NEWOBJ("Texture") end
+function methods:SetTexture(t) self.texture = t end
+function methods:SetDesaturated(v) self.desaturated = v end
+function methods:SetVertexColor(r, g, b, a) self.vertex = { r, g, b, a } end
 function methods:CreateFontString() return NEWOBJ("FontString") end
 function methods:AddLine(t) self.lines[#self.lines + 1] = t end
 function methods:AddDoubleLine(a, b) self.lines[#self.lines + 1] = a .. " " .. b end
@@ -218,7 +221,8 @@ def test_toc_targets_every_game_version_and_lists_existing_files() -> None:
     assert set(files) == {p.name for p in ADDON_DIR.glob("*.lua")}
 
 
-@pytest.mark.parametrize("name", ["icon", "book", "paper", "panel", "corner", "arrow", "divider", "ribbon",
+@pytest.mark.parametrize("name", ["icon", "book_sellier", "book_patine", "book_bordeaux", "paper", "panel", "corner",
+                                  "arrow", "divider", "ribbon",
                                   "btn", "btnedge", "round", "ring", "cross"])
 def test_textures_are_uncompressed_power_of_two_tga(name: str) -> None:
     data = (ADDON_DIR / "Media" / f"{name}.tga").read_bytes()
@@ -559,6 +563,12 @@ def test_book_summary_alphabetical_pages_and_player_spread() -> None:
     assert g.HermesAssistantDB.settings.crestStyle == "filigrane"
     ns.commands.carnet("blason grand")
     assert book.playerLeft.faction.shown
+    # cuir : trois au choix, le premier par défaut
+    assert book.leather.texture.endswith("book_sellier.tga")
+    ns.commands.carnet("cuir bordeaux")
+    assert book.leather.texture.endswith("book_bordeaux.tga") and g.HermesAssistantDB.settings.leather == "bordeaux"
+    nb.CycleLeather()
+    assert book.leather.texture.endswith("book_sellier.tga")
     # recherche rapide par pseudo : un seul résultat + Entrée → sa fiche (dans ce qui est coché)
     nb.State().view = "home"
     mage.scripts.OnClick(mage)                                           # on décoche : tout le carnet
@@ -853,3 +863,18 @@ end
     assert lyra.spells[133].d == 6000 and lyra.spells[116].d == 3000 and lyra.casts == 2
     assert lyra.spells[133].ca == 1
     assert [(e.t, e.k) for e in ns.Meter.DecodeTimeline(lyra.tl).values()] == [(0, 133), (3, 116)]
+
+
+def test_metal_theme_recolors_titles_and_tints_gold_textures() -> None:
+    lua, g, ns = load_addon("classic")
+    T = ns.Theme
+    assert T.METAL == "or" and abs(T.GOLD[1] - 1.0) < 1e-6
+    ns.commands.theme("argent")
+    assert g.HermesAssistantDB.settings.metal == "argent"
+    T.SetMetal(g.HermesAssistantDB.settings.metal)               # ce que fait ADDON_LOADED au /reload suivant
+    assert T.METAL == "argent" and T.GOLD[3] > 0.9
+    tex = lua.eval('CreateFrame("Frame"):CreateTexture()')
+    T.TintGold(tex)
+    assert tex.desaturated and tex.vertex[3] == 1.0
+    ns.commands.theme("")                                        # sans argument : le métal suivant
+    assert g.HermesAssistantDB.settings.metal == "or"

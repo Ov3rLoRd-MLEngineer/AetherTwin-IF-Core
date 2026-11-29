@@ -216,7 +216,7 @@ class HermesInfo:
             "model": model.group(1).strip() if model else "",
             "api_enabled": enabled, "api_key": bool(self._key), "api_port": int(port) if port.isdigit() else 8642,
             "api_up": enabled and bool(self._key) and _port_open(port),
-            "skill": os.path.isfile(self.skill_path()),
+            "skill": os.path.isfile(self.skill_path()) and (sync_skill(self) or True),
             "mcp": mcp_registered(config),
             "context": model_context(config, model.group(1).strip() if model else ""),
         }
@@ -498,7 +498,9 @@ def _tool_label(name, preview):
               "wow_collections": "Données : collections", "wow_bestiary": "Données : bestiaire",
               "wow_recent_activity": "Données : activité", "wow_status": "Données : fraîcheur",
               "wow_routine": "Données : semaine", "wow_combat_reports": "Données : bilans de combat", "wow_knowledge_search": "Connaissances : recherche",
-              "wow_knowledge_save": "Connaissances : enregistrement",
+              "wow_knowledge_save": "Connaissances : enregistrement", "wow_players": "Données : carnet",
+              "wow_auction_prices": "Données : hôtel des ventes", "wow_waypoints": "Données : points de route",
+              "wow_damage_meter": "Données : compteur",
               "terminal": "Commande", "browser_navigate": "Navigateur"}
     label = labels.get(name, name)
     preview = re.sub(r"\s+", " ", str(preview or "")).strip()
@@ -548,6 +550,23 @@ def _backup(path):
         shutil.copy2(path, dest)
         return dest
     return ""
+
+
+def sync_skill(info):
+    """Skill déjà installé mais plus ancien que celui de l'appli (nouveaux outils) : remis à jour tout seul."""
+    try:
+        with open(info.skill_path(), encoding="utf-8") as f:
+            installed = f.read()
+        with open(os.path.join(SKILL_SOURCE, "SKILL.md"), encoding="utf-8") as f:
+            current = f.read()
+    except OSError:
+        return False
+    if installed == current:
+        return False
+    dest = os.path.dirname(info.skill_path())
+    shutil.rmtree(dest, ignore_errors=True)
+    shutil.copytree(SKILL_SOURCE, dest)
+    return True
 
 
 def install_skill(info):

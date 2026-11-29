@@ -57,6 +57,8 @@ local function showMenu(anchor)
             { "GPS : effacer les points", function() if NS.Waypoint then NS.Waypoint.Command("clear") end end },
             { "Hôtel des ventes : prix connus", function() if NS.Auction then NS.Auction.Summary() end end },
             { "Compteur de dégâts", function() if NS.Meter then NS.Meter.Toggle() end end },
+            { "Cuir du carnet (changer)", function() if NS.Notebook then NS.Notebook.CycleLeather() end end },
+            { "Métal : or / bronze / argent", function() NS.commands.theme("") end },
             { "Envoyer à l'application (/ha save)", function() SlashCmdList["HERMESASSISTANT"]("save") end },
             { "Cacher cette icône", function() M.SetHidden(true) end },
         }
@@ -92,6 +94,7 @@ function M.Create()
     local icon = b:CreateTexture(nil, "ARTWORK")
     icon:SetAllPoints()
     icon:SetTexture(NS.media .. "icon.tga")
+    T.TintGold(icon)
     local glow = b:CreateTexture(nil, "HIGHLIGHT")
     glow:SetPoint("CENTER")
     glow:SetSize(38, 38)
@@ -140,3 +143,16 @@ NS.commands.icon = function() M.SetHidden(not settings().hidden) end
 local f = CreateFrame("Frame")
 f:RegisterEvent("PLAYER_LOGIN")
 f:SetScript("OnEvent", function() M.Create() end)
+
+-- /ha theme [or|bronze|argent] : métal des titres, cadres et ornements (sans argument : le suivant)
+NS.commands.theme = function(arg)
+    local want = (arg or ""):lower():match("^%s*(%S+)")
+    local settings = NS.AccountDB().settings
+    if not want or not T.MetalInfo(want) or T.MetalInfo(want).id ~= want then
+        local current, list = settings.metal or "or", T.METALS
+        for i, m in ipairs(list) do if m.id == current then want = list[i % #list + 1].id end end
+        want = want or "or"
+    end
+    settings.metal = want
+    NS.Log("Thème : " .. T.MetalInfo(want).label .. ". Tapez /reload pour l'appliquer à toutes les fenêtres.")
+end

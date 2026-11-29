@@ -257,6 +257,15 @@ def test_install_skill_copies_wow_coach(tmp_path, hb) -> None:
     assert ok and info.refresh()["skill"] and "name: wow-coach" in skill
 
 
+def test_outdated_skill_is_refreshed_and_names_the_notebook_tool(tmp_path, hb) -> None:
+    info = hb.HermesInfo(str(fake_home(tmp_path)))
+    hb.install_skill(info)
+    Path(info.skill_path()).write_text("---\nname: wow-coach\n---\nancienne version", encoding="utf-8")
+    assert info.refresh(force=True)["skill"]
+    skill = Path(info.skill_path()).read_text(encoding="utf-8")
+    assert "wow_players" in skill and "carnet des rencontres" in skill and "wow_damage_meter" in skill
+
+
 def test_register_mcp_uses_hermes_own_command_with_backup(tmp_path, hb) -> None:
     home = fake_home(tmp_path)
     info = hb.HermesInfo(str(home))

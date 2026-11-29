@@ -6,6 +6,7 @@
 -- * Un joueur noté qui rejoint votre groupe, votre raid ou votre champ de bataille : alerte à l'écran.
 -- * Infobulle d'un joueur noté : sa note et votre appréciation.
 -- * /ha note [nom]  /ha carnet  /ha carnet auto groupe|bg on|off  /ha carnet blason grand|filigrane
+-- * /ha carnet cuir sellier|patine|bordeaux  /ha theme or|bronze|argent
 -- Données : HermesAssistantDB.players (lu par WoW Assistant après /reload). Les noms des autres joueurs restent
 -- sur votre PC : l'application les masque en mode Showcase et ne les publie jamais.
 local ADDON_NAME, NS = ...
@@ -731,6 +732,40 @@ local function footer(p, number)
     return n
 end
 
+-- Cuir de la couverture : trois au choix (réglage du compte, /ha carnet cuir, menu de l'icône).
+N.LEATHERS = {
+    { id = "sellier", label = "Grainé, couture sellier or" },
+    { id = "patine", label = "Patiné, filets estampés, fil ivoire" },
+    { id = "bordeaux", label = "Bordeaux ancien, couture or" },
+}
+
+function N.Leather()
+    local id = NS.AccountDB().settings.leather
+    for _, l in ipairs(N.LEATHERS) do if l.id == id then return l end end
+    return N.LEATHERS[1]
+end
+
+function N.LeatherFile()
+    return NS.media .. "book_" .. N.Leather().id .. ".tga"
+end
+
+function N.SetLeather(id)
+    local found
+    for _, l in ipairs(N.LEATHERS) do if l.id == id then found = l end end
+    if not found then return false end
+    NS.AccountDB().settings.leather = found.id
+    if book then book.leather:SetTexture(N.LeatherFile()) end
+    NS.Log("Carnet : cuir « " .. found.label .. " ».")
+    return true
+end
+
+function N.CycleLeather()
+    local current = N.Leather().id
+    for i, l in ipairs(N.LEATHERS) do
+        if l.id == current then return N.SetLeather(N.LEATHERS[i % #N.LEATHERS + 1].id) end
+    end
+end
+
 local function build()
     if book then return end
     local f = CreateFrame("Frame", "HermesAssistantNotebook", UIParent)
@@ -746,7 +781,19 @@ local function build()
     T.Resizable(f, { scale = true })
     local tex = f:CreateTexture(nil, "BACKGROUND")
     tex:SetAllPoints()
-    tex:SetTexture(NS.media .. "book.tga")
+    tex:SetTexture(N.LeatherFile())
+    f.leather = tex
+    -- coins d'ornement de la couverture (teintés selon le métal du thème)
+    local corners = { TOPLEFT = { 0, 1, 0, 1 }, TOPRIGHT = { 1, 0, 0, 1 },
+                      BOTTOMLEFT = { 0, 1, 1, 0 }, BOTTOMRIGHT = { 1, 0, 1, 0 } }
+    for point, c in pairs(corners) do
+        local t = f:CreateTexture(nil, "BORDER")
+        t:SetTexture(NS.media .. "corner.tga")
+        T.TintGold(t)
+        t:SetSize(45, 45)
+        t:SetTexCoord(c[1], c[2], c[3], c[4])
+        t:SetPoint(point, point:find("LEFT") and 2 or -2, point:find("TOP") and -2 or 2)
+    end
     local ribbon = f:CreateTexture(nil, "OVERLAY")           -- signet rouge qui dépasse en haut de la reliure
     ribbon:SetTexture(NS.media .. "ribbon.tga")
     ribbon:SetSize(22, 88)
@@ -1195,6 +1242,9 @@ NS.commands.carnet = function(arg)
     elseif what == "bg" then
         s.notebookBG = (value == "on")
         NS.Log("Carnet : joueurs des champs de bataille enregistrés seuls : " .. (s.notebookBG and "activé" or "désactivé"))
+    elseif (arg or ""):lower():match("^cuir") then
+        local id = (arg or ""):lower():match("^cuir%s+(%S+)")
+        if not (id and N.SetLeather(id)) then N.CycleLeather() end
     elseif (arg or ""):lower():match("^blason") then
         local style = (arg or ""):lower():match("^blason%s+(%S+)")
         if style ~= "grand" and style ~= "filigrane" then

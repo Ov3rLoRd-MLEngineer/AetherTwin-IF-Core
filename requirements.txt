@@ -14,4 +14,5 @@ sympy==1.14.0             # calc_cas : calcul formel (BSD, apporte mpmath)
 matplotlib==3.10.7        # calc_cas : résultats dessinés en PNG (mathtext, licence PSF)
 onnxruntime==1.32.0          # scantrad : LaMa (effacement par reconstruction, sur le processeur ; poids : setup.ps1 -Weights)
 pywinpty==3.1.2; sys_platform == "win32"  # terminal du Hub (pseudo-terminal Windows)
+pywebview==6.2.1; sys_platform == "win32"  # widgets web de l'overlay (Open WebUI, vidéo), processus séparé
 websockets==17.4          # WebSocket du terminal du Hub (uvicorn)

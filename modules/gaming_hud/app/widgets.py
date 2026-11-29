@@ -213,15 +213,26 @@ class WidgetManager:
                     pygame.draw.line(ui.screen, C["frame_hi"], (grip.right - k, grip.bottom - 2), (grip.right - 2, grip.bottom - k), 1)
                 self._hits.append((grip, spec.id, "resize"))
 
+    MEDALLION = 1.5          # médaillon de la barre : 1,5 fois sa hauteur, déborde en haut et en bas
+
     def _draw_bare(self, ui, ctx, spec, rect):
-        """Widget sans cadre standard (barre d'outils) : une poignée à gauche pour le déplacer."""
-        ui.frame(rect)
+        """Widget sans cadre standard (barre d'outils) : le médaillon du logo à gauche sert de poignée ; le bord droit
+        redimensionne la barre (widgets déverrouillés)."""
+        size = int(rect.h * self.MEDALLION)
+        lead = size // 2 + 6                                    # le cadre commence au milieu du médaillon
+        frame = pygame.Rect(rect.x + lead, rect.y, rect.w - lead, rect.h)
+        ui.frame(frame)
         self._hits.append((rect, spec.id, "body"))
-        grip = pygame.Rect(rect.x + 2, rect.y + 2, 16, rect.h - 4)
-        for k in range(3):
-            pygame.draw.line(ui.screen, C["frame_hi"], (grip.x + 5 + k * 3, grip.y + 6), (grip.x + 5 + k * 3, grip.bottom - 6), 1)
-        self._hits.append((grip, spec.id, "title"))
-        inner = pygame.Rect(rect.x + 20, rect.y + 3, rect.w - 24, rect.h - 6)
+        medal = pygame.Rect(rect.x, rect.centery - size // 2, size, size)
+        if hasattr(ui, "medallion"):
+            ui.screen.blit(ui.medallion(size), medal.topleft)
+        self._hits.append((medal, spec.id, "title"))
+        if not self.locked:
+            edge = pygame.Rect(rect.right - 8, rect.y, 10, rect.h)
+            for k in (0, 3):
+                pygame.draw.line(ui.screen, C["frame_hi"], (edge.x + 2 + k, rect.y + 8), (edge.x + 2 + k, rect.bottom - 8), 1)
+            self._hits.append((edge, spec.id, "resize"))
+        inner = pygame.Rect(medal.right + 6, rect.y + 3, rect.right - 12 - medal.right - 6, rect.h - 6)
         ui.clip_push(inner)
         try:
             spec.draw(ui, ctx, inner)

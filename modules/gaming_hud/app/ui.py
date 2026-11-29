@@ -23,7 +23,7 @@ from character import EQUIPMENT_LAYOUT, Character, format_duration
 from llm import PROVIDERS, STRATA_ENDPOINT, enabled_servers, guess_provider, list_models_at
 from media import fit_image
 from quests import QuestTracker
-from theme import QUALITY_COLORS, C, clean_wow_text, hex_to_rgb
+from theme import METALS, QUALITY_COLORS, C, apply_metal_colors, clean_wow_text, hex_to_rgb
 from wowhead import IconCache, LinkResolver
 
 from config import WoWConfig
@@ -100,6 +100,7 @@ class UI:
         self._scrollbars = []
         self._drag = None
         self._cache = {}
+        self.apply_metal()                # or, bronze ou argent (réglages)
         self.using_game_font = False
         self.fonts = self._load_fonts()
         self.background = self._build_background()
@@ -119,6 +120,9 @@ class UI:
                       "pet_filter": "all", "pet_type": None, "toy_filter": "all", "sel": {},
                       "tm_open": [], "tm_class": None, "tm_sel": None, "activity_view": "evolution",
                       "event_filter": "all", "stat_cat": None, "rep_group": None}
+        self._sel_regions = {}          # texte sélectionnable : clé -> (fenêtre, zone, lignes, image)
+        self._selection = None          # {"key", "a": (ligne, car.), "b": (ligne, car.)}
+        self._sel_drag = False
         self._buttons, self._tips, self._scroll_regions = [], [], []
         self._clip = None
         self._scrollbar = None
@@ -490,6 +494,89 @@ class UI:
                 text, caret = "", 0
             pasted = pasted[:max(0, self._input_limit(key) - len(text))]
             self._set_input(key, text[:caret] + pasted + text[caret:], caret + len(pasted))
+
+    # ------------------------------------------------------------------ texte sélectionnable (fil de Hermes...)
+    def selectable(self, key, rect, lines):
+        """Déclare un texte sélectionnable à la souris : lines = [(texte, police, x, y, hauteur)] (toutes les lignes,
+        même hors de la zone visible). Dessine le surlignage de la sélection en cours : à appeler avant le texte."""
+        rect = pygame.Rect(rect)
+        self._sel_regions[key] = (self.cur, rect, lines, self._frame)
+        span = self._selection_span(key)
+        if not span:
+            return
+        (la, ca), (lb, cb) = span
+        self.clip_push(rect)
+        for i in range(la, lb + 1):
+            text, font, x, y, h = lines[i]
+            start = ca if i == la else 0
+            end = cb if i == lb else len(text)
+            if end <= start and i != lb:
+                end = start
+            x0 = x + self.width(text[:start], font)
+            x1 = x + self.width(text[:end], font) + (6 if i != lb else 0)
+            if x1 > x0 and rect.y - h < y < rect.bottom:
+                pygame.draw.rect(self.screen, (70, 96, 150), (x0, y, x1 - x0, h))
+        self.clip_pop()
+
+    def _selection_span(self, key):
+        sel = self._selection
+        if not sel or sel["key"] != key or sel["a"] == sel["b"]:
+            return None
+        return tuple(sorted((sel["a"], sel["b"])))
+
+    def _sel_hit(self, pos, region_key=None):
+        """(clé, (ligne, caractère)) sous la souris, ou None. Hors des lignes : la plus proche (glisser vers le bas)."""
+        for key, (win, rect, lines, frame) in self._sel_regions.items():
+            if win != self.cur or frame < self._frame - 1 or not lines:
+                continue
+            if region_key is None and not rect.collidepoint(pos):
+                continue
+            if region_key is not None and key != region_key:
+                continue
+            y = max(rect.y, min(pos[1], rect.bottom - 1))
+            index = len(lines) - 1
+            for i, (_t, _f, _x, ly, lh) in enumerate(lines):
+                if y < ly + lh:
+                    index = i
+                    break
+            text, font, x, _ly, _lh = lines[index]
+            col = len(text)
+            for c in range(len(text) + 1):
+                if x + self.width(text[:c], font) > pos[0] + 3:
+                    col = max(0, c - 1)
+                    break
+            return key, (index, col)
+        return None
+
+    def selected_text(self, key=None):
+        sel = self._selection
+        if not sel or (key and sel["key"] != key) or sel["key"] not in self._sel_regions:
+            return ""
+        lines = self._sel_regions[sel["key"]][2]
+        span = self._selection_span(sel["key"])
+        if not span:
+            return ""
+        (la, ca), (lb, cb) = span
+        out = []
+        for i in range(la, lb + 1):
+            text = lines[i][0]
+            out.append(text[(ca if i == la else 0):(cb if i == lb else len(text))])
+        return "\n".join(out).strip()
+
+    def select_all_text(self, key):
+        lines = self._sel_regions.get(key, (None, None, []))[2]
+        if lines:
+            self._selection = {"key": key, "a": (0, 0), "b": (len(lines) - 1, len(lines[-1][0]))}
+
+    def copy_selection(self, key=None):
+        """Copie la sélection (ou tout le texte de la zone si rien n'est sélectionné). True si quelque chose est copié."""
+        text = self.selected_text(key)
+        if not text and key in self._sel_regions:
+            text = "\n".join(line[0] for line in self._sel_regions[key][2]).strip()
+        if text:
+            clipboard.set_text(text)
+            self.notify("Texte copié", 2)
+        return bool(text)
 
     _MENU_ITEMS = (("Couper", "cut"), ("Copier", "copy"), ("Coller", "paste"), ("Tout sélectionner", "select_all"))
 
@@ -1916,7 +2003,10 @@ class UI:
             return True
 
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 3:
-            self._open_menu(event.pos)          # clic droit sur un champ : Couper / Copier / Coller
+            if not self._open_menu(event.pos):  # clic droit sur un champ : Couper / Copier / Coller
+                hit = self._sel_hit(event.pos)
+                if hit:                         # clic droit sur un texte : copie la sélection (ou tout le texte)
+                    self.copy_selection(hit[0])
             return True
 
         if event.type == pygame.KEYDOWN:
@@ -1929,6 +2019,15 @@ class UI:
             if self.focus:
                 self._type(event)
                 return True
+            mods = getattr(event, "mod", 0) or 0
+            if mods & pygame.KMOD_CTRL and not mods & pygame.KMOD_ALT and event.key in (pygame.K_c, pygame.K_a):
+                if event.key == pygame.K_c and self._selection:
+                    self.copy_selection(self._selection["key"])
+                    return True
+                hit = self._sel_hit(self.mouse_pos())
+                if event.key == pygame.K_a and hit:
+                    self.select_all_text(hit[0])
+                    return True
             if self.modal:
                 if self.modal.get("type") == "quit" and event.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
                     self._quit_now = True
@@ -1959,17 +2058,29 @@ class UI:
             if not in_menu and self._start_scrollbar_drag(event.pos):
                 self._menu = None
                 return True
+            self._selection, self._sel_drag = None, False
             for rect, fn in reversed(self._buttons):
                 if rect.collidepoint(event.pos):
                     fn()
                     break
+            else:
+                hit = None if in_menu else self._sel_hit(event.pos)
+                if hit:                 # début d'une sélection de texte (glisser)
+                    self._selection = {"key": hit[0], "a": hit[1], "b": hit[1]}
+                    self._sel_drag = True
             self._menu = None   # tout clic referme le menu contextuel
 
         elif event.type == pygame.MOUSEMOTION and self._drag:
             self._drag_scrollbar(event.pos[1])
 
+        elif event.type == pygame.MOUSEMOTION and self._sel_drag and self._selection:
+            hit = self._sel_hit(event.pos, self._selection["key"])
+            if hit:
+                self._selection["b"] = hit[1]
+
         elif event.type == pygame.MOUSEBUTTONUP and event.button == 1:
             self._drag = None
+            self._sel_drag = False
         return True
 
     def _handle_tab_drag(self, event):
@@ -2647,6 +2758,47 @@ class UI:
             y += 22
         return y + 6
 
+    # ------------------------------------------------------------------ métal du thème (or, bronze, argent)
+    def apply_metal(self, name=None):
+        """Applique le métal choisi aux titres, cadres, boutons et au médaillon de la barre ; vide les caches."""
+        name = name or (self.settings.get("ui.metal", "or") if self.settings else "or")
+        m = apply_metal_colors(name)
+        cls = type(self)
+        cls.BRONZE, cls.TITLE_GOLD, cls.METAL_GOLD = m["frame"], m["title"], m["metal"]
+        self.metal = name if name in METALS else "or"
+        self._cache.clear()
+
+    def metal_ring(self):
+        return METALS.get(getattr(self, "metal", "or"), METALS["or"])["ring"]
+
+    def medallion(self, size):
+        """Logo de l'appli (celui de l'icône de la minicarte) dans un cercle de la couleur du métal."""
+        key = ("medallion", size, getattr(self, "metal", "or"))
+        surf = self._cache.get(key)
+        if surf is not None:
+            return surf
+        surf = pygame.Surface((size, size), pygame.SRCALPHA)
+        r = size // 2
+        pygame.draw.circle(surf, (14, 14, 18, 235), (r, r), r - 1)
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "core", "web", "logo-256.png")
+        try:
+            logo = pygame.transform.smoothscale(pygame.image.load(path).convert_alpha(), (size - 12, size - 12))
+            surf.blit(logo, (6, 6))
+        except (pygame.error, OSError, FileNotFoundError):
+            pass
+        ring = self.metal_ring()
+        pygame.draw.circle(surf, (0, 0, 0, 160), (r, r), r - 1, 1)
+        pygame.draw.circle(surf, ring, (r, r), r - 2, 3)
+        pygame.draw.circle(surf, tuple(min(255, c + 40) for c in ring), (r, r), r - 3, 1)
+        self._cache[key] = surf
+        return surf
+
+    def set_metal(self, name):
+        if self.settings:
+            self.settings.set("ui.metal", name)
+            self.settings.save()
+        self.apply_metal(name)
+
     def _settings_overlay(self, m, x, y, rect):
         self.text("Overlay : fenêtre transparente au premier plan", "medium", "gold", (x, y), shadow=True)
         y += 34
@@ -2658,6 +2810,13 @@ class UI:
         y = self._toggle_row(x, y, "Démarrer directement en mode overlay", "overlay.start_in_overlay")
         y = self._toggle_row(x, y, "Se placer sur la fenêtre de WoW", "overlay.anchor_game")
         y = self._toggle_row(x, y, "Verrouiller les widgets (plus de déplacement)", "overlay.locked")
+        self.text("Métal des titres et cadres", "small", "label", (x, y + 6))
+        px = x + 270
+        for key, info in METALS.items():
+            self.pill((px, y, 110, 30), info["label"], getattr(self, "metal", "or") == key,
+                      lambda k=key: self.set_metal(k))
+            px += 118
+        y += 44
         self.text("Opacité globale", "small", "label", (x, y + 6))
         px = x + 190
         current = int(self.settings.get("overlay.opacity", 100))
@@ -2859,7 +3018,7 @@ class UI:
             self.text(line, "small", "gray", (x, y))
             y += 22
         y += 10
-        y = self._field(x, y, "Adresse d'Open WebUI", "set_w_openwebui", "http://localhost:3000", 230, 660)
+        y = self._field(x, y, "Adresse d'Open WebUI", "set_w_openwebui", "http://127.0.0.1:8080", 230, 660)
         y = self._field(x, y, "Adresse du lecteur vidéo", "set_w_video", "https://www.youtube.com/", 230, 660)
         y = self._field(x, y, "Domaines autorisés", "set_w_allowed", "localhost, youtube.com, twitch.tv   (sous-domaines inclus)", 230, 660)
         y = self._pill_choice(x, y, "Échelle Windows", "web.scale", ((1.0, "100 %"), (1.25, "125 %"), (1.5, "150 %"), (2.0, "200 %")), pw=110)

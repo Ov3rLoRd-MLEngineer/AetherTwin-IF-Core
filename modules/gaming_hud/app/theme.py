@@ -17,6 +17,37 @@ C = {
     "xp": (140, 80, 220), "xp_back": (40, 30, 62),
 }
 
+# Métal du thème (or par défaut, bronze, argent) : titres, liserés des cadres et boutons, médaillon de la barre.
+METALS = {
+    "or": {"label": "Or", "gold": (255, 209, 0), "label_color": (232, 200, 120), "header_border": (120, 104, 62),
+           "frame": ((190, 152, 78), (92, 72, 40)), "ring": (226, 182, 82),
+           "title": [(0.0, (255, 242, 190)), (0.45, (255, 210, 80)), (1.0, (200, 132, 30))],
+           "metal": [(0.0, (255, 246, 200)), (0.38, (247, 205, 96)), (0.52, (214, 146, 38)),
+                     (0.60, (176, 104, 22)), (0.82, (232, 170, 60)), (1.0, (128, 72, 18))]},
+    "bronze": {"label": "Bronze", "gold": (236, 152, 88), "label_color": (222, 172, 128),
+               "header_border": (128, 88, 56), "frame": ((184, 122, 76), (86, 52, 30)), "ring": (206, 132, 78),
+               "title": [(0.0, (255, 220, 180)), (0.45, (228, 150, 88)), (1.0, (150, 80, 36))],
+               "metal": [(0.0, (255, 226, 196)), (0.38, (232, 160, 100)), (0.52, (190, 112, 56)),
+                         (0.60, (150, 84, 40)), (0.82, (214, 140, 84)), (1.0, (110, 58, 26))]},
+    "argent": {"label": "Argent", "gold": (222, 228, 238), "label_color": (200, 206, 218),
+               "header_border": (112, 116, 128), "frame": ((184, 190, 202), (80, 84, 94)), "ring": (206, 212, 224),
+               "title": [(0.0, (255, 255, 255)), (0.45, (210, 216, 228)), (1.0, (122, 128, 142))],
+               "metal": [(0.0, (255, 255, 255)), (0.38, (220, 226, 236)), (0.52, (164, 170, 184)),
+                         (0.60, (128, 134, 148)), (0.82, (200, 206, 218)), (1.0, (90, 94, 106))]},
+}
+
+
+def metal(name):
+    return METALS.get(name) or METALS["or"]
+
+
+def apply_metal_colors(name):
+    """Recolore les entrées partagées de C (titres de section, libellés, liserés) selon le métal choisi."""
+    m = metal(name)
+    C["gold"], C["label"], C["header_border"] = m["gold"], m["label_color"], m["header_border"]
+    return m
+
+
 # couleurs des types d'événements du journal d'activité
 EVENT_COLORS = {
     "level": (255, 209, 0), "zone": (90, 160, 255), "gold": (232, 200, 120), "gear": (163, 53, 238),

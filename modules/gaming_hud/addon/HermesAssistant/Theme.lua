@@ -8,6 +8,46 @@ NS.Theme = T
 
 T.GOLD = { 1.0, 0.82, 0.38 }
 T.GOLD_DARK = { 0.55, 0.38, 0.12 }
+
+-- Métal du thème : or (par défaut), bronze ou argent, pour les titres, les cadres, les ornements et l'icône.
+-- Lu au chargement (ADDON_LOADED), avant la construction des fenêtres : changer de métal demande un /reload.
+T.METALS = {
+    { id = "or", label = "Or", gold = { 1.0, 0.82, 0.38 }, dark = { 0.55, 0.38, 0.12 } },
+    { id = "bronze", label = "Bronze", gold = { 0.93, 0.60, 0.34 }, dark = { 0.50, 0.29, 0.14 },
+      tint = { 1.0, 0.70, 0.45 } },
+    { id = "argent", label = "Argent", gold = { 0.86, 0.89, 0.94 }, dark = { 0.42, 0.45, 0.50 },
+      tint = { 0.93, 0.95, 1.0 } },
+}
+T.METAL = "or"
+
+function T.MetalInfo(id)
+    for _, m in ipairs(T.METALS) do if m.id == (id or T.METAL) then return m end end
+    return T.METALS[1]
+end
+
+function T.SetMetal(id)
+    local m = T.MetalInfo(id)
+    T.METAL = m.id
+    for i = 1, 3 do T.GOLD[i], T.GOLD_DARK[i] = m.gold[i], m.dark[i] end
+    return m
+end
+
+-- Texture dessinée en or (ornements, icône, flèche) : passée au bronze ou à l'argent selon le thème.
+function T.TintGold(tex)
+    local m = T.MetalInfo()
+    if not m.tint then return tex end
+    if tex.SetDesaturated then tex:SetDesaturated(true) end
+    tex:SetVertexColor(m.tint[1], m.tint[2], m.tint[3])
+    return tex
+end
+
+local metalFrame = CreateFrame("Frame")
+metalFrame:RegisterEvent("ADDON_LOADED")
+metalFrame:SetScript("OnEvent", function(self, _, name)
+    if name ~= ADDON_NAME then return end
+    T.SetMetal(NS.AccountDB().settings.metal)
+    self:UnregisterEvent("ADDON_LOADED")
+end)
 T.INK = { 0.23, 0.14, 0.06 }         -- encre brune sur le papier du carnet
 T.INK_SOFT = { 0.38, 0.27, 0.15 }
 T.RED = { 0.75, 0.16, 0.12 }
@@ -81,6 +121,7 @@ function T.Border(frame, inset)
     for point, c in pairs(coords) do
         local t = frame:CreateTexture(nil, "ARTWORK")
         t:SetTexture(NS.media .. "corner.tga")
+        T.TintGold(t)
         t:SetSize(22, 22)
         t:SetTexCoord(c[1], c[2], c[3], c[4])
         local dx = point:find("LEFT") and (inset - 3) or (3 - inset)

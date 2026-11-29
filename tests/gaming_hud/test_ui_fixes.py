@@ -274,7 +274,8 @@ def test_missing_package_message_names_the_python_actually_running(monkeypatch: 
     import webwidget
 
     version = f"{sys.version_info.major}.{sys.version_info.minor}"
-    assert f"py -{version} -m pip install pywebview" in webwidget.EXIT_MESSAGES[3]
+    assert f"({version})" in webwidget.EXIT_MESSAGES[3] and f'"{sys.executable}" -m pip install pywebview' in \
+        webwidget.EXIT_MESSAGES[3]
     real_import = builtins.__import__
 
     def no_faster_whisper(name, *args, **kwargs):
@@ -549,3 +550,65 @@ def test_overlay_frames_have_no_translucent_edge(app) -> None:
     assert alphas <= {0, 255}
     shadowed = app._frame_surface(220, 120)
     assert any(0 < shadowed.get_at((x, y)).a < 255 for x in range(0, 236, 3) for y in range(0, 136, 3))
+
+
+def test_open_webui_address_follows_the_port_that_answers(monkeypatch: pytest.MonkeyPatch) -> None:
+    import settings as settings_mod
+    import webwidget
+
+    st = settings_mod.Settings()
+    st.set("web.openwebui_url", "http://localhost:3000")
+    host = webwidget.WebHost(st)
+    monkeypatch.setattr(webwidget, "port_open", lambda port, *a, **k: int(port) == 8080)
+    assert host.resolve_url("openwebui", "http://localhost:3000") == "http://127.0.0.1:8080"
+    assert st.get("web.openwebui_url") == "http://127.0.0.1:8080"
+    assert host.resolve_url("video", "https://www.youtube.com") == "https://www.youtube.com"
+    monkeypatch.setattr(webwidget, "port_open", lambda port, *a, **k: True)
+    assert host.resolve_url("openwebui", "http://localhost:3000") == "http://localhost:3000"   # répond : gardée
+
+
+def test_hermes_answer_text_can_be_selected_and_copied(app, monkeypatch: pytest.MonkeyPatch) -> None:
+    import chatview
+    import clipboard
+
+    copied = []
+    monkeypatch.setattr(clipboard, "set_text", lambda text: copied.append(text))
+    app.chat.messages = [{"role": "user", "text": "qui ai-je noté ?"},
+                         {"role": "assistant", "text": "Garviel Krasus : sympa, croisé à Hurlevent."}]
+    area = pygame.Rect(20, 20, 420, 300)
+    chatview.draw_transcript(app, app.chat, area, "w_chat")
+    lines = app._sel_regions["w_chat"][2]
+    row = next(i for i, line in enumerate(lines) if line[0].startswith("Garviel"))
+    _t, font, x, y, h = lines[row]
+    start = (x + 1, y + h // 2)
+    end = (x + app.width("Garviel Krasus", font) + 1, y + h // 2)
+    app._handle_event(pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=start))
+    app._handle_event(pygame.event.Event(pygame.MOUSEMOTION, pos=end, rel=(0, 0), buttons=(1, 0, 0)))
+    app._handle_event(pygame.event.Event(pygame.MOUSEBUTTONUP, button=1, pos=end))
+    assert app.selected_text() == "Garviel Krasus"
+    app._handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_c, mod=pygame.KMOD_LCTRL, unicode="c"))
+    assert copied == ["Garviel Krasus"]
+    # clic droit sans sélection : tout le fil
+    app._selection = None
+    app._handle_event(pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=3, pos=start))
+    assert "qui ai-je noté ?" in copied[-1] and "Hurlevent" in copied[-1]
+
+
+def test_metal_theme_and_toolbar_medallion(app) -> None:
+    from theme import METALS, C
+
+    assert app.metal == "or" and C["gold"] == METALS["or"]["gold"]
+    app.set_metal("argent")
+    assert app.settings.get("ui.metal") == "argent" and C["gold"] == METALS["argent"]["gold"]
+    assert type(app).BRONZE == METALS["argent"]["frame"]
+    medal = app.medallion(51)
+    assert medal.get_size() == (51, 51) and medal.get_at((25, 1))[3] > 0      # anneau en haut
+    # barre : médaillon = poignée, bord droit = redimensionner, boutons répartis sur la largeur
+    manager = app.manager
+    entry = manager.layout["barre"]
+    entry["enabled"], entry["w"] = True, 1000
+    app.mode_override = None
+    manager.draw(app, app.test_ctx)
+    kinds = {kind for _rect, wid, kind in manager._hits if wid == "barre"}
+    assert {"title", "resize", "body"} <= kinds
+    app.set_metal("or")

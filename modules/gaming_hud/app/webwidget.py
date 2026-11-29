@@ -9,6 +9,7 @@ garde les droits de votre session Windows.
 """
 import json
 import os
+import socket
 import subprocess
 import sys
 import tempfile
@@ -20,9 +21,22 @@ from webhost import host_allowed
 HOST_SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "webhost.py")
 KEEP_ENV = ("PATH", "SYSTEMROOT", "SystemRoot", "WINDIR", "TEMP", "TMP", "USERPROFILE", "APPDATA", "LOCALAPPDATA",
             "COMSPEC", "PATHEXT", "HOMEDRIVE", "HOMEPATH", "LANG", "DISPLAY", "XAUTHORITY", "HOME")
-_PY = f"{sys.version_info.major}.{sys.version_info.minor}"     # le « pip » nu peut viser un AUTRE Python que celui de l'appli
-EXIT_MESSAGES = {3: f"pywebview absent de ce Python ({_PY}) : py -{_PY} -m pip install pywebview",
+_PY = f"{sys.version_info.major}.{sys.version_info.minor}"
+# le « pip » nu, et même « py -3.11 », peuvent viser un AUTRE Python que celui de l'appli (son environnement virtuel) :
+# la commande proposée nomme l'exécutable qui tourne vraiment.
+EXIT_MESSAGES = {3: f"pywebview absent du Python de l'appli ({_PY}) : \"{sys.executable}\" -m pip install pywebview",
                  4: "Adresse refusée (hors liste blanche)", 5: "Le moteur web n'a pas pu démarrer"}
+
+
+OPENWEBUI_CANDIDATES = ("http://127.0.0.1:8080", "http://localhost:3000")
+
+
+def port_open(port, host="127.0.0.1", timeout=0.25):
+    try:
+        with socket.create_connection((host, int(port)), timeout=timeout):
+            return True
+    except (OSError, TypeError, ValueError):
+        return False
 
 
 class WebHost:
@@ -43,6 +57,20 @@ class WebHost:
             if host:
                 hosts.append(host.lower())
         return sorted(set(hosts))
+
+    def resolve_url(self, wid, url):
+        """Open WebUI : l'appli de bureau et « open-webui serve » écoutent sur 8080, Docker sur 3000. Si l'adresse
+        réglée ne répond pas et qu'une autre locale répond, on la prend (et on la garde dans les réglages)."""
+        if wid != "openwebui":
+            return url
+        parsed = urlparse(url or "")
+        if parsed.hostname not in (None, "localhost", "127.0.0.1") or (parsed.port and port_open(parsed.port)):
+            return url
+        for candidate in OPENWEBUI_CANDIDATES:
+            if candidate != url and port_open(urlparse(candidate).port):
+                self.settings.set("web.openwebui_url", candidate)
+                return candidate
+        return url
 
     def is_allowed(self, url):
         return host_allowed(url, self.allowed_hosts())
@@ -151,7 +179,7 @@ class WebHost:
             if wid in self.errors:
                 continue                                          # en erreur : on attend « Réessayer »
             if not self.is_running(wid):
-                self.start(wid, want["url"], screen)
+                self.start(wid, self.resolve_url(wid, want["url"]), screen)
                 continue
             last_rect, shown = self._last.get(wid, (None, True))
             if not shown:

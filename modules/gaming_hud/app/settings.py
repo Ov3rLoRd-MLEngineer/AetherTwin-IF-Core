@@ -62,7 +62,7 @@ DEFAULTS = {
     },
     "vision": {"hide_ms": 80, "watch_clipboard": True, "max_edge": 1600},
     "web": {
-        "openwebui_url": "http://localhost:3000",
+        "openwebui_url": "http://127.0.0.1:8080",
         "video_url": "https://www.youtube.com/",
         # Seuls ces domaines (et leurs sous-domaines) peuvent s'afficher dans un widget web
         "allowed_hosts": "localhost, 127.0.0.1, youtube.com, youtu.be, twitch.tv",

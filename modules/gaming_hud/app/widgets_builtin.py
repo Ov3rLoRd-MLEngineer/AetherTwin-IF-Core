@@ -446,16 +446,19 @@ def draw_toolbar(ui, ctx, rect):
              ("Widgets", lambda: actions["open_widgets"](), False, "Choisir les widgets affichés")]
     gap = 6
     widths = [ui.width(label, "tiny") + 22 for label, _fn, _a, _t in items]
-    needed = sum(widths) + gap * (len(items) - 1) + 28          # 28 = poignée de la barre
     entry = manager.layout.get("barre")
+    size = int((entry["h"] if entry else h + 6) * 1.5)
+    needed = sum(widths) + gap * (len(items) - 1) + size + 24      # médaillon + marges
     if entry and entry["w"] < needed:
         entry["w"] = needed                                      # la barre s'agrandit pour que tous les boutons tiennent
-    px = x
+    # boutons répartis sur toute la largeur : la place en plus est partagée également
+    extra = max(0, w - sum(widths) - gap * (len(items) - 1)) / len(items)
+    px = float(x)
     for (label, fn, active, tip), pw in zip(items, widths):
-        r = pygame.Rect(px, y, pw, h)
+        r = pygame.Rect(int(px), y, int(pw + extra), h)
         ui.pill(r, label, active, fn, font="tiny")
         ui.tip(r, {"rows": [(tip, "text", "")]})
-        px += pw + gap
+        px += pw + extra + gap
 
 
 # ===========================================================================

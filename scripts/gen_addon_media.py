@@ -6,7 +6,8 @@
 puissances de deux (lus par toutes les versions du jeu, de Classic Era à Retail) :
 
 - `icon.tga` (64×64)      : logo AetherTwin dans un anneau doré, pour le bouton de la minicarte ;
-- `book.tga` (1024×512)   : livre ouvert, couverture de cuir, deux pages de vieux papier, reliure ;
+- `book_sellier.tga`, `book_patine.tga`, `book_bordeaux.tga` (1024×512) : livre ouvert, trois cuirs au choix
+  (`addon_leather.py`), deux pages de vieux papier, reliure ; les coins dorés sont posés en jeu ;
 - `paper.tga` (256×256)   : vieux papier seul (fonds de fenêtres secondaires) ;
 - `panel.tga` (256×256)   : fond sombre des fenêtres « premium » (dégradé et grain léger) ;
 - `corner.tga` (64×64)    : ornement doré d'angle (retourné par coordonnées pour les quatre coins) ;
@@ -181,34 +182,24 @@ def panel() -> Image.Image:
     return img.convert("RGBA")
 
 
-def book() -> Image.Image:
-    """Livre ouvert : couverture de cuir surpiquée d'or, deux pages de vieux papier, reliure, coins dorés."""
+def book(style: str) -> Image.Image:
+    """Livre ouvert : couverture de cuir (trois cuirs au choix, addon_leather.py), pages de vieux papier, reliure.
+    Les coins d'ornement sont posés en jeu (teintés or, bronze ou argent selon le thème)."""
+    from addon_leather import cover
     w, h = 1024, 512
-    cover = Image.new("RGB", (w, h), (74, 34, 20))
-    leather = noise((w, h), 6, 11).point(lambda v: int(v * 60 / 255))
-    cover = Image.composite(Image.new("RGB", (w, h), (36, 14, 8)), cover, leather)
-    grain = noise((w, h), 2, 12).point(lambda v: int(v * 30 / 255))
-    cover = Image.composite(Image.new("RGB", (w, h), (110, 60, 34)), cover, grain)
-    img = cover.convert("RGBA")
+    img = cover(style).convert("RGBA")
     d = ImageDraw.Draw(img)
-    # surpiqûres dorées de la couverture
-    inset = 10
-    for x in range(inset + 6, w - inset - 6, 14):
-        d.line((x, inset, x + 7, inset), fill=(196, 150, 60, 255), width=2)
-        d.line((x, h - inset, x + 7, h - inset), fill=(196, 150, 60, 255), width=2)
-    for y in range(inset + 6, h - inset - 6, 14):
-        d.line((inset, y, inset, y + 7), fill=(196, 150, 60, 255), width=2)
-        d.line((w - inset, y, w - inset, y + 7), fill=(196, 150, 60, 255), width=2)
-    # tranches des pages (empilement) puis les deux pages
     margin, spine = 26, 16
     page_w, page_h = (w - 2 * margin - spine) // 2, h - 2 * margin
-    for i in range(4, 0, -1):
+    for i in range(4, 0, -1):                       # tranches des pages
         d.rectangle((margin - i, margin + i, w - margin + i, h - margin + i),
                     fill=(200 - i * 14, 180 - i * 14, 140 - i * 14, 255))
+    shadow = Image.new("RGBA", (w, h), (0, 0, 0, 0))   # ombre portée des pages sur le cuir
+    ImageDraw.Draw(shadow).rectangle((margin - 2, margin + 2, w - margin + 6, h - margin + 7), fill=(0, 0, 0, 150))
+    img.alpha_composite(shadow.filter(ImageFilter.GaussianBlur(4)))
     img.paste(paper((page_w, page_h), 21), (margin, margin))
     img.paste(paper((page_w, page_h), 22), (margin + page_w + spine, margin))
-    # pli central : ombre de la reliure sur les deux pages
-    fold = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    fold = Image.new("RGBA", (w, h), (0, 0, 0, 0))     # pli central : ombre de la reliure sur les deux pages
     fd = ImageDraw.Draw(fold)
     cx = w // 2
     for i in range(60):
@@ -217,12 +208,6 @@ def book() -> Image.Image:
         fd.line((cx + spine // 2 + i, margin, cx + spine // 2 + i, h - margin), fill=(40, 22, 6, a))
     fd.rectangle((cx - spine // 2, margin - 4, cx + spine // 2, h - margin + 4), fill=(52, 24, 12, 255))
     img.alpha_composite(fold)
-    # coins dorés de la couverture
-    c = corner().resize((52, 52), Image.LANCZOS)
-    img.alpha_composite(c, (2, 2))
-    img.alpha_composite(c.transpose(Image.FLIP_LEFT_RIGHT), (w - 54, 2))
-    img.alpha_composite(c.transpose(Image.FLIP_TOP_BOTTOM), (2, h - 54))
-    img.alpha_composite(c.transpose(Image.ROTATE_180), (w - 54, h - 54))
     return img
 
 
@@ -343,7 +328,9 @@ def write(img: Image.Image, name: str) -> Path:
 
 
 def main() -> None:
-    for img, name in ((icon(), "icon.tga"), (book(), "book.tga"), (paper((256, 256), 5).convert("RGBA"), "paper.tga"),
+    for img, name in ((icon(), "icon.tga"), (book("sellier"), "book_sellier.tga"),
+                      (book("patine"), "book_patine.tga"), (book("bordeaux"), "book_bordeaux.tga"),
+                      (paper((256, 256), 5).convert("RGBA"), "paper.tga"),
                       (panel(), "panel.tga"), (corner(), "corner.tga"), (arrow(), "arrow.tga"),
                       (divider(), "divider.tga"), (ribbon(), "ribbon.tga"), (button_fill(), "btn.tga"),
                       (button_edge(), "btnedge.tga"), (round_fill(), "round.tga"), (ring(), "ring.tga"),
