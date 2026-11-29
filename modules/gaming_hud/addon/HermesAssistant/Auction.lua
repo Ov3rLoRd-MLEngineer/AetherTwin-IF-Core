@@ -95,6 +95,11 @@ local function process(total, getInfo)
             AH.scanning = false
             setStatus(string.format("%d objets — %s", n, date("%H:%M")))
             NS.Log(string.format("Hôtel des ventes : %d prix enregistrés (%d annonces). /ha save pour les envoyer.", n, total))
+            local deals = AH.Deals and AH.Deals() or {}
+            if #deals > 0 then
+                T.Alert(string.format("Liste d'achats : %d bonne(s) affaire(s) — %s", #deals, deals[1].name), true)
+            end
+            if AH.Panel and AH.Panel.frame and AH.Panel.frame:IsShown() then AH.Panel.Refresh() end
         end
     end
     ticker = C_Timer.NewTicker(0.01, step)
@@ -138,18 +143,24 @@ local function attach()
     local parent = ahFrame()
     if not parent then return end
     if not AH.button then
-        local b = T.Button(UIParent, "Scanner (Hermes)", 140, AH.Scan)
-        b:SetFrameStrata("HIGH")
-        b.status = T.Text(b, 11)
-        b.status:SetPoint("LEFT", b, "RIGHT", 8, 0)
+        -- bouton rouge du jeu (même modèle que « Recherche ») : il se fond dans la fenêtre de l'hôtel des ventes
+        local ok, b = pcall(CreateFrame, "Button", "HermesAssistantScanButton", parent, "UIPanelButtonTemplate")
+        if not ok or not b then b = T.Button(parent, "Scanner (Hermes)", 150, AH.Scan) end
+        b:SetSize(150, 22)
+        if b.SetText then b:SetText(NS.Translate("Scanner (Hermes)")) end
+        b:SetScript("OnClick", function() AH.Scan() end)
         local icon = b:CreateTexture(nil, "OVERLAY")
         icon:SetTexture(NS.media .. "icon.tga")
-        icon:SetSize(22, 22)
-        icon:SetPoint("RIGHT", b, "LEFT", -2, 0)
+        icon:SetSize(16, 16)
+        icon:SetPoint("LEFT", b, "LEFT", 6, 0)
+        b.status = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        b.status:SetPoint("RIGHT", b, "LEFT", -8, 0)
+        b.status:SetJustifyH("RIGHT")
         AH.button = b
     end
+    -- en bas à droite, sur la ligne des onglets « Acheter / Vente »
     AH.button:ClearAllPoints()
-    AH.button:SetPoint("BOTTOMLEFT", parent, "TOPLEFT", 90, 4)
+    AH.button:SetPoint("TOPRIGHT", parent, "BOTTOMRIGHT", -6, -4)
     AH.button:Show()
     local s = AH.Store()
     setStatus(s.scanned and string.format("%d objets — %s", s.count or 0, T.Ago(s.scanned)) or "Jamais scanné")

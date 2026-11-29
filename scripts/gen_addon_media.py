@@ -10,7 +10,9 @@ puissances de deux (lus par toutes les versions du jeu, de Classic Era à Retail
 - `paper.tga` (256×256)   : vieux papier seul (fonds de fenêtres secondaires) ;
 - `panel.tga` (256×256)   : fond sombre des fenêtres « premium » (dégradé et grain léger) ;
 - `corner.tga` (64×64)    : ornement doré d'angle (retourné par coordonnées pour les quatre coins) ;
-- `arrow.tga` (128×128)   : flèche dorée du GPS, pointe vers le haut (tournée en jeu).
+- `arrow.tga` (128×128)   : flèche dorée du GPS, pointe vers le haut (tournée en jeu) ;
+- `divider.tga` (256×32)  : séparateur orné du carnet (blanc, teinté en jeu) ;
+- `ribbon.tga` (32×128)   : signet de soie rouge du carnet.
 
 Le hasard est fixé (graine) : relancer le script redonne les mêmes fichiers.
 """
@@ -221,6 +223,50 @@ def book() -> Image.Image:
     return img
 
 
+def divider() -> Image.Image:
+    """Séparateur orné (blanc, teinté à l'encre en jeu) : filet effilé, losange central, volutes."""
+    w, h = 1024, 128
+    mask = Image.new("L", (w, h), 0)
+    d = ImageDraw.Draw(mask)
+    cy = h // 2
+    for x in range(40, w - 40):
+        t = abs(x - w / 2) / (w / 2 - 40)            # 0 au centre, 1 aux bouts
+        half = max(0.6, 5 * (1 - t) ** 1.6)
+        d.line((x, cy - half, x, cy + half), fill=255)
+    d.polygon([(w / 2, cy - 26), (w / 2 + 26, cy), (w / 2, cy + 26), (w / 2 - 26, cy)], fill=255)
+    d.polygon([(w / 2, cy - 12), (w / 2 + 12, cy), (w / 2, cy + 12), (w / 2 - 12, cy)], fill=0)
+    for sign in (-1, 1):
+        cx = w / 2 + sign * 70
+        d.arc((cx - 30, cy - 34, cx + 30, cy + 2), 180 if sign < 0 else 270, 360 if sign < 0 else 90, fill=255, width=6)
+        d.arc((cx - 30, cy - 2, cx + 30, cy + 34), 0 if sign < 0 else 90, 180 if sign < 0 else 180, fill=255, width=6)
+        d.ellipse((w / 2 + sign * 120 - 7, cy - 7, w / 2 + sign * 120 + 7, cy + 7), fill=255)
+    out = Image.new("RGBA", (w, h), (255, 255, 255, 0))
+    out.putalpha(mask.filter(ImageFilter.GaussianBlur(1)))
+    return out.resize((256, 32), Image.LANCZOS)
+
+
+def ribbon() -> Image.Image:
+    """Signet de soie rouge, bout en V, reflet sur la longueur."""
+    w, h = 128, 512
+    mask = Image.new("L", (w, h), 0)
+    ImageDraw.Draw(mask).polygon([(20, 0), (108, 0), (108, h), (64, h - 70), (20, h)], fill=255)
+    img = Image.new("RGB", (w, h))
+    px = img.load()
+    for x in range(w):
+        k = 0.55 + 0.45 * math.sin(math.pi * (x - 20) / 88) if 20 <= x <= 108 else 0.5
+        for y in range(h):
+            px[x, y] = (int(150 * k + 40), int(22 * k + 8), int(26 * k + 10))
+    weave = noise((w, h), 2, 41).point(lambda v: int(v * 26 / 255))
+    img = Image.composite(Image.new("RGB", (w, h), (60, 6, 8)), img, weave)
+    out = img.convert("RGBA")
+    out.putalpha(mask)
+    shade = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    ImageDraw.Draw(shade).rectangle((20, 0, 108, 40), fill=(20, 0, 0, 110))   # passe sous la reliure en haut
+    out.alpha_composite(shade.filter(ImageFilter.GaussianBlur(10)))
+    out.putalpha(ImageChops.multiply(out.getchannel("A"), mask))
+    return out.resize((32, 128), Image.LANCZOS)
+
+
 def write(img: Image.Image, name: str) -> Path:
     w, h = img.size
     if w & (w - 1) or h & (h - 1):
@@ -233,7 +279,8 @@ def write(img: Image.Image, name: str) -> Path:
 
 def main() -> None:
     for img, name in ((icon(), "icon.tga"), (book(), "book.tga"), (paper((256, 256), 5).convert("RGBA"), "paper.tga"),
-                      (panel(), "panel.tga"), (corner(), "corner.tga"), (arrow(), "arrow.tga")):
+                      (panel(), "panel.tga"), (corner(), "corner.tga"), (arrow(), "arrow.tga"),
+                      (divider(), "divider.tga"), (ribbon(), "ribbon.tga")):
         path = write(img, name)
         print(path.relative_to(ROOT), img.size)
 

@@ -347,18 +347,23 @@ modules/
     addon/
       HermesAssistant/
         Auction.lua
+        AuctionPanel.lua
+        Guides.lua
         HermesAssistant.lua
         HermesAssistant.toc
         Media/
           arrow.tga
           book.tga
           corner.tga
+          divider.tga
           icon.tga
           panel.tga
           paper.tga
+          ribbon.tga
         Meter.lua
         Minimap.lua
         Notebook.lua
+        Quests.lua
         Theme.lua
         Waypoint.lua
       README.md
@@ -2636,6 +2641,8 @@ Textures de l'addon HermesAssistant (en jeu), dessinées par le code : rien n'es
 - `def arrow() -> Image.Image`
 - `def panel() -> Image.Image`
 - `def book() -> Image.Image` — Livre ouvert : couverture de cuir surpiquée d'or, deux pages de vieux papier, reliure, coins dorés.
+- `def divider() -> Image.Image` — Séparateur orné (blanc, teinté à l'encre en jeu) : filet effilé, losange central, volutes.
+- `def ribbon() -> Image.Image` — Signet de soie rouge, bout en V, reflet sur la longueur.
 - `def write(img: Image.Image, name: str) -> Path`
 - `def main() -> None`
 

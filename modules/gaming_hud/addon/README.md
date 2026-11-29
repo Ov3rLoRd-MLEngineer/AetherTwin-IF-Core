@@ -7,8 +7,10 @@ liseré doré, croix rouge) :
 | Fonction | Remplace | Commande |
 |---|---|---|
 | **Carnet des rencontres** : un livre ouvert en vieux papier, commun à tout le compte (deux factions) | notes de joueurs | clic sur l'icône, `/ha carnet`, `/ha note [nom]` |
-| **GPS** : flèche dorée, distance, file de points, point suivant à l'arrivée | TomTom | `/ha way …` |
-| **Prix de l'hôtel des ventes** : scan complet, prix unitaire minimum, historique, prix dans les infobulles | Auctionator (prix) | bouton « Scanner (Hermes) », `/ha hv` |
+| **Quêtes** : notre propre base, apprise en jouant ; « ! » à prendre, « ? » à rendre et zones d'objectifs sur la carte du monde et la minicarte ; ligne de quête dans la bulle des monstres | Questie (écrit par nous, sans son code ni ses données) | `/ha quetes`, `/ha quetes carte\|minicarte\|gps on\|off` |
+| **GPS** : flèche dorée, distance, file de points, point suivant à l'arrivée ; **suit la quête par défaut** | TomTom | `/ha way …`, `/ha way auto on\|off` |
+| **Parcours** (base pour plus tard) : étapes « aller / prendre / finir / rendre / niveau », lecteur qui avance seul, enregistreur de vos propres parcours | parcours optimisés type guides (gratuits ici) | `/ha parcours`, `/ha parcours rec [nom]`, `/ha parcours fin` |
+| **Hôtel des ventes** : scan complet, prix et historique, infobulles ; panneau Prix / Vendre / Liste d'achats, prix conseillé selon une stratégie | Auctionator | bouton « Scanner (Hermes) », panneau à droite de l'HV, `/ha hv`, `/ha hv achats` |
 | **Compteur de dégâts et de soins** | Recount, Details | `/ha meter`, `/ha meter reset` |
 | **Icône de la minicarte** (logo AetherTwin), déplaçable tout autour | — | `/ha icon` (cacher / remontrer) |
 
@@ -25,8 +27,20 @@ présence des API du jeu plutôt que le nom de la version :
   (`UnitPopup_ShowMenu`).
 - **Hôtel des ventes** : `C_AuctionHouse.ReplicateItems` (Retail) ou `QueryAuctionItems` « tout d'un coup »
   (Classic). Le jeu limite le scan complet à un toutes les 15 minutes.
-- **GPS d'une quête** (`/ha way quest`) : le jeu donne le prochain point sur Retail ; sur Classic et Forever, Questie
-  s'il est installé (lu pendant la partie, rien de Questie n'est copié dans l'addon).
+- **GPS d'une quête** : notre base de quêtes d'abord, puis le jeu (prochain point sur Retail), puis Questie en dernier
+  recours s'il est installé (lu pendant la partie, rien de Questie n'est copié dans l'addon).
+
+## Quêtes, GPS et parcours
+
+- **Base apprise** (`HermesAssistantDB.questdb[version]`) : le PNJ qui propose une quête et sa position, celui qui la
+  reprend, et la position de chaque objectif quand son compteur monte (plus la cible morte, pour les butins). Elle
+  grandit à chaque personnage, sur tout le compte. Des **paquets de données** pourront s'y ajouter
+  (`NS.QuestData.Register(version, { quests = … })`), même format ; aucun n'est livré pour l'instant.
+- **GPS** : trois sources, dans l'ordre : vos points (`/ha way`), le parcours en cours, puis la quête suivie (ou la plus
+  proche du journal) — objectif le plus proche, puis le PNJ où la rendre. `/ha way auto off` coupe le suivi.
+- **Parcours** : format dans `Guides.lua` (étapes `goto`, `accept`, `complete`, `turnin`, `level`, `hearth`, `fly`,
+  `note`). Les parcours optimisés seront écrits plus tard ; ils resteront gratuits. Un parcours d'exemple montre le
+  format sans inventer de quête. `/ha parcours rec` enregistre le vôtre en jouant.
 
 ## Le carnet
 
@@ -68,8 +82,14 @@ cocher l'addon. Aucune erreur Lua ne doit apparaître (`/console scriptErrors 1`
    (Échap) et rouvrir : la note est là ; survoler ce joueur : sa note dans l'infobulle.
 3. **Alerte** : grouper avec un joueur noté → message au centre de l'écran.
 4. **GPS** : `/ha way 50 50 Test` → flèche dorée, distance qui baisse en approchant, « arrivé » à moins de 8 m ;
-   `/ha way quest` sur une quête suivie.
-5. **Hôtel des ventes** : ouvrir l'hôtel des ventes → bouton « Scanner (Hermes) » au-dessus ; cliquer, attendre la
-   fin ; survoler un objet des sacs → ligne « HV (unité) ».
-6. **Compteur** : `/ha meter`, un combat → barres ; Retail / Forever : les chiffres arrivent juste après le combat.
-7. `/ha save` puis, dans l'application : Hermes répond à « qui ai-je noté ? » et « combien vaut l'étoffe de lin ? ».
+   `/ha way clear` : la flèche passe d'elle-même à la quête suivie (« ! » devant le titre).
+5. **Quêtes** : parler à un PNJ qui donne une quête, l'accepter, tuer deux monstres de l'objectif, puis
+   `/ha quetes` (donneurs 1, points d'objectifs ≥ 1) ; ouvrir la carte : icônes « ! », « ? » et points jaunes ;
+   minicarte : mêmes icônes près de vous ; survoler un monstre de l'objectif : ligne de quête dans la bulle.
+6. **Parcours** : `/ha parcours 1` (exemple) → fenêtre à droite ; `/ha parcours rec Essai`, prendre et rendre une
+   quête, `/ha parcours fin`, puis `/ha parcours` : « Essai » listé et jouable.
+7. **Hôtel des ventes** : ouvrir l'hôtel des ventes → bouton « Scanner (Hermes) » au-dessus et panneau à droite ;
+   scanner ; onglet Prix : chercher un nom ; Vendre : vos sacs par valeur, clic → prix posé dans la vente ; clic droit
+   sur un objet → Liste d'achats ; survoler un objet des sacs → ligne « HV (unité) ».
+8. **Compteur** : `/ha meter`, un combat → barres ; Retail / Forever : les chiffres arrivent juste après le combat.
+9. `/ha save` puis, dans l'application : Hermes répond à « qui ai-je noté ? » et « combien vaut l'étoffe de lin ? ».

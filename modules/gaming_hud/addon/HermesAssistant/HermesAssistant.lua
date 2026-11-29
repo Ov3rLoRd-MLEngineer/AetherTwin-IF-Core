@@ -2025,9 +2025,10 @@ end
 -- Appel protégé qui rend TOUTES les valeurs (try s'arrête à 8 : GetBattlefieldScore, GetAuctionItemInfo… en ont plus)
 function NS.tryAll(fn, ...)
     if type(fn) ~= "function" then return nil end
-    local r = { pcall(fn, ...) }
+    local function pack(...) return select("#", ...), { ... } end
+    local n, r = pack(pcall(fn, ...))
     if not r[1] then return nil end
-    return (unpack or table.unpack)(r, 2, table.maxn and table.maxn(r) or #r)
+    return (unpack or table.unpack)(r, 2, n)
 end
 
 -- Valeur « secrète » (Midnight 12.x, en combat) : inutilisable par un addon, on la traite comme absente.

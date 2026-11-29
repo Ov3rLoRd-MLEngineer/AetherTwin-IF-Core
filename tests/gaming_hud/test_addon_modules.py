@@ -218,7 +218,7 @@ def test_toc_targets_every_game_version_and_lists_existing_files() -> None:
     assert set(files) == {p.name for p in ADDON_DIR.glob("*.lua")}
 
 
-@pytest.mark.parametrize("name", ["icon", "book", "paper", "panel", "corner", "arrow"])
+@pytest.mark.parametrize("name", ["icon", "book", "paper", "panel", "corner", "arrow", "divider", "ribbon"])
 def test_textures_are_uncompressed_power_of_two_tga(name: str) -> None:
     data = (ADDON_DIR / "Media" / f"{name}.tga").read_bytes()
     image_type, width, height, depth = data[2], *struct.unpack("<HH", data[12:16]), data[16]
@@ -482,3 +482,214 @@ def test_midnight_meter_reads_the_game_numbers_after_combat() -> None:
     assert fight.mode == "blizzard" and fight.duration == 20 and fight.damage == 80000 and fight.healing == 1200
     names = [row.name for row in fight.rows.values()]
     assert names == ["Lyra", "Brok"]                                  # la source au nom secret est écartée
+
+
+def test_book_summary_alphabetical_pages_and_player_spread() -> None:
+    lua, g, ns = load_addon("classic")
+    players = g.HermesAssistantDB.players = lua.table_from({})
+    classes = [("Mage", "MAGE"), ("Guerrier", "WARRIOR"), ("Prêtre", "PRIEST")]
+    for i in range(30):
+        name = f"{chr(65 + i % 26)}joueur{i}"
+        cls, token = classes[i % 3]
+        players[f"{name}-Hyjal"] = lua.table_from({
+            "name": name, "realm": "Hyjal", "class": cls, "classFile": token, "race": "Orc" if i % 2 else "Humain",
+            "faction": "Horde" if i % 2 else "Alliance", "seen": 1, "lastSeen": g.NOW, "history": lua.table_from({})})
+    nb = ns.Notebook
+    nb.Toggle()
+    book = g.HermesAssistantNotebook
+    left, right = book.homeLeft, book.homeRight
+    assert book.shown and left.shown and not book.playerLeft.shown
+    assert [(c[1], c[2]) for c in nb.Counts("class").values()] == [("Guerrier", 10), ("Mage", 10), ("Prêtre", 10)]
+    # 30 fiches + lettrines : plusieurs pages à tourner
+    assert right.pageText.text.startswith("1 / ") and right.next.scripts.OnClick
+    first_page = [r.text.text for r in right.rows.values() if r.shown]
+    assert first_page[0] == "A" and first_page[1].startswith("Ajoueur0")      # lettrine puis le joueur
+    right.next.scripts.OnClick(right.next)
+    assert right.pageText.text.startswith("2 / ")
+    # sommaire : chapitre « Classes » ouvert par défaut, entrée « Mage » → liste des 10 mages
+    mage = next(r for r in left.rows.values() if r.shown and r.text.text == "Mage")
+    assert mage.right.text == "10"
+    mage.scripts.OnClick(mage)
+    assert nb.State().cat.value == "Mage" and nb.State().page == 1 and right.count.text == "10 fiche(s)"
+    row = next(r for r in right.rows.values() if r.shown and r.scripts.OnClick)
+    row.scripts.OnClick(row)                                             # le pseudo ouvre sa double page
+    assert book.playerLeft.shown and book.playerRight.shown and not right.shown
+    assert book.playerLeft.name.text == "Ajoueur0" and "Mage" in book.playerLeft.who.text
+    book.playerLeft.back.scripts.OnClick(book.playerLeft.back)            # « Précédent » : retour à la liste
+    assert right.shown and nb.State().cat.value == "Mage"
+    # recherche rapide par pseudo : un seul résultat + Entrée → sa fiche
+    right.search.text = "Bjoueur1"
+    right.search.scripts.OnTextChanged(right.search, True)
+    right.search.scripts.OnEnterPressed(right.search)
+    assert nb.State().view == "player" and book.playerLeft.name.text == "Bjoueur1"
+
+
+# --------------------------------------------------------------------------- quêtes (notre propre base)
+QUESTS = WAY + """
+QLOG, DONE = {}, {}
+GetNumQuestLogEntries = function() return #QLOG end
+GetQuestLogTitle = function(i) local q = QLOG[i] return q.title, 10, nil, false, false, q.complete, nil, q.id end
+GetNumQuestLeaderBoards = function(i) return #QLOG[i].obj end
+GetQuestLogLeaderBoard = function(j, i) local o = QLOG[i].obj[j] return o.text, "monster", o.done end
+GetQuestID = function() return QID end
+GetTitleText = function() return QTITLE end
+IsQuestFlaggedCompleted = function(id) return DONE[id] or false end
+UnitIsDead = function(u) return UNITS[u] and UNITS[u].dead end
+UNITS.npc = { name = "Garde Thomas", guid = "Creature-0-1-2-3-1234-0000", npc = true }
+function SET_WOLVES(n, complete)
+  QLOG[1] = { id = 501, title = "Les loups", complete = complete,
+              obj = { { text = "Loup tué : " .. n .. "/5", done = n >= 5 } } }
+end
+"""
+
+
+def test_quests_are_learned_while_playing_and_drive_the_gps() -> None:
+    lua, g, ns = load_addon("classic", QUESTS)
+    q, w = ns.Quests, ns.Waypoint
+    g.FIRE("PLAYER_ENTERING_WORLD")
+    g.RUN_TIMERS()
+    # le PNJ propose la quête : donneur + position apprise
+    g.QID, g.QTITLE = 501, "Les loups"
+    g.FIRE("QUEST_DETAIL")
+    giver = q.Get(501).giver
+    assert giver.npc == 1234 and giver.name == "Garde Thomas" and (giver.map, giver.x, giver.y) == (37, 50, 50)
+    pins = list(q.PinsFor(37).values())
+    assert [(p.kind, p.title) for p in pins] == [("available", "Les loups")]
+    # quête acceptée : la première photo du journal n'enregistre rien
+    g.SET_WOLVES(0)
+    g.FIRE("QUEST_LOG_UPDATE")
+    g.RUN_TIMERS()
+    assert not q.Get(501).obj[1].spots
+    # un loup tué plus loin : position de l'objectif + nom de la cible morte
+    g.PX = 0.6
+    g.UNITS.target = lua.table_from({"name": "Loup", "dead": True, "npc": True})
+    g.SET_WOLVES(1)
+    g.FIRE("QUEST_LOG_UPDATE")
+    g.RUN_TIMERS()
+    obj = q.Get(501).obj[1]
+    assert obj.text == "Loup tué" and obj.mob == "Loup" and (obj.spots[1].x, obj.spots[1].y) == (60, 50)
+    assert [p.kind for p in q.PinsFor(37).values()] == ["objective"]
+    assert list(q.LinesForMob("Loup").values()) == ["Les loups — Loup tué (1/5)"]
+    # le GPS suit la quête tout seul (aucun point manuel)
+    point, kind = w.Current()
+    assert kind == "quest" and (point.x, point.y) == (60, 50) and "Les loups" in point.title
+    # un point manuel passe devant, puis on le retire : la quête reprend la main
+    g.SlashCmdList.HERMESASSISTANT("way 20 20 Forge")
+    assert w.Current()[1] == "manual"
+    g.SlashCmdList.HERMESASSISTANT("way clear")
+    assert w.Current()[1] == "quest"
+    g.SlashCmdList.HERMESASSISTANT("way auto off")
+    assert w.Current() is None
+    g.SlashCmdList.HERMESASSISTANT("way auto on")
+    # quête terminée puis rendue : le rendu est appris, plus de « ! » pour cette quête
+    g.SET_WOLVES(5, 1)
+    g.FIRE("QUEST_LOG_UPDATE")
+    g.RUN_TIMERS()
+    g.PX, g.PY = 0.3, 0.3
+    g.FIRE("QUEST_COMPLETE")
+    g.RUN_TIMERS()
+    assert q.Get(501).ender.x == 30 and [p.kind for p in q.PinsFor(37).values()] == ["turnin"]
+    g.QLOG[1] = None
+    g.DONE[501] = True
+    g.FIRE("QUEST_TURNED_IN", 501)
+    g.RUN_TIMERS()
+    assert len(q.PinsFor(37)) == 0
+    # paquet de données (pour plus tard) : lu comme la base apprise
+    pack = lua.eval('{ quests = { [900] = { t = "Paquet", giver = { map = 37, x = 10, y = 10 } } } }')
+    assert ns.QuestData.Register("classic", pack)
+    assert [p.title for p in q.PinsFor(37).values()] == ["Paquet"]
+
+
+def test_minimap_offsets_follow_north_or_the_rotating_minimap() -> None:
+    lua, g, ns = load_addon("classic", QUESTS)
+    off = ns.Quests.MinimapOffset
+    assert off(0, 0, 100, 0, 200, 70, None) == (0, 35)               # au nord : en haut
+    assert off(0, 0, 0, 100, 200, 70, None) == (-35, 0)              # à l'ouest : à gauche
+    x, y = off(0, 0, 0, 100, 200, 70, math.pi / 2)                   # tourné vers l'ouest, minicarte qui tourne
+    assert abs(x) < 1e-9 and abs(y - 35) < 1e-9
+    assert off(0, 0, 500, 0, 200, 70, None) is None                  # hors de la minicarte
+
+
+def test_guides_run_on_their_own_and_record_your_route() -> None:
+    lua, g, ns = load_addon("classic", QUESTS)
+    gd, w = ns.Guides, ns.Waypoint
+    g.FIRE("PLAYER_ENTERING_WORLD")
+    g.RUN_TIMERS()
+    g.SET_WOLVES(0)
+    g.FIRE("QUEST_LOG_UPDATE")
+    g.RUN_TIMERS()
+    guide = lua.eval("""{ id = "essai", title = "Essai", steps = {
+        { ["goto"] = { 37, 70, 50 }, note = "Aller voir le garde" },
+        { accept = 501 },
+        { level = 61 },
+    } }""")
+    assert gd.Register(guide)
+    g.SlashCmdList.HERMESASSISTANT("parcours essai")
+    point, kind = w.Current()
+    assert kind == "guide" and point.x == 70 and point.title == "Aller voir le garde"
+    assert g.HermesAssistantGuide.shown
+    g.PX = 0.7                                                        # arrivée sur le point de l'étape 1
+    g.HermesAssistantArrow.scripts.OnUpdate(g.HermesAssistantArrow, 1)
+    g.RUN_TIMERS()
+    _, step, _ = gd.Current()
+    assert step == 3                                                  # « prendre 501 » déjà fait → passé tout seul
+    assert gd.StepDone(guide.steps[3]) is False
+    g.SlashCmdList.HERMESASSISTANT("parcours stop")
+    assert gd.Current() is None
+    # enregistreur : on joue, Hermes écrit les étapes
+    g.SlashCmdList.HERMESASSISTANT("parcours rec Mon parcours")
+    g.FIRE("QUEST_ACCEPTED", 2, 502)                                   # ancien client : (index, id)
+    g.SlashCmdList.HERMESASSISTANT("parcours note prendre le bateau")
+    g.FIRE("QUEST_TURNED_IN", 502)
+    g.SlashCmdList.HERMESASSISTANT("parcours fin")
+    draft = g.HermesAssistantDB.guideDrafts["Mon parcours"]
+    steps = list(draft.steps.values())
+    assert [s.accept for s in steps] == [502, None, None] and steps[1].note == "prendre le bateau"
+    assert steps[2].turnin == 502 and steps[0]["goto"][1] == 37
+    assert any(x.id == "Mon parcours" for x in gd.Available().values())
+
+
+# --------------------------------------------------------------------------- panneau de l'hôtel des ventes
+AH_PANEL = """
+AuctionFrame = NEWOBJ("Frame")
+BAGS = { [0] = { { 2589, 12 }, { 19019, 1 } } }
+C_Container = {
+  GetContainerNumSlots = function(bag) return BAGS[bag] and #BAGS[bag] or 0 end,
+  GetContainerItemInfo = function(bag, slot) local i = BAGS[bag][slot] return { itemID = i[1], stackCount = i[2] } end,
+}
+BuyoutPrice, StartPrice = NEWOBJ("Frame"), NEWOBJ("Frame")
+MoneyInputFrame_SetCopper = function(frame, copper) frame.copper = copper end
+"""
+
+
+def test_auction_panel_prices_selling_and_shopping_list() -> None:
+    lua, g, ns = load_addon("classic", AH_PANEL)
+    ah = ns.Auction
+    for i, row in enumerate([(2589, 20, 2000), (19019, 1, 5_000_000)], start=1):
+        g.LISTING[i] = lua.table_from(list(row))
+    ah.Scan()
+    g.FIRE("AUCTION_ITEM_LIST_UPDATE")
+    g.RUN_TICKERS()
+    st = ah.Stats(2589)
+    assert st.price == 100 and st.avg == 100 and st.days == 1
+    assert ah.Suggest(2589)[0] == 99                                  # stratégie par défaut : juste en dessous
+    g.HermesAssistantDB.settings.ahStrategy = "patient"
+    assert ah.Suggest(2589)[0] == 110
+    g.HermesAssistantDB.settings.ahStrategy = None
+    bags = list(ah.BagValues().values())
+    assert [(b.id, b.total) for b in bags] == [(19019, 5_000_000), (2589, 1200)]   # triés par valeur
+    assert ah.ApplyPrice(99) and g.BuyoutPrice.copper == 99
+    # liste d'achats : bonne affaire quand le prix scanné passe sous le maximum
+    ah.ShoppingAdd(2589, 150)
+    ah.ShoppingAdd(19019, 1000)
+    assert [(x.id, x.deal) for x in ah.ShoppingList().values()] == [(2589, True), (19019, False)]
+    # le panneau s'ouvre avec l'hôtel des ventes, ses trois onglets se remplissent
+    g.FIRE("AUCTION_HOUSE_SHOW")
+    g.RUN_TIMERS()
+    assert g.HermesAssistantAuction.shown
+    for tab in ("prix", "vendre", "achats"):
+        ah.Panel.tab = tab
+        assert len(ah.Panel.Refresh()) == 2
+    assert ah.RegisterStrategy(lua.eval("{ id = 'fixe', label = 'Fixe', fn = function() return 42 end }"))
+    g.HermesAssistantDB.settings.ahStrategy = "fixe"
+    assert ah.Suggest(2589)[0] == 42

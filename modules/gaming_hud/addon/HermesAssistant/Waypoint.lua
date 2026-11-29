@@ -32,6 +32,8 @@ local function world(mapID, x, y)
     return north, west, continent
 end
 
+W.World = world
+
 function W.PlayerPosition()
     local mapID = C_Map and C_Map.GetBestMapForUnit and plain(try(C_Map.GetBestMapForUnit, "player"))
     if not mapID then return nil end
@@ -107,7 +109,7 @@ local function buildArrow()
         elapsed = elapsed + dt
         if elapsed < 0.05 then return end
         elapsed = 0
-        local point = queue()[1]
+        local point, kind = W.Current()
         if not point then self:Hide() return end
         local yards, why, rel = W.Bearing(point)
         if not yards then
@@ -117,8 +119,17 @@ local function buildArrow()
             return
         end
         if yards <= ARRIVAL_YARDS then
-            T.Alert("GPS : arrivé — " .. (point.title or ""), true)
-            W.Next(false)
+            if kind == "manual" then
+                T.Alert("GPS : arrivé — " .. (point.title or ""), true)
+                W.Next(false)
+            elseif kind == "guide" then
+                W.guidePoint = nil
+                if NS.Guides and NS.Guides.Arrived then NS.Guides.Arrived(point) end
+                W.Refresh()
+            else
+                point.reached = true                   -- quête : on attend le prochain objectif
+                W.Refresh()
+            end
             return
         end
         self.tex:SetVertexColor(1, 1, 1)
@@ -135,13 +146,33 @@ local function buildArrow()
     arrow = f
 end
 
+-- Trois sources, dans cet ordre : vos points (/ha way), le parcours en cours, la quête suivie (automatique).
+W.guidePoint, W.autoPoint = nil, nil
+
+function W.Current()
+    if queue()[1] then return queue()[1], "manual" end
+    if W.guidePoint then return W.guidePoint, "guide" end
+    if W.autoPoint and not W.autoPoint.reached and NS.AccountDB().settings.gpsQuest ~= false then
+        return W.autoPoint, "quest"
+    end
+    return nil
+end
+
+local shownPoint
 local function show()
     buildArrow()
-    local point = queue()[1]
-    if not point then arrow:Hide() return end
-    local more = #queue() > 1 and string.format(" |cff999999(+%d)|r", #queue() - 1) or ""
-    arrow.title:SetText((point.title or string.format("%.1f, %.1f", point.x, point.y)) .. more)
+    local point, kind = W.Current()
+    if not point then
+        arrow:Hide()
+        shownPoint = nil
+        return
+    end
+    local more = (kind == "manual" and #queue() > 1) and string.format(" |cff999999(+%d)|r", #queue() - 1) or ""
+    local prefix = (kind == "quest" and "|cffffd100!|r ") or (kind == "guide" and "|cff9fd0ff»|r ") or ""
+    arrow.title:SetText(prefix .. (point.title or string.format("%.1f, %.1f", point.x, point.y)) .. more)
     arrow:Show()
+    if shownPoint == point then return end
+    shownPoint = point
     -- point du jeu (marqueur sur la carte et le bord de l'écran) là où l'API existe
     if C_Map and C_Map.SetUserWaypoint and UiMapPoint and UiMapPoint.CreateFromCoordinates then
         if pcall(C_Map.SetUserWaypoint, UiMapPoint.CreateFromCoordinates(point.map, point.x / 100, point.y / 100))
@@ -149,6 +180,20 @@ local function show()
             pcall(C_SuperTrack.SetSuperTrackedUserWaypoint, true)
         end
     end
+end
+
+W.Refresh = function() show() end
+
+-- Point d'un parcours (Guides.lua) ou de la quête suivie (Quests.lua) ; nil l'efface.
+function W.SetGuide(point) W.guidePoint = point show() end
+function W.SetAuto(point)
+    local old = W.autoPoint
+    if old and point and old.map == point.map and math.abs(old.x - point.x) < 0.3 and math.abs(old.y - point.y) < 0.3
+        and old.title == point.title then
+        return                                     -- même cible : on ne relance pas l'alerte d'arrivée
+    end
+    W.autoPoint = point
+    show()
 end
 
 function W.Add(mapID, x, y, title, front)
@@ -177,8 +222,8 @@ function W.Clear()
     NS.Log("GPS : points effacés.")
 end
 
--- Quête suivie : Retail donne le prochain point (C_QuestLog.GetNextWaypoint) ; Classic et WoW Forever passent
--- par Questie s'il est installé (lu à l'exécution, rien de Questie n'est copié dans l'addon).
+-- Quête suivie : notre base de quêtes (Quests.lua) d'abord ; puis le jeu (Retail : C_QuestLog.GetNextWaypoint) ;
+-- en dernier recours Questie s'il est installé (lu à l'exécution, rien de Questie n'est copié dans l'addon).
 function W.FollowQuest(questID)
     if not questID and C_SuperTrack and C_SuperTrack.GetSuperTrackedQuestID then
         questID = plain(try(C_SuperTrack.GetSuperTrackedQuestID))
@@ -193,6 +238,12 @@ function W.FollowQuest(questID)
     end
     if not questID then NS.Log("GPS : aucune quête suivie.") return end
     local title = C_QuestLog and C_QuestLog.GetTitleForQuestID and try(C_QuestLog.GetTitleForQuestID, questID)
+    -- notre propre base de quêtes d'abord (apprise en jouant, ou paquets de données)
+    local own = NS.Quests and NS.Quests.Target(questID)
+    if own then
+        W.Add(own.map, own.x, own.y, own.title, true)
+        return
+    end
     if C_QuestLog and C_QuestLog.GetNextWaypoint then
         local mapID, x, y = try(C_QuestLog.GetNextWaypoint, questID)
         if mapID and x and y then
@@ -236,6 +287,13 @@ function W.Command(arg)
     if word == "clear" or word == "reset" then W.Clear() return end
     if word == "next" then W.Next(true) return end
     if word == "quest" or word == "quete" or word == "quête" then W.FollowQuest() return end
+    if word == "auto on" or word == "auto off" then
+        NS.AccountDB().settings.gpsQuest = (word == "auto on")
+        NS.Log("GPS automatique des quêtes : " .. (word == "auto on" and "activé" or "désactivé"))
+        if NS.Quests and NS.Quests.UpdateAuto then NS.Quests.UpdateAuto() end
+        show()
+        return
+    end
     if word == "" or word == "list" then
         if #queue() == 0 then NS.Log("GPS : aucun point. /ha way x y [titre]") end
         for i, p in ipairs(queue()) do

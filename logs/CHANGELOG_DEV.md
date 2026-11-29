@@ -1983,3 +1983,22 @@ Il a autorisé les téléchargements nécessaires.
   s'il est installé. Corrigé en route : `try` ne rend que 8 valeurs (l'identifiant d'objet de l'HV est la 17e,
   la classe du tableau des scores la 9e) → `NS.tryAll` ; trous dans `table.concat` de la fiche. Tests : 37 Lua
   (7 fichiers sur 5 versions simulées) + 5 côté appli. **Jamais lancé dans WoW** : essais 73 à 76.
+
+## 2026-11-29 14:11 — Addon 2.0 : livre du carnet, quêtes, GPS lié, parcours, panneau HV
+
+- **Agent :** Cloud
+- **Fichiers :** `modules/gaming_hud/addon/HermesAssistant/` (`Notebook.lua` livre refait, `Quests.lua`,
+  `Guides.lua`, `AuctionPanel.lua` nouveaux, `Waypoint.lua`, `Auction.lua`, `HermesAssistant.lua`, `.toc`,
+  textures `divider` et `ribbon`), `scripts/gen_addon_media.py`, `tests/gaming_hud/test_addon_modules.py`,
+  `modules/gaming_hud/addon/README.md`, `PROJECT_STATUS.md`.
+- **Raison :** demande de Jérémy : carnet présenté comme un livre (sommaire Factions / Races / Classes, liste
+  alphabétique paginée, double page du joueur, recherche rapide ; navigation par les deux coins de page seulement,
+  « Chercher » retiré à sa demande) ; notre propre assistant de quêtes (sans code ni données de Questie), GPS lié
+  par défaut ; base des parcours optimisés (gratuits, à écrire plus tard) ; même démarche pour l'hôtel des ventes.
+- **Décisions :** base de quêtes apprise en jouant (donneur, rendu, positions d'objectifs), paquets de données
+  enregistrables plus tard ; GPS : vos points > parcours > quête ; aucun identifiant de quête inventé dans le
+  parcours d'exemple. `NS.tryAll` compte les valeurs avec `select("#")` (les trous coupaient la liste sans
+  `table.maxn`).
+- **Tests :** Lua (lupa) : apprentissage d'une quête, repères carte/minicarte, bulle des monstres, GPS automatique,
+  parcours (avance seule, enregistreur), panneau HV (stratégies, sacs, liste d'achats). Essai en jeu : lignes 73 à
+  78 de PROJECT_STATUS, à faire.

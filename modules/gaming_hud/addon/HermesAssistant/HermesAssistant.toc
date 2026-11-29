@@ -1,6 +1,6 @@
 ## Interface: 11509, 20506, 50504, 120105, 120100, 120007, 16001
 ## Title: Hermes Assistant
-## Notes: Carnet des rencontres, GPS, prix de l'hôtel des ventes, compteur de dégâts, et l'export complet du personnage pour WoW Assistant
+## Notes: Carnet des rencontres, quêtes et GPS, parcours, hôtel des ventes, compteur de dégâts, et l'export complet du personnage pour WoW Assistant
 ## Author: Jérémy
 ## Version: 2.0.0
 ## IconTexture: Interface\AddOns\HermesAssistant\Media\icon
@@ -13,5 +13,8 @@ Theme.lua
 Minimap.lua
 Notebook.lua
 Waypoint.lua
+Quests.lua
+Guides.lua
 Auction.lua
+AuctionPanel.lua
 Meter.lua
