@@ -136,6 +136,7 @@ def equipment_3d(ui, c, model):
         return False                               # en attendant la fenêtre (ou en erreur) : l'image Battle.net
     from overlay import COLOR_KEY
     pygame.draw.rect(ui.screen, COLOR_KEY, model)  # transparent : la fenêtre 3D est vue (et pilotée) à travers
+    ui._overlay_3d = pygame.Rect(model)            # les infobulles l'évitent (la fenêtre 3D passe au-dessus)
     return True
 
 

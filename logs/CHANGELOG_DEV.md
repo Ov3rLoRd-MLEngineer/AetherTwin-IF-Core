@@ -2127,3 +2127,15 @@ Il a autorisé les téléchargements nécessaires.
 - **Vérifié en vrai :** la fenêtre s'ouvre à l'endroit demandé, affiche la page du canal overlay, puis se masque.
   Personnage en 3D dans l'overlay en jeu : essai 87.
 - **Tests :** ruff propre ; Windows : 1250 réussis, 8 ignorés ; Ubuntu (WSL) : 1240 réussis, 18 ignorés.
+
+## 2026-11-29 22:10 — Infobulles qui évitent la vue 3D
+
+- **Agent :** Cloud
+- **Fichiers :** `ui.py` (`_tip_clear_of_3d`), `widgets_builtin.py`, tests, `PROJECT_STATUS.md`.
+- **Raison :** retour de Jérémy : les infobulles des objets étaient cachées par la vue 3D, dans l'overlay comme dans
+  l'appli.
+- **Cause :** la vue 3D est une vraie fenêtre posée au-dessus. Tout ce que pygame dessine dessous, infobulles
+  comprises, reste caché.
+- **Décision :** une infobulle qui toucherait la vue 3D s'ouvre de l'autre côté de la souris, sinon à gauche ou à
+  droite de la vue. Pour les emplacements de gauche, elle part donc vers la gauche.
+- **Tests :** ruff propre ; Windows : 1251 réussis, 8 ignorés ; Ubuntu (WSL) : 1241 réussis, 18 ignorés. Essai : ligne 88.

@@ -814,3 +814,25 @@ def test_equipment_widget_hosts_the_3d_view_in_the_overlay(app, monkeypatch) -> 
     del app.manager.web_state["perso3d"]
     wb.draw_equipment(app, app.test_ctx, rect)
     assert "perso3d" not in app.manager.web_state
+
+
+def test_tooltips_never_open_under_the_3d_window(app) -> None:
+    import pygame
+
+    view = pygame.Rect(600, 100, 300, 500)                       # vue 3D (vraie fenêtre, au-dessus du dessin)
+    app._embed = view
+    # emplacement de gauche : l'infobulle irait sur la vue 3D → elle s'ouvre à gauche de la souris
+    assert app._tip_clear_of_3d(578, 300, 260, 200, (560, 286)) == 560 - 260 - 14
+    # pas la place à gauche de la souris : elle se colle à gauche de la vue 3D
+    near = pygame.Rect(300, 100, 300, 500)
+    app._embed = near
+    assert app._tip_clear_of_3d(298, 300, 260, 200, (280, 286)) == near.x - 260 - 6
+    app._embed = view
+    assert app._tip_clear_of_3d(950, 300, 260, 200, (932, 286)) == 950        # loin de la vue : inchangée
+    app._embed = None
+    assert app._tip_clear_of_3d(578, 300, 260, 200, (560, 286)) == 578        # pas de vue 3D : inchangée
+    app.cur, app._overlay_3d = "overlay", view                   # overlay : zone posée par le widget Équipement
+    try:
+        assert app._tip_clear_of_3d(578, 300, 260, 200, (560, 286)) == 286
+    finally:
+        app.cur, app._overlay_3d = "app", None

@@ -885,6 +885,7 @@ class UI:
         self.use("overlay")
         try:
             self.ctx = ctx
+            self._overlay_3d = None               # zone de la vue 3D du widget Équipement (posée au dessin)
             self.screen.set_clip(None)
             self.screen.fill(overlay_win.COLOR_KEY)
             self._buttons, self._tips, self._scroll_regions, self._scrollbars = [], [], [], []
@@ -1893,6 +1894,20 @@ class UI:
         url = self.links.url_for(item)
         return {"rows": rows, "border": quality, "footer": "Clic : ouvrir sur Wowhead" if url else ""}
 
+    def _tip_clear_of_3d(self, tx, ty, width, height, mouse):
+        """La vue 3D est une vraie fenêtre posée par-dessus : une infobulle dessinée dessous serait cachée.
+        On la place donc de l'autre côté de la souris, sinon à côté de la vue 3D."""
+        view = getattr(self, "_overlay_3d", None) if self.cur == "overlay" else self._embed
+        if view is None:
+            return tx
+        view = pygame.Rect(view)
+        if not view.colliderect((tx, ty, width, height)):
+            return tx
+        for x in (mouse[0] - width - 14, mouse[0] + 18, view.x - width - 6, view.right + 6):
+            if 8 <= x <= self.W - width - 8 and not view.colliderect((x, ty, width, height)):
+                return x
+        return tx
+
     def _draw_tip(self, tip, mouse):
         if isinstance(tip, str):          # texte seul : une ligne (une infobulle mal formée ne doit pas tout arrêter)
             tip = {"rows": [(tip, C["light_gray"], "")]}
@@ -1921,6 +1936,7 @@ class UI:
         if ty + height > self.H - 8:
             ty = self.H - height - 8
         tx, ty = max(8, tx), max(8, ty)
+        tx = self._tip_clear_of_3d(tx, ty, width, height, mouse)
 
         box = pygame.Surface((width, height), pygame.SRCALPHA, 32)   # profondeur explicite (pilote sans affichage)
         pygame.draw.rect(box, (10, 10, 16, 238), (0, 0, width, height), border_radius=5)
