@@ -2002,3 +2002,20 @@ Il a autorisé les téléchargements nécessaires.
 - **Tests :** Lua (lupa) : apprentissage d'une quête, repères carte/minicarte, bulle des monstres, GPS automatique,
   parcours (avance seule, enregistreur), panneau HV (stratégies, sacs, liste d'achats). Essai en jeu : lignes 73 à
   78 de PROJECT_STATUS, à faire.
+
+## 2026-11-29 14:37 — Addon 2.0 : analyse du combat, mode Raid, fenêtres redimensionnables
+
+- **Agent :** Cloud
+- **Fichiers :** `Meter.lua` (réécrit), `MeterDetail.lua` (nouveau), `Theme.lua` (boutons, `T.Resizable`),
+  `Notebook.lua`, `Guides.lua`, `AuctionPanel.lua`, `.toc`, `app/addon_account.py`, `app/hermes_mcp.py`, tests,
+  `addon/README.md`, `PROJECT_STATUS.md`.
+- **Raison :** retours de Jérémy en jeu : boutons du compteur plus visibles, un second clic ne doit rien basculer,
+  « Réinitialiser » au lieu de « Zéro », fenêtres redimensionnables (Ctrl + clic sur un bord), analyse complète par
+  joueur (camembert, sorts triés avec utilisations / ratés / parés / esquivés, rapport, cycle en partition avec les
+  icônes, export) et sauvegarde permanente en mode Raid.
+- **Décisions :** Retail : détail par sort via `C_DamageMeter.GetCombatSessionSourceFromID` (champ `combatSpells`,
+  documenté sur warcraft.wiki.gg), cycle via `UNIT_SPELLCAST_SUCCEEDED` (dédoublonné par castGUID, valeurs secrètes
+  ignorées) ; ratés / parés / esquivés non disponibles sur Retail, affichés « — ». Camembert dessiné avec des
+  traits (`CreateLine`), sans texture. Hors mode Raid, détail limité aux 5 derniers combats (taille du fichier).
+- **Tests :** Lua (lupa) : sorts, ratés, cycle, fenêtre d'analyse (4 onglets), boutons radio, mode Raid (30 combats
+  gardés), lecture Retail par sort ; appli : combats du mode Raid et sorts lus par l'agent. Essai en jeu : ligne 79.

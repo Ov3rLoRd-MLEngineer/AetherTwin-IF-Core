@@ -18,3 +18,4 @@ Guides.lua
 Auction.lua
 AuctionPanel.lua
 Meter.lua
+MeterDetail.lua

@@ -156,6 +156,8 @@ local function buildWindow()
     f.next:SetPoint("LEFT", f.prev, "RIGHT", 6, 0)
     f.stop = T.Button(f, "Arrêter", 80, function() G.Stop() end)
     f.stop:SetPoint("BOTTOMRIGHT", -12, 10)
+    T.Resizable(f, { minW = 260, minH = 120, maxW = 700, maxH = 500,
+        onResize = function(self) self.text:SetWidth((self:GetWidth() or 320) - 32) end })
     win = f
 end
 

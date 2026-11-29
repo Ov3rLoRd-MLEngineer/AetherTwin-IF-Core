@@ -562,9 +562,19 @@ def tool_meter(data, args):
             if r["healing"]:
                 line += f", {r['healing']} soins"
             ranking.append(line)
-        out.append({"date": f["date"], "zone": f["zone"], "durée_s": f["duration"], "source": f["source"],
-                    "dégâts_total": f["damage"], "soins_total": f["healing"], "joueur": f["me"],
-                    "classement": ranking})
+        entry = {"date": f["date"], "zone": f["zone"], "durée_s": f["duration"], "source": f["source"],
+                 "dégâts_total": f["damage"], "soins_total": f["healing"], "joueur": f["me"],
+                 "classement": ranking}
+        if f.get("boss"):
+            entry["boss"] = f["boss"]
+        if f.get("raid"):
+            entry["mode_raid"] = True
+        mine = next((r for r in f["rows"] if r["name"] == f["me"] and r.get("spells")), None)
+        if mine:   # détail du joueur : sorts principaux (identifiants du jeu), lancers, ratés / parés / esquivés
+            entry["mes_sorts"] = mine["spells"]
+            entry["mes_sorts_lancés"] = mine.get("casts")
+            entry["mon_activité_s"] = mine.get("active_seconds")
+        out.append(entry)
     return {"combats": out}
 
 
@@ -616,7 +626,8 @@ TOOLS = [
     ("wow_waypoints", "GPS de l'addon : points en cours, et la commande /ha way à donner au joueur pour le guider "
      "(un ou plusieurs points d'un coup).", {}, tool_waypoints),
     ("wow_damage_meter", "Compteur de dégâts de l'addon : derniers combats (durée, dégâts / soins par membre du "
-     "groupe, DPS / HPS). Pour juger la performance du joueur sur un combat ordinaire ; pour les boss et clés M+, "
+     "groupe, DPS / HPS, boss, mode Raid ; pour le joueur : sorts principaux, lancers, ratés / parés / esquivés). "
+     "Pour juger la performance du joueur sur un combat ordinaire ; pour les boss et clés M+, "
      "voir wow_combat_reports.",
      {"count": {"type": "integer", "description": "nombre de combats (1 à 25, 5 par défaut)"}}, tool_meter),
     ("wow_knowledge_search", "Base de connaissances du coach : corrections du joueur (elles font foi) et faits déjà "

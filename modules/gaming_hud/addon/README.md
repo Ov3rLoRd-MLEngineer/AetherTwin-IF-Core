@@ -11,7 +11,7 @@ liseré doré, croix rouge) :
 | **GPS** : flèche dorée, distance, file de points, point suivant à l'arrivée ; **suit la quête par défaut** | TomTom | `/ha way …`, `/ha way auto on\|off` |
 | **Parcours** (base pour plus tard) : étapes « aller / prendre / finir / rendre / niveau », lecteur qui avance seul, enregistreur de vos propres parcours | parcours optimisés type guides (gratuits ici) | `/ha parcours`, `/ha parcours rec [nom]`, `/ha parcours fin` |
 | **Hôtel des ventes** : scan complet, prix et historique, infobulles ; panneau Prix / Vendre / Liste d'achats, prix conseillé selon une stratégie | Auctionator | bouton « Scanner (Hermes) », panneau à droite de l'HV, `/ha hv`, `/ha hv achats` |
-| **Compteur de dégâts et de soins** | Recount, Details | `/ha meter`, `/ha meter reset` |
+| **Compteur de dégâts et de soins** + **analyse du combat** : par joueur, camembert et tableau des sorts (utilisations, critiques, ratés, parés, esquivés), cycle en « partition » avec les icônes du jeu, rapport complet, export ; **mode Raid** (crâne) : tous les combats gardés avec leur détail | Recount, Details, sites d'analyse de raid (dans le jeu, rien n'est envoyé) | `/ha meter`, `/ha meter details`, `/ha meter raid`, `/ha meter reset` |
 | **Icône de la minicarte** (logo AetherTwin), déplaçable tout autour | — | `/ha icon` (cacher / remontrer) |
 
 ## Versions du jeu
@@ -41,6 +41,20 @@ présence des API du jeu plutôt que le nom de la version :
 - **Parcours** : format dans `Guides.lua` (étapes `goto`, `accept`, `complete`, `turnin`, `level`, `hearth`, `fly`,
   `note`). Les parcours optimisés seront écrits plus tard ; ils resteront gratuits. Un parcours d'exemple montre le
   format sans inventer de quête. `/ha parcours rec` enregistre le vôtre en jouant.
+
+## Fenêtres
+
+Toutes se déplacent en les glissant et se **redimensionnent avec Ctrl + clic gauche sur un bord** (puis glisser) ;
+le livre du carnet s'agrandit d'un bloc. La taille est gardée pour le compte (`settings.sizes`).
+
+## Compteur et analyse
+
+- Classic, TBC, MoP sans compteur du jeu : tout vient du journal de combat (dégâts et soins par sort, critiques,
+  ratés, parades, esquives, blocages, résistances, sorts lancés et leur moment).
+- Retail / Forever / MoP 5.5.4 : le jeu interdit le journal de combat aux addons. Totaux et détail par sort lus dans
+  son compteur à la fin du combat ; cycle tiré des sorts lancés par le groupe. Ratés / parés / esquivés : « — »
+  (non fournis par le jeu sur ces versions).
+- Hors mode Raid : 25 derniers combats, détail des 5 derniers. Mode Raid : tout est gardé jusqu'à l'arrêt.
 
 ## Le carnet
 
@@ -92,4 +106,7 @@ cocher l'addon. Aucune erreur Lua ne doit apparaître (`/console scriptErrors 1`
    scanner ; onglet Prix : chercher un nom ; Vendre : vos sacs par valeur, clic → prix posé dans la vente ; clic droit
    sur un objet → Liste d'achats ; survoler un objet des sacs → ligne « HV (unité) ».
 8. **Compteur** : `/ha meter`, un combat → barres ; Retail / Forever : les chiffres arrivent juste après le combat.
+   Cliquer « Soins » deux fois : rien ne bascule ; clic sur une barre → analyse : camembert, tableau des sorts,
+   onglets Cycle (icônes sur la partition, molette, +/−), Rapport, Exporter ; crâne → mode Raid ; Ctrl + clic
+   sur un bord d'une fenêtre → redimensionner.
 9. `/ha save` puis, dans l'application : Hermes répond à « qui ai-je noté ? » et « combien vaut l'étoffe de lin ? ».

@@ -152,3 +152,18 @@ def test_malformed_account_data_is_ignored() -> None:
                              "waypoints": [{"map": 1}, {"map": 2, "x": 1, "y": 2}], "meter": "rien"})
     assert [p["key"] for p in out["players"]] == ["Ok-R"] and out["players"][0]["rating"] == 0
     assert list(out["auction"]["R"]["prices"]) == [6] and len(out["waypoints"]) == 1 and out["meter"] == []
+
+
+def test_raid_fights_and_spell_details_reach_the_agent() -> None:
+    from modules.gaming_hud.app.addon_account import normalize_meter
+    fight = {"t": 100, "duration": 10, "mode": "cleu", "boss": "Ragnaros", "raid": True, "damage": 1000, "healing": 0,
+             "rows": {1: {"name": "Lyra", "class": "MAGE", "damage": 1000, "healing": 0}},
+             "details": {"Lyra": {"casts": 4, "act": 9, "spells": {133: {"d": 880, "ca": 2, "cr": 1},
+                                                                     6603: {"d": 120, "pa": 1, "dg": 2}}}}}
+    out = normalize_meter({"fights": {1: fight}, "raid": {1: fight, 2: dict(fight, t=200)}})
+    assert [f["t"] for f in out] == [100, 200]                     # le même combat n'est pas compté deux fois
+    row = out[0]["rows"][0]
+    assert out[0]["boss"] == "Ragnaros" and out[0]["raid"] is True and row["casts"] == 4 and row["active_seconds"] == 9
+    assert row["spells"][0] == {"spell": 133, "damage": 880, "healing": 0, "casts": 2, "crits": 1, "missed": 0,
+                                "parried": 0, "dodged": 0}
+    assert row["spells"][1]["parried"] == 1 and row["spells"][1]["dodged"] == 2

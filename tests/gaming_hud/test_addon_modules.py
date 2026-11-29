@@ -693,3 +693,119 @@ def test_auction_panel_prices_selling_and_shopping_list() -> None:
     assert ah.RegisterStrategy(lua.eval("{ id = 'fixe', label = 'Fixe', fn = function() return 42 end }"))
     g.HermesAssistantDB.settings.ahStrategy = "fixe"
     assert ah.Suggest(2589)[0] == 42
+
+
+# --------------------------------------------------------------------------- analyse détaillée du compteur
+def _classic_fight(lua, g):
+    g.FIRE("PLAYER_REGEN_DISABLED")
+    fire = lua.eval("function(...) CLEU = { ... } FIRE('COMBAT_LOG_EVENT_UNFILTERED') end")
+    me = 0x511
+    lyra = ("Player-1-AAA", "Lyra", me, 0, "C", "Loup", 0, 0)
+    fire(1, "SPELL_CAST_SUCCESS", False, *lyra, 133, "Boule de feu", 4)
+    fire(1, "SPELL_DAMAGE", False, *lyra, 133, "Boule de feu", 4, 880, 0, 4, None, None, None, True)   # critique
+    g.NOW = g.NOW + 2
+    fire(1, "SPELL_CAST_SUCCESS", False, *lyra, 133, "Boule de feu", 4)
+    fire(1, "SPELL_MISSED", False, *lyra, 133, "Boule de feu", 4, "RESIST")
+    fire(1, "SWING_DAMAGE", False, *lyra, 120)
+    fire(1, "SWING_MISSED", False, *lyra, "PARRY")
+    fire(1, "SWING_MISSED", False, *lyra, "DODGE")
+    fire(1, "SWING_MISSED", False, *lyra, "MISS")
+    g.NOW = g.NOW + 8
+    g.FIRE("PLAYER_REGEN_ENABLED")
+    g.RUN_TIMERS()
+
+
+def test_classic_meter_keeps_spells_avoidance_and_the_cast_cycle() -> None:
+    lua, g, ns = load_addon("classic")
+    _classic_fight(lua, g)
+    fight = g.HermesAssistantDB.meter.fights[1]
+    lyra = fight.details.Lyra
+    fireball, melee = lyra.spells[133], lyra.spells[6603]
+    assert fireball.d == 880 and fireball.n == 1 and fireball.cr == 1 and fireball.ca == 2 and fireball.rs == 1
+    assert melee.d == 120 and melee.pa == 1 and melee.dg == 1 and melee.ms == 1
+    assert lyra.casts == 2 and lyra.act == 2
+    timeline = list(ns.Meter.DecodeTimeline(lyra.tl).values())
+    assert [(e.t, e.k) for e in timeline] == [(0, 133), (2, 133)]
+    spells, total = ns.MeterDetail.Spells(lyra, "damage")
+    rows = list(spells.values())
+    assert total == 1000 and rows[0].key == 133 and abs(rows[0].share - 0.88) < 1e-9
+    assert (rows[1].parry, rows[1].dodge, rows[1].miss) == (1, 1, 1)
+    text = ns.MeterDetail.ExportText(fight, "Lyra")
+    assert "joueur;classe;degats" in text and "cycle;Lyra;2.0;" in text and ";133;880;" in text
+
+
+def test_meter_detail_window_draws_every_tab() -> None:
+    lua, g, ns = load_addon("classic", "GetSpellInfo = function(id) return 'Sort ' .. id, nil, 'icone' .. id end")
+    _classic_fight(lua, g)
+    det = ns.MeterDetail
+    det.Open("Lyra")
+    win = g.HermesAssistantMeterDetail
+    assert win.shown and win.player.text == "Lyra"
+    page = win.pages.player
+    assert page.table.rows[1].name.text == "Sort 133" and page.table.rows[1].cells[2].text == "88.0"
+    assert page.table.rows[2].cells[6].text == "1"                    # paré (mêlée)
+    win.tabs.cycle.scripts.OnClick(win.tabs.cycle)
+    assert det.state.tab == "cycle" and win.pages.cycle.lanes[1].fs.text == "Sort 133"
+    shown = sum(1 for ic in win.pages.cycle.icons.values() if ic.shown)
+    assert shown == 2
+    win.tabs.cycle.scripts.OnClick(win.tabs.cycle)                   # recliquer l'onglet choisi : rien ne change
+    assert det.state.tab == "cycle"
+    win.tabs.report.scripts.OnClick(win.tabs.report)
+    assert win.pages.report.table.rows[1].name.text == "Lyra"
+    win.tabs.export.scripts.OnClick(win.tabs.export)
+    assert "Hermes Assistant" in win.pages.export.box.text
+
+
+def test_meter_buttons_are_radio_and_raid_mode_keeps_everything() -> None:
+    lua, g, ns = load_addon("classic")
+    mt = ns.Meter
+    mt.Toggle()
+    win = g.HermesAssistantMeter
+    heal = win.radio.healing
+    heal.scripts.OnClick(heal)
+    heal.scripts.OnClick(heal)                                        # deuxième clic : rien ne bascule
+    assert mt.view.kind == "healing"
+    win.radio.damage.scripts.OnClick(win.radio.damage)
+    assert mt.view.kind == "damage"
+    g.SlashCmdList.HERMESASSISTANT("meter raid")
+    assert g.HermesAssistantDB.settings.raidMode is True
+    for _ in range(30):
+        _classic_fight(lua, g)
+    meter = g.HermesAssistantDB.meter
+    assert len(meter.raid) == 30 and all(f.details for f in meter.raid.values())   # sans limite, détail compris
+    assert len(meter.fights) == 25
+    g.SlashCmdList.HERMESASSISTANT("meter raid")
+    for _ in range(7):
+        _classic_fight(lua, g)
+    normal = [f for f in meter.fights.values() if not f.raid]
+    assert len(meter.raid) == 30 and len(normal) == 7                 # le mode arrêté : plus rien d'ajouté au raid
+    assert [bool(f.details) for f in normal] == [False, False, True, True, True, True, True]   # 5 derniers détaillés
+    assert len(mt.Records()) >= 30
+
+
+def test_midnight_meter_reads_spells_from_the_game_and_casts_from_the_group() -> None:
+    extra = """
+SECRET = {} issecretvalue = function(v) return v == SECRET end
+C_DamageMeter.GetCombatSessionFromID = function(id, kind)
+  if kind == 0 then return { durationSeconds = 12, combatSources = {
+    { name = "Lyra", classFilename = "MAGE", totalAmount = 9000, sourceGUID = "Player-1-AAA" } } } end
+  return { combatSources = {} }
+end
+C_DamageMeter.GetCombatSessionSourceFromID = function(id, kind, guid)
+  return { combatSpells = { { spellID = 133, totalAmount = 6000 }, { spellID = 116, totalAmount = 3000 },
+                            { spellID = SECRET, totalAmount = 5 } } }
+end
+"""
+    lua, g, ns = load_addon("retail", extra)
+    g.FIRE("PLAYER_REGEN_DISABLED")
+    g.FIRE("UNIT_SPELLCAST_SUCCEEDED", "player", "cast-1", 133)
+    g.FIRE("UNIT_SPELLCAST_SUCCEEDED", "raid1", "cast-1", 133)           # même lancer vu deux fois : compté une fois
+    g.NOW = g.NOW + 3
+    g.FIRE("UNIT_SPELLCAST_SUCCEEDED", "player", "cast-2", 116)
+    g.FIRE("UNIT_SPELLCAST_SUCCEEDED", "player", "cast-3", g.SECRET)     # sort secret : ignoré
+    g.FIRE("PLAYER_REGEN_ENABLED")
+    g.RUN_TIMERS()
+    lyra = g.HermesAssistantDB.meter.fights[1].details.Lyra
+    assert lyra.spells[133].d == 6000 and lyra.spells[116].d == 3000 and lyra.casts == 2
+    assert lyra.spells[133].ca == 1
+    assert [(e.t, e.k) for e in ns.Meter.DecodeTimeline(lyra.tl).values()] == [(0, 133), (3, 116)]

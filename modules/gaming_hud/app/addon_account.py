@@ -103,22 +103,50 @@ def normalize_waypoints(raw):
     return out
 
 
+def _top_spells(detail, count=5):
+    """Sorts principaux d'un joueur (identifiants du jeu) : dégâts, soins, lancers, ratés / parés / esquivés."""
+    spells = []
+    for key, s in _dict(_dict(detail).get("spells")).items():
+        s = _dict(s)
+        spells.append({"spell": key, "damage": int(_num(s.get("d"))), "healing": int(_num(s.get("h"))),
+                       "casts": int(_num(s.get("ca"))), "crits": int(_num(s.get("cr"))),
+                       "missed": int(_num(s.get("ms")) + _num(s.get("rs")) + _num(s.get("im"))),
+                       "parried": int(_num(s.get("pa"))), "dodged": int(_num(s.get("dg")))})
+    spells.sort(key=lambda s: (s["damage"] + s["healing"], s["casts"]), reverse=True)
+    return spells[:count]
+
+
 def normalize_meter(raw):
-    fights = []
-    for f in _list(_dict(raw).get("fights")):
+    """Combats du compteur (25 derniers) et ceux du mode Raid (tous), du plus ancien au plus récent, sans doublon."""
+    raw = _dict(raw)
+    fights, seen = [], set()
+    for f in _list(raw.get("fights")) + _list(raw.get("raid")):
         f = _dict(f)
+        stamp = (_num(f.get("t")), _num(f.get("damage")), _num(f.get("healing")))
+        if stamp in seen:
+            continue
+        seen.add(stamp)
         duration = _num(f.get("duration"))
+        details = _dict(f.get("details"))
         rows = []
         for r in _list(f.get("rows")):
             r = _dict(r)
             damage, healing = _num(r.get("damage")), _num(r.get("healing"))
-            rows.append({"name": _str(r.get("name")), "class": _str(r.get("class")), "damage": int(damage),
-                         "healing": int(healing), "dps": round(damage / duration) if duration else None,
-                         "hps": round(healing / duration) if duration else None})
+            detail = _dict(details.get(_str(r.get("name"))))
+            row = {"name": _str(r.get("name")), "class": _str(r.get("class")), "damage": int(damage),
+                   "healing": int(healing), "dps": round(damage / duration) if duration else None,
+                   "hps": round(healing / duration) if duration else None}
+            if detail:
+                row["casts"] = int(_num(detail.get("casts")))
+                row["active_seconds"] = int(_num(detail.get("act")))
+                row["spells"] = _top_spells(detail)
+            rows.append(row)
         fights.append({"date": _date(_num(f.get("t"))), "t": _num(f.get("t")), "duration": duration,
-                       "zone": _str(f.get("zone")), "source": "compteur du jeu" if f.get("mode") == "blizzard"
-                       else "compteur de l'addon", "damage": int(_num(f.get("damage"))),
-                       "healing": int(_num(f.get("healing"))), "me": _str(f.get("me")), "rows": rows})
+                       "zone": _str(f.get("zone")), "boss": _str(f.get("boss")), "raid": f.get("raid") is True,
+                       "source": "compteur du jeu" if f.get("mode") == "blizzard" else "compteur de l'addon",
+                       "damage": int(_num(f.get("damage"))), "healing": int(_num(f.get("healing"))),
+                       "me": _str(f.get("me")), "rows": rows})
+    fights.sort(key=lambda f: f["t"])
     return fights
 
 

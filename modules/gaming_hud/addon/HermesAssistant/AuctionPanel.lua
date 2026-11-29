@@ -10,7 +10,7 @@ local try, plain = NS.try, NS.Plain
 local P = {}
 AH.Panel = P
 
-local ROWS = 14
+local ROWS = 24          -- lignes préparées ; le nombre affiché suit la hauteur de la fenêtre
 
 ---------------------------------------------------------------------------
 -- Statistiques et stratégies
@@ -264,6 +264,7 @@ local function build()
     f.prevPage:SetPoint("BOTTOMRIGHT", -52, 10)
     f.nextPage = T.Button(f, ">", 30, function() P.page = (P.page or 1) + 1 P.Refresh() end)
     f.nextPage:SetPoint("BOTTOMRIGHT", -14, 10)
+    T.Resizable(f, { minW = 300, minH = 300, maxW = 700, maxH = 900, onResize = function() P.Refresh() end })
     P.frame = f
     return f
 end
@@ -283,11 +284,15 @@ function P.Refresh()
     f.add:SetShown(P.tab ~= "vendre")
     f.strategy:SetLabel("Stratégie : " .. strategy().label)
     local items = P.Items()
-    local pages = math.max(1, math.ceil(#items / ROWS))
+    local visible = math.max(4, math.min(ROWS, math.floor(((f:GetHeight() or 470) - 160) / 24)))
+    local width = (f:GetWidth() or 320) - 28
+    local pages = math.max(1, math.ceil(#items / visible))
     P.page = math.min(P.page or 1, pages)
     for i = 1, ROWS do
         local r = f.rows[i]
-        local item = items[(P.page - 1) * ROWS + i]
+        r:SetWidth(width)
+        r.name:SetWidth(width - 140)
+        local item = i <= visible and items[(P.page - 1) * visible + i] or nil
         r.item = item
         if not item then r:Hide() else
             local name = item.name

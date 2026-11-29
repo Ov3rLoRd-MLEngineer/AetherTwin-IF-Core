@@ -110,34 +110,125 @@ end
 -- Bouton texte doré (fond sombre). ink = true : variante pour le papier (texte brun, cadre doré pâle).
 function T.Button(parent, label, width, onClick, ink)
     local b = CreateFrame("Button", nil, parent)
-    b:SetSize(width or 90, 20)
+    b:SetSize(width or 90, ink and 20 or 22)
     local bg = b:CreateTexture(nil, "BACKGROUND")
     bg:SetAllPoints()
-    local function idle()
-        if ink then bg:SetColorTexture(0.55, 0.40, 0.20, 0.22) else bg:SetColorTexture(0.10, 0.08, 0.12, 0.9) end
+    local shine = b:CreateTexture(nil, "BORDER")           -- reflet en haut : relief léger
+    shine:SetPoint("TOPLEFT", 1, -1) shine:SetPoint("TOPRIGHT", -1, -1) shine:SetHeight(ink and 1 or 9)
+    shine:SetColorTexture(1, 0.9, 0.6, ink and 0 or 0.06)
+    local edges = {}
+    for i = 1, 4 do edges[i] = b:CreateTexture(nil, "ARTWORK") end
+    edges[1]:SetPoint("TOPLEFT") edges[1]:SetPoint("TOPRIGHT") edges[1]:SetHeight(1)
+    edges[2]:SetPoint("BOTTOMLEFT") edges[2]:SetPoint("BOTTOMRIGHT") edges[2]:SetHeight(1)
+    edges[3]:SetPoint("TOPLEFT") edges[3]:SetPoint("BOTTOMLEFT") edges[3]:SetWidth(1)
+    edges[4]:SetPoint("TOPRIGHT") edges[4]:SetPoint("BOTTOMRIGHT") edges[4]:SetWidth(1)
+    local selected, hover = false, false
+    local function paint()
+        local c = (selected or hover) and T.GOLD or T.GOLD_DARK
+        local a = ink and 0.8 or 1
+        for _, e in ipairs(edges) do e:SetColorTexture(c[1], c[2], c[3], a) end
+        if ink then
+            bg:SetColorTexture(0.75, 0.55, 0.22, (selected and 0.40) or (hover and 0.32) or 0.20)
+        elseif selected then
+            bg:SetColorTexture(0.42, 0.26, 0.08, 0.95)
+        elseif hover then
+            bg:SetColorTexture(0.30, 0.21, 0.10, 0.95)
+        else
+            bg:SetColorTexture(0.17, 0.13, 0.10, 0.95)
+        end
     end
-    idle()
-    local edge = b:CreateTexture(nil, "BORDER")
-    edge:SetPoint("BOTTOMLEFT") edge:SetPoint("BOTTOMRIGHT") edge:SetHeight(1)
-    edge:SetColorTexture(T.GOLD_DARK[1], T.GOLD_DARK[2], T.GOLD_DARK[3], 1)
     local fs = b:CreateFontString(nil, "OVERLAY")
     fs:SetFont(T.BodyFont(), 11, ink and "" or "OUTLINE")
-    fs:SetPoint("CENTER")
+    fs:SetPoint("CENTER", 0, ink and 0 or 0)
     fs:SetText(NS.Translate(label))
     if ink then fs:SetTextColor(T.INK[1], T.INK[2], T.INK[3]) else fs:SetTextColor(T.GOLD[1], T.GOLD[2], T.GOLD[3]) end
     b.label = fs
-    b:SetScript("OnEnter", function()
-        if ink then bg:SetColorTexture(0.75, 0.55, 0.22, 0.35) else bg:SetColorTexture(0.24, 0.18, 0.10, 0.95) end
-    end)
-    b:SetScript("OnLeave", idle)
+    paint()
+    b:SetScript("OnEnter", function() hover = true paint() end)
+    b:SetScript("OnLeave", function() hover = false paint() end)
     b:SetScript("OnClick", function(self, button) if onClick then onClick(self, button) end end)
     function b:SetLabel(text) fs:SetText(NS.Translate(text)) end
     function b:SetSelected(on)
-        if on then fs:SetTextColor(ink and 0.55 or 1, ink and 0.12 or 0.95, ink and 0.05 or 0.7)
+        selected = on and true or false
+        paint()
+        if on then fs:SetTextColor(ink and 0.55 or 1, ink and 0.12 or 0.95, ink and 0.05 or 0.75)
         elseif ink then fs:SetTextColor(T.INK[1], T.INK[2], T.INK[3])
         else fs:SetTextColor(T.GOLD[1], T.GOLD[2], T.GOLD[3]) end
     end
     return b
+end
+
+-- Fenêtre redimensionnable : Ctrl + clic gauche sur un bord, puis glisser. scale = true : on agrandit l'ensemble
+-- (pour les fenêtres dessinées d'une pièce, comme le livre du carnet). La taille est gardée pour le compte.
+local EDGE = 10
+
+local function edgeAt(f)
+    if not (f.GetRect and GetCursorPosition) then return nil end
+    local l, b, w, h = f:GetRect()
+    if not (l and w) then return nil end
+    local scale = f:GetEffectiveScale() or 1
+    local x, y = GetCursorPosition()
+    x, y = x / scale, y / scale
+    local v = (b + h - y <= EDGE and "TOP") or (y - b <= EDGE and "BOTTOM") or ""
+    local hside = (x - l <= EDGE and "LEFT") or (l + w - x <= EDGE and "RIGHT") or ""
+    local point = v .. hside
+    return point ~= "" and point or nil
+end
+
+function T.Resizable(f, opts)
+    opts = opts or {}
+    local key = opts.key or (f.GetName and f:GetName()) or "?"
+    local settings = NS.AccountDB().settings
+    settings.sizes = settings.sizes or {}
+    local saved = settings.sizes[key]
+    if opts.scale then
+        if saved and saved.scale then f:SetScale(saved.scale) end
+    else
+        if f.SetResizable then f:SetResizable(true) end
+        local minW, minH = opts.minW or 200, opts.minH or 120
+        local maxW, maxH = opts.maxW or 1600, opts.maxH or 1200
+        if f.SetResizeBounds then f:SetResizeBounds(minW, minH, maxW, maxH)
+        elseif f.SetMinResize then f:SetMinResize(minW, minH) if f.SetMaxResize then f:SetMaxResize(maxW, maxH) end end
+        if saved and saved.w then f:SetSize(saved.w, saved.h) end
+    end
+    local sizing
+    local ticker = CreateFrame("Frame", nil, f)
+    ticker:SetScript("OnUpdate", function()
+        if not (sizing and sizing.scale) then return end
+        local x = GetCursorPosition() / (UIParent:GetEffectiveScale() or 1)
+        local dx = (x - sizing.x) * (sizing.edge:find("LEFT") and -1 or 1)
+        local s = math.max(0.5, math.min(1.8, sizing.s * (1 + dx / sizing.w)))
+        f:SetScale(s)
+    end)
+    f:HookScript("OnMouseDown", function(self, button)
+        if button ~= "LeftButton" or not (IsControlKeyDown and IsControlKeyDown()) then return end
+        local edge = edgeAt(self)
+        if not edge then return end
+        if opts.scale then
+            local x = GetCursorPosition() / (UIParent:GetEffectiveScale() or 1)
+            sizing = { scale = true, edge = edge, x = x, s = self:GetScale() or 1, w = (self:GetWidth() or 400) * (self:GetScale() or 1) }
+        else
+            sizing = { edge = edge }
+            self:StartSizing(edge)
+        end
+    end)
+    f:HookScript("OnMouseUp", function(self)
+        if not sizing then return end
+        local wasScale = sizing.scale
+        sizing = nil
+        self:StopMovingOrSizing()
+        if wasScale then settings.sizes[key] = { scale = self:GetScale() }
+        else settings.sizes[key] = { w = math.floor(self:GetWidth() + 0.5), h = math.floor(self:GetHeight() + 0.5) } end
+        if opts.onResize then opts.onResize(self) end
+    end)
+    if opts.onResize then f:HookScript("OnSizeChanged", function(self) opts.onResize(self) end) end
+    f.hermesResizable = true
+end
+
+-- Glisser pour déplacer, sauf avec Ctrl (Ctrl + clic sur le bord = redimensionner)
+function T.DragStart(self)
+    if IsControlKeyDown and IsControlKeyDown() then return end
+    self:StartMoving()
 end
 
 -- Champ de saisie sur une ligne. ink = true : écrit à l'encre sur le papier.
@@ -174,7 +265,7 @@ function T.Window(name, width, height, title)
     f:SetMovable(true)
     f:EnableMouse(true)
     f:RegisterForDrag("LeftButton")
-    f:SetScript("OnDragStart", f.StartMoving)
+    f:SetScript("OnDragStart", T.DragStart)
     f:SetScript("OnDragStop", f.StopMovingOrSizing)
     local bg = f:CreateTexture(nil, "BACKGROUND")
     bg:SetAllPoints()

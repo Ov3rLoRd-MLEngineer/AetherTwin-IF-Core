@@ -361,6 +361,7 @@ modules/
           paper.tga
           ribbon.tga
         Meter.lua
+        MeterDetail.lua
         Minimap.lua
         Notebook.lua
         Quests.lua
