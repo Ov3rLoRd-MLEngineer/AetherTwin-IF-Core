@@ -59,3 +59,6 @@ PROMPT_MAITRE_AetherTwin.md
 .vscode/
 Thumbs.db
 .DS_Store
+
+# Aether Quest : paquets générés sur le PC à partir de bases d'émulateur sous GPL (jamais publiés)
+modules/gaming_hud/addon/AetherQuest_Data/

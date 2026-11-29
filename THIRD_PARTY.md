@@ -116,3 +116,7 @@ seulement s'il est installé.
   du logo du projet ; aucune image du jeu ni d'un autre addon.
 - Polices : celles du client du jeu (Morpheus, police standard), désignées par leur chemin dans le jeu, jamais copiées.
 - Questie : jamais copié (licence « tous droits réservés dans le doute ») ; lu pendant la partie s'il est installé.
+- Bases de données d'émulateur (cMaNGOS classic-db / tbc-db, AzerothCore, sous GPL) : **jamais dans le dépôt**.
+  `scripts/aetherquest_data.py` (notre code) lit un vidage que le joueur fournit lui-même et écrit l'addon
+  `AetherQuest_Data` sur son PC (dossier ignoré par git) ; ces données ne sont ni livrées ni publiées. Les tests
+  n'utilisent que des vidages fictifs.

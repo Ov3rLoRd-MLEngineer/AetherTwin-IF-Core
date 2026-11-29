@@ -7,9 +7,9 @@ liseré doré, croix rouge) :
 | Fonction | Remplace | Commande |
 |---|---|---|
 | **Carnet des rencontres** : un livre ouvert en vieux papier, commun à tout le compte (deux factions) | notes de joueurs | clic sur l'icône, `/ha carnet`, `/ha note [nom]` |
-| **Quêtes** : notre propre base, apprise en jouant ; « ! » à prendre, « ? » à rendre et zones d'objectifs sur la carte du monde et la minicarte ; ligne de quête dans la bulle des monstres | Questie (écrit par nous, sans son code ni ses données) | `/ha quetes`, `/ha quetes carte\|minicarte\|gps on\|off` |
+| **Quêtes** (addon **Aether Quest**) : notre propre base, apprise en jouant, plus des paquets générés sur votre PC ; « ! » à prendre, « ? » à rendre et zones d'objectifs sur la carte du monde et la minicarte ; ligne de quête dans la bulle des monstres ; **prochaine étape conseillée** | Questie (écrit par nous, sans son code ni ses données) | `/aq`, `/aq quetes`, `/aq suivant`, `/aq plan on\|off` (ou `/ha quetes`) |
 | **GPS** : flèche dorée, distance, file de points, point suivant à l'arrivée ; **suit la quête par défaut** | TomTom | `/ha way …`, `/ha way auto on\|off` |
-| **Parcours** (base pour plus tard) : étapes « aller / prendre / finir / rendre / niveau », lecteur qui avance seul, enregistreur de vos propres parcours | parcours optimisés type guides (gratuits ici) | `/ha parcours`, `/ha parcours rec [nom]`, `/ha parcours fin` |
+| **Parcours** (addon **Aether Quest**) : étapes « aller / prendre / finir / rendre / niveau », lecteur qui avance seul, enregistreur de vos propres parcours, parcours par zone générés sur votre PC | parcours optimisés type guides (gratuits ici) | `/aq parcours`, `/aq parcours rec [nom]`, `/aq parcours fin` |
 | **Hôtel des ventes** : scan complet, prix et historique, infobulles ; panneau Prix / Vendre / Liste d'achats, prix conseillé selon une stratégie | Auctionator | bouton « Scanner (Hermes) », panneau à droite de l'HV, `/ha hv`, `/ha hv achats` |
 | **Compteur de dégâts et de soins** + **analyse du combat** : par joueur, camembert et tableau des sorts (utilisations, critiques, ratés, parés, esquivés), cycle en « partition » avec les icônes du jeu, rapport complet, export ; **mode Raid** (crâne) : tous les combats gardés avec leur détail | Recount, Details, sites d'analyse de raid (dans le jeu, rien n'est envoyé) | `/ha meter`, `/ha meter details`, `/ha meter raid`, `/ha meter reset` |
 | **Icône de la minicarte** (logo AetherTwin), déplaçable tout autour | — | `/ha icon` (cacher / remontrer) |
@@ -30,17 +30,38 @@ présence des API du jeu plutôt que le nom de la version :
 - **GPS d'une quête** : notre base de quêtes d'abord, puis le jeu (prochain point sur Retail), puis Questie en dernier
   recours s'il est installé (lu pendant la partie, rien de Questie n'est copié dans l'addon).
 
-## Quêtes, GPS et parcours
+## Quêtes, GPS et parcours : l'addon Aether Quest
 
-- **Base apprise** (`HermesAssistantDB.questdb[version]`) : le PNJ qui propose une quête et sa position, celui qui la
+Les quêtes et les parcours ont leur propre addon, `AetherQuest` (dossier voisin, `## Dependencies: HermesAssistant`,
+mêmes versions du jeu). Il se branche sur l'espace de noms de Hermes (`HermesAssistantNS`) : le GPS, le thème et les
+commandes `/ha quetes` et `/ha parcours` restent communs. Ses données vont dans `AetherQuestDB` ; au premier lancement,
+il reprend ce que Hermes avait appris (`questdb`, `guideDrafts`, `guideRun`).
+
+- **Base apprise** (`AetherQuestDB.questdb[version]`) : le PNJ qui propose une quête et sa position, celui qui la
   reprend, et la position de chaque objectif quand son compteur monte (plus la cible morte, pour les butins). Elle
-  grandit à chaque personnage, sur tout le compte. Des **paquets de données** pourront s'y ajouter
-  (`NS.QuestData.Register(version, { quests = … })`), même format ; aucun n'est livré pour l'instant.
+  grandit à chaque personnage, sur tout le compte.
+- **Paquets de données** : `NS.QuestData.Register` (coordonnées de carte) ou `NS.QuestData.RegisterWorld`
+  (coordonnées du monde, converties en jeu par `C_Map.GetMapPosFromWorldPos`). Le script local
+  `scripts/aetherquest_data.py` les fabrique sur **votre** PC à partir d'un vidage de base d'émulateur (cMaNGOS
+  classic-db / tbc-db, AzerothCore), avec les titres traduits si la base les a (`--locale frFR`). Il écrit l'addon
+  `AetherQuest_Data`, à copier à côté des deux autres. Ces bases sont sous GPL : rien de tout cela n'est livré ni
+  publié (dossier ignoré par git). Ce que vous apprenez en jeu passe devant le paquet, qui comble les trous.
+- **Filtres** : faction (imposée par les races, sinon déduite du donneur ou des quêtes voisines par le script), race,
+  classe, niveau minimum, quête précédente (faite, ou dans le journal).
+- **Planificateur** (`/aq suivant`, et le GPS quand aucune quête n'est suivie) : candidats = rendre une quête
+  terminée, avancer un objectif, prendre une quête disponible de votre niveau (jusqu'à 3 au-dessus, 6 en dessous).
+  Coût = distance × poids (rendre 0,6 ; objectif 0,9 ; prendre 1) + pénalité par niveau d'écart ; le moins cher gagne,
+  recalculé à chaque changement. Journal plein : on finit avant de prendre. **Retail** : les lignes de quêtes de la
+  carte (`C_QuestLine.GetAvailableQuestLines`) et le chemin du jeu pour les quêtes en cours
+  (`C_QuestLog.GetNextWaypoint`) s'ajoutent ; la campagne pèse 0,7.
 - **GPS** : trois sources, dans l'ordre : vos points (`/ha way`), le parcours en cours, puis la quête suivie (ou la plus
   proche du journal) — objectif le plus proche, puis le PNJ où la rendre. `/ha way auto off` coupe le suivi.
-- **Parcours** : format dans `Guides.lua` (étapes `goto`, `accept`, `complete`, `turnin`, `level`, `hearth`, `fly`,
-  `note`). Les parcours optimisés seront écrits plus tard ; ils resteront gratuits. Un parcours d'exemple montre le
-  format sans inventer de quête. `/ha parcours rec` enregistre le vôtre en jouant.
+- **Parcours** : format dans `AetherQuest/Guides.lua` (étapes `goto`, `accept`, `complete`, `turnin`, `level`,
+  `hearth`, `fly`, `note`). Sans `goto`, le point vient de la quête (donneur, zone d'objectifs la plus proche,
+  destinataire). Le script génère un parcours par zone et par faction : quêtes de la zone dans la tranche de niveau,
+  au plus proche voisin, quête précédente rendue d'abord, journal limité ; titre = nom de la zone en jeu + niveaux,
+  marqué « généré, à vérifier ». Un parcours d'exemple montre le format sans inventer de quête. `/aq parcours rec`
+  enregistre le vôtre en jouant.
 
 ## Fenêtres
 
@@ -93,8 +114,8 @@ copiées.
 
 ## Essai en jeu (à faire par le joueur)
 
-Copier le dossier `HermesAssistant` dans `Interface/AddOns` de chaque version (remplace l'ancien), lancer le jeu,
-cocher l'addon. Aucune erreur Lua ne doit apparaître (`/console scriptErrors 1` pour les voir).
+Copier les dossiers `HermesAssistant` et `AetherQuest` (et `AetherQuest_Data` si vous l'avez généré) dans
+`Interface/AddOns` de chaque version (remplace l'ancien), lancer le jeu, cocher les addons. Aucune erreur Lua ne doit apparaître (`/console scriptErrors 1` pour les voir).
 
 1. **Icône** : le logo doré apparaît au bord de la minicarte ; le glisser le fait tourner autour ; clic droit : menu.
 2. **Carnet** : clic gauche sur l'icône → le livre s'ouvre ; cibler un joueur, clic droit sur son portrait →
@@ -104,10 +125,10 @@ cocher l'addon. Aucune erreur Lua ne doit apparaître (`/console scriptErrors 1`
 4. **GPS** : `/ha way 50 50 Test` → flèche dorée, distance qui baisse en approchant, « arrivé » à moins de 8 m ;
    `/ha way clear` : la flèche passe d'elle-même à la quête suivie (« ! » devant le titre).
 5. **Quêtes** : parler à un PNJ qui donne une quête, l'accepter, tuer deux monstres de l'objectif, puis
-   `/ha quetes` (donneurs 1, points d'objectifs ≥ 1) ; ouvrir la carte : icônes « ! », « ? » et points jaunes ;
+   `/aq quetes` (donneurs 1, points d'objectifs ≥ 1) ; `/aq suivant` : la prochaine étape conseillée ; ouvrir la carte : icônes « ! », « ? » et points jaunes ;
    minicarte : mêmes icônes près de vous ; survoler un monstre de l'objectif : ligne de quête dans la bulle.
-6. **Parcours** : `/ha parcours 1` (exemple) → fenêtre à droite ; `/ha parcours rec Essai`, prendre et rendre une
-   quête, `/ha parcours fin`, puis `/ha parcours` : « Essai » listé et jouable.
+6. **Parcours** : `/aq parcours 1` (exemple) → fenêtre à droite ; `/aq parcours rec Essai`, prendre et rendre une
+   quête, `/aq parcours fin`, puis `/aq parcours` : « Essai » listé et jouable.
 7. **Hôtel des ventes** : ouvrir l'hôtel des ventes → bouton « Scanner (Hermes) » au-dessus et panneau à droite ;
    scanner ; onglet Prix : chercher un nom ; Vendre : vos sacs par valeur, clic → prix posé dans la vente ; clic droit
    sur un objet → Liste d'achats ; survoler un objet des sacs → ligne « HV (unité) ».

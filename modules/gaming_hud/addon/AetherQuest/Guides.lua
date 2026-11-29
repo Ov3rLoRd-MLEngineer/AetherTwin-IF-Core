@@ -1,7 +1,10 @@
--- Guides.lua : parcours de quêtes optimisés (base pour plus tard ; gratuits, écrits par nous).
+-- Guides.lua : parcours de montée de niveau d'Aether Quest (gratuits ; écrits par nous, enregistrés par vous, ou
+-- générés sur votre PC par le script local à partir d'une base de données d'émulateur : ceux-là sont marqués
+-- « généré, à vérifier » et ne sont jamais publiés).
 --
 -- Un parcours est une liste d'étapes. Chaque étape peut porter :
---   goto = { carte, x, y }   aller à ce point (le GPS le suit)
+--   goto = { carte, x, y }   aller à ce point (le GPS le suit) ; sans goto, le point vient de la quête de l'étape
+--                            (donneur pour prendre, zone des objectifs pour finir, destinataire pour rendre)
 --   accept = idQuête         prendre la quête          (validée quand elle est dans le journal ou faite)
 --   complete = idQuête       finir ses objectifs       (validée quand elle est terminée)
 --   turnin = idQuête         rendre la quête           (validée quand le jeu la marque faite)
@@ -10,12 +13,15 @@
 --   note = "texte"           conseil affiché ; une étape sans condition se valide à l'arrivée au point ou à la main
 --
 --   NS.Guides.Register({ id = "...", title = "...", flavor = "classic", faction = "Alliance", steps = { ... } })
+--   (zone = true : le titre prend le nom de la zone du premier donneur, suivi de levels, ex. « 1–10 »)
 --
---   /ha parcours                       liste des parcours et brouillons
---   /ha parcours <n°|id>               lancer      ·   /ha parcours stop | suivant | precedent
---   /ha parcours rec [nom]             enregistrer votre propre parcours (positions + quêtes prises et rendues)
---   /ha parcours note <texte>          ajouter une note à l'enregistrement  ·  /ha parcours fin   le ranger
-local ADDON_NAME, NS = ...
+--   /aq parcours                       liste des parcours et brouillons        (ou /ha parcours)
+--   /aq parcours <n°|id>               lancer      ·   /aq parcours stop | suivant | precedent
+--   /aq parcours rec [nom]             enregistrer votre propre parcours (positions + quêtes prises et rendues)
+--   /aq parcours note <texte>          ajouter une note à l'enregistrement  ·  /aq parcours fin   le ranger
+local _, AQ = ...
+local NS = HermesAssistantNS
+if not NS then return end
 local T = NS.Theme
 local G = { list = {} }
 NS.Guides = G
@@ -35,14 +41,14 @@ G.Register({
     id = "exemple",
     title = "Exemple — prise en main des parcours",
     steps = {
-        { note = "Les parcours Hermes avancent tout seuls : prendre, finir, rendre une quête valide l'étape." },
+        { note = "Les parcours Aether Quest avancent tout seuls : prendre, finir, rendre une quête valide l'étape." },
         { note = "Une étape avec un point envoie le GPS ; arriver dessus passe à la suite." },
-        { note = "Enregistrez le vôtre : /ha parcours rec MonParcours, jouez, puis /ha parcours fin." },
+        { note = "Enregistrez le vôtre : /aq parcours rec MonParcours, jouez, puis /aq parcours fin." },
         { level = 2, note = "Exemple de condition : atteindre le niveau 2." },
     },
 })
 
-local function account() return NS.AccountDB() end
+local function account() return NS.QuestDB() end
 local function charKey()
     return (plain(try(UnitName, "player")) or "?") .. "-" .. (plain(try(GetRealmName)) or "?")
 end
@@ -52,12 +58,31 @@ local function drafts()
     return account().guideDrafts
 end
 
+-- Titre d'un parcours généré par zone : le nom de la zone du premier donneur connu, puis les niveaux.
+local function zoneTitle(g)
+    if g.titled then return end
+    for _, step in ipairs(g.steps) do
+        local q = step.accept and NS.Quests.Get(step.accept)
+        local map = q and q.giver and q.giver.map
+        local info = map and C_Map and C_Map.GetMapInfo and try(C_Map.GetMapInfo, map)
+        if type(info) == "table" and info.name then
+            g.title = info.name .. (g.levels and (" — niveaux " .. g.levels) or "") .. (g.note and (" (" .. g.note .. ")") or "")
+            g.titled = true
+            return
+        end
+    end
+end
+
 -- Tous les parcours jouables ici : ceux du code, filtrés par version et faction, puis vos brouillons.
 function G.Available()
     local out = {}
     local faction = plain(try(UnitFactionGroup, "player"))
     for _, g in ipairs(G.list) do
-        if (not g.flavor or g.flavor == NS.Flavor()) and (not g.faction or g.faction == faction) then out[#out + 1] = g end
+        if (not g.flavor or g.flavor == NS.Flavor() or (type(g.flavor) == "table" and g.flavor[NS.Flavor()]))
+            and (not g.faction or g.faction == faction) then
+            if g.zone then zoneTitle(g) end
+            out[#out + 1] = g
+        end
     end
     local names = {}
     for name in pairs(drafts()) do names[#names + 1] = name end
@@ -140,7 +165,7 @@ end
 local win
 local function buildWindow()
     if win then return end
-    local f = T.Window("HermesAssistantGuide", 320, 150, "Parcours")
+    local f = T.Window("AetherQuestGuide", 320, 150, "Parcours")
     f:ClearAllPoints()
     f:SetPoint("RIGHT", UIParent, "RIGHT", -60, 120)
     f:SetFrameStrata("MEDIUM")
@@ -161,6 +186,27 @@ local function buildWindow()
     win = f
 end
 
+-- Point d'une étape sans goto, tiré de la quête : donneur, zone d'objectifs la plus proche, destinataire.
+function G.QuestSpot(step)
+    local Q = NS.Quests
+    local function pick(id, kind)
+        local q = id and Q.Get(id)
+        if not q then return nil end
+        if kind == "accept" then return q.giver end
+        if kind == "turnin" then return q.ender end
+        local e = Q.InLog(id)
+        local best, bestYards
+        for i = 1, math.max(1, e and #e.objectives or 1) do
+            for _, s in ipairs(Q.ObjectiveSpots(q, i) or {}) do
+                local y = Q.YardsTo(s) or math.huge
+                if not best or y < bestYards then best, bestYards = s, y end
+            end
+        end
+        return best
+    end
+    return pick(step.turnin, "turnin") or pick(step.complete, "complete") or pick(step.accept, "accept")
+end
+
 function G.Show()
     local g, index, step = G.Current()
     if not g then
@@ -179,7 +225,7 @@ function G.Show()
     end
     win.step:SetText(string.format("Étape %d / %d", index, #g.steps))
     win.text:SetText(G.Describe(step))
-    local spot = step["goto"]
+    local spot = step["goto"] or G.QuestSpot(step)
     if spot then
         NS.Waypoint.SetGuide({ map = spot[1] or spot.map, x = spot[2] or spot.x, y = spot[3] or spot.y,
             title = G.Describe(step):match("^[^\n]*"), guideStep = index })
@@ -191,7 +237,7 @@ end
 
 function G.Start(idOrIndex)
     local g = find(idOrIndex)
-    if not g then NS.Log("Parcours introuvable. /ha parcours pour la liste.") return false end
+    if not g then NS.Log("Parcours introuvable. /aq parcours pour la liste.") return false end
     local _, all = run()
     all[charKey()] = { id = g.id, step = 1 }
     NS.Log("Parcours lancé : " .. (g.title or g.id))
@@ -241,7 +287,7 @@ function G.Arrived(point)
 end
 
 ---------------------------------------------------------------------------
--- L'enregistreur : on joue, Hermes écrit le parcours
+-- L'enregistreur : on joue, Aether Quest écrit le parcours
 ---------------------------------------------------------------------------
 G.recording = nil
 
@@ -262,7 +308,7 @@ end
 function G.RecStart(name)
     name = (name and name ~= "") and name or ("Parcours " .. date("%d/%m %H:%M"))
     G.recording = { id = name, title = name, flavor = NS.Flavor(), steps = {}, author = charKey(), draft = true }
-    NS.Log("Enregistrement du parcours « " .. name .. " » — /ha parcours note <texte>, puis /ha parcours fin.")
+    NS.Log("Enregistrement du parcours « " .. name .. " » — /aq parcours note <texte>, puis /aq parcours fin.")
 end
 
 function G.RecStop()
@@ -286,7 +332,7 @@ function G.Command(arg)
         for i, g in ipairs(list) do
             NS.Log(string.format("%d. %s (%d étapes)%s", i, g.title or g.id, #g.steps, g.draft and " — brouillon" or ""))
         end
-        NS.Log("/ha parcours <n°> pour lancer — /ha parcours rec [nom] pour enregistrer le vôtre.")
+        NS.Log("/aq parcours <n°> pour lancer — /aq parcours rec [nom] pour enregistrer le vôtre.")
     elseif word == "stop" then G.Stop()
     elseif word == "suivant" or word == "next" then G.Step(1)
     elseif word == "precedent" or word == "précédent" or word == "prev" then G.Step(-1)
@@ -298,8 +344,10 @@ function G.Command(arg)
         G.Start(arg)
     end
 end
-NS.commands.parcours = G.Command
-NS.commands.guide = G.Command
+for _, word in ipairs({ "parcours", "guide" }) do
+    NS.commands[word] = G.Command
+    AQ.commands[word] = G.Command
+end
 
 local ev = CreateFrame("Frame")
 for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "QUEST_ACCEPTED", "QUEST_TURNED_IN", "QUEST_LOG_UPDATE", "PLAYER_LEVEL_UP" }) do

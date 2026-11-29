@@ -1,0 +1,14 @@
+## Interface: 11509, 20506, 50504, 120105, 120100, 120007, 16001
+## Title: Aether Quest
+## Notes: Assistant de quêtes : base apprise en jouant, paquets de données locaux, prochaine quête optimisée et parcours de montée de niveau
+## Author: Jérémy
+## Version: 1.0.0
+## IconTexture: Interface\AddOns\HermesAssistant\Media\icon
+## Dependencies: HermesAssistant
+## SavedVariables: AetherQuestDB
+
+Core.lua
+Data.lua
+Quests.lua
+Planner.lua
+Guides.lua

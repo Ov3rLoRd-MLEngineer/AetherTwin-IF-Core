@@ -1,17 +1,19 @@
--- Quests.lua : notre propre assistant de quêtes (écrit pour Hermes, aucun code ni donnée d'un autre addon).
+-- Quests.lua : les quêtes d'Aether Quest (écrit pour AetherTwin, aucun code ni donnée d'un autre addon).
 --
--- La base se remplit en jouant, sur le compte entier et par version du jeu :
+-- La base se remplit en jouant, sur le compte entier et par version du jeu (AetherQuestDB) :
 --   * donneur  : quand un PNJ vous propose une quête (QUEST_DETAIL) → PNJ + position ;
 --   * rendu    : quand vous rendez une quête (QUEST_COMPLETE) → PNJ + position ;
 --   * objectifs: chaque fois qu'un compteur d'objectif monte → position (et la cible morte, pour les butins).
--- Des paquets de données pourront s'ajouter plus tard (NS.QuestData.Register) sans toucher au code.
+-- S'y ajoutent les paquets de données (Data.lua) : ceux que le script local génère sur votre PC, jamais publiés.
 --
 -- Ce qu'on en tire : « ! » (quêtes à prendre), « ? » (quêtes à rendre) et zones d'objectifs sur la carte du monde
 -- et la minicarte, ligne de quête dans la bulle des monstres, et le GPS qui suit la quête par défaut.
 --
---   /ha quetes                         état de la base
---   /ha quetes carte|minicarte|gps on|off
-local ADDON_NAME, NS = ...
+--   /aq quetes                         état de la base          (ou /ha quetes)
+--   /aq quetes carte|minicarte|gps on|off
+local _, AQ = ...
+local NS = HermesAssistantNS
+if not NS then return end
 local T = NS.Theme
 local Q = {}
 NS.Quests = Q
@@ -19,19 +21,6 @@ local try, plain = NS.try, NS.Plain
 
 local MAX_SPOTS = 12          -- points retenus par objectif
 local MERGE_DIST = 1.5        -- en % de carte : deux points plus proches que ça n'en font qu'un
-
----------------------------------------------------------------------------
--- Paquets de données (à venir) : même format que la base apprise.
---   NS.QuestData.Register("classic", { quests = { [id] = { t = "titre", lvl = 5, giver = {...}, ... } } })
----------------------------------------------------------------------------
-NS.QuestData = NS.QuestData or { packs = {} }
-function NS.QuestData.Register(flavor, data)
-    if type(flavor) ~= "string" or type(data) ~= "table" or type(data.quests) ~= "table" then return false end
-    NS.QuestData.packs[flavor] = NS.QuestData.packs[flavor] or {}
-    table.insert(NS.QuestData.packs[flavor], data)
-    Q.dirty = true
-    return true
-end
 
 local function settings()
     local s = NS.AccountDB().settings
@@ -42,31 +31,42 @@ local function settings()
 end
 
 function Q.Store()
-    local db = NS.AccountDB()
+    local db = NS.QuestDB()
     db.questdb = db.questdb or {}
     local flavor = NS.Flavor()
     db.questdb[flavor] = db.questdb[flavor] or { quests = {} }
     return db.questdb[flavor]
 end
 
+-- Une quête apprise complète celle du paquet : ce que vous avez vu en jeu (titre dans votre langue, points
+-- d'objectifs) passe devant, le paquet comble les trous (donneur, destinataire, zone des objectifs, filtres).
+local function merge(own, packed)
+    if not own then return packed end
+    if not packed or own == packed then return own end
+    local merged = setmetatable({}, { __index = packed })
+    for k, v in pairs(own) do merged[k] = v end
+    return merged
+end
+
 function Q.Get(id)
     local own = Q.Store().quests[id]
-    if own then return own end
-    for _, pack in ipairs(NS.QuestData.packs[NS.Flavor()] or {}) do
-        if pack.quests[id] then return pack.quests[id] end
+    local packed
+    for _, pack in ipairs(NS.QuestData.For(NS.Flavor())) do
+        if pack.quests[id] then packed = pack.quests[id] break end
     end
-    return nil
+    return merge(own, packed)
 end
 
 -- Toutes les quêtes connues (apprises + paquets), sans doublon.
 local function allQuests()
     local out = {}
-    for _, pack in ipairs(NS.QuestData.packs[NS.Flavor()] or {}) do
+    for _, pack in ipairs(NS.QuestData.For(NS.Flavor())) do
         for id, q in pairs(pack.quests) do out[id] = q end
     end
-    for id, q in pairs(Q.Store().quests) do out[id] = q end
+    for id, q in pairs(Q.Store().quests) do out[id] = merge(q, out[id]) end
     return out
 end
+Q.All = allQuests
 
 local function round1(v) return math.floor(v * 10 + 0.5) / 10 end
 
@@ -244,16 +244,27 @@ local function inLog(id)
     for _, e in ipairs(Q.active or {}) do if e.id == id then return e end end
     return nil
 end
+Q.InLog = inLog
+
+-- Points d'objectifs d'une quête en cours : ceux appris pour cet objectif, sinon la zone du paquet de données.
+local function objectiveSpots(q, i)
+    local known = q.obj and q.obj[i]
+    if known and known.spots and #known.spots > 0 then return known.spots end
+    return q.area
+end
+Q.ObjectiveSpots = objectiveSpots
 
 -- Liste de repères { kind = "available"|"turnin"|"objective", map, x, y, id, title, text }
 function Q.PinsFor(mapID)
     local pins = {}
     if not mapID then return pins end
     local level = plain(try(UnitLevel, "player")) or 1
+    local who = NS.QuestData.Player()
     for id, q in pairs(allQuests()) do
         local active = inLog(id)
         if not active then
-            if q.giver and q.giver.map == mapID and not Q.IsDone(id) and (not q.min or q.min <= level) then
+            if q.giver and q.giver.map == mapID and not Q.IsDone(id) and (not q.min or q.min <= level)
+                and NS.QuestData.Allowed(q, who) then
                 pins[#pins + 1] = { kind = "available", map = mapID, x = q.giver.x, y = q.giver.y, id = id,
                     title = q.t, text = q.giver.name, lvl = q.lvl }
             end
@@ -264,9 +275,9 @@ function Q.PinsFor(mapID)
             end
         else
             for i, o in ipairs(active.objectives) do
-                local known = q.obj and q.obj[i]
-                if not o.done and known and known.spots then
-                    for _, s in ipairs(known.spots) do
+                local spots = objectiveSpots(q, i)
+                if not o.done and spots then
+                    for _, s in ipairs(spots) do
                         if s.map == mapID then
                             pins[#pins + 1] = { kind = "objective", map = mapID, x = s.x, y = s.y, id = id,
                                 title = q.t, text = o.text .. string.format(" (%d/%d)", o.have, o.need), lvl = q.lvl }
@@ -283,6 +294,7 @@ end
 -- Cible du GPS pour une quête : rendu si terminée, sinon l'objectif le plus proche, sinon le donneur.
 ---------------------------------------------------------------------------
 local function yardsTo(point)
+    if not point then return nil end
     local mapID, px, py = NS.Waypoint.PlayerPosition()
     if not mapID then return nil end
     local pn, pw, pc = NS.Waypoint.World(mapID, px, py)
@@ -290,6 +302,7 @@ local function yardsTo(point)
     if not pn or not tn or (pc and tc and pc ~= tc) then return nil end
     return math.sqrt((tn - pn) ^ 2 + (tw - pw) ^ 2)
 end
+Q.YardsTo = yardsTo
 
 function Q.Target(id)
     local q = Q.Get(id)
@@ -306,9 +319,9 @@ function Q.Target(id)
     end
     local best, bestYards
     for i, o in ipairs(active.objectives) do
-        local known = q.obj and q.obj[i]
-        if not o.done and known and known.spots then
-            for _, s in ipairs(known.spots) do
+        local spots = objectiveSpots(q, i)
+        if not o.done and spots then
+            for _, s in ipairs(spots) do
                 local y = yardsTo(s) or math.huge
                 if not best or y < bestYards then
                     best, bestYards = { map = s.map, x = s.x, y = s.y, title = title .. " — " .. o.text }, y
@@ -349,6 +362,10 @@ function Q.UpdateAuto()
         if mapID and x and y then
             point = { map = mapID, x = x * 100, y = y * 100, title = (Q.Get(id) and Q.Get(id).t) or ("Quête " .. id) }
         end
+    end
+    if not point and NS.Planner and NS.QuestDB().settings.plan then
+        local step = NS.Planner.Next()                -- rien de suivi : la prochaine étape du planificateur
+        if step then point = { map = step.map, x = step.x, y = step.y, title = step.title } end
     end
     if not point then
         local best, bestYards
@@ -551,15 +568,20 @@ function Q.Command(arg)
         if q.ender then enders = enders + 1 end
         for _, o in pairs(q.obj or {}) do spots = spots + #(o.spots or {}) end
     end
-    local packs = #(NS.QuestData.packs[NS.Flavor()] or {})
-    NS.Log(string.format("Quêtes apprises (%s) : %d — donneurs %d, rendus %d, points d'objectifs %d — paquets : %d",
-        NS.Flavor(), n, givers, enders, spots, packs))
-    NS.Log(string.format("Carte %s, minicarte %s, GPS %s — /ha quetes carte|minicarte|gps on|off",
+    local packs, packed = 0, 0
+    for _, pack in ipairs(NS.QuestData.For(NS.Flavor())) do
+        packs = packs + 1
+        for _ in pairs(pack.quests) do packed = packed + 1 end
+    end
+    NS.Log(string.format("Quêtes apprises (%s) : %d — donneurs %d, rendus %d, points d'objectifs %d — paquets : %d (%d quêtes)",
+        NS.Flavor(), n, givers, enders, spots, packs, packed))
+    NS.Log(string.format("Carte %s, minicarte %s, GPS %s — /aq quetes carte|minicarte|gps on|off",
         s.questMap and "on" or "off", s.questMinimap and "on" or "off", s.gpsQuest and "on" or "off"))
 end
-NS.commands.quetes = Q.Command
-NS.commands["quêtes"] = Q.Command
-NS.commands.quests = Q.Command
+for _, word in ipairs({ "quetes", "quêtes", "quests" }) do
+    NS.commands[word] = Q.Command
+    AQ.commands[word] = Q.Command
+end
 
 local ev = CreateFrame("Frame")
 for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "QUEST_DETAIL", "QUEST_COMPLETE", "QUEST_TURNED_IN", "QUEST_ACCEPTED",

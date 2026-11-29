@@ -1,0 +1,205 @@
+"""Script local d'Aether Quest : vidages SQL d'émulateur (cMaNGOS et AzerothCore) → paquet « monde » + parcours.
+
+Les vidages ci-dessous sont FICTIFS (identifiants 8xxxx/9xxxx, noms inventés) : aucune donnée de jeu dans le dépôt.
+Le paquet écrit est chargé pour de vrai dans les addons (lupa)."""
+from __future__ import annotations
+
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from scripts import aetherquest_data as aq
+
+ROOT = Path(__file__).resolve().parents[2]
+
+CMANGOS = """-- vidage fictif façon cMaNGOS
+/*!40101 SET NAMES utf8 */;
+DROP TABLE IF EXISTS `quest_template`;
+CREATE TABLE `quest_template` (
+  `entry` mediumint(8) unsigned NOT NULL DEFAULT '0',
+  `Type` smallint(5) unsigned NOT NULL DEFAULT '0',
+  `ZoneOrSort` smallint(6) NOT NULL DEFAULT '0',
+  `MinLevel` tinyint(3) unsigned NOT NULL DEFAULT '0',
+  `QuestLevel` smallint(6) NOT NULL DEFAULT '0',
+  `RequiredRaces` smallint(5) unsigned NOT NULL DEFAULT '0',
+  `RequiredClasses` smallint(5) unsigned NOT NULL DEFAULT '0',
+  `PrevQuestId` mediumint(9) NOT NULL DEFAULT '0',
+  `SpecialFlags` tinyint(3) unsigned NOT NULL DEFAULT '0',
+  `Title` text,
+  `ReqCreatureOrGOId1` mediumint(9) NOT NULL DEFAULT '0',
+  `ReqCreatureOrGOId2` mediumint(9) NOT NULL DEFAULT '0',
+  PRIMARY KEY (`entry`)
+) ENGINE=MyISAM DEFAULT CHARSET=utf8;
+INSERT INTO `quest_template` VALUES
+(90001,0,12,1,2,0,0,0,0,'Loups d''essai',91001,0),
+(90002,0,12,1,3,1101,0,90001,0,'Suite \\\\ coffre',0,-92001),
+(90003,0,12,1,2,0,0,0,0,'<UNUSED> vieux',0,0),
+(90004,0,12,1,2,0,0,0,1,'Répétable',0,0),
+(90005,0,12,1,3,0,0,0,0,'Voisine;
+sur deux lignes',0,0),
+(90006,0,12,1,4,690,0,0,0,'Horde',0,0),
+(90007,0,12,1,4,0,0,0,0,'Dernière',0,0),
+(90008,81,12,1,4,0,0,0,0,'Donjon',0,0);
+CREATE TABLE `creature_questrelation` (
+  `id` mediumint(8) unsigned NOT NULL DEFAULT '0',
+  `quest` mediumint(8) unsigned NOT NULL DEFAULT '0'
+);
+INSERT INTO `creature_questrelation` VALUES (81001,90001),(81001,90002),(81001,90004),(81002,90005),
+(81003,90006),(81004,90007),(81001,90008);
+CREATE TABLE `creature_involvedrelation` (
+  `id` mediumint(8) unsigned NOT NULL DEFAULT '0',
+  `quest` mediumint(8) unsigned NOT NULL DEFAULT '0'
+);
+INSERT INTO `creature_involvedrelation` VALUES (81001,90001),(81002,90002),(81001,90004),(81002,90005),
+(81003,90006),(81004,90007),(81001,90008);
+CREATE TABLE `creature` (
+  `guid` int(10) unsigned NOT NULL,
+  `id` mediumint(8) unsigned NOT NULL DEFAULT '0',
+  `map` smallint(5) unsigned NOT NULL DEFAULT '0',
+  `position_x` float NOT NULL DEFAULT '0',
+  `position_y` float NOT NULL DEFAULT '0',
+  `position_z` float NOT NULL DEFAULT '0'
+);
+INSERT INTO `creature` VALUES (1,81001,0,100,100,5),(2,81002,0,150,100,5),(3,81003,0,2000,2000,5),
+(4,81004,0,120,110,5),(5,91001,0,300,300,0),(6,91001,0,310,305,0),(7,91001,0,900,900,0);
+CREATE TABLE `gameobject` (
+  `guid` int(10) unsigned NOT NULL,
+  `id` mediumint(8) unsigned NOT NULL DEFAULT '0',
+  `map` smallint(5) unsigned NOT NULL DEFAULT '0',
+  `position_x` float NOT NULL DEFAULT '0',
+  `position_y` float NOT NULL DEFAULT '0'
+);
+INSERT INTO `gameobject` VALUES (1,92001,0,400,100);
+CREATE TABLE `creature_template` (
+  `entry` mediumint(8) unsigned NOT NULL DEFAULT '0',
+  `name` char(100) NOT NULL DEFAULT ''
+);
+INSERT INTO `creature_template` VALUES (81001,'Garde Ana'),(81002,'Sergent \\'Bo\\''),(81003,'Chef Orc'),
+(81004,'Fermier Lou'),(91001,'Loup');
+CREATE TABLE `gameobject_template` (
+  `entry` mediumint(8) unsigned NOT NULL DEFAULT '0',
+  `name` varchar(100) NOT NULL DEFAULT ''
+);
+INSERT INTO `gameobject_template` VALUES (92001,'Coffre');
+CREATE TABLE `locales_quest` (
+  `entry` mediumint(8) unsigned NOT NULL DEFAULT '0',
+  `Title_loc1` text,
+  `Title_loc2` text
+);
+INSERT INTO `locales_quest` VALUES (90001,NULL,'Loups d''essai (fr)');
+"""
+
+AZEROTHCORE = """CREATE TABLE `quest_template` (
+  `ID` int unsigned NOT NULL DEFAULT '0',
+  `QuestType` tinyint unsigned NOT NULL DEFAULT '2',
+  `QuestLevel` smallint NOT NULL DEFAULT '1',
+  `MinLevel` tinyint unsigned NOT NULL DEFAULT '0',
+  `QuestSortID` smallint NOT NULL DEFAULT '0',
+  `QuestInfoID` smallint unsigned NOT NULL DEFAULT '0',
+  `AllowableRaces` smallint unsigned NOT NULL DEFAULT '0',
+  `LogTitle` text,
+  `RequiredNpcOrGo1` int NOT NULL DEFAULT '0'
+) ENGINE=InnoDB;
+INSERT INTO `quest_template` (`ID`,`QuestType`,`QuestLevel`,`MinLevel`,`QuestSortID`,`QuestInfoID`,
+`AllowableRaces`,`LogTitle`,`RequiredNpcOrGo1`) VALUES (95001,2,10,8,40,0,690,'Raptors',96001),
+(95002,2,-1,8,40,0,690,'Scaling',0);
+CREATE TABLE `quest_template_addon` (`ID` int unsigned NOT NULL, `PrevQuestID` int NOT NULL DEFAULT '0',
+  `AllowableClasses` int unsigned NOT NULL DEFAULT '0', `SpecialFlags` tinyint unsigned NOT NULL DEFAULT '0');
+INSERT INTO `quest_template_addon` VALUES (95002,95001,1,0);
+CREATE TABLE `creature_queststarter` (`id` int unsigned NOT NULL, `quest` int unsigned NOT NULL);
+INSERT INTO `creature_queststarter` VALUES (85001,95001),(85001,95002);
+CREATE TABLE `creature_questender` (`id` int unsigned NOT NULL, `quest` int unsigned NOT NULL);
+INSERT INTO `creature_questender` VALUES (85001,95001);
+CREATE TABLE `creature` (`guid` int unsigned NOT NULL, `id1` int unsigned NOT NULL, `id2` int unsigned NOT NULL,
+  `map` smallint unsigned NOT NULL, `position_x` float NOT NULL, `position_y` float NOT NULL);
+INSERT INTO `creature` (`guid`,`id1`,`id2`,`map`,`position_x`,`position_y`) VALUES (1,85001,0,1,-500.5,250.25),
+(2,96001,0,1,-450,250);
+CREATE TABLE `creature_template` (`entry` int unsigned NOT NULL, `name` char(100) NOT NULL DEFAULT '');
+INSERT INTO `creature_template` VALUES (85001,'Scout'),(96001,'Raptor');
+CREATE TABLE `creature_template_locale` (`entry` int unsigned NOT NULL, `locale` varchar(4) NOT NULL,
+  `Name` text);
+INSERT INTO `creature_template_locale` VALUES (85001,'frFR','Éclaireur'),(85001,'deDE','Späher');
+CREATE TABLE `quest_template_locale` (`ID` int unsigned NOT NULL, `locale` varchar(4) NOT NULL, `Title` text);
+INSERT INTO `quest_template_locale` VALUES (95001,'frFR','Raptors (fr)');
+"""
+
+
+@pytest.fixture()
+def cmangos(tmp_path: Path) -> Path:
+    path = tmp_path / "world.sql"
+    path.write_text(CMANGOS, encoding="utf-8")
+    return path
+
+
+def test_values_parser_handles_quotes_escapes_and_nulls() -> None:
+    rows = aq.parse_values("(1,'a''b',NULL,-2.5),(2,'x\\'y; z',3)")
+    assert rows == [[1, "a'b", None, -2.5], [2, "x'y; z", 3]]
+
+
+def test_cmangos_dump_becomes_a_filtered_model(cmangos: Path) -> None:
+    data = aq.read_dumps([cmangos])
+    assert len(data["quest_template"]) == 8 and len(data["creature"]) == 7
+    model = aq.build_model(data, "frFR")
+    quests = model["quests"]
+    assert 90003 not in quests                                       # titre <UNUSED> écarté
+    assert quests[90001]["t"] == "Loups d'essai (fr)" and quests[90005]["t"] == "Voisine;\nsur deux lignes"
+    assert quests[90002]["t"] == "Suite \\ coffre" and quests[90002]["prev"] == 90001
+    assert quests[90001]["area"][0] == (0, 305.0, 302.5) and len(quests[90001]["area"]) == 2   # deux loups regroupés
+    assert quests[90002]["area"] == [(0, 400.0, 100.0)]                # objet du décor (identifiant négatif)
+    # faction : imposée par les races, sinon celle du même donneur, sinon celle des voisines
+    assert quests[90002]["side"] == 1 and quests[90006]["side"] == 2
+    assert quests[90001]["side"] == 1 and quests[90005]["side"] == 1 and quests[90007]["side"] == 1
+    assert model["npcs"][81002] == ("Sergent 'Bo'", [(0, 150.0, 100.0)])
+
+
+def test_routes_follow_prerequisites_and_nearest_neighbour(cmangos: Path) -> None:
+    model = aq.build_model(aq.read_dumps([cmangos]))
+    routes = aq.build_routes(model)
+    assert [r["id"] for r in routes] == ["aq-a-12"]                    # 90006 seule côté Horde : trop peu
+    steps = [next(iter(s.items())) for s in routes[0]["steps"]]
+    assert steps == [("accept", 90001), ("accept", 90007), ("turnin", 90007), ("accept", 90005), ("turnin", 90005),
+                     ("complete", 90001), ("turnin", 90001), ("accept", 90002), ("complete", 90002),
+                     ("turnin", 90002)]
+    assert routes[0]["levels"] == "2–4"
+    ids = {q for _, q in steps}
+    assert not ids & {90004, 90006, 90008}                             # répétable, Horde, donjon
+
+
+def test_azerothcore_dump_and_locales(tmp_path: Path) -> None:
+    path = tmp_path / "acore.sql"
+    path.write_text(AZEROTHCORE, encoding="utf-8")
+    model = aq.build_model(aq.read_dumps([path]), "frFR")
+    raptors, scaling = model["quests"][95001], model["quests"][95002]
+    assert raptors["t"] == "Raptors (fr)" and raptors["side"] == 2 and raptors["area"] == [(1, -450.0, 250.0)]
+    assert scaling["lvl"] is None and scaling["prev"] == 95001 and scaling["classes"] == 1
+    assert model["npcs"][85001] == ("Éclaireur", [(1, -500.5, 250.2)])
+
+
+def test_generated_addon_loads_in_the_game_and_feeds_aether_quest(cmangos: Path, tmp_path: Path) -> None:
+    pytest.importorskip("lupa")
+    from tests.gaming_hud.test_addon_modules import LOAD, WORLD, load_addon
+    out = tmp_path / "AetherQuest_Data"
+    assert aq.main(["--dump", str(cmangos), "--flavor", "classic", "--flavor", "forever", "--out", str(out),
+                    "--source", "un vidage fictif"]) == 0
+    toc = (out / "AetherQuest_Data.toc").read_text(encoding="utf-8")
+    assert "## Dependencies: AetherQuest" in toc and toc.rstrip().endswith("classic.lua")
+    text = (out / "classic.lua").read_text(encoding="utf-8")
+    assert "NE PAS PUBLIER" in text and "un vidage fictif" in text
+    for flavor, expected in (("classic", True), ("tbc", False)):
+        lua, g, ns = load_addon(flavor, WORLD)
+        chunk, error = lua.execute(LOAD, text)
+        assert chunk, error
+        chunk("AetherQuest_Data", lua.table_from({}))
+        guides = [x.id for x in ns.Guides.Available().values()]
+        assert ("aq-a-12" in guides) is expected
+        if expected:
+            q = ns.Quests.Get(90001)
+            assert q.t == "Loups d'essai" and q.giver.name == "Garde Ana" and (q.giver.x, q.giver.y) == (90, 90)
+
+
+def test_generated_data_never_goes_into_the_repository() -> None:
+    ignored = subprocess.run(["git", "check-ignore", "-q", "modules/gaming_hud/addon/AetherQuest_Data/classic.lua"],
+                             cwd=ROOT, capture_output=True)
+    assert ignored.returncode == 0
+    assert aq.DEFAULT_OUT == ROOT / "modules" / "gaming_hud" / "addon" / "AetherQuest_Data"

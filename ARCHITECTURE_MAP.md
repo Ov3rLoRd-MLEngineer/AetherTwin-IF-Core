@@ -345,10 +345,16 @@ modules/
       screen_ocr.py
       wow_retail.py
     addon/
+      AetherQuest/
+        AetherQuest.toc
+        Core.lua
+        Data.lua
+        Guides.lua
+        Planner.lua
+        Quests.lua
       HermesAssistant/
         Auction.lua
         AuctionPanel.lua
-        Guides.lua
         HermesAssistant.lua
         HermesAssistant.toc
         Media/
@@ -371,7 +377,6 @@ modules/
         MeterDetail.lua
         Minimap.lua
         Notebook.lua
-        Quests.lua
         Theme.lua
         Waypoint.lua
       README.md
@@ -553,6 +558,7 @@ modules/
 scripts/
   __init__.py
   addon_leather.py
+  aetherquest_data.py
   build_release.py
   contention_demo.py
   extract_ui_strings.py
@@ -634,6 +640,7 @@ tests/
     test_addon_account.py
     test_addon_lua.py
     test_addon_modules.py
+    test_aetherquest_data.py
     test_bestiary.py
     test_collections_media.py
     test_combat_report.py
@@ -2618,6 +2625,20 @@ Couvertures de cuir du carnet (addon) : trois cuirs au choix, dessinés par le c
 - `def stitches(img, inset, color, style, groove=True)` — Coutures : rainure marquée dans le cuir, trous d'aiguille, points de fil en relief avec ombre.
 - `def tooled_border(img, inset, depth=0.5)` — Filets estampés à chaud (cuir repoussé) entre la couture et les pages.
 - `def cover(style: str) -> Image.Image` — Couverture seule (RGBA 1024 x 512), coutures comprises.
+
+### `scripts/aetherquest_data.py`
+
+Paquets de données d'Aether Quest, générés sur VOTRE PC à partir d'une base de données d'émulateur libre.
+
+- `def parse_values(text: str) -> list[list]` — `(1,'a',NULL),(2,'b''c',3.5)` → [[1, 'a', None], [2, "b'c", 3.5]].
+- `def read_dumps(paths: list[Path], tables: set[str]=TABLES) -> dict[str, list[dict]]` — {table: [ {colonne: valeur} ]} pour les tables utiles, tous fichiers confondus.
+- `def build_model(data: dict[str, list[dict]], locale: str | None=None) -> dict`
+- `def eligible(model: dict, qid: int, side: int) -> bool`
+- `def build_route(model: dict, qids: list[int], log_size: int=20) -> list[dict]` — Plus proche voisin sous contraintes : prendre → (objectifs) → rendre, quête précédente rendue d'abord,
+- `def build_routes(model: dict, log_size: int=20) -> list[dict]`
+- `def render_pack(model: dict, routes: list[dict], flavors: list[str], source: str, chunk: int=800) -> str` — Un fichier Lua chargé par l'addon AetherQuest_Data. Les affectations sont réparties en petites fonctions :
+- `def write_addon(out: Path, name: str, text: str) -> Path`
+- `def main(argv: list[str] | None=None) -> int`
 
 ### `scripts/build_release.py`
 

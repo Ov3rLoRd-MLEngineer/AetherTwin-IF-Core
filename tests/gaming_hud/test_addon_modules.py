@@ -1,6 +1,7 @@
-"""Addon HermesAssistant 2.0 : tous les fichiers du .toc chargés ensemble (espace de noms partagé), sur chaque version
-du jeu visée (Classic Era/Hardcore, TBC Anniversary, MoP Classic, Retail, WoW Forever), contre de fausses API.
-Carnet des rencontres, GPS, hôtel des ventes et compteur de dégâts exécutés pour de vrai dans Lua (lupa).
+"""Addons HermesAssistant 2.0 et Aether Quest : tous les fichiers des .toc chargés ensemble (Aether Quest après
+Hermes, dont il partage l'espace de noms), sur chaque version du jeu visée (Classic Era/Hardcore, TBC Anniversary,
+MoP Classic, Retail, WoW Forever), contre de fausses API. Carnet des rencontres, GPS, hôtel des ventes, compteur de
+dégâts, quêtes, planificateur et parcours exécutés pour de vrai dans Lua (lupa).
 Le vrai essai en jeu reste à faire par le joueur (liste dans modules/gaming_hud/addon/README.md)."""
 from __future__ import annotations
 
@@ -15,6 +16,8 @@ lupa = pytest.importorskip("lupa")
 
 ADDON_DIR = Path(__file__).resolve().parents[2] / "modules" / "gaming_hud" / "addon" / "HermesAssistant"
 TOC = ADDON_DIR / "HermesAssistant.toc"
+AQ_DIR = ADDON_DIR.parent / "AetherQuest"
+AQ_TOC = AQ_DIR / "AetherQuest.toc"
 LOAD = "local f, e = load(...) if f then return f, '' end return false, e"
 
 # --------------------------------------------------------------------------- faux jeu
@@ -190,12 +193,12 @@ GetAuctionItemInfo = function(_, i) local r = LISTING[i]
     return "\n".join(lua)
 
 
-def toc_files() -> list[str]:
-    return [line.strip() for line in TOC.read_text(encoding="utf-8").splitlines()
+def toc_files(toc: Path = TOC) -> list[str]:
+    return [line.strip() for line in toc.read_text(encoding="utf-8").splitlines()
             if line.strip().endswith(".lua") and not line.startswith("#")]
 
 
-def load_addon(flavor: str = "classic", extra: str = ""):
+def load_addon(flavor: str = "classic", extra: str = "", before_aq: str = ""):
     lua = lupa.LuaRuntime(unpack_returned_tuples=True)
     lua.execute(FAKE)
     lua.execute(flavor_globals(**FLAVORS[flavor]))
@@ -207,7 +210,15 @@ def load_addon(flavor: str = "classic", extra: str = ""):
         assert chunk, f"{name} : {error}"
         chunk("HermesAssistant", ns)          # un addon WoW reçoit (nom, table partagée entre ses fichiers)
     g = lua.globals()
+    if before_aq:
+        lua.execute(before_aq)                # ex. : la base sauvegardée par une version précédente
+    aq = lua.table_from({})
+    for name in toc_files(AQ_TOC):            # Aether Quest : chargé après Hermes (## Dependencies)
+        chunk, error = lua.execute(LOAD, (AQ_DIR / name).read_text(encoding="utf-8"))
+        assert chunk, f"AetherQuest/{name} : {error}"
+        chunk("AetherQuest", aq)
     g.FIRE("ADDON_LOADED", "HermesAssistant")
+    g.FIRE("ADDON_LOADED", "AetherQuest")
     g.FIRE("PLAYER_LOGIN")
     return lua, g, ns
 
@@ -222,6 +233,18 @@ def test_toc_targets_every_game_version_and_lists_existing_files() -> None:
     assert files[0] == "HermesAssistant.lua" and files[1] == "Theme.lua"        # le socle d'abord
     assert all((ADDON_DIR / f).is_file() for f in files)
     assert set(files) == {p.name for p in ADDON_DIR.glob("*.lua")}
+
+
+def test_aether_quest_toc_depends_on_hermes_and_lists_its_files() -> None:
+    text = AQ_TOC.read_text(encoding="utf-8")
+    interfaces = {int(v) for v in re.search(r"## Interface:\s*(.+)", text).group(1).split(",")}
+    hermes = re.search(r"## Interface:\s*(.+)", TOC.read_text(encoding="utf-8")).group(1)
+    assert interfaces == {int(v) for v in hermes.split(",")}
+    assert "## Dependencies: HermesAssistant" in text and "## SavedVariables: AetherQuestDB" in text
+    files = toc_files(AQ_TOC)
+    assert files[0] == "Core.lua" and files.index("Data.lua") < files.index("Quests.lua") < files.index("Planner.lua")
+    assert set(files) == {p.name for p in AQ_DIR.glob("*.lua")}
+    assert not (AQ_DIR / "Data").exists() or not any((AQ_DIR / "Data").iterdir())   # jamais de paquet généré ici
 
 
 @pytest.mark.parametrize("name", ["icon", "book_sellier", "book_patine", "book_bordeaux", "paper", "panel", "corner",
@@ -244,8 +267,9 @@ def test_every_file_loads_on_every_version(flavor: str) -> None:
     assert ns.Meter.mode == expected
     listens = any(f.events["COMBAT_LOG_EVENT_UNFILTERED"] for f in g.FRAMES.values())
     assert listens is (expected == "cleu")       # Midnight : écouter le journal de combat est interdit
-    for command in ("note", "carnet", "gps", "hv", "meter", "icon"):
+    for command in ("note", "carnet", "gps", "hv", "meter", "icon", "quetes", "parcours"):
         assert ns.commands[command] is not None
+    assert g.SlashCmdList.AETHERQUEST is not None and ns.Planner is not None
     assert g.HermesAssistantMinimapButton is not None
     assert ns.Notebook.menuHook == ("Menu" if FLAVORS[flavor]["menu"] else "UnitPopup")
 
@@ -656,7 +680,7 @@ def test_quests_are_learned_while_playing_and_drive_the_gps() -> None:
     g.FIRE("QUEST_TURNED_IN", 501)
     g.RUN_TIMERS()
     assert len(q.PinsFor(37)) == 0
-    # paquet de données (pour plus tard) : lu comme la base apprise
+    # paquet de données en coordonnées de carte : lu comme la base apprise
     pack = lua.eval('{ quests = { [900] = { t = "Paquet", giver = { map = 37, x = 10, y = 10 } } } }')
     assert ns.QuestData.Register("classic", pack)
     assert [p.title for p in q.PinsFor(37).values()] == ["Paquet"]
@@ -689,7 +713,7 @@ def test_guides_run_on_their_own_and_record_your_route() -> None:
     g.SlashCmdList.HERMESASSISTANT("parcours essai")
     point, kind = w.Current()
     assert kind == "guide" and point.x == 70 and point.title == "Aller voir le garde"
-    assert g.HermesAssistantGuide.shown
+    assert g.AetherQuestGuide.shown
     g.PX = 0.7                                                        # arrivée sur le point de l'étape 1
     g.HermesAssistantArrow.scripts.OnUpdate(g.HermesAssistantArrow, 1)
     g.RUN_TIMERS()
@@ -698,17 +722,151 @@ def test_guides_run_on_their_own_and_record_your_route() -> None:
     assert gd.StepDone(guide.steps[3]) is False
     g.SlashCmdList.HERMESASSISTANT("parcours stop")
     assert gd.Current() is None
-    # enregistreur : on joue, Hermes écrit les étapes
+    # enregistreur : on joue, Aether Quest écrit les étapes
     g.SlashCmdList.HERMESASSISTANT("parcours rec Mon parcours")
     g.FIRE("QUEST_ACCEPTED", 2, 502)                                   # ancien client : (index, id)
     g.SlashCmdList.HERMESASSISTANT("parcours note prendre le bateau")
     g.FIRE("QUEST_TURNED_IN", 502)
     g.SlashCmdList.HERMESASSISTANT("parcours fin")
-    draft = g.HermesAssistantDB.guideDrafts["Mon parcours"]
+    draft = g.AetherQuestDB.guideDrafts["Mon parcours"]
     steps = list(draft.steps.values())
     assert [s.accept for s in steps] == [502, None, None] and steps[1].note == "prendre le bateau"
     assert steps[2].turnin == 502 and steps[0]["goto"][1] == 37
     assert any(x.id == "Mon parcours" for x in gd.Available().values())
+
+
+# --------------------------------------------------------------------------- Aether Quest
+# monde → carte : l'inverse exact du faux GetWorldPosFromMapPos (1 % de carte = 10 mètres)
+WORLD = QUESTS + """
+C_Map.GetMapPosFromWorldPos = function(continent, v, override)
+  if continent ~= 0 then return nil end
+  return override or 37, { x = 1 - v.y / 1000, y = 1 - v.x / 1000 }
+end
+UnitRace = function(u) if u == "player" then return "Humaine", "Human", 1 end return UNITS[u] and UNITS[u].race end
+UnitClass = function(u)
+  if u == "player" then return "Mage", "MAGE", 8 end
+  local x = UNITS[u] if x then return x.class, x.classFile end
+end
+"""
+
+# Paquet « monde » fictif (identifiants de test, rien d'un vrai jeu) : continent 0, x du monde = nord, y = ouest.
+WORLD_PACK = """{
+  npcs = { [7001] = { "Garde Ana", { { 0, 500, 500 } } }, [7002] = { "Sergent Bo", { { 0, 300, 300 } } },
+           [7003] = { "Chef Orc", { { 0, 200, 650 } } } },
+  quests = {
+    [9001] = { t = "Proche", lvl = 60, start = { 7001 }, finish = { 7002 },
+               area = { { 0, 450, 400 }, { 0, 100, 100 } } },
+    [9002] = { t = "Suite", lvl = 60, prev = 9001, start = { 7002 }, finish = { 7002 } },
+    [9003] = { t = "Horde seulement", lvl = 60, side = 2, start = { 7003 }, finish = { 7003 } },
+    [9004] = { t = "Nains seulement", lvl = 60, races = 4, start = { 7003 }, finish = { 7003 } },
+    [9005] = { t = "Trop haute", lvl = 60, min = 61, start = { 7003 }, finish = { 7003 } },
+    [9006] = { t = "Mages", lvl = 60, classes = 128, start = { 7003 }, finish = { 7003 } },
+  } }"""
+
+
+def test_aether_quest_takes_over_the_quest_base_learned_by_hermes() -> None:
+    old = """HermesAssistantDB = { questdb = { classic = { quests = { [501] = { t = "Les loups" } } } },
+        guideDrafts = { Vieux = { id = "Vieux", steps = {} } },
+        guideRun = { ["Lyra-Mirage Raceway"] = { id = "Vieux", step = 1 } },
+        players = { ["Brok-Hyjal"] = { note = "garde" } } }"""
+    lua, g, ns = load_addon("classic", QUESTS, before_aq=old)
+    assert ns.Quests.Get(501).t == "Les loups"
+    db, hermes = g.AetherQuestDB, g.HermesAssistantDB
+    assert db.questdb.classic.quests[501].t == "Les loups" and db.guideDrafts.Vieux.id == "Vieux"
+    assert db.guideRun["Lyra-Mirage Raceway"].step == 1 and db.migrated == 1
+    assert hermes.questdb is None and hermes.guideDrafts is None and hermes.guideRun is None
+    assert hermes.players["Brok-Hyjal"].note == "garde"                 # le carnet reste à Hermes
+    # /aq et /ha mènent aux mêmes commandes
+    g.SlashCmdList.AETHERQUEST("quetes")
+    assert any("Quêtes apprises (classic) : 1" in line for line in g.LOGS.values())
+    g.SlashCmdList.AETHERQUEST("")
+    assert any("/aq suivant" in line for line in g.LOGS.values())
+
+
+def test_world_packs_are_converted_and_filtered_for_this_character() -> None:
+    lua, g, ns = load_addon("classic", WORLD)
+    assert ns.QuestData.RegisterWorld("classic", lua.eval(WORLD_PACK))
+    q = ns.Quests
+    near = q.Get(9001)
+    giver = near.giver
+    assert (giver.map, giver.x, giver.y, giver.name, giver.npc) == (37, 50, 50, "Garde Ana", 7001)
+    assert (near.ender.x, near.ender.y) == (70, 70) and [(s.x, s.y) for s in near.area.values()] == [(60, 55), (90, 90)]
+    g.FIRE("PLAYER_ENTERING_WORLD")
+    g.RUN_TIMERS()
+    # Alliance, humaine, mage, niveau 60 : ni la Horde, ni les nains, ni trop haut, ni « Suite » avant « Proche »
+    titles = sorted(p.title for p in q.PinsFor(37).values() if p.kind == "available")
+    assert titles == ["Mages", "Proche"]
+    g.DONE[9001] = True
+    titles = sorted(p.title for p in q.PinsFor(37).values() if p.kind == "available")
+    assert titles == ["Mages", "Suite"]
+    # ce qu'on apprend en jeu (titre dans sa langue) passe devant le paquet, qui comble les trous
+    q.Store().quests[9002] = lua.eval('{ t = "La suite" }')
+    assert q.Get(9002).t == "La suite" and q.Get(9002).giver.name == "Sergent Bo"
+
+
+def test_planner_picks_the_cheapest_next_step_and_drives_the_gps() -> None:
+    lua, g, ns = load_addon("classic", WORLD)
+    ns.QuestData.RegisterWorld("classic", lua.eval(WORLD_PACK))
+    p, w = ns.Planner, ns.Waypoint
+    g.FIRE("PLAYER_ENTERING_WORLD")
+    g.RUN_TIMERS()
+    step = p.Next()                                     # au donneur de « Proche », sur place (0 m)
+    assert step.kind == "available" and step.id == 9001 and step.yards < 1
+    point, kind = w.Current()
+    assert kind == "quest" and point.title == step.title    # rien de suivi : le GPS suit le planificateur
+    # quête prise : l'objectif le plus proche de la zone du paquet
+    g.QLOG[1] = lua.eval('{ id = 9001, title = "Proche", obj = { { text = "Loup tué : 0/5", done = false } } }')
+    g.FIRE("QUEST_LOG_UPDATE")
+    g.RUN_TIMERS()
+    step = p.Next()
+    assert step.kind == "objective" and (step.x, step.y) == (60, 55)
+    # terminée : rendre coûte moins cher que prendre une autre quête à distance égale
+    g.QLOG[1].complete = 1
+    g.QLOG[1].obj[1].done = True
+    g.FIRE("QUEST_LOG_UPDATE")
+    g.RUN_TIMERS()
+    step = p.Next()
+    assert step.kind == "turnin" and "Sergent Bo" in step.title
+    g.SlashCmdList.AETHERQUEST("plan off")
+    assert g.AetherQuestDB.settings.plan is False
+    g.SlashCmdList.AETHERQUEST("suivant")                 # à la main : un point manuel du GPS
+    assert w.Current()[1] == "manual"
+    assert any("Prochaine étape — Rendre" in line for line in g.LOGS.values())
+
+
+def test_planner_uses_retail_quest_lines() -> None:
+    extra = WORLD + """
+C_QuestLine = { GetAvailableQuestLines = function(map) return {
+  { questID = 9100, questName = "Campagne", questLineName = "Ligne", x = 0.52, y = 0.5, isCampaign = true },
+  { questID = 9101, questName = "Cachée", x = 0.5, y = 0.5, isHidden = true } } end }
+"""
+    lua, g, ns = load_addon("retail", extra)
+    g.FIRE("PLAYER_ENTERING_WORLD")
+    g.RUN_TIMERS()
+    step = ns.Planner.Next()
+    assert step.id == 9100 and step.title == "Campagne — Ligne" and abs(step.yards - 20) < 1e-6
+
+
+def test_generated_routes_take_their_points_from_the_quests() -> None:
+    lua, g, ns = load_addon("classic", WORLD)
+    ns.QuestData.RegisterWorld("classic", lua.eval(WORLD_PACK))
+    gd, w = ns.Guides, ns.Waypoint
+    g.FIRE("PLAYER_ENTERING_WORLD")
+    g.RUN_TIMERS()
+    route = lua.eval("""{ id = "zone-12-a", zone = true, levels = "58–60", note = "généré, à vérifier",
+        flavor = { classic = true, forever = true }, faction = "Alliance",
+        steps = { { accept = 9001 }, { complete = 9001 }, { turnin = 9001 } } }""")
+    assert gd.Register(route)
+    listed = [x.title for x in gd.Available().values()]
+    assert "Forêt d'Elwynn — niveaux 58–60 (généré, à vérifier)" in listed
+    g.SlashCmdList.AETHERQUEST("parcours zone-12-a")
+    point, kind = w.Current()
+    assert kind == "guide" and (point.x, point.y) == (50, 50)           # le donneur de 9001
+    g.QLOG[1] = lua.eval('{ id = 9001, title = "Proche", obj = { { text = "Loup tué : 0/5", done = false } } }')
+    g.FIRE("QUEST_ACCEPTED", 9001)
+    g.RUN_TIMERS()
+    point, kind = w.Current()
+    assert gd.Current()[1] == 2 and (point.x, point.y) == (60, 55)        # zone d'objectifs la plus proche
 
 
 # --------------------------------------------------------------------------- panneau de l'hôtel des ventes

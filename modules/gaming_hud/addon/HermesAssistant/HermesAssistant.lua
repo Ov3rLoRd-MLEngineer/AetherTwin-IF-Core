@@ -1999,6 +1999,7 @@ end
 ---------------------------------------------------------------------------
 NS.A, NS.Log, NS.try, NS.DB, NS.Translate, NS.round1 = A, Log, try, DB, Translate, round1
 NS.name = ADDON_NAME
+HermesAssistantNS = NS          -- partagé avec l'addon Aether Quest (quêtes, parcours), qui en dépend
 NS.commands = NS.commands or {}
 NS.media = "Interface\\AddOns\\" .. tostring(ADDON_NAME) .. "\\Media\\"
 

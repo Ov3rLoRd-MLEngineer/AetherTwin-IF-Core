@@ -2139,3 +2139,30 @@ Il a autorisé les téléchargements nécessaires.
 - **Décision :** une infobulle qui toucherait la vue 3D s'ouvre de l'autre côté de la souris, sinon à gauche ou à
   droite de la vue. Pour les emplacements de gauche, elle part donc vers la gauche.
 - **Tests :** ruff propre ; Windows : 1251 réussis, 8 ignorés ; Ubuntu (WSL) : 1241 réussis, 18 ignorés. Essai : ligne 88.
+
+## 2026-11-29 23:40 — Addon Aether Quest : quêtes, planificateur et parcours
+
+- **Agent :** Cloud
+- **Fichiers :**
+  - nouveau dossier `modules/gaming_hud/addon/AetherQuest/` : `AetherQuest.toc`, `Core.lua`, `Data.lua`, `Planner.lua`,
+    plus `Quests.lua` et `Guides.lua` déplacés depuis HermesAssistant ;
+  - `HermesAssistant.lua` (`HermesAssistantNS`) et `HermesAssistant.toc` ;
+  - `scripts/aetherquest_data.py` ;
+  - `.gitignore`, `THIRD_PARTY.md`, `modules/gaming_hud/addon/README.md`, `PROJECT_STATUS.md` ;
+  - tests : `tests/gaming_hud/test_addon_modules.py` et `tests/gaming_hud/test_aetherquest_data.py`.
+- **Raison :** demande de Jérémy : coder « l'addon type Questie » sous le nom Aether Quest, avec des parcours de montée
+  de niveau optimisés. Données : la base apprise, plus un script local. Toutes les versions, avec l'optimisation
+  propre à Retail.
+- **Décisions :**
+  - Addon séparé qui dépend de Hermes et partage son espace de noms. Le GPS de Hermes trouve toujours `NS.Quests` et
+    `NS.Guides`, et `/ha quetes` comme `/ha parcours` marchent encore.
+  - Au premier lancement, la base de Hermes est reprise dans `AetherQuestDB`, puis retirée de `HermesAssistantDB`.
+  - Paquets en coordonnées du monde, convertis en jeu et gardés. Le script ne connaît que la position dans le monde, pas
+    les cartes de l'interface.
+  - Objectifs d'un paquet : une « zone » de points (apparitions regroupées par carrés de 60 m), sans lien à un objectif
+    précis. Ce que le joueur apprend en jeu reste plus précis et passe devant.
+  - Planificateur au plus proche voisin pondéré (rendre d'abord, pénalité de niveau, journal plein = finir). Sur Retail,
+    il s'appuie en plus sur `C_QuestLine` et `C_QuestLog.GetNextWaypoint`.
+  - Aucune donnée GPL dans le dépôt : `AetherQuest_Data/` est ignoré par git (testé), et les vidages des tests sont
+    fictifs. Aucun vrai vidage n'a été téléchargé : il faut d'abord l'accord de Jérémy.
+- **Tests :** ruff propre ; Windows : 1263 réussis, 8 ignorés ; Ubuntu (WSL) : 1253 réussis, 18 ignorés. Essais en jeu : lignes 89 à 91.
