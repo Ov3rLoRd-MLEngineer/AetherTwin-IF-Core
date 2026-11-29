@@ -84,7 +84,8 @@ def test_market_combines_sources_and_values_bags(tmp_path: Path) -> None:
     assert market.estimate(424242) == (None, None)
     total, rows = market.value_of([{"id": 2589, "quantity": 10}, {"id": 2770, "count": 3}, {"id": 1}])
     assert total == 5200 + 450 and rows[0][1:] == (520, 5200, "Battle.net") and rows[-1][1] is None
-    assert [name for name, *_ in market.sources()] == ["Battle.net (HdV officiel)", "TradeSkillMaster", "Auctionator"]
+    assert [name for name, *_ in market.sources()] == ["Battle.net (HdV officiel)", "TradeSkillMaster",
+                                                    "Hermes (addon)", "Auctionator"]
 
 
 def test_market_summary_ignores_outliers() -> None:

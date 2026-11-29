@@ -5,6 +5,7 @@ import glob
 import os
 import time
 
+from addon_account import DB_VARIABLE as ACCOUNT_VARIABLE, normalize_account
 from config import WoWConfig
 from lua_parser import parse_lua_file, LuaParseError
 
@@ -252,6 +253,7 @@ class GameConnection:
         self.file_mtime = 0.0
         self.data = {}          # infos du personnage (compatibilité avec l'ancienne version)
         self.snapshot = {}      # toutes les données normalisées
+        self.account = normalize_account(None)   # carnet, prix, GPS, compteur (privé : hors instantané)
         self.last_error = ""
         self._parsed_path = None
         self._parsed_mtime = None
@@ -315,6 +317,8 @@ class GameConnection:
             return False
 
         self._parsed_path, self._parsed_mtime = path, mtime
+        # Données de compte (carnet, prix, GPS, compteur) : à part, jamais dans l'instantané partagé
+        self.account = normalize_account(parsed.get(ACCOUNT_VARIABLE))
 
         db = parsed.get(WoWConfig.DB_VARIABLE)
         if not isinstance(db, dict):

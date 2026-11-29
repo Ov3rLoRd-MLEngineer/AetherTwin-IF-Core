@@ -1,0 +1,226 @@
+-- Theme.lua : style « premium » de l'addon, le même que l'application (or, fond sombre, titres gravés).
+-- Uniquement des textures dessinées par scripts/gen_addon_media.py et les polices livrées avec le jeu
+-- (Morpheus pour les titres, la police standard pour le texte). Fonctionne de Classic Era à Retail :
+-- pas de BackdropTemplate, pas de modèles XML, seulement des textures et des FontString.
+local ADDON_NAME, NS = ...
+local T = {}
+NS.Theme = T
+
+T.GOLD = { 1.0, 0.82, 0.38 }
+T.GOLD_DARK = { 0.55, 0.38, 0.12 }
+T.INK = { 0.23, 0.14, 0.06 }         -- encre brune sur le papier du carnet
+T.INK_SOFT = { 0.38, 0.27, 0.15 }
+T.RED = { 0.75, 0.16, 0.12 }
+
+-- Morpheus n'a pas les alphabets cyrillique, coréen ni chinois : police standard du client dans ce cas.
+local LATIN = { frFR = true, enUS = true, enGB = true, deDE = true, esES = true, esMX = true, itIT = true, ptBR = true }
+
+function T.TitleFont()
+    local locale = type(GetLocale) == "function" and GetLocale() or "enUS"
+    if LATIN[locale] then return "Fonts\\MORPHEUS.TTF" end
+    return STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
+end
+
+function T.BodyFont()
+    return STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
+end
+
+-- Texte doré gravé (titres) : contour + ombre, comme les titres de l'application.
+function T.Title(parent, size, layer)
+    local fs = parent:CreateFontString(nil, layer or "OVERLAY")
+    fs:SetFont(T.TitleFont(), size or 18, "OUTLINE")
+    fs:SetTextColor(T.GOLD[1], T.GOLD[2], T.GOLD[3])
+    fs:SetShadowColor(0, 0, 0, 0.9)
+    fs:SetShadowOffset(1, -1)
+    return fs
+end
+
+-- Texte courant. ink = true : encre brune pour le papier (sinon clair, pour les fonds sombres).
+function T.Text(parent, size, ink, flags)
+    local fs = parent:CreateFontString(nil, "OVERLAY")
+    fs:SetFont(T.BodyFont(), size or 12, flags or "")
+    if ink then
+        fs:SetTextColor(T.INK[1], T.INK[2], T.INK[3])
+    else
+        fs:SetTextColor(0.92, 0.88, 0.80)
+        fs:SetShadowColor(0, 0, 0, 0.8)
+        fs:SetShadowOffset(1, -1)
+    end
+    fs:SetJustifyH("LEFT")
+    return fs
+end
+
+-- Titre gravé à l'encre (sur papier) : Morpheus brun profond.
+function T.InkTitle(parent, size)
+    local fs = parent:CreateFontString(nil, "OVERLAY")
+    fs:SetFont(T.TitleFont(), size or 20, "")
+    fs:SetTextColor(0.42, 0.20, 0.06)
+    fs:SetShadowColor(1, 0.95, 0.8, 0.35)
+    fs:SetShadowOffset(1, -1)
+    return fs
+end
+
+local function line(parent, layer)
+    local t = parent:CreateTexture(nil, layer or "BORDER")
+    t:SetColorTexture(T.GOLD_DARK[1], T.GOLD_DARK[2], T.GOLD_DARK[3], 1)
+    return t
+end
+
+-- Bordure dorée fine + ornements d'angle (une seule texture retournée par coordonnées).
+function T.Border(frame, inset)
+    inset = inset or 0
+    local top, bottom, left, right = line(frame), line(frame), line(frame), line(frame)
+    top:SetPoint("TOPLEFT", inset, -inset) top:SetPoint("TOPRIGHT", -inset, -inset) top:SetHeight(2)
+    bottom:SetPoint("BOTTOMLEFT", inset, inset) bottom:SetPoint("BOTTOMRIGHT", -inset, inset) bottom:SetHeight(2)
+    left:SetPoint("TOPLEFT", inset, -inset) left:SetPoint("BOTTOMLEFT", inset, inset) left:SetWidth(2)
+    right:SetPoint("TOPRIGHT", -inset, -inset) right:SetPoint("BOTTOMRIGHT", -inset, inset) right:SetWidth(2)
+    local coords = {
+        TOPLEFT = { 0, 1, 0, 1 }, TOPRIGHT = { 1, 0, 0, 1 },
+        BOTTOMLEFT = { 0, 1, 1, 0 }, BOTTOMRIGHT = { 1, 0, 1, 0 },
+    }
+    for point, c in pairs(coords) do
+        local t = frame:CreateTexture(nil, "ARTWORK")
+        t:SetTexture(NS.media .. "corner.tga")
+        t:SetSize(22, 22)
+        t:SetTexCoord(c[1], c[2], c[3], c[4])
+        local dx = point:find("LEFT") and (inset - 3) or (3 - inset)
+        local dy = point:find("TOP") and (3 - inset) or (inset - 3)
+        t:SetPoint(point, dx, dy)
+    end
+end
+
+-- Bouton de fermeture : croix dorée sur rond rouge sombre.
+function T.CloseButton(frame, onClose)
+    local b = CreateFrame("Button", nil, frame)
+    b:SetSize(20, 20)
+    local bg = b:CreateTexture(nil, "BACKGROUND")
+    bg:SetAllPoints()
+    bg:SetColorTexture(T.RED[1] * 0.6, T.RED[2] * 0.6, T.RED[3] * 0.6, 0.9)
+    local x = b:CreateFontString(nil, "OVERLAY")
+    x:SetFont(T.BodyFont(), 14, "OUTLINE")
+    x:SetText("x")
+    x:SetTextColor(T.GOLD[1], T.GOLD[2], T.GOLD[3])
+    x:SetPoint("CENTER", 0, 1)
+    b:SetScript("OnEnter", function() bg:SetColorTexture(T.RED[1], T.RED[2], T.RED[3], 1) end)
+    b:SetScript("OnLeave", function() bg:SetColorTexture(T.RED[1] * 0.6, T.RED[2] * 0.6, T.RED[3] * 0.6, 0.9) end)
+    b:SetScript("OnClick", function() if onClose then onClose() else frame:Hide() end end)
+    return b
+end
+
+-- Bouton texte doré (fond sombre). ink = true : variante pour le papier (texte brun, cadre doré pâle).
+function T.Button(parent, label, width, onClick, ink)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(width or 90, 20)
+    local bg = b:CreateTexture(nil, "BACKGROUND")
+    bg:SetAllPoints()
+    local function idle()
+        if ink then bg:SetColorTexture(0.55, 0.40, 0.20, 0.22) else bg:SetColorTexture(0.10, 0.08, 0.12, 0.9) end
+    end
+    idle()
+    local edge = b:CreateTexture(nil, "BORDER")
+    edge:SetPoint("BOTTOMLEFT") edge:SetPoint("BOTTOMRIGHT") edge:SetHeight(1)
+    edge:SetColorTexture(T.GOLD_DARK[1], T.GOLD_DARK[2], T.GOLD_DARK[3], 1)
+    local fs = b:CreateFontString(nil, "OVERLAY")
+    fs:SetFont(T.BodyFont(), 11, ink and "" or "OUTLINE")
+    fs:SetPoint("CENTER")
+    fs:SetText(NS.Translate(label))
+    if ink then fs:SetTextColor(T.INK[1], T.INK[2], T.INK[3]) else fs:SetTextColor(T.GOLD[1], T.GOLD[2], T.GOLD[3]) end
+    b.label = fs
+    b:SetScript("OnEnter", function()
+        if ink then bg:SetColorTexture(0.75, 0.55, 0.22, 0.35) else bg:SetColorTexture(0.24, 0.18, 0.10, 0.95) end
+    end)
+    b:SetScript("OnLeave", idle)
+    b:SetScript("OnClick", function(self, button) if onClick then onClick(self, button) end end)
+    function b:SetLabel(text) fs:SetText(NS.Translate(text)) end
+    function b:SetSelected(on)
+        if on then fs:SetTextColor(ink and 0.55 or 1, ink and 0.12 or 0.95, ink and 0.05 or 0.7)
+        elseif ink then fs:SetTextColor(T.INK[1], T.INK[2], T.INK[3])
+        else fs:SetTextColor(T.GOLD[1], T.GOLD[2], T.GOLD[3]) end
+    end
+    return b
+end
+
+-- Champ de saisie sur une ligne. ink = true : écrit à l'encre sur le papier.
+function T.EditBox(parent, width, ink)
+    local e = CreateFrame("EditBox", nil, parent)
+    e:SetSize(width or 160, 20)
+    e:SetAutoFocus(false)
+    e:SetFont(T.BodyFont(), 12, "")
+    e:SetTextInsets(6, 6, 2, 2)
+    local bg = e:CreateTexture(nil, "BACKGROUND")
+    bg:SetAllPoints()
+    if ink then
+        bg:SetColorTexture(0.45, 0.30, 0.12, 0.12)
+        e:SetTextColor(T.INK[1], T.INK[2], T.INK[3])
+    else
+        bg:SetColorTexture(0, 0, 0, 0.5)
+        e:SetTextColor(0.95, 0.92, 0.85)
+    end
+    local under = e:CreateTexture(nil, "BORDER")
+    under:SetPoint("BOTTOMLEFT") under:SetPoint("BOTTOMRIGHT") under:SetHeight(1)
+    under:SetColorTexture(T.GOLD_DARK[1], T.GOLD_DARK[2], T.GOLD_DARK[3], 0.9)
+    e:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+    e:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+    return e
+end
+
+-- Fenêtre premium déplaçable : fond sombre, bordure dorée, titre Morpheus, croix rouge, Échap pour fermer.
+function T.Window(name, width, height, title)
+    local f = CreateFrame("Frame", name, UIParent)
+    f:SetSize(width, height)
+    f:SetPoint("CENTER")
+    f:SetFrameStrata("HIGH")
+    f:SetClampedToScreen(true)
+    f:SetMovable(true)
+    f:EnableMouse(true)
+    f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", f.StartMoving)
+    f:SetScript("OnDragStop", f.StopMovingOrSizing)
+    local bg = f:CreateTexture(nil, "BACKGROUND")
+    bg:SetAllPoints()
+    bg:SetTexture(NS.media .. "panel.tga")
+    bg:SetVertexColor(1, 1, 1, 0.96)
+    T.Border(f, 0)
+    f.title = T.Title(f, 17)
+    f.title:SetPoint("TOP", 0, -10)
+    f.title:SetText(NS.Translate(title or ""))
+    f.close = T.CloseButton(f)
+    f.close:SetPoint("TOPRIGHT", -6, -6)
+    if name and UISpecialFrames then table.insert(UISpecialFrames, name) end
+    f:Hide()
+    return f
+end
+
+-- Montant en pièces : 12g 34s 56c avec les couleurs du jeu (or, argent, cuivre).
+function T.Money(copper)
+    copper = math.floor(tonumber(copper) or 0)
+    local g, s, c = math.floor(copper / 10000), math.floor(copper / 100) % 100, copper % 100
+    local parts = {}
+    if g > 0 then parts[#parts + 1] = string.format("|cffffd700%d|rg", g) end
+    if s > 0 or g > 0 then parts[#parts + 1] = string.format("|cffc7c7cf%d|rs", s) end
+    parts[#parts + 1] = string.format("|cffeda55f%d|rc", c)
+    return table.concat(parts, " ")
+end
+
+-- « il y a 3 h », « il y a 2 j »…
+function T.Ago(t)
+    if type(t) ~= "number" or type(time) ~= "function" then return "?" end
+    local d = math.max(0, time() - t)
+    if d < 90 then return NS.Translate("à l'instant") end
+    if d < 5400 then return string.format(NS.Translate("il y a %d min"), math.floor(d / 60 + 0.5)) end
+    if d < 129600 then return string.format(NS.Translate("il y a %d h"), math.floor(d / 3600 + 0.5)) end
+    return string.format(NS.Translate("il y a %d j"), math.floor(d / 86400 + 0.5))
+end
+
+-- Message centré à l'écran (alerte du carnet, arrivée du GPS…) + ligne dans la discussion.
+function T.Alert(text, sound)
+    NS.Log(text)
+    if RaidNotice_AddMessage and RaidWarningFrame and ChatTypeInfo and ChatTypeInfo["RAID_WARNING"] then
+        pcall(RaidNotice_AddMessage, RaidWarningFrame, NS.Translate(text), ChatTypeInfo["RAID_WARNING"])
+    elseif UIErrorsFrame then
+        pcall(UIErrorsFrame.AddMessage, UIErrorsFrame, NS.Translate(text), 1, 0.82, 0.38)
+    end
+    if sound ~= false and type(PlaySound) == "function" and SOUNDKIT then
+        pcall(PlaySound, SOUNDKIT.RAID_WARNING or SOUNDKIT.READY_CHECK or 8959)
+    end
+end

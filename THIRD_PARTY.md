@@ -109,3 +109,10 @@ Conversion de voix (module `voice`, `convert.py`). Les poids sont téléchargés
 
 VB-Cable (VB-Audio, donationware) n'est ni fourni ni téléchargé : la page donne le lien du site officiel et vérifie
 seulement s'il est installé.
+
+## Addon HermesAssistant (en jeu)
+
+- Textures (`modules/gaming_hud/addon/HermesAssistant/Media/`) : dessinées par `scripts/gen_addon_media.py`, à partir
+  du logo du projet ; aucune image du jeu ni d'un autre addon.
+- Polices : celles du client du jeu (Morpheus, police standard), désignées par leur chemin dans le jeu, jamais copiées.
+- Questie : jamais copié (licence « tous droits réservés dans le doute ») ; lu pendant la partie s'il est installé.

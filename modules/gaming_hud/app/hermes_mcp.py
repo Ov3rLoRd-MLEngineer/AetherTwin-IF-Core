@@ -88,7 +88,7 @@ class GameData:
             from addon_data import Market
             realm = (self.snapshot().get("character") or {}).get("realm", "")
             market = Market(self._game_path(), realm).reload()
-            self._market = market if (market.tsm or market.auctionator) else None
+            self._market = market if (market.tsm or market.auctionator or market.hermes) else None
         except Exception:               # noqa: BLE001 — fichiers d'addons absents ou illisibles
             self._market = None
         self._market_at = time.monotonic()
@@ -96,6 +96,15 @@ class GameData:
 
     def source(self):
         return self._source
+
+    def account(self):
+        """Carnet des rencontres, prix relevés en jeu, GPS, compteur (HermesAssistantDB) : privé, jamais en cache."""
+        self.snapshot()
+        connection = self._connection
+        if connection is not None and getattr(connection, "account", None):
+            return connection.account
+        from addon_account import normalize_account
+        return normalize_account(None)
 
     def bestiary(self):
         from bestiary import Bestiary
@@ -454,6 +463,111 @@ def tool_knowledge_save(data, args):
     return {"enregistré": ok, "message": text, "thèmes_possibles": None if ok else list(TOPICS)}
 
 
+def _player_line(p, full=False):
+    who = " ".join(x for x in (f"niveau {p['level']}" if p["level"] else "", p["race"], p["class"]) if x)
+    guild = (p["guild"] + (f" ({p['guildRank']})" if p["guildRank"] else "")) if p["guild"] else ""
+    out = {"joueur": p["key"], "qui": who, "faction": p["faction"] or "?", "guilde": guild,
+           "appréciation": p["ratingText"], "note": p["note"], "rencontres": p["seen"],
+           "première_fois": time.strftime("%d/%m/%Y", time.localtime(p["firstSeen"])) if p["firstSeen"] else "",
+           "dernière_fois": time.strftime("%d/%m/%Y %H:%M", time.localtime(p["lastSeen"])) if p["lastSeen"] else "",
+           "dernier_lieu": f"{p['lastZone']} ({p['lastContext']})" if p["lastZone"] else p["lastContext"]}
+    history = p["history"][::-1]
+    out["historique"] = [f"{h['date']} — {h['zone'] or '?'} ({h['contexte']}), avec {h['personnage']}"
+                         for h in (history if full else history[:3])]
+    return out
+
+
+def tool_players(data, args):
+    """Carnet des rencontres (addon, commun au compte) : joueurs croisés, notes et appréciations du joueur."""
+    players = data.account()["players"]
+    query = str(args.get("query") or "").strip().lower()
+    noted_only = bool(args.get("noted_only"))
+    found = [p for p in players if (not noted_only or p["noted"])
+             and (not query or query in " ".join((p["key"], p["guild"], p["class"], p["note"], p["race"])).lower())]
+    exact = [p for p in found if query and (p["key"].lower() == query or p["name"].lower() == query)]
+    shown, more = _limit(exact or found, 15)
+    out = {"joueurs": [_player_line(p, full=bool(exact)) for p in shown],
+           "total_carnet": len(players), "notés": sum(1 for p in players if p["noted"])}
+    if more:
+        out["autres"] = f"{more} de plus : précisez la recherche"
+    if not players:
+        out["conseil"] = ("Carnet vide ou pas encore envoyé : en jeu, clic droit sur un portrait puis « Ajouter au "
+                          "carnet », puis /ha save pour l'envoyer à l'application.")
+    out["confidentialité"] = "Noms d'autres joueurs : à garder pour le joueur, ne jamais les publier."
+    return out
+
+
+def tool_auction(data, args):
+    """Prix de l'hôtel des ventes : scans de l'addon (et TSM / Auctionator s'ils sont là)."""
+    market = data.market()
+    if market is None:
+        return {"prix": [], "conseil": "Aucun prix : ouvrez l'hôtel des ventes en jeu, cliquez « Scanner (Hermes) », "
+                                      "puis /ha save."}
+    query = str(args.get("query") or "").strip()
+    names = dict(getattr(market, "hermes_names", {}) or {})
+    for item in (data.snapshot().get("inventory") or {}).get("items") or []:
+        if isinstance(item, dict) and item.get("id") and item.get("name"):
+            names.setdefault(int(item["id"]), str(item["name"]))
+    if query.isdigit():
+        ids = [int(query)]
+    else:
+        q = query.lower()
+        ids = [i for i, n in names.items() if q and q in n.lower()]
+        ids.sort(key=lambda i: (names[i].lower() != q, len(names[i])))
+    shown, more = _limit(ids, 12)
+    rows = []
+    for item_id in shown:
+        details = market.details(item_id)
+        if not details:
+            continue
+        history = market.history(item_id)[-7:]
+        rows.append({"objet": names.get(item_id, f"objet {item_id}"), "id": item_id,
+                     "sources": {k: {**v, "prix": _money(v.get("prix"))} for k, v in details.items()},
+                     "7_derniers_jours": [f"{time.strftime('%d/%m', time.gmtime(d * 86400))} : {_money(p)}"
+                                          for d, p in history]})
+    sources = [f"{name} : {count} objets" + (f", {time.strftime('%d/%m %H:%M', time.localtime(when))}" if when else "")
+               for name, count, when in market.sources() if count]
+    out = {"prix": rows, "sources": sources}
+    if more:
+        out["autres"] = f"{more} objets de plus : précisez le nom"
+    if not rows:
+        out["vide"] = "Aucun prix pour cette recherche (objet jamais vu en vente, ou nom différent)."
+    return out
+
+
+def tool_waypoints(data, args):
+    """File du GPS de l'addon et syntaxe pour en donner un nouveau au joueur."""
+    points = data.account()["waypoints"]
+    return {"points_en_cours": [f"{i}. {p['title'] or '?'} — {p['zone'] or p['map']} {p['x']} {p['y']}"
+                                for i, p in enumerate(points, 1)],
+            "pour_guider_le_joueur": "Donnez-lui UNE ligne à taper en jeu : /ha way <carte> <x> <y> <titre> ; "
+                                     "<carte> <x> <y> <titre> … (carte = identifiant uiMapID, x et y en % de la "
+                                     "carte). Sans carte : la zone actuelle. /ha way quest suit la quête suivie, "
+                                     "/ha way clear efface. Une flèche dorée guide le joueur et passe au point "
+                                     "suivant à l'arrivée."}
+
+
+def tool_meter(data, args):
+    """Derniers combats mesurés par le compteur de l'addon (ou celui du jeu sur Retail / Forever)."""
+    fights = data.account()["meter"][::-1][:max(1, min(int(args.get("count") or 5), 25))]
+    if not fights:
+        return {"combats": [], "conseil": "Aucun combat mesuré : jouez un combat, puis /ha save."}
+    out = []
+    for f in fights:
+        ranking = []
+        for i, r in enumerate(f["rows"], 1):
+            line = f"{i}. {r['name']} : {r['damage']} dégâts"
+            if r["dps"]:
+                line += f" ({r['dps']}/s)"
+            if r["healing"]:
+                line += f", {r['healing']} soins"
+            ranking.append(line)
+        out.append({"date": f["date"], "zone": f["zone"], "durée_s": f["duration"], "source": f["source"],
+                    "dégâts_total": f["damage"], "soins_total": f["healing"], "joueur": f["me"],
+                    "classement": ranking})
+    return {"combats": out}
+
+
 TOOLS = [
     ("wow_status", "D'où viennent les données du jeu et de quand elles datent. À appeler en cas de doute sur leur "
      "fraîcheur.", {}, tool_status),
@@ -491,6 +605,20 @@ TOOLS = [
      "chaque mort, ce qui a fait le plus mal au joueur.",
      {"count": {"type": "integer", "description": "nombre de bilans (1 à 10, 3 par défaut)"},
       "query": {"type": "string", "description": "nom du boss ou du donjon"}}, tool_combat_reports),
+    ("wow_players", "Carnet des rencontres du joueur (addon, commun à tout le compte) : joueurs croisés des deux "
+     "factions, leur niveau / classe / guilde, combien de fois et où, et la NOTE et l'appréciation du joueur "
+     "(sympa, neutre, à éviter). Pour « qui est X ? », « ai-je déjà joué avec X ? », « qui ai-je noté ? ».",
+     {"query": {"type": "string", "description": "nom, Nom-Royaume, guilde, classe ou mot de la note"},
+      "noted_only": {"type": "boolean", "description": "true : seulement les joueurs notés"}}, tool_players),
+    ("wow_auction_prices", "Prix de l'hôtel des ventes relevés EN JEU par l'addon (bouton « Scanner (Hermes) »), "
+     "avec TSM / Auctionator s'ils existent : prix unitaire minimum, quantité en vente, 7 derniers jours.",
+     {"query": {"type": "string", "description": "nom (ou identifiant) de l'objet"}}, tool_auction),
+    ("wow_waypoints", "GPS de l'addon : points en cours, et la commande /ha way à donner au joueur pour le guider "
+     "(un ou plusieurs points d'un coup).", {}, tool_waypoints),
+    ("wow_damage_meter", "Compteur de dégâts de l'addon : derniers combats (durée, dégâts / soins par membre du "
+     "groupe, DPS / HPS). Pour juger la performance du joueur sur un combat ordinaire ; pour les boss et clés M+, "
+     "voir wow_combat_reports.",
+     {"count": {"type": "integer", "description": "nombre de combats (1 à 25, 5 par défaut)"}}, tool_meter),
     ("wow_knowledge_search", "Base de connaissances du coach : corrections du joueur (elles font foi) et faits déjà "
      "vérifiés en ligne (avec leur source et leur date). À consulter AVANT de répondre.",
      {"query": {"type": "string", "description": "mots de la question (quête, objet, classe, donjon...)"},

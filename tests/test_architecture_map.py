@@ -20,7 +20,7 @@ def test_signatures_are_extracted() -> None:
 
 
 def test_render_keeps_manual_sections() -> None:
-    manual = f"# Titre\n\nflux manuel\n\n{gen.BEGIN}\nvieux\n{gen.END}\n\n## Suite manuelle\n"
+    manual = f"# Titre\n\nflux manuel\n\n{gen.BEGIN}\nANCIEN_BLOC_GENERE_A_REMPLACER\n{gen.END}\n\n## Suite manuelle\n"
     out = gen.render(manual)
     assert out.startswith("# Titre\n\nflux manuel\n\n") and out.endswith("\n\n## Suite manuelle\n")
-    assert "vieux" not in out
+    assert "ANCIEN_BLOC_GENERE_A_REMPLACER" not in out

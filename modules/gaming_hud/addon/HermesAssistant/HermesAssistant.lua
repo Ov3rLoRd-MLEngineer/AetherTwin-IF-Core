@@ -1,4 +1,5 @@
--- HermesAssistant.lua  (v1.6)
+-- HermesAssistant.lua  (socle de l'addon 2.0 : export pour WoW Assistant ; les autres fichiers du .toc ajoutent
+-- le carnet, le GPS, l'hôtel des ventes et le compteur, via l'espace de noms partagé NS, voir la fin du fichier)
 -- Exporte dans HermesAssistantCharDB : personnage, équipement (avec infobulles), sacs,
 -- quêtes, métiers + recettes, temps de jeu (/played), talents, grimoire, hauts faits,
 -- collections du bataillon.
@@ -8,7 +9,8 @@
 -- RAPPEL : WoW n'écrit le fichier sur le disque qu'au /reload, /logout ou à la fermeture.
 -- Option : /ha auto <minutes> déclenche un /reload automatique (prudent, voir plus bas).
 
-local ADDON_NAME = ...
+local ADDON_NAME, NS = ...
+NS = NS or {}
 local A = {}
 
 local MAX_ITEMS = 400
@@ -1897,6 +1899,9 @@ SlashCmdList["HERMESASSISTANT"] = function(msg)
     elseif cmd == "scan" then
         A:StartScans((arg or ""):lower())
 
+    elseif cmd == "way" and NS.Waypoint then
+        NS.Waypoint.Command(arg or "")
+
     elseif cmd == "way" then
         -- /ha way [carte] x y [titre] : point de route du jeu (sans TomTom), donné par WoW Assistant / Hermes
         local tokens = {}
@@ -1975,7 +1980,79 @@ SlashCmdList["HERMESASSISTANT"] = function(msg)
         else
             Log("Aucune donnée de personnage.")
         end
+    elseif NS.commands[cmd] then
+        -- commandes des autres fichiers de l'addon (carnet, GPS, hôtel des ventes, compteur…)
+        local ok, err = pcall(NS.commands[cmd], arg or "")
+        if not ok then Log("Erreur : " .. tostring(err)) end
     else
         Log("Commandes : /ha | /ha save | /ha scan | /ha combatlog on|off | /ha auto <minutes> | /ha auto off | /ha way x y | /ha debug")
+        local extra = {}
+        for name in pairs(NS.commands) do extra[#extra + 1] = "/ha " .. name end
+        table.sort(extra)
+        if #extra > 0 then Log(table.concat(extra, " | ")) end
     end
+end
+
+
+---------------------------------------------------------------------------
+-- Espace de noms partagé avec les autres fichiers de l'addon (Theme, Minimap, Notebook, Waypoint, Auction, Meter)
+---------------------------------------------------------------------------
+NS.A, NS.Log, NS.try, NS.DB, NS.Translate, NS.round1 = A, Log, try, DB, Translate, round1
+NS.name = ADDON_NAME
+NS.commands = NS.commands or {}
+NS.media = "Interface\\AddOns\\" .. tostring(ADDON_NAME) .. "\\Media\\"
+
+-- Version du jeu : d'abord WOW_PROJECT_ID, puis le numéro d'interface. Les modules testent surtout la présence
+-- des API (C_DamageMeter, C_AuctionHouse, Menu…), jamais le seul nom de la version.
+function NS.Flavor()
+    local _, _, _, interface = (GetBuildInfo or function() end)()
+    interface = tonumber(interface) or 0
+    local id = WOW_PROJECT_ID
+    local name
+    if id ~= nil and id == WOW_PROJECT_MAINLINE then name = "retail"
+    elseif id ~= nil and id == WOW_PROJECT_CLASSIC then name = "classic"
+    elseif id ~= nil and id == WOW_PROJECT_BURNING_CRUSADE_CLASSIC then name = "tbc"
+    elseif id ~= nil and id == (WOW_PROJECT_MISTS_CLASSIC or -1) then name = "mists"
+    elseif interface >= 110000 then name = "retail"
+    elseif interface >= 50000 and interface < 60000 then name = "mists"
+    elseif interface >= 20000 and interface < 30000 then name = "tbc"
+    elseif interface >= 10000 and interface < 20000 then name = (interface >= 16000) and "forever" or "classic"
+    else name = "unknown" end
+    if interface >= 16000 and interface < 20000 then name = "forever" end
+    return name, interface
+end
+
+-- Appel protégé qui rend TOUTES les valeurs (try s'arrête à 8 : GetBattlefieldScore, GetAuctionItemInfo… en ont plus)
+function NS.tryAll(fn, ...)
+    if type(fn) ~= "function" then return nil end
+    local r = { pcall(fn, ...) }
+    if not r[1] then return nil end
+    return (unpack or table.unpack)(r, 2, table.maxn and table.maxn(r) or #r)
+end
+
+-- Valeur « secrète » (Midnight 12.x, en combat) : inutilisable par un addon, on la traite comme absente.
+function NS.Plain(v)
+    if v == nil then return nil end
+    if type(issecretvalue) == "function" then
+        local ok, secret = pcall(issecretvalue, v)
+        if not ok or secret then return nil end
+    end
+    return v
+end
+
+-- Table propre à tout le compte (les deux factions, tous les personnages) : carnet, prix, réglages d'interface.
+function NS.AccountDB()
+    HermesAssistantDB = HermesAssistantDB or {}
+    local db = HermesAssistantDB
+    db.version = 1
+    db.settings = db.settings or {}
+    return db
+end
+
+-- Couleur de classe en code |cffrrggbb (repli : gris)
+function NS.ClassColor(classFile)
+    local c = classFile and RAID_CLASS_COLORS and RAID_CLASS_COLORS[classFile]
+    if c and c.colorStr then return "|c" .. c.colorStr end
+    if c then return string.format("|cff%02x%02x%02x", c.r * 255, c.g * 255, c.b * 255) end
+    return "|cffbbbbbb"
 end

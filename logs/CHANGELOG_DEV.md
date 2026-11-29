@@ -1969,3 +1969,17 @@ Il a autorisé les téléchargements nécessaires.
   par leurs déclencheurs `windows` (WoW Assistant : « World of Warcraft ») ; les modules décrivent leur interface
   (`widget_schema` : textes, jauges, listes, boutons), validée par `core/widget_schema.py` et affichée sur
   l'Accueil (« Modules actifs »). Essai réel : fenêtre ouverte → module actif et carte en 3 s, fermée → arrêt.
+- Addon HermesAssistant 2.0 (29/11, demande de Jérémy : nos propres outils en jeu à la place des addons tiers,
+  toutes versions sauf « Retail seul ») : `Theme.lua` (style premium : Morpheus doré, liseré et coins dorés),
+  `Minimap.lua` (logo AetherTwin déplaçable autour de la minicarte, menu), `Notebook.lua` (carnet des rencontres :
+  livre en vieux papier, clic droit sur les portraits, alertes groupe / champ de bataille, infobulles),
+  `Waypoint.lua` (flèche GPS, file de points), `Auction.lua` (scan complet de l'HV, prix dans les infobulles),
+  `Meter.lua` (compteur : journal de combat sur Classic, `C_DamageMeter` lu après le combat là où le journal est
+  interdit). Socle : espace de noms partagé, version du jeu détectée, `.toc` pour 11509 / 20506 / 50504 / 120105 /
+  16001, seconde variable `HermesAssistantDB` (compte). Textures dessinées par `scripts/gen_addon_media.py` (le
+  livre : première version gardée, Jérémy a préféré son rendu aux essais « photo »). Appli : `addon_account.py`
+  (carnet gardé hors de l'instantané partagé), source de prix « Hermes (addon) » dans `Market`, 4 outils MCP
+  (`wow_players`, `wow_auction_prices`, `wow_waypoints`, `wow_damage_meter`). Questie : jamais copié, lu en jeu
+  s'il est installé. Corrigé en route : `try` ne rend que 8 valeurs (l'identifiant d'objet de l'HV est la 17e,
+  la classe du tableau des scores la 9e) → `NS.tryAll` ; trous dans `table.concat` de la fiche. Tests : 37 Lua
+  (7 fichiers sur 5 versions simulées) + 5 côté appli. **Jamais lancé dans WoW** : essais 73 à 76.

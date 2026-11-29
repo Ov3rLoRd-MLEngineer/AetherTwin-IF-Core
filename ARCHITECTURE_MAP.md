@@ -346,9 +346,24 @@ modules/
       wow_retail.py
     addon/
       HermesAssistant/
+        Auction.lua
         HermesAssistant.lua
         HermesAssistant.toc
+        Media/
+          arrow.tga
+          book.tga
+          corner.tga
+          icon.tga
+          panel.tga
+          paper.tga
+        Meter.lua
+        Minimap.lua
+        Notebook.lua
+        Theme.lua
+        Waypoint.lua
+      README.md
     app/
+      addon_account.py
       addon_data.py
       bestiary.py
       bnet.py
@@ -527,6 +542,7 @@ scripts/
   build_release.py
   contention_demo.py
   extract_ui_strings.py
+  gen_addon_media.py
   gen_architecture_map.py
   relay_orchestrator.py
   setup.ps1
@@ -601,7 +617,9 @@ tests/
     __init__.py
     conftest.py
     test_adapters.py
+    test_addon_account.py
     test_addon_lua.py
+    test_addon_modules.py
     test_bestiary.py
     test_collections_media.py
     test_combat_report.py
@@ -2604,6 +2622,22 @@ Scénario de contention : ce qu'Inoue apporte de plus qu'Ollama seul, mesuré su
 Relève les textes d'interface de WoW Assistant (français) pour le catalogue de traduction anglais.
 
 - `def strings()`
+
+### `scripts/gen_addon_media.py`
+
+Textures de l'addon HermesAssistant (en jeu), dessinées par le code : rien n'est repris des fichiers du jeu.
+
+- `def ramp(t: float, stops=GOLD_STOPS) -> tuple[int, int, int]`
+- `def noise(size: tuple[int, int], scale: int, seed: int) -> Image.Image` — Bruit doux (valeurs agrandies puis floutées), niveaux de gris.
+- `def paper(size: tuple[int, int], seed: int) -> Image.Image` — Vieux papier : teinte chaude, fibres, taches, bords plus sombres.
+- `def gold_gradient(size: tuple[int, int], vertical: bool=True) -> Image.Image`
+- `def icon() -> Image.Image`
+- `def corner() -> Image.Image` — Ornement d'angle (haut gauche) : équerre dorée, volute et perle.
+- `def arrow() -> Image.Image`
+- `def panel() -> Image.Image`
+- `def book() -> Image.Image` — Livre ouvert : couverture de cuir surpiquée d'or, deux pages de vieux papier, reliure, coins dorés.
+- `def write(img: Image.Image, name: str) -> Path`
+- `def main() -> None`
 
 ### `scripts/gen_architecture_map.py`
 

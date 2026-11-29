@@ -225,18 +225,22 @@ class Market:
     """Prix d'un objet selon toutes les sources disponibles, et une estimation unique pour les totaux.
 
     Ordre de confiance pour l'estimation : Battle.net (instantané officiel de l'heure), TSM (valeur de marché
-    calculée sur plusieurs jours), Auctionator (dernier prix vu par vos scans)."""
+    calculée sur plusieurs jours), Hermes (scans de l'addon HermesAssistant, sans addon tiers), Auctionator (dernier
+    prix vu par ses scans)."""
 
     def __init__(self, wow_path="", realm=""):
         self.wow_path, self.realm = wow_path, realm
         self.tsm, self.tsm_time = {}, None
         self.auctionator, self.auctionator_time = {}, None
+        self.hermes, self.hermes_time, self.hermes_names = {}, None, {}
         self.bnet, self.bnet_time = {}, None
         self.loaded_at = 0.0
 
     def reload(self):
         self.tsm, self.tsm_time = tsm_prices(self.wow_path, self.realm)
         self.auctionator, self.auctionator_time = auctionator_prices(self.wow_path, self.realm)
+        from addon_account import hermes_prices
+        self.hermes, self.hermes_time, self.hermes_names = hermes_prices(self.wow_path, self.realm)
         self.loaded_at = time.time()
         return self
 
@@ -247,6 +251,7 @@ class Market:
         """État de chaque source pour l'affichage : [(nom, nombre d'objets, date de la donnée ou None)]."""
         return [("Battle.net (HdV officiel)", len(self.bnet), self.bnet_time),
                 ("TradeSkillMaster", len(self.tsm), self.tsm_time),
+                ("Hermes (addon)", len(self.hermes), self.hermes_time),
                 ("Auctionator", len(self.auctionator), self.auctionator_time)]
 
     def details(self, item_id):
@@ -259,6 +264,9 @@ class Market:
             value = t.get("marketValueRecent") or t.get("regionMarketValue") or t.get("minBuyout")
             if value:
                 out["TSM"] = {"prix": value, **{k: v for k, v in t.items() if k != "marketValueRecent"}}
+        if item_id in self.hermes:
+            h = self.hermes[item_id]
+            out["Hermes"] = {"prix": h["price"], "en vente": h["quantity"]}
         if item_id in self.auctionator:
             out["Auctionator"] = {"prix": self.auctionator[item_id]["price"]}
         return out
@@ -271,7 +279,8 @@ class Market:
         return None, None
 
     def history(self, item_id):
-        return (self.auctionator.get(item_id) or {}).get("history", [])
+        return ((self.auctionator.get(item_id) or {}).get("history")
+                or (self.hermes.get(item_id) or {}).get("history", []))
 
     def value_of(self, items):
         """Valeur d'une liste d'objets [{id, quantity|count}] : (total, [(objet, prix unitaire, total, source)]),

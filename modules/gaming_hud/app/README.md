@@ -189,6 +189,9 @@ outine.json` (hors du dépôt et du dossier du jeu).
   (/ha combatlog on) : durée, réussite, DPS / HPS / dégâts subis / interruptions / dissipations / morts de chaque
   membre du groupe, derniers coups reçus avant chaque mort, ce qui vous a fait le plus mal.
 - « Analyser avec Hermes » (3 conseils concrets), « Copier le bilan » ; Hermes a aussi l'outil `wow_combat_reports`.
+- **Addon 2.0** (carnet des rencontres, GPS, prix de l'HV, compteur) : voir `../addon/README.md`. Outils de Hermes :
+  `wow_players`, `wow_auction_prices`, `wow_waypoints`, `wow_damage_meter` ; les prix de nos scans sont la source
+  « Hermes (addon) » de l'onglet Hôtel des ventes.
 - Analyse après coup, hors du jeu (comme Warcraft Logs) ; rien n'est envoyé. Fichier
   `%APPDATA%\WoWAssistant\combat_reports.json`.
 
