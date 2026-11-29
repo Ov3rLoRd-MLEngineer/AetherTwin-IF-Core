@@ -438,6 +438,7 @@ contexte, la VRAM d'une seule carte de 16 Go. Ollama les répartit donc sur les 
 | 82 | Overlay : réputations et monnaies | onglet Réputations ; clic sur un en-tête d'extension ; « Tout replier » / « Tout déplier » | écusson d'extension (TWW, DF, LEG…) et emblème à gauche de chaque faction ; groupe replié / déplié ; icône de chaque monnaie | À FAIRE |
 | 83 | Widgets Personnage et Équipement | F9 ; agrandir le widget Équipement ; regarder le widget Personnage (API Battle.net renseignée) | icônes plus grandes qui suivent la fenêtre, personnage au centre ; portrait rond en haut à gauche avec le niveau | À FAIRE |
 | 84 | Carnet : icône « Chapitres » | ouvrir une fiche du carnet, cliquer l'icône de livre à côté de « Retour » | retour au sommaire des chapitres, aucune erreur Lua (l'erreur Notebook.lua:667 a disparu) | À FAIRE |
+| 85 | Mascottes et transmoglyphe | onglet Collections > Codex des mascottes (API Battle.net renseignée) ; Transmoglyphe : déplier une catégorie, cliquer un objet | vraies icônes des mascottes (bordées de la couleur de la famille, grisées si manquantes) ; noms des objets en français, « Objet 12345 » remplacé au fil du chargement | À FAIRE |
 | 76 | Addon 2.0 : agent | `/ha save` ; Hermes : « qui ai-je noté ? », « prix de l'étoffe de lin ? », « mon dernier combat ? » | réponses tirées du carnet, des prix scannés et du compteur | EN COURS : « qui ai-je noté ? » partait vers le bestiaire, corrigé le 29/11 (outil wow_players) ; à refaire après « Relancer la passerelle » et une nouvelle conversation |
 
 ## Points attendus de Jérémy

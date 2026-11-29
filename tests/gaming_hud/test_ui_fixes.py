@@ -705,3 +705,28 @@ def test_equipment_slots_follow_window_size_and_character_has_portrait(app) -> N
     wb.draw_equipment(app, app.test_ctx, (0, 0, 520, 900))
     wb.draw_character(app, app.test_ctx, (0, 0, 300, 170))
     assert any(isinstance(k, tuple) and k[0] == "portrait" for k in app._cache)
+
+
+def test_wowhead_names_follow_app_language_and_pet_icons_come_from_battlenet(tmp_path, monkeypatch) -> None:
+    from wowhead import IconCache, WoWConfig
+
+    monkeypatch.setattr(WoWConfig, "ITEM_NAMES_FILE", str(tmp_path / "display_names.json"))
+    cache = IconCache(str(tmp_path / "icons"), str(tmp_path / "names.json"), enabled=False,
+                      display_names_file=str(tmp_path / "display_names.json"))
+    cache._names["31036"] = "inv_staff_draenei_a_03"           # icône déjà là, nom anglais seulement
+    cache.set_locale("fr")
+    assert cache.display_names_file.endswith("display_names_fr.json")
+    assert cache._tooltip_url("item", 31036).endswith("&locale=2")
+    urls = []
+
+    def fake_get(url):
+        urls.append(url)
+        if "tooltip" in url:
+            return b'{"name": "Sceptre ancien d\'Oronok", "icon": "inv_staff_draenei_a_03"}'
+        return b"\xff\xd8jpeg"
+    monkeypatch.setattr(IconCache, "_http_get", staticmethod(fake_get))
+    cache._download("item", 31036)
+    assert cache.display_name(31036) == "Sceptre ancien d'Oronok" and "locale=2" in urls[0]
+    cache.resolvers["battle-pet"] = lambda sid: "INV_Pet_MechanicalSquirrel"
+    cache._download("battle-pet", 39)
+    assert cache._names["battle-pet:39"] == "inv_pet_mechanicalsquirrel"

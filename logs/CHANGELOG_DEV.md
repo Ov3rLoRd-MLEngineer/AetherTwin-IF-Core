@@ -2073,3 +2073,18 @@ Il a autorisé les téléchargements nécessaires.
   affichage du runner peut prendre une profondeur sans alpha, et `pygame.Surface(..., SRCALPHA)` échoue.
 - **Décision :** profondeur 32 bits demandée aux trois `set_mode` et à la surface des infobulles.
 - **Tests :** ruff propre ; gaming_hud : 292 réussis sous Windows, 290 sous Ubuntu (WSL).
+
+## 2026-11-29 19:40 — Icônes des mascottes, noms de transmoglyphe en français
+
+- **Agent :** Cloud
+- **Fichiers :** `wowhead.py` (`IconCache.set_locale`, paramètre `locale` des infobulles, un fichier de noms par langue,
+  `resolvers` par type), `bnet.py` (`pet_icon_name`), `tabs_collections.py`, `ui.py`, tests.
+- **Raison :** retour de Jérémy : le codex des mascottes n'affichait aucune icône, et un objet de transmoglyphe cliqué
+  montrait son nom anglais.
+- **Constats :**
+  - Le codex n'a jamais dessiné d'icône, seulement la pastille de la famille.
+  - L'infobulle Wowhead « battle-pet » renvoie vers la fiche du PNJ, sans icône. L'icône vient donc de la fiche
+    Battle.net de l'espèce. Sans Battle.net, la pastille reste.
+  - Les noms lus sur Wowhead étaient demandés sans langue, donc en anglais. Ils sont maintenant demandés dans la
+    langue de l'appli, gardés dans `display_names_fr.json`, et chargés pour les lignes visibles.
+- **Tests :** ruff propre ; Windows : 1247 réussis, 8 ignorés ; Ubuntu (WSL) : 1237 réussis, 18 ignorés. Essai en jeu : ligne 85.

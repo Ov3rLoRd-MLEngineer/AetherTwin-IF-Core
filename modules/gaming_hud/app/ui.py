@@ -77,6 +77,10 @@ class UI:
 
         self.links = links or LinkResolver()
         self.icons = icons or IconCache()
+        try:
+            self.icons.set_locale(i18n.language())     # noms lus sur Wowhead : dans la langue de l'appli
+        except Exception:
+            pass
         self.settings = settings
         self.llm = llm
         self.media = None                 # MediaStore (rendus Battle.net), branché par main.py

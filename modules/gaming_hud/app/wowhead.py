@@ -163,6 +163,20 @@ class IconCache:
             pass
         self._names = self._load_json(self.names_file)
         self._display = self._load_json(self.display_names_file)
+        self.locale = "en"
+        # kind -> fonction(ident) qui rend le nom de fichier de l'icône quand Wowhead ne le donne pas
+        # (mascottes : l'infobulle « battle-pet » n'a pas d'icône ; Battle.net la donne)
+        self.resolvers = {}
+
+    def set_locale(self, locale):
+        """Langue des noms lus sur Wowhead : un fichier de noms par langue (l'ancien, sans suffixe, est l'anglais)."""
+        if locale == self.locale:
+            return
+        self.locale = locale
+        base, ext = os.path.splitext(WoWConfig.ITEM_NAMES_FILE)
+        if self.display_names_file in (WoWConfig.ITEM_NAMES_FILE, ) or self.display_names_file.startswith(base + "_"):
+            self.display_names_file = WoWConfig.ITEM_NAMES_FILE if locale == "en" else f"{base}_{locale}{ext}"
+        self._display = self._load_json(self.display_names_file)
 
     @staticmethod
     def _load_json(path):
@@ -269,11 +283,13 @@ class IconCache:
         with urllib.request.urlopen(request, timeout=WoWConfig.HTTP_TIMEOUT) as response:
             return response.read()
 
-    @staticmethod
-    def _tooltip_url(kind, ident):
+    def _tooltip_url(self, kind, ident):
         if kind == "item":
-            return WoWConfig.WOWHEAD_TOOLTIP_URL.format(id=ident)
-        return WoWConfig.WOWHEAD_TOOLTIP_BASE.format(kind=kind, id=ident)
+            url = WoWConfig.WOWHEAD_TOOLTIP_URL.format(id=ident)
+        else:
+            url = WoWConfig.WOWHEAD_TOOLTIP_BASE.format(kind=kind, id=ident)
+        locale = getattr(self, "locale", "en")
+        return url + (f"&locale={WOWHEAD_LOCALES[locale]}" if locale in WOWHEAD_LOCALES and locale != "en" else "")
 
     @staticmethod
     def _page_url(kind, ident):
@@ -283,6 +299,9 @@ class IconCache:
 
     def _fetch_icon_info(self, kind, ident):
         """(nom de l'icône, nom affichable ou '')"""
+        resolver = getattr(self, "resolvers", {}).get(kind)
+        if resolver is not None:
+            return str(resolver(ident)).strip().lower(), ""
         # 1) infobulle JSON de Wowhead : {"name": ..., "icon": "inv_helm_..."}
         try:
             data = json.loads(self._http_get(self._tooltip_url(kind, ident)).decode("utf-8"))
@@ -301,8 +320,9 @@ class IconCache:
     def _download(self, kind, ident):
         key = self._key(kind, ident)
         name, display = self._names.get(key), ""
-        if not name:
-            name, display = self._fetch_icon_info(kind, ident)
+        if not name or (kind == "item" and key not in self._display):   # nom à lire dans la langue de l'appli
+            fetched, display = self._fetch_icon_info(kind, ident)
+            name = name or fetched
         path = os.path.join(self.cache_dir, name + ".jpg")
         if not os.path.isfile(path):
             data = self._http_get(WoWConfig.ICON_URL.format(name=name))

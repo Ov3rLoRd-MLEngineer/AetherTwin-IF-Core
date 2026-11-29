@@ -266,11 +266,24 @@ def _pets(ui, ctx, rect):
         message(ui, left, ["Codex non exporté", "Tapez /ha scan en jeu, puis /ha save."])
     area = pygame.Rect(left[0] + 10, py + 36, left[2] - 20, left[3] - (py - left[1]) - 48)
 
+    resolver = getattr(getattr(ui.media, "bnet", None), "pet_icon_name", None)
+    if "battle-pet" not in ui.icons.resolvers and resolver is not None and ui.media.available():
+        ui.icons.resolvers["battle-pet"] = resolver   # icônes des mascottes : Battle.net
+
     def cell(rc, p, selected):
         tint = PET_TYPE_COLORS.get(p["type"], (150, 150, 150))
         icon = pygame.Rect(rc.x + 5, rc.y + 5, 40, 40)
-        pygame.draw.rect(ui.screen, _color(tint, dim=not p["owned"]), icon, border_radius=5)
-        ui.text(PET_TYPES.get(p["type"], "?")[:2].upper(), "small", (10, 10, 12), icon.center, anchor="center")
+        surf = ui.icons.get(p["id"], 36, "battle-pet") if "battle-pet" in ui.icons.resolvers else None
+        if surf is not None:                       # vraie icône, bordée de la couleur de la famille
+            pygame.draw.rect(ui.screen, (9, 9, 12), icon, border_radius=5)
+            if not p["owned"]:
+                surf = surf.copy()
+                surf.fill((110, 110, 110), special_flags=pygame.BLEND_RGB_MULT)
+            ui.screen.blit(surf, (icon.x + 2, icon.y + 2))
+            pygame.draw.rect(ui.screen, _color(tint, dim=not p["owned"]), icon, 2, border_radius=5)
+        else:                                      # sans Battle.net : pastille de la famille
+            pygame.draw.rect(ui.screen, _color(tint, dim=not p["owned"]), icon, border_radius=5)
+            ui.text(PET_TYPES.get(p["type"], "?")[:2].upper(), "small", (10, 10, 12), icon.center, anchor="center")
         ui.text(ui.fit(p["name"], "small", rc.w - 70), "small", "text" if p["owned"] else "gray", (rc.x + 54, rc.y + 8))
         if p["owned"]:
             rarity = PET_RARITY.get(p["rarity"], "")
@@ -545,6 +558,8 @@ def _transmog(ui, ctx, rect):
                 elif hover(row):
                     pygame.draw.rect(ui.screen, C["row_hover"], row, border_radius=4)
                 quality = QUALITY_COLORS.get(item["quality"], (255, 255, 255))
+                if not item["name"] and not ui.icons.display_name(item["id"]):
+                    ui.icons.request(item["id"])           # nom dans la langue de l'appli, lu sur Wowhead
                 ui.text(ui.fit(name, "small", row.w - 60), "small", quality, (row.x + 30, ry + 5))
                 ui.click(row, lambda c=cat_id, s=item["source"]: ui.state.update(tm_sel=("item", c, s)))
             else:

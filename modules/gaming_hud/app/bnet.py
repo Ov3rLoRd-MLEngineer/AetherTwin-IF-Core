@@ -225,6 +225,15 @@ class BattleNet:
         creature = self.get(f"/data/wow/creature/{int(creature_id)}", "static", max_age=WEEK * 4)
         return self._display_image(creature.get("creature_displays") or [], f"pet_{int(species_id)}", "mascotte")
 
+    def pet_icon_name(self, species_id):
+        """Nom du fichier d'icône de l'espèce (« inv_pet_… »), lu dans sa fiche Battle.net."""
+        import re as re_mod
+        pet = self.get(f"/data/wow/pet/{int(species_id)}", "static", max_age=WEEK * 4)
+        match = re_mod.search(r"/icons/\d+/([A-Za-z0-9_\-]+)\.(?:jpg|png)", json.dumps(pet))
+        if not match:
+            raise BnetError("pas d'icône pour cette mascotte")
+        return match.group(1).lower()
+
     def creature_image(self, creature_id):
         """Image d'une créature du bestiaire (même source que les montures et les mascottes)."""
         creature = self.get(f"/data/wow/creature/{int(creature_id)}", "static", max_age=WEEK * 4)
