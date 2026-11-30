@@ -187,8 +187,9 @@ function C.Dashboard(key, status)
         if not ok then C.Say(key, "état indisponible : " .. tostring(err), "err") end
     end
     local groups, order = grouped(a)
+    print("  " .. LEVEL.dim .. "Commandes|r")
     for _, g in ipairs(order) do
-        local text = "  " .. LEVEL.key .. g .. "|r : " .. a.slash .. " " .. table.concat(groups[g], " · ")
+        local text = "    " .. LEVEL.key .. g .. "|r : " .. a.slash .. " " .. table.concat(groups[g], " · ")
         for _, l in ipairs(C.Wrap(text, C.WIDTH, "      ")) do print(l) end
     end
     for _, l in ipairs(C.Wrap("  " .. LEVEL.dim .. "Détail d'une commande : " .. a.slash .. " aide <commande>"

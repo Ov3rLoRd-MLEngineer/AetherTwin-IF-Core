@@ -18,6 +18,8 @@ ADDON_DIR = Path(__file__).resolve().parents[2] / "modules" / "gaming_hud" / "ad
 TOC = ADDON_DIR / "HermesAssistant.toc"
 AQ_DIR = ADDON_DIR.parent / "AetherQuest"
 AQ_TOC = AQ_DIR / "AetherQuest.toc"
+ORI_DIR = ADDON_DIR.parent / "Orihime"
+ORI_TOC = ORI_DIR / "Orihime.toc"
 LOAD = "local f, e = load(...) if f then return f, '' end return false, e"
 
 # --------------------------------------------------------------------------- faux jeu
@@ -198,7 +200,7 @@ def toc_files(toc: Path = TOC) -> list[str]:
             if line.strip().endswith(".lua") and not line.startswith("#")]
 
 
-def load_addon(flavor: str = "classic", extra: str = "", before_aq: str = ""):
+def load_addon(flavor: str = "classic", extra: str = "", before_aq: str = "", ori: bool = False, after_ori: str = ""):
     lua = lupa.LuaRuntime(unpack_returned_tuples=True)
     lua.execute(FAKE)
     lua.execute(flavor_globals(**FLAVORS[flavor]))
@@ -217,6 +219,14 @@ def load_addon(flavor: str = "classic", extra: str = "", before_aq: str = ""):
         chunk, error = lua.execute(LOAD, (AQ_DIR / name).read_text(encoding="utf-8"))
         assert chunk, f"AetherQuest/{name} : {error}"
         chunk("AetherQuest", aq)
+    if ori:                                   # Orihime : dépend aussi de Hermes
+        o = lua.table_from({})
+        for name in toc_files(ORI_TOC):
+            chunk, error = lua.execute(LOAD, (ORI_DIR / name).read_text(encoding="utf-8"))
+            assert chunk, f"Orihime/{name} : {error}"
+            chunk("Orihime", o)
+        if after_ori:
+            lua.execute(after_ori)            # ex. : un pack de voix ou Orihime_Regles, chargés après Orihime
     g.FIRE("ADDON_LOADED", "HermesAssistant")
     g.FIRE("ADDON_LOADED", "AetherQuest")
     g.FIRE("PLAYER_LOGIN")
@@ -1155,3 +1165,230 @@ def test_long_lines_are_wrapped_with_an_indent_and_keep_accents_whole() -> None:
     assert len(lines) >= 2 and all(visible_width(lines[i]) <= 90 for i in range(1, len(lines) + 1))
     assert lines[2].startswith("   à")
     assert ns.Chat.Visible("|cff33ff99Hermes|r · é") == 10
+
+
+# --------------------------------------------------------------------------- Orihime (alertes, voix, lien Hermes)
+ORI_GAME = r"""
+CHAT = {}
+DEFAULT_CHAT_FRAME = NEWOBJ("ScrollingMessageFrame")
+function DEFAULT_CHAT_FRAME:AddMessage(t) CHAT[#CHAT + 1] = t end
+SOUNDS = {}
+PlaySoundFile = function(path, channel) SOUNDS[#SOUNDS + 1] = path .. "@" .. channel return true end
+PlaySound = function(kit) SOUNDS[#SOUNDS + 1] = "kit:" .. tostring(kit) return true end
+SOUNDKIT = { RAID_WARNING = 8959 }
+LoggingChat = function(on) if on ~= nil then CHATLOG = on end return CHATLOG end
+HP = { player = { 100, 100 } }
+UnitHealth = function(u) return HP[u] and HP[u][1] end
+UnitHealthMax = function(u) return HP[u] and HP[u][2] end
+UnitPowerType = function() return 0 end
+UnitPower = function() return MANA or 100 end
+UnitPowerMax = function() return 100 end
+UnitIsDeadOrGhost = function(u) return UNITS[u] and UNITS[u].dead or false end
+UnitCanAttack = function(_, u) return UNITS[u] and UNITS[u].npc or false end
+CASTING = {}
+UnitCastingInfo = function(u) local c = CASTING[u]
+  if c then return c.name, c.name, 1, 0, 1, false, "cast", c.locked or false, c.id end end
+UnitChannelInfo = function() end
+UnitThreatSituation = function() return THREAT end
+UnitGroupRolesAssigned = function(u) return (UNITS[u] and UNITS[u].role) or "NONE" end
+GetSpellInfo = function(id) return SPELLS[id] and SPELLS[id].name end
+GetSpellDescription = function(id) return SPELLS[id] and SPELLS[id].desc end
+GetSpellCooldown = function(id) return SPELLS[id] and SPELLS[id].cd or 0, SPELLS[id] and SPELLS[id].cdd or 0 end
+SPELLS = { [2139] = { name = "Contresort", desc = "Interrompt l'incantation de la cible." },
+           [116] = { name = "Éclair de givre", desc = "Inflige des dégâts de Givre." } }
+GetNumSpellTabs = function() return 1 end
+GetSpellTabInfo = function() return "Général", nil, 0, 2 end
+GetSpellBookItemInfo = function(slot) return "SPELL", ({ 116, 2139 })[slot] end
+AURAS = {}
+UnitDebuff = function(u, i) local a = AURAS[u] and AURAS[u][i] if a then return a[1], nil, 1, a[2] end end
+UnitAura = function(u, i, filter) local a = AURAS[u] and AURAS[u][i] if a then return a[1] end end
+"""
+
+
+def ori_chat(g) -> list[str]:
+    return [g.CHAT[i] for i in range(1, len(g.CHAT) + 1)]
+
+
+def load_ori(flavor: str = "classic", extra: str = "", after_ori: str = ""):
+    lua, g, ns = load_addon(flavor, ORI_GAME + extra, ori=True, after_ori=after_ori)
+    return lua, g, ns, g.OrihimeNS
+
+
+def test_orihime_toc_depends_on_hermes_and_lists_its_files() -> None:
+    text = ORI_TOC.read_text(encoding="utf-8")
+    interfaces = {int(v) for v in re.search(r"## Interface:\s*(.+)", text).group(1).split(",")}
+    assert {11509, 20506, 50504, 120105, 16001} <= interfaces
+    assert "## Dependencies: HermesAssistant" in text and "OrihimeDB" in text
+    files = toc_files(ORI_TOC)
+    assert files[0] == "Core.lua" and set(files) == {p.name for p in ORI_DIR.glob("*.lua")}
+
+
+@pytest.mark.parametrize("flavor", sorted(FLAVORS))
+def test_orihime_loads_everywhere_and_its_diagnostic_fits_the_chat(flavor: str) -> None:
+    secret = "issecretvalue = function() return false end" if flavor in ("retail", "mists", "forever") else ""
+    lua, g, ns, o = load_ori(flavor, secret)
+    g.RUN_TIMERS()
+    assert any("Orihime" in line and "/ori" in line for line in g.LOGS.values())
+    start = len(g.LOGS)
+    g.SlashCmdList.ORIHIME("")
+    g.SlashCmdList.ORIHIME("diag")
+    g.SlashCmdList.ORIHIME("aide tout")
+    out = chat_lines(g, start)
+    assert all(visible_width(line) <= 90 for line in out), [x for x in out if visible_width(x) > 90]
+    text = "\n".join(out)
+    for name in ("raid", "diag", "voix", "lien", "interruption", "timers", "regles"):
+        assert f"/ori {name}" in text or f" · {name}" in text
+    closed = "fermé aux addons" in text
+    assert closed == (flavor in ("retail", "mists", "forever"))             # C_DamageMeter : journal fermé
+    assert ("limité" in text) == bool(secret)                                # valeurs secrètes en combat
+
+
+def test_interrupt_alert_shows_writes_for_hermes_and_reports_a_miss() -> None:
+    lua, g, ns, o = load_ori("classic")
+    g.SlashCmdList.ORIHIME("interruption")
+    assert any("1. Contresort" in line for line in g.LOGS.values())          # seul sort qui « interrompt »
+    g.SlashCmdList.ORIHIME("interruption 1")
+    assert o.Settings().interrupt.name == "Contresort" and o.Settings().interrupt.id == 2139
+    g.SlashCmdList.ORIHIME("lien print")
+    assert g.CHATLOG is True                                                  # /chatlog activé avec le lien
+    lua.execute("UNITS.target = { name = 'Nécromancien', npc = true } "
+                "CASTING.target = { name = \"Trait de l'ombre\", id = 686 }")
+    g.FIRE("UNIT_SPELLCAST_START", "target")
+    assert "Interromps : Trait de l'ombre" in g.OrihimeAlertFrame.text.text
+    lines = ori_chat(g)
+    assert lines[-1].startswith("[Ori] interruption ; sort=Trait de l'ombre ; id=686 ; cible=target ; pret=1")
+    lua.execute("NOW = NOW + 3")
+    g.FIRE("UNIT_SPELLCAST_SUCCEEDED", "target", "cast", 686)
+    assert "rate=1" in ori_chat(g)[-1] and "urgent" not in ori_chat(g)[-1]
+    # un sort non interruptible ne déclenche rien
+    lua.execute("CASTING.target = { name = 'Bouclier', id = 17, locked = true } NOW = NOW + 10")
+    n = len(g.CHAT)
+    g.FIRE("UNIT_SPELLCAST_START", "target")
+    assert len(g.CHAT) == n
+
+
+def test_bridge_throttles_lines_and_raid_mode_keeps_hermes_quiet_until_the_end() -> None:
+    lua, g, ns, o = load_ori("classic")
+    g.SlashCmdList.ORIHIME("lien print")
+    o.Emit("proc", lua.eval("{ text = 'Proc : A', key = 'a' }"))
+    o.Emit("proc", lua.eval("{ text = 'Proc : B', key = 'b' }"))
+    assert len(g.CHAT) == 1                                                    # une ligne toutes les 2 s
+    lua.execute("NOW = NOW + 2")
+    g.RUN_TIMERS()
+    assert len(g.CHAT) == 2 and g.CHAT[2].startswith("[Ori] proc ; texte=Proc : B")
+    g.SlashCmdList.ORIHIME("raid")
+    assert o.Settings().hermesCombat is False
+    lua.execute("NOW = NOW + 5")
+    g.RUN_TIMERS()
+    assert "[Ori] reglage ; raid=1" in ori_chat(g)
+    n = len(g.CHAT)
+    g.FIRE("PLAYER_REGEN_DISABLED")
+    lua.execute("HP.player = { 20, 100 } NOW = NOW + 5")
+    g.FIRE("UNIT_HEALTH", "player")
+    assert "PV bas : 20 %" in g.OrihimeAlertFrame.text.text                  # l'alerte, elle, s'affiche
+    assert len(g.CHAT) == n                                                    # mais rien pour Hermes
+    lua.execute("NOW = NOW + 40")
+    g.FIRE("PLAYER_REGEN_ENABLED")
+    last = ori_chat(g)[-1]
+    assert last.startswith("[Ori] fin_combat") and "raid=1" in last and "resume=pv_bas:1" in last
+    assert "duree=45" in last
+
+
+def test_low_health_warns_once_and_ignores_secret_values() -> None:
+    lua, g, ns, o = load_ori("retail", "SECRET_HP = false issecretvalue = function(v) return SECRET_HP and v == 20 end")
+    lua.execute("HP.player = { 30, 100 }")
+    g.FIRE("UNIT_HEALTH", "player")
+    assert o.history[1].event == "pv_bas"
+    lua.execute("NOW = NOW + 10")
+    g.FIRE("UNIT_HEALTH", "player")
+    assert len(o.history) == 1                                                 # pas de répétition sous le seuil
+    lua.execute("HP.player = { 90, 100 }")
+    g.FIRE("UNIT_HEALTH", "player")
+    lua.execute("HP.player = { 20, 100 } SECRET_HP = true NOW = NOW + 10")
+    g.FIRE("UNIT_HEALTH", "player")
+    assert len(o.history) == 1                                                 # valeur secrète : silence
+
+
+def test_group_alerts_name_allies_in_game_but_only_slots_for_hermes() -> None:
+    lua, g, ns, o = load_ori("classic")
+    g.SlashCmdList.ORIHIME("lien print")
+    lua.execute("UNITS.party1 = { name = 'Brok', class = 'Guerrier', classFile = 'WARRIOR', role = 'TANK' } "
+                "AURAS.party1 = { { 'Malédiction de faiblesse', 'Curse' } }")
+    g.FIRE("UNIT_AURA", "party1")                                              # mage : malédictions
+    assert "Dissipe Brok : Malédiction de faiblesse" in g.OrihimeAlertFrame.text.text
+    line = ori_chat(g)[-1]
+    assert "unite=party1 ; role=TANK" in line
+    g.SlashCmdList.ORIHIME("dissipation magie")
+    dispels = o.Alerts.Dispels()[0]
+    assert dispels["Magic"] and not dispels["Curse"]
+    lua.execute("UNITS.party1.dead = true NOW = NOW + 10")
+    g.FIRE("UNIT_HEALTH", "party1")
+    assert o.history[1].event == "allie_mort"
+    lua.execute("NOW = NOW + 10")
+    g.RUN_TIMERS()
+    assert any(x.startswith("[Ori] allie_mort") and "urgent=1" in x for x in ori_chat(g))
+    lua.execute("THREAT = 3 UNITS.player.role = 'DAMAGER'")
+    g.FIRE("UNIT_THREAT_SITUATION_UPDATE", "player")
+    assert o.history[1].event == "aggro"
+
+
+VOICE_PACK = r"""
+OrihimeNS.RegisterVoice("siwis", { label = "Siwis", credit = "Piper siwis (CC-BY 4.0)",
+  base = "Interface\\AddOns\\Orihime_Voix_siwis\\sons\\",
+  events = { interruption = { "interruption_1.ogg" }, pv_bas = { "pv_bas_1.ogg", "pv_bas_2.ogg" } } })
+"""
+
+RULES = r"""
+OrihimeNS.LoadRules({ source = "WoW Assistant",
+  rules = { { id = "ombre", label = "Trait de l'ombre", kind = "incantation", spell = "Trait de l'ombre",
+              texte = "Coupe le trait !", danger = true },
+            { id = "bouclier", kind = "aura", aura = "Bouclier de glace", texte = "Bouclier actif" },
+            { id = "bizarre", kind = "inconnu", spell = "x" } },
+  timers = { [1234] = { name = "Gardien", n = 3,
+             spells = { { id = 4321, name = "Souffle", first = 10, every = 20 } } } } })
+"""
+
+
+def test_voice_pack_plays_a_line_per_event_and_falls_back_to_the_game_sound() -> None:
+    lua, g, ns, o = load_ori("classic", after_ori=VOICE_PACK)
+    assert o.Settings().voice == "siwis"                                       # premier pack = voix par défaut
+    o.Emit("interruption", lua.eval("{ text = 'x' }"))
+    assert g.SOUNDS[1] == "Interface\\AddOns\\Orihime_Voix_siwis\\sons\\interruption_1.ogg@Dialog"
+    g.SlashCmdList.ORIHIME("voix off")
+    o.Emit("allie_mort", lua.eval("{ text = 'y' }"))
+    assert g.SOUNDS[2] == "kit:8959"                                           # urgent : le son du jeu
+    o.Emit("proc", lua.eval("{ text = 'z' }"))
+    assert len(g.SOUNDS) == 2
+
+
+def test_user_rules_fire_mark_dangerous_misses_and_skip_unknown_kinds() -> None:
+    lua, g, ns, o = load_ori("classic", after_ori=RULES)
+    assert len(o.Rules.rules) == 2 and o.Rules.Dangerous("trait de l'ombre", None)
+    g.SlashCmdList.ORIHIME("lien print")
+    lua.execute("UNITS.target = { name = 'Nécro', npc = true } "
+                "CASTING.target = { name = \"Trait de l'ombre\", id = 686 }")
+    g.FIRE("UNIT_SPELLCAST_START", "target")
+    assert [o.history[i].event for i in (1, 2)] == ["regle", "interruption"]
+    lua.execute("NOW = NOW + 3")
+    g.FIRE("UNIT_SPELLCAST_SUCCEEDED", "target", "c", 686)
+    lua.execute("NOW = NOW + 3")
+    g.RUN_TIMERS()
+    assert any("rate=1" in x and "urgent=1" in x for x in ori_chat(g))
+    lua.execute("AURAS.player = { { 'Bouclier de glace' } }")
+    g.FIRE("UNIT_AURA", "player")
+    assert o.history[1].text == "Bouclier actif"
+
+
+def test_learned_boss_timers_count_down_and_warn_five_seconds_before() -> None:
+    lua, g, ns, o = load_ori("classic", after_ori=RULES)
+    assert o.Timers.Next(lua.eval("{ first = 10, every = 20 }"), 35) == 50
+    g.FIRE("ENCOUNTER_START", 1234, "Gardien")
+    assert "Souffle — 10 s" in g.OrihimeTimersFrame.text.text
+    lua.execute("NOW = NOW + 6")
+    g.RUN_TICKERS(1)
+    assert o.history[1].event == "timer" and o.history[1].text == "Dans 4 s : Souffle"
+    lua.execute("NOW = NOW + 1")
+    g.RUN_TICKERS(1)
+    assert len([1 for i in range(1, len(o.history) + 1) if o.history[i].event == "timer"]) == 1
+    g.FIRE("ENCOUNTER_END", 1234)
+    assert o.Timers.running is None and not g.OrihimeTimersFrame.shown

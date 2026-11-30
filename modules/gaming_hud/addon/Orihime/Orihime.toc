@@ -1,0 +1,16 @@
+## Interface: 11509, 20506, 50504, 120105, 120100, 120007, 16001
+## Title: Orihime
+## Notes: Alertes de combat, packs de voix et lien vers Hermes (WoW Assistant) ; seulement ce que l'API du jeu permet
+## Author: Jérémy
+## Version: 0.1.0
+## IconTexture: Interface\AddOns\HermesAssistant\Media\icon
+## Dependencies: HermesAssistant
+## SavedVariables: OrihimeDB
+
+Core.lua
+Bridge.lua
+Diag.lua
+Voice.lua
+Rules.lua
+Alerts.lua
+Timers.lua
