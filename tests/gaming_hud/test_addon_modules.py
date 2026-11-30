@@ -804,6 +804,46 @@ def test_world_packs_are_converted_and_filtered_for_this_character() -> None:
     assert q.Get(9002).t == "La suite" and q.Get(9002).giver.name == "Sergent Bo"
 
 
+def test_learned_base_never_keeps_pack_data_and_exports_only_what_the_game_showed() -> None:
+    lua, g, ns = load_addon("classic", WORLD)
+    credited = WORLD_PACK.replace(
+        "quests = {", 'credit = { name = "Base fictive", license = "GPL-3.0", url = "https://exemple.invalid" },\n'
+        "  quests = {", 1)
+    assert ns.QuestData.RegisterWorld("classic", lua.eval(credited))
+    q, qd = ns.Quests, ns.QuestData
+    near = q.Get(9001)
+    assert qd.FromPack(near) and qd.FromPack(near.giver)
+    store = q.Store().quests
+    store[9002] = lua.eval('{ t = "La suite" }')
+    merged = q.Get(9002)
+    assert qd.FromPack(merged) and not qd.FromPack(store[9002])         # la fiche fusionnée hérite du paquet
+    # erreurs simulées : des tables de paquet glissées dans la base apprise et les brouillons
+    store[9001] = near
+    store[9002].giver = near.giver
+    store[9003] = merged
+    store[9004] = lua.eval('{ t = "Vieille fiche", pack = true }')
+    g.AetherQuestDB.guideDrafts = lua.eval('{ Gen = { id = "Gen", steps = {}, pack = true }, Moi = { id = "Moi" } }')
+    store[9005] = lua.eval("""{ t = "Apprise", lvl = 12,
+        giver = { map = 37, x = 10, y = 20, npc = 7003, name = "Chef" },
+        obj = { [1] = { text = "Loups", mob = "Loup", spots = { { map = 37, x = 1, y = 2, n = 3 } } } } }""")
+    g.FIRE("PLAYER_LOGOUT")                                            # juste avant l'écriture d'AetherQuestDB
+    assert store[9001] is None and store[9003] is None and store[9004] is None
+    assert store[9002].t == "La suite" and store[9002].giver is None
+    assert g.AetherQuestDB.guideDrafts.Gen is None and g.AetherQuestDB.guideDrafts.Moi.id == "Moi"
+    # export (future base communautaire) : liste blanche, rien du paquet (ni zone, ni donneur, ni filtres)
+    out = q.ExportLearned("classic")
+    assert out.source == "appris en jeu" and sorted(out.quests.keys()) == [9002, 9005]
+    learned = out.quests[9005]
+    assert (learned.t, learned.lvl, learned.giver.npc, learned.giver.name) == ("Apprise", 12, 7003, "Chef")
+    assert learned.obj[1].spots[1].n == 3 and learned.obj[1].mob == "Loup"
+    assert out.quests[9002].giver is None and out.quests[9002].area is None
+    assert not qd.FromPack(out) and not qd.FromPack(learned.giver)
+    # le travail des autres est cité : en jeu avec /aq quetes
+    assert qd.Credits("classic")[1].name == "Base fictive"
+    g.SlashCmdList.AETHERQUEST("quetes")
+    assert any("Base fictive (GPL-3.0)" in line and "exemple.invalid" in line for line in g.LOGS.values())
+
+
 def test_planner_picks_the_cheapest_next_step_and_drives_the_gps() -> None:
     lua, g, ns = load_addon("classic", WORLD)
     ns.QuestData.RegisterWorld("classic", lua.eval(WORLD_PACK))

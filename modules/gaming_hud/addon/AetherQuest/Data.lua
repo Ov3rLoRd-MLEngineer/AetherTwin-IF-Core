@@ -19,12 +19,73 @@ NS.QuestData = QD
 QD.packs = QD.packs or {}
 QD.pending = QD.pending or {}
 
+QD.credits = QD.credits or {}
+
 local function flavorOk(flavor, data)
     return type(flavor) == "string" and type(data) == "table" and type(data.quests) == "table"
 end
 
+---------------------------------------------------------------------------
+-- Étanchéité : rien d'un paquet n'entre dans la base apprise
+---------------------------------------------------------------------------
+-- Les paquets viennent de bases sous licence GPL : ils aident en jeu, mais la base apprise (AetherQuestDB) et tout
+-- ce qu'on en exportera un jour (base communautaire) ne doivent contenir QUE ce que le jeu a montré au joueur.
+-- Chaque table d'un paquet est donc marquée ; QD.Scrub retire de la base apprise toute table marquée (ou portant
+-- pack = true), et toute table qui hérite d'un paquet par métatable.
+local origin = setmetatable({}, { __mode = "k" })
+
+local function mark(t)
+    if type(t) ~= "table" or origin[t] then return t end
+    origin[t] = true
+    for _, v in pairs(t) do mark(v) end
+    return t
+end
+QD.Mark = mark
+
+function QD.FromPack(t)
+    if type(t) ~= "table" then return false end
+    if origin[t] or rawget(t, "pack") == true then return true end
+    local mt = getmetatable(t)
+    return type(mt) == "table" and type(mt.__index) == "table" and origin[mt.__index] == true
+end
+
+-- Retire de `t` (récursivement) tout ce qui vient d'un paquet ; renvoie le nombre de valeurs retirées.
+function QD.Scrub(t, seen)
+    if type(t) ~= "table" then return 0 end
+    seen = seen or {}
+    if seen[t] then return 0 end
+    seen[t] = true
+    local removed = 0
+    for k, v in pairs(t) do
+        if QD.FromPack(v) then
+            t[k] = nil
+            removed = removed + 1
+        elseif type(v) == "table" then
+            removed = removed + QD.Scrub(v, seen)
+        end
+    end
+    return removed
+end
+
+-- Crédits des bases utilisées par les paquets chargés : { name, license, url }.
+local function credit(flavor, data)
+    local c = type(data.credit) == "table" and data.credit or nil
+    if not c or type(c.name) ~= "string" then return end
+    for _, known in ipairs(QD.credits[flavor] or {}) do
+        if known.name == c.name then return end
+    end
+    QD.credits[flavor] = QD.credits[flavor] or {}
+    table.insert(QD.credits[flavor], { name = c.name, license = c.license, url = c.url })
+end
+
+function QD.Credits(flavor)
+    return QD.credits[flavor] or {}
+end
+
 function QD.Register(flavor, data)
     if not flavorOk(flavor, data) then return false end
+    mark(data)
+    credit(flavor, data)
     QD.packs[flavor] = QD.packs[flavor] or {}
     table.insert(QD.packs[flavor], data)
     if NS.Quests then NS.Quests.dirty = true end
@@ -33,6 +94,8 @@ end
 
 function QD.RegisterWorld(flavor, data)
     if not flavorOk(flavor, data) then return false end
+    mark(data)
+    credit(flavor, data)
     QD.pending[flavor] = QD.pending[flavor] or {}
     table.insert(QD.pending[flavor], data)
     if NS.Quests then NS.Quests.dirty = true end
@@ -112,7 +175,7 @@ local function convert(data)
         end
         out.quests[id] = q
     end
-    return out
+    return mark(out)
 end
 
 -- Paquets prêts à l'emploi pour cette version (les paquets « monde » sont convertis au premier appel).

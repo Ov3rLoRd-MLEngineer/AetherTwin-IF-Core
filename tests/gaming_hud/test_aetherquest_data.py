@@ -178,6 +178,7 @@ def test_values_parser_handles_quotes_escapes_and_nulls() -> None:
 def test_cmangos_dump_becomes_a_filtered_model(cmangos: Path) -> None:
     data = aq.read_dumps([cmangos])
     assert len(data["quest_template"]) == 8 and len(data["creature"]) == 7
+    assert aq.detect_family(data) == "cmangos"
     model = aq.build_model(data, "frFR")
     quests = model["quests"]
     assert 90003 not in quests                                       # titre <UNUSED> écarté
@@ -207,7 +208,9 @@ def test_routes_follow_prerequisites_and_nearest_neighbour(cmangos: Path) -> Non
 def test_azerothcore_dump_and_locales(tmp_path: Path) -> None:
     path = tmp_path / "acore.sql"
     path.write_text(AZEROTHCORE, encoding="utf-8")
-    model = aq.build_model(aq.read_dumps([path]), "frFR")
+    data = aq.read_dumps([path])
+    assert aq.detect_family(data) == "azerothcore"
+    model = aq.build_model(data, "frFR")
     raptors, scaling = model["quests"][95001], model["quests"][95002]
     assert raptors["t"] == "Raptors (fr)" and raptors["side"] == 2 and raptors["area"] == [(1, -450.0, 250.0)]
     assert scaling["lvl"] is None and scaling["prev"] == 95001 and scaling["classes"] == 1
@@ -217,7 +220,9 @@ def test_azerothcore_dump_and_locales(tmp_path: Path) -> None:
 def test_skyfire_dump_reads_the_separate_objective_table(tmp_path: Path) -> None:
     path = tmp_path / "skyfire.sql"
     path.write_text(SKYFIRE, encoding="utf-8")
-    model = aq.build_model(aq.read_dumps([path]), "frFR")
+    data = aq.read_dumps([path])
+    assert aq.detect_family(data) == "skyfire"
+    model = aq.build_model(data, "frFR")
     brume, collecte = model["quests"][97001], model["quests"][97002]
     assert brume["t"] == "Brume (fr)" and brume["lvl"] == 86 and brume["min"] == 85 and brume["zone"] == 7001
     assert set(brume["area"]) == {(870, 1100.0, 2000.0), (870, 1200.0, 2100.0)}   # créature + objet du décor
@@ -235,6 +240,10 @@ def test_generated_addon_loads_in_the_game_and_feeds_aether_quest(cmangos: Path,
     assert "## Dependencies: AetherQuest" in toc and toc.rstrip().endswith("classic.lua")
     text = (out / "classic.lua").read_text(encoding="utf-8")
     assert "NE PAS PUBLIER" in text and "un vidage fictif" in text
+    # le travail des autres est cité : en tête du fichier, dans le paquet, et chaque parcours est marqué « paquet »
+    assert "-- Base : cMaNGOS (classic-db, tbc-db) (GPL-3.0), https://github.com/cmangos" in text
+    assert 'credit = {name="cMaNGOS (classic-db, tbc-db)",license="GPL-3.0"' in text
+    assert 'pack=true,source="cMaNGOS (classic-db, tbc-db)"' in text
     for flavor, expected in (("classic", True), ("tbc", False)):
         lua, g, ns = load_addon(flavor, WORLD)
         chunk, error = lua.execute(LOAD, text)
@@ -244,6 +253,7 @@ def test_generated_addon_loads_in_the_game_and_feeds_aether_quest(cmangos: Path,
         assert ("aq-a-12" in guides) is expected
         if expected:
             q = ns.Quests.Get(90001)
+            assert ns.QuestData.Credits("classic")[1].url == "https://github.com/cmangos"
             assert q.t == "Loups d'essai" and q.giver.name == "Garde Ana" and (q.giver.x, q.giver.y) == (90, 90)
 
 

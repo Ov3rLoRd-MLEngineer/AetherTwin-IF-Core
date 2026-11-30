@@ -168,6 +168,7 @@ end
 ---------------------------------------------------------------------------
 local function entry(id, title)
     local quests = Q.Store().quests
+    if NS.QuestData.FromPack(quests[id]) then quests[id] = nil end     -- jamais une fiche de paquet ici
     quests[id] = quests[id] or { t = title }
     if title and title ~= "" then quests[id].t = title end
     return quests[id]
@@ -235,6 +236,52 @@ function Q.ScanLog()
     end
     primed = true
     return log
+end
+
+---------------------------------------------------------------------------
+-- Base apprise : 100 % ce que le jeu a montré (jamais les paquets GPL)
+---------------------------------------------------------------------------
+-- Retire de la base apprise (toutes versions) et des brouillons de parcours tout ce qui viendrait d'un paquet.
+-- Appelé à la déconnexion, juste avant que le jeu n'écrive AetherQuestDB, et avant tout export.
+function Q.Clean()
+    local db = NS.QuestDB()
+    return NS.QuestData.Scrub(db.questdb) + NS.QuestData.Scrub(db.guideDrafts)
+end
+
+local function text(v) return type(v) == "string" and v or nil end
+
+local function copySpot(s)
+    if type(s) ~= "table" or NS.QuestData.FromPack(s) then return nil end
+    if type(s.map) ~= "number" or type(s.x) ~= "number" or type(s.y) ~= "number" then return nil end
+    return { map = s.map, x = s.x, y = s.y, npc = tonumber(s.npc), name = text(s.name), n = tonumber(s.n) }
+end
+
+-- Copie de la base apprise d'une version, champ par champ (liste blanche, valeurs simples seulement) : la seule
+-- porte de sortie prévue pour une future base communautaire. Rien d'un paquet ne peut y passer.
+function Q.ExportLearned(flavor)
+    Q.Clean()
+    flavor = flavor or NS.Flavor()
+    local store = (NS.QuestDB().questdb or {})[flavor] or {}
+    local out = { flavor = flavor, source = "appris en jeu", quests = {} }
+    for id, q in pairs(store.quests or {}) do
+        if type(id) == "number" and type(q) == "table" and not NS.QuestData.FromPack(q) then
+            local e = { t = text(q.t), lvl = tonumber(q.lvl), giver = copySpot(q.giver), ender = copySpot(q.ender) }
+            if type(q.obj) == "table" then
+                e.obj = {}
+                for i, o in pairs(q.obj) do
+                    if type(i) == "number" and type(o) == "table" and not NS.QuestData.FromPack(o) then
+                        local spots = {}
+                        for _, s in ipairs(type(o.spots) == "table" and o.spots or {}) do
+                            spots[#spots + 1] = copySpot(s)
+                        end
+                        e.obj[i] = { text = text(o.text), mob = text(o.mob), spots = spots }
+                    end
+                end
+            end
+            out.quests[id] = e
+        end
+    end
+    return out
 end
 
 ---------------------------------------------------------------------------
@@ -575,6 +622,10 @@ function Q.Command(arg)
     end
     NS.Log(string.format("Quêtes apprises (%s) : %d — donneurs %d, rendus %d, points d'objectifs %d — paquets : %d (%d quêtes)",
         NS.Flavor(), n, givers, enders, spots, packs, packed))
+    for _, c in ipairs(NS.QuestData.Credits(NS.Flavor())) do
+        NS.Log(string.format("Données des paquets : %s (%s) — %s — merci à ses contributeurs", c.name,
+            c.license or "licence ?", c.url or ""))
+    end
     NS.Log(string.format("Carte %s, minicarte %s, GPS %s — /aq quetes carte|minicarte|gps on|off",
         s.questMap and "on" or "off", s.questMinimap and "on" or "off", s.gpsQuest and "on" or "off"))
 end
@@ -586,11 +637,13 @@ end
 local ev = CreateFrame("Frame")
 for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "QUEST_DETAIL", "QUEST_COMPLETE", "QUEST_TURNED_IN", "QUEST_ACCEPTED",
     "QUEST_LOG_UPDATE", "QUEST_REMOVED", "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED", "SUPER_TRACKING_CHANGED",
-    "QUEST_WATCH_LIST_CHANGED" }) do
+    "QUEST_WATCH_LIST_CHANGED", "PLAYER_LOGOUT" }) do
     pcall(ev.RegisterEvent, ev, e)
 end
 ev:SetScript("OnEvent", function(_, event, a1, a2)
-    if event == "PLAYER_ENTERING_WORLD" then
+    if event == "PLAYER_LOGOUT" then
+        Q.Clean()
+    elseif event == "PLAYER_ENTERING_WORLD" then
         settings()
         if not Q.hooked then
             Q.hooked = true

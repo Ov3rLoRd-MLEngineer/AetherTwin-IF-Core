@@ -2203,3 +2203,22 @@ Il a autorisé les téléchargements nécessaires.
   chargent sur faux jeu dans leur version et restent muets ailleurs. Pas de français dans ces bases : titres en
   anglais. Dossier `AetherQuest_Data` copié dans les 5 versions installées.
 - **Tests :** ruff propre ; Windows 1265 réussis, 8 ignorés ; Ubuntu 1255 réussis, 18 ignorés.
+
+## 2026-11-30 03:20 — Aether Quest : base apprise étanche aux paquets GPL, crédits des bases
+
+- **Agent :** Cloud
+- **Fichiers :** `modules/gaming_hud/addon/AetherQuest/Data.lua`, `Quests.lua`, `scripts/aetherquest_data.py`,
+  `tests/gaming_hud/test_addon_modules.py`, `tests/gaming_hud/test_aetherquest_data.py`, `THIRD_PARTY.md`,
+  `modules/gaming_hud/addon/README.md`.
+- **Raison :** demandes de Jérémy : bloquer dès maintenant toute donnée de paquet GPL dans la base apprise (en vue
+  d'une base communautaire) et citer le travail des autres.
+- **Étanchéité :** chaque table d'un paquet est marquée au chargement (`QD.Mark`, clés faibles) ; `QD.FromPack`
+  reconnaît aussi `pack = true` et l'héritage par métatable (fiche fusionnée). `Q.Clean` retire tout cela de
+  `questdb` et `guideDrafts` à `PLAYER_LOGOUT`, juste avant l'écriture d'AetherQuestDB ; l'écriture d'une fiche
+  refuse une fiche de paquet. `Q.ExportLearned` : liste blanche, valeurs simples seulement, seule sortie prévue.
+  Les parcours générés portent `pack = true`.
+- **Crédits :** le script reconnaît la famille de la base (cMaNGOS, AzerothCore, SkyFire) et écrit nom, licence et
+  adresse en tête du fichier et dans le paquet ; `/aq quetes` les affiche. THIRD_PARTY : adresses et licences.
+- **Résultat (local) :** les 3 paquets régénérés se chargent sur faux jeu (33, 52, 78 ms avec le marquage) et sont
+  recopiés, avec l'addon, dans les 5 versions installées.
+- **Tests :** ruff propre ; Windows 1266 réussis, 8 ignorés ; Ubuntu 1256 réussis, 18 ignorés.

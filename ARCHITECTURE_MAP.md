@@ -2632,11 +2632,12 @@ Paquets de données d'Aether Quest, générés sur VOTRE PC à partir d'une base
 
 - `def parse_values(text: str) -> list[list]` — `(1,'a',NULL),(2,'b''c',3.5)` → [[1, 'a', None], [2, "b'c", 3.5]].
 - `def read_dumps(paths: list[Path], tables: set[str]=TABLES) -> dict[str, list[dict]]` — {table: [ {colonne: valeur} ]} pour les tables utiles, tous fichiers confondus.
+- `def detect_family(data: dict[str, list[dict]]) -> str | None` — cmangos, azerothcore ou skyfire, d'après les tables et colonnes présentes.
 - `def build_model(data: dict[str, list[dict]], locale: str | None=None) -> dict`
 - `def eligible(model: dict, qid: int, side: int) -> bool`
 - `def build_route(model: dict, qids: list[int], log_size: int=20) -> list[dict]` — Plus proche voisin sous contraintes : prendre → (objectifs) → rendre, quête précédente rendue d'abord,
 - `def build_routes(model: dict, log_size: int=20) -> list[dict]`
-- `def render_pack(model: dict, routes: list[dict], flavors: list[str], source: str, chunk: int=800) -> str` — Un fichier Lua chargé par l'addon AetherQuest_Data. Les affectations sont réparties en petites fonctions :
+- `def render_pack(model: dict, routes: list[dict], flavors: list[str], source: str, chunk: int=800, credit: dict | None=None) -> str` — Un fichier Lua chargé par l'addon AetherQuest_Data. Les affectations sont réparties en petites fonctions :
 - `def write_addon(out: Path, name: str, text: str) -> Path`
 - `def main(argv: list[str] | None=None) -> int`
 

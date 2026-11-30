@@ -49,6 +49,7 @@ BAD_TITLE = re.compile(r"^\s*[<\[]|\bunused\b|deprecated|\bnyi\b|^\s*zz", re.I)
 CLUSTER = 60.0                                  # mètres : apparitions regroupées en un point d'objectif
 MAX_AREA = 12
 MAX_SPAWNS = 3
+SOURCE_DEFAULT = "une base d'émulateur"
 
 TABLES = {
     "quest_template", "quest_template_addon", "creature_questrelation", "creature_queststarter",
@@ -59,6 +60,15 @@ TABLES = {
     "quest_objective",
 }
 OBJECTIVE_NPC, OBJECTIVE_ITEM, OBJECTIVE_GO, OBJECTIVE_TALK = 0, 1, 2, 3   # quest_objective.type (SkyFire 5.4.8)
+
+# Bases reconnues : le travail de leurs contributeurs est cité dans chaque paquet et affiché en jeu (/aq quetes).
+CREDITS = {
+    "cmangos": {"name": "cMaNGOS (classic-db, tbc-db)", "license": "GPL-3.0", "url": "https://github.com/cmangos"},
+    "azerothcore": {"name": "AzerothCore", "license": "GPL-2.0",
+                    "url": "https://github.com/azerothcore/azerothcore-wotlk"},
+    "skyfire": {"name": "Project SkyFire 5.4.8", "license": "GPL-3.0",
+                "url": "https://codeberg.org/ProjectSkyfire/database"},
+}
 
 
 # --------------------------------------------------------------------------- lecture du vidage SQL
@@ -168,6 +178,18 @@ def read_dumps(paths: list[Path], tables: set[str] = TABLES) -> dict[str, list[d
             for row in parse_values(stmt.lstrip()[m.end():]):
                 data[name].append(dict(zip(cols, row, strict=False)))
     return data
+
+
+def detect_family(data: dict[str, list[dict]]) -> str | None:
+    """cmangos, azerothcore ou skyfire, d'après les tables et colonnes présentes."""
+    if data.get("quest_objective"):
+        return "skyfire"
+    first = {k.lower() for k in (data.get("quest_template") or [{}])[0]}
+    if "logtitle" in first or data.get("quest_template_addon"):
+        return "azerothcore"
+    if "entry" in first or data.get("creature_questrelation"):
+        return "cmangos"
+    return None
 
 
 # --------------------------------------------------------------------------- modèle
@@ -465,13 +487,16 @@ def _lua(value) -> str:
     raise TypeError(type(value))
 
 
-def render_pack(model: dict, routes: list[dict], flavors: list[str], source: str, chunk: int = 800) -> str:
+def render_pack(model: dict, routes: list[dict], flavors: list[str], source: str, chunk: int = 800,
+                credit: dict | None = None) -> str:
     """Un fichier Lua chargé par l'addon AetherQuest_Data. Les affectations sont réparties en petites fonctions :
     le Lua du jeu limite le nombre de constantes par fonction."""
     wanted = "{" + ",".join(f"{f}=true" for f in flavors) + "}"
     lines = [
         f"-- Aether Quest : données générées sur ce PC par scripts/aetherquest_data.py à partir de {source}.",
         "-- Données sous licence GPL : NE PAS PUBLIER, ne pas ajouter au dépôt. Parcours générés : à vérifier en jeu.",
+        *([f"-- Base : {credit['name']} ({credit['license']}), {credit['url']} — merci à ses contributeurs."]
+          if credit else []),
         "local NS = HermesAssistantNS",
         "if not NS or not NS.QuestData or not NS.QuestData.RegisterWorld then return end",
         f"local FLAVORS = {wanted}",
@@ -489,13 +514,15 @@ def render_pack(model: dict, routes: list[dict], flavors: list[str], source: str
         lines.append("do (function()")
         lines.extend(statements[i:i + chunk])
         lines.append("end)() end")
-    lines.append("NS.QuestData.RegisterWorld(flavor, { npcs = npcs, quests = quests })")
+    lines.append(f"NS.QuestData.RegisterWorld(flavor, {{ npcs = npcs, quests = quests, "
+                 f"credit = {_lua(credit or {})} }})")
     lines.append("local G = NS.Guides")
     lines.append("if not G then return end")
     for route in routes:
         guide = {"id": route["id"], "zone": True, "levels": route["levels"], "note": "généré, à vérifier",
                  "title": f"Zone {route['id'].rsplit('-', 1)[1]} — niveaux {route['levels']} (généré, à vérifier)",
-                 "faction": route["faction"], "steps": route["steps"]}
+                 "faction": route["faction"], "steps": route["steps"], "pack": True,
+                 "source": credit["name"] if credit else None}
         lines.append(f"G.Register({_lua(guide)[:-1]},flavor=FLAVORS}})")
     return "\n".join(lines) + "\n"
 
@@ -518,17 +545,22 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--flavor", action="append", required=True,
                         choices=["classic", "forever", "tbc", "mists", "retail"], help="versions du jeu servies")
     parser.add_argument("--locale", choices=sorted(LOCALES), help="titres et noms traduits si la base les a")
-    parser.add_argument("--source", default="une base d'émulateur", help="nom de la base, écrit en tête du fichier")
+    parser.add_argument("--source", default=SOURCE_DEFAULT, help="nom de la base, écrit en tête du fichier")
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT, help="dossier de l'addon AetherQuest_Data")
     parser.add_argument("--no-routes", action="store_true", help="paquet seul, sans parcours")
     args = parser.parse_args(argv)
     for dump in args.dump:
         if not dump.is_file():
             parser.error(f"vidage introuvable : {dump}")
-    model = build_model(read_dumps(args.dump), args.locale)
+    data = read_dumps(args.dump)
+    credit = CREDITS.get(detect_family(data) or "")
+    if credit and args.source == SOURCE_DEFAULT:
+        args.source = credit["name"]
+    model = build_model(data, args.locale)
     log_size = 20 if args.flavor[0] in ("classic", "forever") else 25
     routes = [] if args.no_routes else build_routes(model, log_size)
-    target = write_addon(args.out, args.flavor[0], render_pack(model, routes, args.flavor, args.source))
+    target = write_addon(args.out, args.flavor[0], render_pack(model, routes, args.flavor, args.source,
+                                                                credit=credit))
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")    # console Windows (cp1252)
     print(f"{len(model['quests'])} quêtes, {len(model['npcs'])} PNJ, {len(routes)} parcours -> {target}")

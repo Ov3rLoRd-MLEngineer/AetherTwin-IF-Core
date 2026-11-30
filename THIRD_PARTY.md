@@ -117,7 +117,14 @@ seulement s'il est installé.
 - Polices : celles du client du jeu (Morpheus, police standard), désignées par leur chemin dans le jeu, jamais copiées.
 - Questie : jamais copié (licence « tous droits réservés dans le doute ») ; lu pendant la partie s'il est installé.
 - RestedXP : jamais lu ni copié (produit payant, licence fermée), ni ses parcours ni sa base.
-- Bases de données d'émulateur (cMaNGOS classic-db / tbc-db, AzerothCore, SkyFire 5.4.8, sous GPL) : **jamais dans le dépôt**.
+- Bases de données d'émulateur : **jamais dans le dépôt**. Merci à leurs contributeurs, dont le travail est cité dans
+  chaque paquet généré et affiché en jeu (`/aq quetes`) :
+  - cMaNGOS classic-db et tbc-db — GPL-3.0 — https://github.com/cmangos ;
+  - AzerothCore — GPL-2.0 — https://github.com/azerothcore/azerothcore-wotlk ;
+  - Project SkyFire 5.4.8 (base R24.001) — GPL-3.0 — https://codeberg.org/ProjectSkyfire/database .
   `scripts/aetherquest_data.py` (notre code) lit un vidage que le joueur fournit lui-même et écrit l'addon
   `AetherQuest_Data` sur son PC (dossier ignoré par git) ; ces données ne sont ni livrées ni publiées. Les tests
   n'utilisent que des vidages fictifs.
+  Étanchéité : tout ce qui vient d'un paquet est marqué en jeu ; la base apprise (`AetherQuestDB`) en est nettoyée à
+  chaque déconnexion et la seule sortie prévue (`NS.Quests.ExportLearned`, future base communautaire) ne copie,
+  champ par champ, que ce que le jeu a montré au joueur.

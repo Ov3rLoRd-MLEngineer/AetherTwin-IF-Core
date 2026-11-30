@@ -46,6 +46,8 @@ il reprend ce que Hermes avait appris (`questdb`, `guideDrafts`, `guideRun`).
   classic-db / tbc-db, AzerothCore, SkyFire 5.4.8 pour Mists of Pandaria), avec les titres traduits si la base les a (`--locale frFR`). Il écrit l'addon
   `AetherQuest_Data`, à copier à côté des deux autres. Ces bases sont sous GPL : rien de tout cela n'est livré ni
   publié (dossier ignoré par git). Ce que vous apprenez en jeu passe devant le paquet, qui comble les trous.
+  La base apprise reste à 100 % ce que le jeu vous a montré : rien d'un paquet n'y entre (nettoyage à la
+  déconnexion), et `/aq quetes` cite la base d'origine du paquet chargé, sa licence et son adresse.
 - **Filtres** : faction (imposée par les races, sinon déduite du donneur ou des quêtes voisines par le script), race,
   classe, niveau minimum, quête précédente (faite, ou dans le journal).
 - **Planificateur** (`/aq suivant`, et le GPS quand aucune quête n'est suivie) : candidats = rendre une quête
