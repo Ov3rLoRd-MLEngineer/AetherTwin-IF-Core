@@ -1967,29 +1967,31 @@ SlashCmdList["HERMESASSISTANT"] = function(msg)
         A:Snapshot(true)
         local db = DB()
         local d = db.characterData
-        if d then
-            Log(string.format("%s (%s) - Niveau %s %s %s - %s",
-                d.titleName or d.name or "?", d.realm or "?", d.level or "?", d.class or "", d.specialization or "", d.faction or ""))
+        local function status()
+            local F = NS.Chat.Field
+            if not d then F("ha", "Personnage", "aucune donnée pour l'instant", "warn") return end
+            F("ha", "Personnage", string.format("%s (%s) — niveau %s %s %s — %s",
+                d.titleName or d.name or "?", d.realm or "?", d.level or "?", d.class or "", d.specialization or "",
+                d.faction or ""))
             local inv, q = db.inventory, db.quests
-            Log(string.format("Sacs : %s/%s emplacements - Quêtes : %s - Métiers : %s - Objets équipés : %s",
+            F("ha", "Sacs", string.format("%s/%s — quêtes %s — métiers %s — objets équipés %s",
                 inv and inv.used or 0, inv and inv.capacity or 0,
                 q and #(q.list or {}) or 0, #(db.professions or {}), #(db.equipment or {})))
             local minutes = (db.settings and db.settings.autoMinutes) or 0
-            Log(minutes > 0 and ("Sync auto : toutes les " .. minutes .. " min")
-                or "Sync auto désactivée (/ha auto 5 pour l'activer, /ha save pour forcer l'écriture)")
-        else
-            Log("Aucune donnée de personnage.")
+            F("ha", "Sync auto", minutes > 0 and ("toutes les " .. minutes .. " min")
+                or "désactivée (/ha auto 5 pour l'activer, /ha save pour écrire tout de suite)",
+                minutes > 0 and "ok" or "warn")
+            F("ha", "Journal de combat", (db.settings and db.settings.combatLog) and "activé" or "désactivé")
         end
+        if NS.Chat then NS.Chat.Dashboard("ha", status) elseif d then Log(d.name or "?") end
     elseif NS.commands[cmd] then
         -- commandes des autres fichiers de l'addon (carnet, GPS, hôtel des ventes, compteur…)
         local ok, err = pcall(NS.commands[cmd], arg or "")
         if not ok then Log("Erreur : " .. tostring(err)) end
+    elseif NS.Chat then
+        NS.Chat.Unknown("ha", cmd)
     else
-        Log("Commandes : /ha | /ha save | /ha scan | /ha combatlog on|off | /ha auto <minutes> | /ha auto off | /ha way x y | /ha debug")
-        local extra = {}
-        for name in pairs(NS.commands) do extra[#extra + 1] = "/ha " .. name end
-        table.sort(extra)
-        if #extra > 0 then Log(table.concat(extra, " | ")) end
+        Log("Commande inconnue : /ha " .. cmd)
     end
 end
 

@@ -620,13 +620,17 @@ function Q.Command(arg)
         packs = packs + 1
         for _ in pairs(pack.quests) do packed = packed + 1 end
     end
-    NS.Log(string.format("Quêtes apprises (%s) : %d — donneurs %d, rendus %d, points d'objectifs %d — paquets : %d (%d quêtes)",
-        NS.Flavor(), n, givers, enders, spots, packs, packed))
+    local function out(label, text)
+        if NS.Chat then NS.Chat.Field("aq", label, text) else NS.Log(label .. " : " .. text) end
+    end
+    out("Quêtes apprises", string.format("%d (%s) — donneurs %d, rendus %d, points d'objectifs %d",
+        n, NS.Flavor(), givers, enders, spots))
+    out("Paquets", string.format("%d (%d quêtes)", packs, packed))
     for _, c in ipairs(NS.QuestData.Credits(NS.Flavor())) do
-        NS.Log(string.format("Données des paquets : %s (%s) — %s — merci à ses contributeurs", c.name,
+        out("Données des paquets", string.format("%s (%s) — %s — merci à ses contributeurs", c.name,
             c.license or "licence ?", c.url or ""))
     end
-    NS.Log(string.format("Carte %s, minicarte %s, GPS %s — /aq quetes carte|minicarte|gps on|off",
+    out("Affichage", string.format("carte %s, minicarte %s, GPS %s — /aq quetes carte|minicarte|gps on|off",
         s.questMap and "on" or "off", s.questMinimap and "on" or "off", s.gpsQuest and "on" or "off"))
 end
 for _, word in ipairs({ "quetes", "quêtes", "quests" }) do

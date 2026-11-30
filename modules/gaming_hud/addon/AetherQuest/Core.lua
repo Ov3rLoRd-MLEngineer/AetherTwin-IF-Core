@@ -42,26 +42,60 @@ function NS.QuestDB()
     return db
 end
 
-function AQ.Log(text) NS.Log("|cff9fd3ffAether Quest|r — " .. text) end
+function AQ.Log(text)
+    if NS.Chat then NS.Chat.Say("aq", text) else NS.Log("|cff9fd3ffAether Quest|r — " .. text) end
+end
 
-local function help()
-    AQ.Log("/aq suivant — prochaine étape conseillée   ·   /aq plan on|off — le GPS suit le planificateur")
-    AQ.Log("/aq quetes [carte|minicarte|gps on|off]   ·   /aq parcours [n°|stop|rec|fin]")
+local Chat = NS.Chat
+if Chat then
+    Chat.AddAddon("aq", {
+        label = "Aether Quest", color = "9fd3ff", slash = "/aq", version = "1.0.0",
+        tagline = "Quêtes apprises en jouant, paquets de données locaux, prochaine étape et parcours.",
+    })
+    local R = function(spec) Chat.Register("aq", spec) end
+    R({ name = "suivant", aliases = { "next" }, group = "Planificateur",
+        summary = "la prochaine étape conseillée ; le GPS y va",
+        details = { "Le planificateur choisit parmi vos quêtes en cours celle qui rapporte le plus près d'ici." } })
+    R({ name = "plan", args = "on|off", group = "Planificateur",
+        summary = "le GPS suit le planificateur quand aucune quête n'est suivie" })
+    R({ name = "quetes", aliases = { "quêtes", "quests" }, args = "[carte|minicarte|gps on|off]", group = "Quêtes",
+        summary = "ce que la base a appris, les paquets chargés et leurs crédits",
+        details = { "Exemple : /aq quetes carte off — cache les marques de quêtes sur la carte.",
+                    "Les paquets (bases d'émulateurs, GPL) ne vont jamais dans votre base apprise." } })
+    R({ name = "parcours", aliases = { "guide" }, args = "[n°|suivant|precedent|stop|rec [nom]|note|fin]",
+        group = "Parcours", summary = "lance, suit ou enregistre un parcours de montée de niveau",
+        details = { "/aq parcours : la liste ; /aq parcours 2 : lance le n° 2.",
+                    "/aq parcours rec Mon parcours : enregistre le vôtre en jouant ; /aq parcours fin : termine." } })
+    R({ name = "aide", aliases = { "help", "?" }, args = "[commande|tout]", group = "Aide",
+        summary = "l'aide détaillée" })
 end
 
 function AQ.Command(msg)
     msg = (msg or ""):gsub("^%s+", ""):gsub("%s+$", "")
     local word, rest = msg:match("^(%S*)%s*(.*)$")
     word = (word or ""):lower()
+    if Chat and (word == "aide" or word == "help" or word == "?") then Chat.Help("aq", rest) return end
     local fn = AQ.commands[word]
     if fn then
         local ok, err = pcall(fn, rest or "")
         if not ok then AQ.Log("erreur : " .. tostring(err)) end
         return
     end
-    if NS.Quests and NS.Quests.Command then NS.Quests.Command("") end
-    if NS.Planner and NS.Planner.Describe then AQ.Log(NS.Planner.Describe()) end
-    help()
+    if word ~= "" and Chat then Chat.Unknown("aq", word) return end
+    local function status()
+        if NS.Quests and NS.Quests.Command then NS.Quests.Command("") end
+        if NS.Planner and NS.Planner.Describe then Chat.Field("aq", "Prochaine étape", NS.Planner.Describe()) end
+    end
+    if Chat then Chat.Dashboard("aq", status) else status() end
+end
+
+if Chat then
+    local ev = CreateFrame("Frame")
+    ev:RegisterEvent("PLAYER_LOGIN")
+    ev:SetScript("OnEvent", function()
+        if C_Timer and C_Timer.After then C_Timer.After(1.2, function() Chat.LoadLine("aq") end)
+        else Chat.LoadLine("aq") end
+    end)
 end
 
 SLASH_AETHERQUEST1 = "/aq"

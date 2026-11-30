@@ -30,7 +30,7 @@ GetTime = function() return NOW end
 GetLocale = function() return "frFR" end
 wipe = function(t) for k in pairs(t) do t[k] = nil end return t end
 strtrim = function(s) return (s:gsub("^%s+", ""):gsub("%s+$", "")) end
-print = function(...) local t = { ... } LOGS[#LOGS + 1] = table.concat(t, " ", 2) end
+print = function(...) local t = { ... } LOGS[#LOGS + 1] = table.concat(t, " ", #t > 1 and 2 or 1) end
 hooksecurefunc = function(name, fn) HOOKS = HOOKS or {} HOOKS[name] = fn end
 InCombatLockdown = function() return false end
 UNKNOWNOBJECT = "Inconnu"
@@ -778,7 +778,7 @@ def test_aether_quest_takes_over_the_quest_base_learned_by_hermes() -> None:
     assert hermes.players["Brok-Hyjal"].note == "garde"                 # le carnet reste à Hermes
     # /aq et /ha mènent aux mêmes commandes
     g.SlashCmdList.AETHERQUEST("quetes")
-    assert any("Quêtes apprises (classic) : 1" in line for line in g.LOGS.values())
+    assert any("Quêtes apprises" in line and ": 1 (classic)" in line for line in g.LOGS.values())
     g.SlashCmdList.AETHERQUEST("")
     assert any("/aq suivant" in line for line in g.LOGS.values())
 
@@ -1095,3 +1095,63 @@ def test_lua_texture_paths_use_escaped_backslashes() -> None:
             if re.search(r"Interface\\[A-Za-z]", line) and not line.lstrip().startswith("--"):
                 bad.append(f"{path.name}:{n}")
     assert not bad
+
+
+# --------------------------------------------------------------------------- messages dans la discussion (Chat.lua)
+def visible_width(line: str) -> int:
+    text = line.replace("||", "§")                          # « || » s'affiche « | » dans le jeu
+    text = re.sub(r"\|c[0-9a-fA-F]{8}", "", text).replace("|r", "")
+    return len(text)
+
+
+def chat_lines(g, start: int) -> list[str]:
+    return [g.LOGS[i] for i in range(start + 1, len(g.LOGS) + 1)]
+
+
+def test_dashboards_and_help_list_every_registered_command_in_short_lines() -> None:
+    lua, g, ns = load_addon("classic", QUESTS)
+    g.RUN_TIMERS()
+    loads = [line for line in g.LOGS.values() if "pour tout voir" in line]
+    assert len(loads) == 2 and "Hermes" in loads[0] and "Aether Quest" in loads[1]   # une ligne par addon
+    for key, slash in (("ha", "HERMESASSISTANT"), ("aq", "AETHERQUEST")):
+        start = len(g.LOGS)
+        g.SlashCmdList[slash]("")
+        g.SlashCmdList[slash]("aide tout")
+        out = chat_lines(g, start)
+        assert all(visible_width(line) <= 90 for line in out), [x for x in out if visible_width(x) > 90]
+        addon = ns.Chat.addons[key]
+        names = [addon.list[i] for i in range(1, len(addon.list) + 1)]
+        assert len(names) >= 5
+        text = "\n".join(out)
+        for name in names:
+            assert f"{addon.slash} {name}" in text or f" · {name}" in text, name
+    # une commande précise, puis une faute de frappe
+    start = len(g.LOGS)
+    g.SlashCmdList.HERMESASSISTANT("aide meter")
+    assert any("/ha meter raid" in line for line in chat_lines(g, start))
+    start = len(g.LOGS)
+    g.SlashCmdList.HERMESASSISTANT("metre")
+    g.SlashCmdList.AETHERQUEST("parcour")
+    out = "\n".join(chat_lines(g, start))
+    assert "Vouliez-vous dire" in out and "/ha meter" in out and "/aq parcours" in out
+    assert ns.Chat.Suggest("ha", "zzzzzz") is None
+
+
+def test_silence_hides_the_load_lines_until_asked_again() -> None:
+    lua, g, ns = load_addon("classic")
+    g.SlashCmdList.HERMESASSISTANT("silence")
+    assert g.HermesAssistantDB.settings.silentLoad is True
+    start = len(g.LOGS)
+    ns.Chat.LoadLine("ha")
+    assert len(g.LOGS) == start
+    g.SlashCmdList.HERMESASSISTANT("silence")
+    ns.Chat.LoadLine("ha")
+    assert len(g.LOGS) == start + 2                     # « rétablies » puis la ligne de chargement
+
+
+def test_long_lines_are_wrapped_with_an_indent_and_keep_accents_whole() -> None:
+    lua, g, ns = load_addon("classic")
+    lines = ns.Chat.Wrap("à " * 80, 90, "   ")
+    assert len(lines) >= 2 and all(visible_width(lines[i]) <= 90 for i in range(1, len(lines) + 1))
+    assert lines[2].startswith("   à")
+    assert ns.Chat.Visible("|cff33ff99Hermes|r · é") == 10

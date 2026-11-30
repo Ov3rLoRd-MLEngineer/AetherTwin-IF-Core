@@ -10,6 +10,7 @@
 
 HermesAssistant.lua
 Theme.lua
+Chat.lua
 Minimap.lua
 Notebook.lua
 Waypoint.lua
