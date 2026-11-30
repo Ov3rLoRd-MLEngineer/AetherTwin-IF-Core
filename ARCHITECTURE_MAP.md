@@ -355,6 +355,7 @@ modules/
       HermesAssistant/
         Auction.lua
         AuctionPanel.lua
+        Chat.lua
         HermesAssistant.lua
         HermesAssistant.toc
         Media/
@@ -379,6 +380,15 @@ modules/
         Notebook.lua
         Theme.lua
         Waypoint.lua
+      Orihime/
+        Alerts.lua
+        Bridge.lua
+        Core.lua
+        Diag.lua
+        Orihime.toc
+        Rules.lua
+        Timers.lua
+        Voice.lua
       README.md
     app/
       addon_account.py
@@ -415,6 +425,8 @@ modules/
       media.py
       model3d.py
       mousepos.py
+      orihime.py
+      orihime_voice.py
       overlay.py
       profit.py
       quests.py
@@ -431,6 +443,7 @@ modules/
       tabs_data.py
       tabs_hermes.py
       tabs_market.py
+      tabs_orihime.py
       tabs_reports.py
       tabs_routine.py
       tabutil.py
@@ -654,6 +667,7 @@ tests/
     test_module.py
     test_obs_control.py
     test_obs_hud.py
+    test_orihime.py
     test_profit.py
     test_routine.py
     test_settings_bnet.py

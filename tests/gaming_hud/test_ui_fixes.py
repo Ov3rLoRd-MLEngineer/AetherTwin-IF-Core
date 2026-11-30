@@ -436,7 +436,7 @@ def test_saved_size_and_tab_order_are_validated() -> None:
     assert UI.saved_size(Store({"app.size": "grand"})) == (1620, 860)
     assert UI.saved_tab_order(Store({"ui.tab_order": [2, 0, 1]}), 3) == [2, 0, 1]
     assert UI.saved_tab_order(Store({"ui.tab_order": [0, 0, 1]}), 3) == [0, 1, 2]   # onglet en double : ignoré
-    assert UI.saved_tab_order(Store({"ui.tab_order": [1, 0]}), 3) == [0, 1, 2]      # nouvel onglet depuis : ignoré
+    assert UI.saved_tab_order(Store({"ui.tab_order": [1, 0]}), 3) == [1, 0, 2]      # nouvel onglet : à la fin
 
 
 def test_ctrl_drag_moves_a_tab_and_keeps_it(app, monkeypatch) -> None:

@@ -433,6 +433,40 @@ def tool_routine(data, args):
     return out
 
 
+def tool_orihime(data, args):
+    """Orihime : vos alertes, les propositions en attente, les timers de boss appris, les derniers combats."""
+    import json as _json
+
+    import orihime
+    rules = orihime.RulesStore(getattr(data, "orihime_rules_path", orihime.RULES_PATH))
+    timers = orihime.BossTimers(getattr(data, "orihime_timers_path", orihime.TIMERS_PATH)).timers()
+    combats = []
+    try:
+        with open(getattr(data, "orihime_combats_path", orihime.COMBATS_PATH), encoding="utf-8") as f:
+            combats = _json.load(f).get("combats", [])[-5:]
+    except (OSError, ValueError, AttributeError):
+        combats = []
+    return {"alertes": rules.rules, "propositions_en_attente": [p["rule"] for p in rules.proposals],
+            "timers_de_boss": [{"rencontre": t["name"], "combats": t["n"], "sorts": t["spells"]}
+                               for t in timers.values()],
+            "derniers_combats": combats,
+            "note": "Une alerte proposée n'entre en jeu qu'après l'accord du joueur (onglet Orihime)."}
+
+
+def tool_orihime_propose(data, args):
+    """Propose une alerte Orihime ; elle attend l'accord du joueur dans l'onglet Orihime."""
+    import orihime
+    rules = orihime.RulesStore(getattr(data, "orihime_rules_path", orihime.RULES_PATH))
+    rule = {k: args.get(k) for k in ("kind", "label", "texte", "spell", "aura", "seuil", "unit", "danger")
+            if args.get(k) not in (None, "")}
+    try:
+        saved = rules.propose(rule, args.get("why", ""))
+    except ValueError as e:
+        return {"ok": False, "erreur": str(e)}
+    return {"ok": True, "proposition": saved,
+            "a_dire_au_joueur": "Proposition ajoutée : elle attend ton accord dans l'onglet Orihime."}
+
+
 def tool_combat_reports(data, args):
     """Derniers bilans de combat (boss, clés M+) tirés du journal de combat par WoW Assistant."""
     import combat_report
@@ -646,8 +680,24 @@ TOOLS = [
       "source_url": {"type": "string", "description": "lien de la page consultée (obligatoire)"},
       "question": {"type": "string", "description": "question du joueur qui a mené à ce fait (facultatif)"}},
      tool_knowledge_save),
+    ("wow_orihime", "Orihime (addon d'alertes de combat) : alertes du joueur, propositions en attente, timers de "
+     "boss appris de ses journaux de combat (premier lancement, intervalle), résumés des derniers combats "
+     "(interruptions ratées, alliés morts, passages sous le seuil de vie).", {}, tool_orihime),
+    ("wow_orihime_propose", "PROPOSE une alerte Orihime au joueur (elle n'entre en jeu qu'après son accord dans "
+     "l'onglet Orihime). kind = incantation (spell : nom ou identifiant lu dans un bilan, danger : interruption "
+     "prioritaire), aura (aura : nom de l'effet reçu) ou pv (seuil 1-99, unit player/target/focus). N'invente "
+     "aucun identifiant de sort.",
+     {"kind": {"type": "string", "enum": ["incantation", "aura", "pv"]},
+      "label": {"type": "string", "description": "nom court de l'alerte"},
+      "texte": {"type": "string", "description": "texte affiché en jeu (court)"},
+      "spell": {"type": "string", "description": "sort à surveiller (incantation)"},
+      "aura": {"type": "string", "description": "effet à surveiller (aura)"},
+      "seuil": {"type": "integer", "description": "seuil de PV en % (pv)"},
+      "unit": {"type": "string", "enum": ["player", "target", "focus"]},
+      "danger": {"type": "boolean", "description": "interruption ratée = message immédiat"},
+      "why": {"type": "string", "description": "pourquoi cette alerte (montré au joueur)"}}, tool_orihime_propose),
 ]
-WRITE_TOOLS = {"wow_knowledge_save"}
+WRITE_TOOLS = {"wow_knowledge_save", "wow_orihime_propose"}
 
 
 def tool_list():

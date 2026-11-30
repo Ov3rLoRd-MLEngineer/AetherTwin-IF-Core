@@ -2222,3 +2222,38 @@ Il a autorisé les téléchargements nécessaires.
 - **Résultat (local) :** les 3 paquets régénérés se chargent sur faux jeu (33, 52, 78 ms avec le marquage) et sont
   recopiés, avec l'addon, dans les 5 versions installées.
 - **Tests :** ruff propre ; Windows 1266 réussis, 8 ignorés ; Ubuntu 1256 réussis, 18 ignorés.
+
+## 2026-11-30 — Messages des addons refaits, addon Orihime et son lien avec Hermes
+
+- **Agent :** Cloud
+- **Fichiers :** `modules/gaming_hud/addon/HermesAssistant/Chat.lua` (nouveau), `HermesAssistant.lua`,
+  `HermesAssistant.toc`, `AetherQuest/Core.lua`, `AetherQuest/Quests.lua`, `modules/gaming_hud/addon/Orihime/*`
+  (nouveau : `Core`, `Bridge`, `Diag`, `Voice`, `Rules`, `Alerts`, `Timers`, `.toc`),
+  `modules/gaming_hud/app/orihime.py`, `orihime_voice.py`, `tabs_orihime.py` (nouveaux), `main.py`, `ui.py`,
+  `tabs.py`, `hermes_mcp.py`, `hermes_bridge.py`, `tests/gaming_hud/test_addon_modules.py`,
+  `tests/gaming_hud/test_orihime.py` (nouveau), `tests/gaming_hud/test_hermes.py`, README de l'addon,
+  `THIRD_PARTY.md`, `PROJECT_STATUS.md`.
+- **Raison :** plan Orihime validé par Jérémy (8 étapes, toutes demandées d'un coup) : messages des addons mieux
+  structurés, alertes façon DBM / WeakAuras, voix (Piper, voix féminine, la même pour Hermes et Orihime), lien vers
+  Hermes par les journaux du jeu, `/ori raid` (Hermes se tait en combat), Retail compris, timers de boss appris.
+- **Messages :** `Chat.lua` (en-tête par addon, niveaux, lignes ≤ 90 caractères, registre des commandes, tableau de
+  bord, aide détaillée, « vouliez-vous dire », ligne de chargement, `/ha silence`). Les mots sont coupés sur
+  l'espace ASCII seulement : `%S` coupait le « à » (octet 0xA0) sous Windows. Les `|` des arguments sont doublés
+  (`|r`, `|n` sont des codes du jeu).
+- **Orihime (addon) :** `/ori diag` teste API et événements (jamais le seul nom de version) ; alertes intégrées avec
+  valeurs secrètes ignorées ; sort d'interruption pris dans le grimoire d'après sa description (aucun identifiant
+  écrit à la main) ; lignes `[Ori]` sans nom d'allié, une toutes les 2 s, réessayées si le jeu refuse ; mode raid ;
+  packs de voix, règles et timers chargés par `OrihimeNS.RegisterVoice` / `LoadRules`.
+- **Orihime (WoW Assistant) :** lecture seule de `WoWChatLog.txt` (doublons des chuchotements retirés, essai des
+  canaux) ; règles de tri (priorité, regroupement 20 s, 30 s par type, 4 messages par minute, mode raid, « déjà
+  géré », résumé JSON des combats dans `%APPDATA%\WoWAssistant`) ; timers appris dans le journal de combat lu par le
+  Bestiaire (début d'incantation, sinon lancement ; plusieurs adds fusionnés ; combats de moins de 30 s ignorés ;
+  sort gardé s'il revient dans la moitié des combats) ; vos alertes, propositions d'Hermes en attente de votre accord
+  (outils MCP `wow_orihime` et `wow_orihime_propose`) ; addon `Orihime_Regles` écrit dans chaque version installée ;
+  packs de voix en MP3 (la PyAV fournie n'a que l'encodeur Vorbis expérimental ; LAME est là), répliques
+  enregistrées rangées par Whisper ; bouton « Voix d'Orihime pour Hermes ». Nouvel onglet ajouté **à la fin** de
+  l'ordre enregistré (l'ordre de Jérémy est gardé).
+- **Tests :** ruff propre ; Windows 1303 tests, 0 échec, 8 ignorés ; Ubuntu (WSL) 1284 réussis, 19 ignorés.
+- **Vérifié en vrai :** Piper `fr_FR-siwis-medium` → MP3 44,1 kHz relu par PyAV (« Interromps ! », 0,9 s).
+- **Pas encore vérifié :** tout le reste en jeu (lignes 92 à 96) ; en particulier quel canal arrive dans
+  `WoWChatLog.txt` et si Midnight refuse le chuchotement en combat.

@@ -65,6 +65,43 @@ il reprend ce que Hermes avait appris (`questdb`, `guideDrafts`, `guideRun`).
   marqué « généré, à vérifier ». Un parcours d'exemple montre le format sans inventer de quête. `/aq parcours rec`
   enregistre le vôtre en jouant.
 
+## Messages dans la discussion
+
+Les trois addons parlent de la même façon (`HermesAssistant/Chat.lua`) : en-tête coloré par addon, lignes de
+90 caractères au plus (la suite passe à la ligne, en retrait), niveaux ok / attention / erreur. Chaque addon déclare
+ses commandes dans un registre ; c'est lui qui construit :
+
+- le **tableau de bord** : `/ha`, `/aq` ou `/ori` seul — l'état, puis toutes les commandes, groupées ;
+- l'**aide** : `/ha aide` (une ligne par commande), `/ha aide meter` (détail et exemples), `/ha aide tout` ;
+- la **suggestion** pour une commande mal tapée (« Vouliez-vous dire /ha meter ? ») ;
+- une **ligne au chargement** par addon, que `/ha silence` masque (et rétablit).
+
+## Orihime : alertes de combat et lien vers Hermes
+
+`Orihime` (dossier voisin, `## Dependencies: HermesAssistant`, mêmes versions du jeu) regroupe des alertes façon
+DBM / WeakAuras, écrites pour AetherTwin. Elle ne voit que ce que l'API du jeu permet : `/ori diag` dit, version par
+version, ce que chaque alerte peut voir (sur Retail Midnight, Mists et Forever, le journal de combat est fermé aux
+addons et certaines valeurs sont « secrètes » en combat : ces alertes sont « limitées »).
+
+- **Alertes intégrées** : interruption (la cible ou le focus incante un sort interruptible ; votre sort
+  d'interruption est choisi par vous dans le grimoire, `/ori interruption`, sans aucun identifiant écrit à la main ;
+  une incantation menée au bout est signalée « ratée »), PV bas (35 %), mana basse (20 %), proc, aggro (sauf tank),
+  dissipation (types réglables : `/ori dissipation magie poison`), allié mort. `/ori alerte <nom> on|off`,
+  `/ori seuil pv 30`, `/ori test pv_bas`.
+- **Lien avec Hermes** : avec `/ori lien print|chuchoter`, l'addon écrit des lignes
+  `[Ori] événement ; clé=valeur` (une toutes les 2 s, jamais le nom d'un allié : son emplacement et son rôle) et
+  active le journal de discussion du jeu (`/chatlog`). WoW Assistant lit `Logs/WoWChatLog.txt` **en lecture seule**,
+  trie et fait parler Hermes. `/ori diag canal` écrit une ligne d'essai par canal : l'onglet Orihime de WoW Assistant
+  dit laquelle est arrivée. Rien n'est jamais envoyé au jeu depuis l'extérieur.
+- **Mode raid** (`/ori raid`) : Hermes se tait pendant les combats ; un seul résumé à la fin de chacun.
+- **Packs de voix** (`Orihime_Voix_<nom>`, fabriqués par WoW Assistant) : une ou plusieurs répliques par événement,
+  tirées au hasard. `/ori voix`, `/ori voix <nom>|off|test`, `/ori voix canal Dialog`. Sans pack, les alertes
+  urgentes gardent le son d'avertissement du jeu. Un nouveau son demande de relancer le jeu.
+- **Vos alertes et les timers de boss** (`Orihime_Regles`, écrit par WoW Assistant) : incantation d'un sort
+  (« dangereux » : une interruption ratée est dite tout de suite), effet reçu, PV sous un seuil ; et les timers
+  appris de **vos** journaux de combat (premier lancement et intervalle médian de chaque sort de boss), avec un
+  compte à rebours et un avertissement 5 s avant. `/ori regles`, `/ori timers`.
+
 ## Fenêtres
 
 Toutes se déplacent en les glissant et se **redimensionnent avec Ctrl + clic gauche sur un bord** (puis glisser) ;

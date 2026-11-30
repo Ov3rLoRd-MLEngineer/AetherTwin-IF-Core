@@ -129,8 +129,9 @@ def test_mcp_server_speaks_json_rpc_and_lists_read_only_tools() -> None:
     assert init["result"]["protocolVersion"] == "2025-03-26" and "tools" in init["result"]["capabilities"]
     assert hermes_mcp.handle(game, {"jsonrpc": "2.0", "method": "notifications/initialized"}) is None
     tools = hermes_mcp.handle(game, {"jsonrpc": "2.0", "id": 2, "method": "tools/list"})["result"]["tools"]
-    assert len(tools) == 18
-    assert [t["name"] for t in tools if not t["annotations"]["readOnlyHint"]] == ["wow_knowledge_save"]
+    assert len(tools) == 20
+    assert [t["name"] for t in tools if not t["annotations"]["readOnlyHint"]] == ["wow_knowledge_save",
+                                                                                   "wow_orihime_propose"]
     assert {t["name"] for t in tools} >= {"wow_character", "wow_quests", "wow_inventory", "wow_bestiary"}
     unknown = hermes_mcp.handle(game, {"jsonrpc": "2.0", "id": 3, "method": "tools/call",
                                        "params": {"name": "rm_rf", "arguments": {}}})

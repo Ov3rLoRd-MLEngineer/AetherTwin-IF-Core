@@ -34,7 +34,7 @@ SLOT_SHORT = {1: "Tête", 2: "Cou", 3: "Épaul.", 15: "Dos", 5: "Torse", 4: "Che
 
 TAB_NAMES = ["Personnage", "Talents et grimoire", "Journal des quêtes", "Sacs", "Métiers",
              "Hauts Faits", "Collections du bataillon", "Historique d'activité",
-             "Réputations et monnaies", "Semaine", "Instances et Chambre", "Hôtel des ventes", "Bilans", "Bestiaire", "Hermes"]
+             "Réputations et monnaies", "Semaine", "Instances et Chambre", "Hôtel des ventes", "Bilans", "Bestiaire", "Hermes", "Orihime"]
 
 
 class UI:
@@ -1407,6 +1407,8 @@ class UI:
         order = settings.get("ui.tab_order") if settings else None
         if isinstance(order, list) and sorted(order) == list(range(count)):
             return list(order)
+        if isinstance(order, list) and len(set(order)) == len(order) and set(order) < set(range(count)):
+            return list(order) + [i for i in range(count) if i not in order]   # onglet ajouté depuis : à la fin
         return list(range(count))
 
     def _on_resize(self, width, height):

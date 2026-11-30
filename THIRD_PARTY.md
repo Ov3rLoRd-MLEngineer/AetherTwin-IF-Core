@@ -91,7 +91,7 @@ de ces fichiers n'est versionné ni redistribué par AetherTwin.
 |---|---|---|---|
 | Piper (rhasspy/piper, `piper_windows_amd64.zip`) | 2023.11.14-2 | MIT | synthèse vocale, lancée comme programme séparé |
 | espeak-ng (inclus dans l'archive de Piper) | — | GPL-3.0 | phonétisation, dans le processus de Piper uniquement (aucune liaison avec AetherTwin) |
-| Voix `fr_FR-siwis-medium` (rhasspy/piper-voices v1.0.0) | v1.0.0 | CC-BY 4.0 (corpus SIWIS) | voix « aether », « fuma » |
+| Voix `fr_FR-siwis-medium` (rhasspy/piper-voices v1.0.0) | v1.0.0 | CC-BY 4.0 (corpus SIWIS) | voix « aether », « fuma » ; voix par défaut des packs d'Orihime (fabriqués en local, crédit écrit dans chaque pack, jamais dans le dépôt) |
 | Voix `fr_FR-upmc-medium` | v1.0.0 | CC-BY-SA 4.0 | voix « narrateur » |
 | Voix `fr_FR-gilles-low` | v1.0.0 | CC0 | voix « inoue », « robot » |
 | Voix `fr_FR-mls-medium` | v1.0.0 | CC-BY 4.0 (Multilingual LibriSpeech) | voix « radio », 125 locuteurs |

@@ -20,6 +20,7 @@ from ui import UI
 import overlay as ov
 from bestiary import Bestiary
 from combat_report import ReportBuilder
+from orihime import Orihime
 from model3d import Viewer3D
 from focus import CombatMonitor, FocusManager
 from hotkeys import Hotkeys
@@ -94,6 +95,9 @@ def main():
     ui.bestiary = Bestiary(os.path.join(BASE_DIR, "bestiary.json"), os.path.join(WoWConfig.WOW_PATH, "Logs"))
     ui.reports = ReportBuilder()              # bilans de combat (boss, clés M+), mêmes lignes que le bestiaire
     ui.bestiary.listeners.append(ui.reports)
+    # Orihime : lignes [Ori] du journal de discussion (lecture seule) -> Hermes, timers de boss appris
+    ui.orihime = Orihime(settings, os.path.join(WoWConfig.WOW_PATH, "Logs"), speak=voice.speak)
+    ui.bestiary.listeners.append(ui.orihime.timers)
     ui.viewer3d = Viewer3D(os.path.join(BASE_DIR, "cache", "zam"))   # vue 3D facultative (Paramètres > Jeu)
     hotkeys = Hotkeys()
     overlay_state = {"visible": True, "geometry": None, "checked": 0.0}
@@ -144,6 +148,7 @@ def main():
         monitor.logs_dir = os.path.join(WoWConfig.WOW_PATH, "Logs")
         monitor._path = None
         ui.bestiary.logs_dir = monitor.logs_dir
+        ui.orihime.set_logs_dir(monitor.logs_dir)
         print(f"Dossier du jeu : {WoWConfig.WOW_PATH}")
         ui.refresh_requested = True
 
@@ -365,6 +370,7 @@ def main():
         # mode Focus : combat détecté par le journal de combat du jeu
         focus.combat = monitor.update(now)
         ui.bestiary.poll(now)             # bestiaire : suite du journal de combat, lue dans un fil
+        ui.orihime.poll(now)              # Orihime : ce que l'addon a écrit, trié avant d'être dit
         ui.bestiary.set_addon(data.bestiary)
         manager.focus_active = focus.active
         # l'overlay suit la fenêtre de WoW

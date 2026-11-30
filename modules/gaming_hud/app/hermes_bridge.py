@@ -500,7 +500,8 @@ def _tool_label(name, preview):
               "wow_routine": "Données : semaine", "wow_combat_reports": "Données : bilans de combat", "wow_knowledge_search": "Connaissances : recherche",
               "wow_knowledge_save": "Connaissances : enregistrement", "wow_players": "Données : carnet",
               "wow_auction_prices": "Données : hôtel des ventes", "wow_waypoints": "Données : points de route",
-              "wow_damage_meter": "Données : compteur",
+              "wow_damage_meter": "Données : compteur", "wow_orihime": "Données : Orihime",
+              "wow_orihime_propose": "Orihime : proposition d'alerte",
               "terminal": "Commande", "browser_navigate": "Navigateur"}
     label = labels.get(name, name)
     preview = re.sub(r"\s+", " ", str(preview or "")).strip()
