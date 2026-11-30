@@ -1657,7 +1657,7 @@ Lancement de Claude Code local : fichier de lancement (.bat), Windows Terminal o
 - `def claude_command(claude_dir: Path | None) -> list[str]` — Claude Code installé dans le dossier du Claude Code local, sinon celui du PATH, sinon npx.
 - `def windows_terminal() -> str`
 - `def route_env(route: str, model: str, context: int, ollama_url: str, omniroute_url: str) -> dict[str, str]` — Variables d'environnement de Claude Code pour la route choisie.
-- `def mcp_config(path: Path, role: str='claude', linux: bool | None=None) -> Path` — Configuration MCP passée à Claude Code (`--mcp-config`) : le pont vers Hermes et le Hub, et l'Ubuntu locale
+- `def mcp_config(path: Path, role: str='claude', linux: bool | None=None) -> Path` — Configuration MCP passée à Claude Code (`--mcp-config`) : le pont vers Hermes et le Hub, la voix du studio
 - `def batch_script(env: dict[str, str], folder: Path, command: list[str], title: str, mcp: Path | None=None, tools: str='', confirm: bool=False, prompt: str='') -> str` — Contenu du .bat : variables, dossier de travail, puis Claude Code (`prompt` : premier message, facultatif).
 - `def write_launch(launches: Path, script: str, keep: int=30) -> Path` — Écrit le fichier de lancement (dossier du module, ignoré par Git) ; garde les 30 derniers.
 - `def open_in_windows_terminal(bat: Path, folder: Path, title: str, spawner: Any=subprocess.Popen) -> str` — Ouvre le lancement dans Windows Terminal (repli : une console classique).

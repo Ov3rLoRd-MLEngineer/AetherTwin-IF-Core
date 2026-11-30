@@ -2257,3 +2257,17 @@ Il a autorisé les téléchargements nécessaires.
 - **Vérifié en vrai :** Piper `fr_FR-siwis-medium` → MP3 44,1 kHz relu par PyAV (« Interromps ! », 0,9 s).
 - **Pas encore vérifié :** tout le reste en jeu (lignes 92 à 96) ; en particulier quel canal arrive dans
   `WoWChatLog.txt` et si Midnight refuse le chuchotement en combat.
+
+## 2026-11-30 — Studio audio : serveur MCP de la voix pour Claude Code local et mention sous le studio
+
+- **Constat :** `aethertwin_voice` était déjà déclaré chez Hermes, mais le lanceur Claude Code local ne le passait pas
+  (seulement le pont et l'Ubuntu locale) et l'onglet Studio audio n'affichait pas son état.
+- **Modifié :** `modules/dev_launcher/launch.py` (`aethertwin_voice` ajouté à `--mcp-config`), `core/web/audio_tool.js`
+  et `core/web/dashboard.html` (même mention « Hermes : branché … » que le studio pixel, bouton de branchement ;
+  libellé du pont MCP du lanceur), `tests/dev_launcher/test_dev_launcher.py`, ARCHITECTURE_MAP.
+- **Vérifié en vrai :** le serveur répond (`initialize`, `tools/list` : 5 outils `voice_*`) ; la mention s'affiche
+  « branché » dans le Hub de test (port 5760) ; déclaré aussi pour Claude Code sur ce PC (portée utilisateur,
+  « Connected »), hors dépôt.
+- **Pas encore vérifié :** un Claude Code local relancé depuis le Hub qui appelle réellement `voice_speak`.
+- **Limite :** le synthé et le séquenceur du studio tournent dans le navigateur ; le MCP couvre la voix
+  (parler, arrêter, profils), pas la composition musicale.
