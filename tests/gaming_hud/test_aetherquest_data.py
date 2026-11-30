@@ -1,4 +1,4 @@
-"""Script local d'Aether Quest : vidages SQL d'émulateur (cMaNGOS et AzerothCore) → paquet « monde » + parcours.
+"""Script local d'Aether Quest : vidages SQL d'émulateur (cMaNGOS, AzerothCore, SkyFire) → paquet « monde » + parcours.
 
 Les vidages ci-dessous sont FICTIFS (identifiants 8xxxx/9xxxx, noms inventés) : aucune donnée de jeu dans le dépôt.
 Le paquet écrit est chargé pour de vrai dans les addons (lupa)."""
@@ -125,6 +125,44 @@ INSERT INTO `quest_template_locale` VALUES (95001,'frFR','Raptors (fr)');
 """
 
 
+SKYFIRE = """CREATE TABLE `quest_template` (
+  `Id` mediumint(8) unsigned NOT NULL DEFAULT '0',
+  `Level` smallint(3) NOT NULL DEFAULT '1',
+  `MinLevel` tinyint(3) unsigned NOT NULL DEFAULT '0',
+  `ZoneOrSort` smallint(6) NOT NULL DEFAULT '0',
+  `Type` smallint(5) unsigned NOT NULL DEFAULT '0',
+  `RequiredRaces` int(11) NOT NULL DEFAULT '0',
+  `PrevQuestId` mediumint(8) NOT NULL DEFAULT '0',
+  `Title` text
+) ENGINE=MyISAM;
+INSERT INTO `quest_template` VALUES (97001,86,85,7001,0,0,0,'Brume'),(97002,87,85,7001,0,0,97001,'Collecte');
+CREATE TABLE `quest_objective` (`questId` int(10) unsigned NOT NULL, `id` int(10) unsigned NOT NULL,
+  `index` tinyint(3) unsigned NOT NULL, `type` tinyint(3) unsigned NOT NULL, `objectId` int(10) NOT NULL,
+  `amount` int(10) unsigned NOT NULL, `flags` int(10) unsigned NOT NULL, `description` text);
+INSERT INTO `quest_objective` VALUES (97001,1,0,0,98001,5,0,'Tigres, virgule, (et parenthèses)'),
+(97001,2,1,2,98002,1,0,''),(97002,3,0,1,98500,4,0,''),(97002,4,1,8,0,100,0,'');
+CREATE TABLE `creature_queststarter` (`id` mediumint(8) unsigned NOT NULL, `quest` mediumint(8) unsigned NOT NULL);
+INSERT INTO `creature_queststarter` VALUES (87001,97001),(87001,97002);
+CREATE TABLE `creature_questender` (`id` mediumint(8) unsigned NOT NULL, `quest` mediumint(8) unsigned NOT NULL);
+INSERT INTO `creature_questender` VALUES (87001,97001),(87001,97002);
+CREATE TABLE `creature` (`guid` int(10) unsigned NOT NULL, `id` mediumint(8) unsigned NOT NULL,
+  `map` smallint(5) unsigned NOT NULL, `spawnMask` int(10) unsigned NOT NULL, `phaseId` int(10) NOT NULL,
+  `position_x` float NOT NULL, `position_y` float NOT NULL);
+INSERT INTO `creature` VALUES (1,87001,870,1,0,1000,2000),(2,98001,870,1,0,1100,2000),(3,98003,870,1,0,1500,2500);
+CREATE TABLE `gameobject` (`guid` int(10) unsigned NOT NULL, `id` mediumint(8) unsigned NOT NULL,
+  `map` smallint(5) unsigned NOT NULL, `position_x` float NOT NULL, `position_y` float NOT NULL);
+INSERT INTO `gameobject` VALUES (1,98002,870,1200,2100);
+CREATE TABLE `creature_template` (`entry` mediumint(8) unsigned NOT NULL, `name` char(100) NOT NULL,
+  `lootid` mediumint(8) unsigned NOT NULL DEFAULT '0');
+INSERT INTO `creature_template` VALUES (87001,'Moine',0),(98001,'Tigre',0),(98003,'Singe',98003);
+CREATE TABLE `creature_loot_template` (`entry` mediumint(8) unsigned NOT NULL, `item` mediumint(8) unsigned NOT NULL,
+  `ChanceOrQuestChance` float NOT NULL DEFAULT '100');
+INSERT INTO `creature_loot_template` VALUES (98003,98500,-50);
+CREATE TABLE `locales_quest` (`Id` mediumint(8) unsigned NOT NULL, `Title_loc2` text);
+INSERT INTO `locales_quest` VALUES (97001,'Brume (fr)');
+"""
+
+
 @pytest.fixture()
 def cmangos(tmp_path: Path) -> Path:
     path = tmp_path / "world.sql"
@@ -174,6 +212,17 @@ def test_azerothcore_dump_and_locales(tmp_path: Path) -> None:
     assert raptors["t"] == "Raptors (fr)" and raptors["side"] == 2 and raptors["area"] == [(1, -450.0, 250.0)]
     assert scaling["lvl"] is None and scaling["prev"] == 95001 and scaling["classes"] == 1
     assert model["npcs"][85001] == ("Éclaireur", [(1, -500.5, 250.2)])
+
+
+def test_skyfire_dump_reads_the_separate_objective_table(tmp_path: Path) -> None:
+    path = tmp_path / "skyfire.sql"
+    path.write_text(SKYFIRE, encoding="utf-8")
+    model = aq.build_model(aq.read_dumps([path]), "frFR")
+    brume, collecte = model["quests"][97001], model["quests"][97002]
+    assert brume["t"] == "Brume (fr)" and brume["lvl"] == 86 and brume["min"] == 85 and brume["zone"] == 7001
+    assert set(brume["area"]) == {(870, 1100.0, 2000.0), (870, 1200.0, 2100.0)}   # créature + objet du décor
+    assert collecte["prev"] == 97001 and collecte["area"] == [(870, 1500.0, 2500.0)]  # objet : le singe le fait tomber
+    assert model["npcs"][87001] == ("Moine", [(870, 1000.0, 2000.0)])
 
 
 def test_generated_addon_loads_in_the_game_and_feeds_aether_quest(cmangos: Path, tmp_path: Path) -> None:

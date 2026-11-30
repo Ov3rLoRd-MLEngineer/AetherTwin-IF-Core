@@ -4,7 +4,8 @@
     python scripts\\aetherquest_data.py --dump world.sql --flavor tbc --locale frFR --source "cMaNGOS tbc-db"
 
 Le script lit un ou plusieurs vidages MySQL (CREATE TABLE + INSERT) d'une base « world » de cMaNGOS (classic-db,
-tbc-db…) ou d'AzerothCore, et écrit l'addon `AetherQuest_Data` (dossier ignoré par git) :
+tbc-db…), d'AzerothCore ou de SkyFire 5.4.8 (Mists of Pandaria), et écrit l'addon `AetherQuest_Data` (dossier
+ignoré par git) :
 
 - `AetherQuest_Data.toc` : dépend d'Aether Quest, liste les fichiers de données présents ;
 - `<version>.lua` : un paquet « monde » (NS.QuestData.RegisterWorld : donneurs, destinataires, zones d'objectifs,
@@ -16,7 +17,8 @@ n'embarquent aucune donnée de jeu ; c'est à vous de fournir le vidage, et le r
 
 Les noms de tables et de colonnes des deux familles sont reconnus :
 
-- quêtes : quest_template (cMaNGOS : entry, Title… ; AzerothCore : ID, LogTitle… + quest_template_addon) ;
+- quêtes : quest_template (cMaNGOS : entry, Title… ; AzerothCore : ID, LogTitle… + quest_template_addon ;
+  SkyFire : Id, Level… + quest_objective, une ligne par objectif) ;
 - donneurs / rendus : creature_questrelation / creature_involvedrelation (cMaNGOS),
   creature_queststarter / creature_questender (AzerothCore), et leurs équivalents gameobject_… (coffres, plantes…) ;
 - apparitions : creature (id ou id1), gameobject ;
@@ -54,7 +56,9 @@ TABLES = {
     "gameobject_involvedrelation", "gameobject_questender", "creature", "gameobject", "creature_template",
     "gameobject_template", "locales_quest", "locales_creature", "locales_gameobject", "quest_template_locale",
     "creature_template_locale", "gameobject_template_locale", "creature_loot_template", "gameobject_loot_template",
+    "quest_objective",
 }
+OBJECTIVE_NPC, OBJECTIVE_ITEM, OBJECTIVE_GO, OBJECTIVE_TALK = 0, 1, 2, 3   # quest_objective.type (SkyFire 5.4.8)
 
 
 # --------------------------------------------------------------------------- lecture du vidage SQL
@@ -245,7 +249,7 @@ def build_model(data: dict[str, list[dict]], locale: str | None = None) -> dict:
                     names[sign * int(_get(row, "entry", "ID"))] = _get(row, "Name", "name")
         for row in data.get("locales_quest", []):
             if _get(row, f"Title_loc{loc}"):
-                titles[int(_get(row, "entry"))] = _get(row, f"Title_loc{loc}")
+                titles[int(_get(row, "entry", "Id"))] = _get(row, f"Title_loc{loc}")
         for row in data.get("quest_template_locale", []):
             if _get(row, "locale") == locale and _get(row, "Title"):
                 titles[int(_get(row, "ID", "entry"))] = _get(row, "Title")
@@ -271,6 +275,18 @@ def build_model(data: dict[str, list[dict]], locale: str | None = None) -> dict:
 
     drops = _drops(data, spawns)
     addon = {int(_get(r, "ID")): r for r in data.get("quest_template_addon", [])}
+    split: dict[int, tuple[list, list]] = defaultdict(lambda: ([], []))   # SkyFire : (cibles, objets) par quête
+    for row in sorted(data.get("quest_objective", []), key=lambda r: int(_get(r, "index", default=0) or 0)):
+        kind, target = int(_get(row, "type", default=-1)), int(_get(row, "objectId", default=0) or 0)
+        if not target or _get(row, "questId") is None:
+            continue
+        targets, items = split[int(_get(row, "questId"))]
+        if kind in (OBJECTIVE_NPC, OBJECTIVE_TALK):
+            targets.append(target)
+        elif kind == OBJECTIVE_GO:
+            targets.append(-target)
+        elif kind == OBJECTIVE_ITEM:
+            items.append(target)
     quests: dict[int, dict] = {}
     for row in data.get("quest_template", []):
         qid = int(_get(row, "entry", "ID"))
@@ -279,17 +295,21 @@ def build_model(data: dict[str, list[dict]], locale: str | None = None) -> dict:
         if not title or BAD_TITLE.search(_get(row, "Title", "LogTitle", default="") or ""):
             continue
         races = int(_get(row, "RequiredRaces", "AllowableRaces", default=0) or 0)
-        objectives = []
+        targets, items = (list(v) for v in split.get(qid, ([], [])))
         for i in range(1, 5):
             target = _get(row, f"ReqCreatureOrGOId{i}", f"RequiredNpcOrGo{i}", default=0) or 0
             if target:
-                objectives.append(int(target))                   # négatif = objet du décor
-        for i in range(1, 7):                                    # objets à rapporter : qui les fait tomber
+                targets.append(int(target))                      # négatif = objet du décor
+        for i in range(1, 7):
             item = _get(row, f"ReqItemId{i}", f"RequiredItemId{i}", default=0) or 0
             if item:
-                objectives.extend(n for n in drops.get(int(item), []) if spawns.get(n))
+                items.append(int(item))
+        objectives = list(targets)
+        for item in items:                                       # objets à rapporter : qui les fait tomber
+            objectives.extend(n for n in drops.get(item, []) if spawns.get(n))
         quests[qid] = {
-            "t": title, "lvl": max(0, int(_get(row, "QuestLevel", default=0) or 0)) or None,   # -1 : suit le joueur
+            # niveau -1 : suit le joueur
+            "t": title, "lvl": max(0, int(_get(row, "QuestLevel", "Level", default=0) or 0)) or None,
             "min": int(_get(row, "MinLevel", default=0) or 0) or None, "races": races,
             "classes": int(_get(row, "RequiredClasses", default=0) or _get(extra, "AllowableClasses", default=0) or 0),
             "prev": int(_get(row, "PrevQuestId", default=0) or _get(extra, "PrevQuestID", default=0) or 0),

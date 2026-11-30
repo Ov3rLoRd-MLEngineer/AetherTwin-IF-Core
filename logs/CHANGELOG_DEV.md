@@ -2183,3 +2183,23 @@ Il a autorisé les téléchargements nécessaires.
   avec une zone d'objectifs. Le fichier se compile ; l'addon `AetherQuest_Data` est copié dans Classic Era et Forever.
   La base n'a pas de traduction française : titres en anglais tant que le jeu ne les a pas appris.
 - **Tests :** ruff propre ; tests du script et de l'addon verts.
+
+## 2026-11-30 02:35 — Aether Quest : paquets TBC et Mists of Pandaria (SkyFire 5.4.8)
+
+- **Agent :** Cloud
+- **Fichiers :** `scripts/aetherquest_data.py`, `tests/gaming_hud/test_aetherquest_data.py`, `THIRD_PARTY.md`,
+  `modules/gaming_hud/addon/README.md`, `PROJECT_STATUS.md`.
+- **Raison :** demande de Jérémy : générer Forever, TBC puis MoP Classic. Forever était déjà servi par le paquet
+  Classic. Téléchargements acceptés, rangés hors du dépôt : `tbc-world-db.zip` (cMaNGOS tbc-db « latest » du
+  29/11/2026, GPL-3.0, 65,2 Mo) et `SFDB_full_548_24.001_2024_09_04_Release.zip` (SkyFire 5.4.8 R24.001, GPL-3.0,
+  27,3 Mo ; seul le .sql est lu, les .exe de l'archive ne sont pas lancés).
+- **Ajout :** format SkyFire 5.4.8 : objectifs dans la table `quest_objective` (type 0 et 3 : PNJ, 2 : objet du
+  décor, 1 : objet à rapporter, via le butin), niveau dans `Level`, clé `Id` de `locales_quest`. Faux vidage
+  SkyFire dans les tests.
+- **Décision :** pas de base RestedXP (produit payant, licence fermée) : ni lue ni copiée. Les parcours viennent de
+  l'algorithme, plus tard d'une analyse par agent.
+- **Résultat (local, jamais publié) :** TBC 6578 quêtes, 2867 PNJ, 117 parcours ; MoP 17250 quêtes, 3704 PNJ,
+  164 parcours (Île Vagabonde 2–10, puis zones de Pandarie 85–90 pour les deux factions). Les deux fichiers se
+  chargent sur faux jeu dans leur version et restent muets ailleurs. Pas de français dans ces bases : titres en
+  anglais. Dossier `AetherQuest_Data` copié dans les 5 versions installées.
+- **Tests :** ruff propre ; Windows 1265 réussis, 8 ignorés ; Ubuntu 1255 réussis, 18 ignorés.

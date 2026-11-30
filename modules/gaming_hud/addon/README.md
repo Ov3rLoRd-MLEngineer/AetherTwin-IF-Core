@@ -43,7 +43,7 @@ il reprend ce que Hermes avait appris (`questdb`, `guideDrafts`, `guideRun`).
 - **Paquets de données** : `NS.QuestData.Register` (coordonnées de carte) ou `NS.QuestData.RegisterWorld`
   (coordonnées du monde, converties en jeu par `C_Map.GetMapPosFromWorldPos`). Le script local
   `scripts/aetherquest_data.py` les fabrique sur **votre** PC à partir d'un vidage de base d'émulateur (cMaNGOS
-  classic-db / tbc-db, AzerothCore), avec les titres traduits si la base les a (`--locale frFR`). Il écrit l'addon
+  classic-db / tbc-db, AzerothCore, SkyFire 5.4.8 pour Mists of Pandaria), avec les titres traduits si la base les a (`--locale frFR`). Il écrit l'addon
   `AetherQuest_Data`, à copier à côté des deux autres. Ces bases sont sous GPL : rien de tout cela n'est livré ni
   publié (dossier ignoré par git). Ce que vous apprenez en jeu passe devant le paquet, qui comble les trous.
 - **Filtres** : faction (imposée par les races, sinon déduite du donneur ou des quêtes voisines par le script), race,
