@@ -2271,3 +2271,36 @@ Il a autorisé les téléchargements nécessaires.
 - **Pas encore vérifié :** un Claude Code local relancé depuis le Hub qui appelle réellement `voice_speak`.
 - **Limite :** le synthé et le séquenceur du studio tournent dans le navigateur ; le MCP couvre la voix
   (parler, arrêter, profils), pas la composition musicale.
+
+## 2026-12-03 — Dictionnaire Æther (module `dict_lab`)
+
+- **Demande :** comme la calculatrice, un outil pour que l'IA cherche les mots au lieu de les inventer : japonais,
+  chinois, coréen, vietnamien, thaï ; interface dans le style d'un dictionnaire électronique à clapet (sans marque),
+  avec recherche par clés (KRADFILE), bouton Son sur les voix locales, écriture à la main.
+- **Ajouté :** `modules/dict_lab/` : `sources.py` (adresses, licences, téléchargement en `.part` puis renommage),
+  `build.py` (base SQLite : entrées, sens fr/en, clés de recherche, index plein texte des sens, kanji, clés,
+  tracés KanjiVG et leurs traits réduits, exemples Tatoeba traduits), `kana.py` (romaji ↔ kana, pinyin),
+  `strokes.py` (chemins SVG → traits, reconnaissance de l'écriture à la main), `dico.py` (recherche, recherche
+  inverse, kanji, clés, exemples, analyse de phrase), `agent.py` et `mcp_server.py` (`aethertwin_dico`, six outils
+  `dict_*`), `module.py` (commandes, installation en fond), `app.py`, `README.md` (guide) ;
+  `core/web/dict_app.html/.css/.js` ; sous-onglet Outils « Dictionnaire » (`dashboard.html`, `labs_tool.js`) ;
+  `requirements-dict.txt` et `scripts/setup.ps1 -Dict` ; `tests/dict_lab/` ; THIRD_PARTY.md.
+- **Données :** environ 580 Mo téléchargés dans `data/dict_lab/sources/` (hors dépôt) ; base de 327 Mo construite
+  en 59 s : japonais 241 172 entrées, chinois 140 453, coréen 69 908, vietnamien 64 872, thaï 21 717 ; 13 108
+  kanji, 6 703 tracés, 344 743 phrases d'exemple.
+- **Décisions :** sens français d'abord (Wiktionnaire fr, gloses françaises de JMdict), anglais en repli ; un mot
+  absent renvoie `trouve: false` et un message « ne pas inventer » ; sinogrammes seuls cherchés en japonais et en
+  chinois, mais une phrase sans kana est analysée en chinois ; particules et auxiliaires japonais rattachés à
+  l'entrée grammaticale ; vietnamien découpé par plus long mot connu (pas de bibliothèque) ; écriture à la main
+  par comparaison des traits dans l'ordre (pas de modèle appris) ; Son par la synthèse de Windows, voix locales
+  seulement.
+- **Tests :** 21 tests `tests/dict_lab` (petites sources fabriquées dans le test : JMdict avec entités, KANJIDIC2,
+  RADKFILE en EUC-JP, KanjiVG, CC-CEDICT, Wiktionnaire, Tatoeba) ; ruff propre ; Windows : 1317 réussis,
+  8 ignorés ; Ubuntu (WSL, copie hors git) : tout vert sauf `test_generated_data_never_goes_into_the_repository`, qui
+  appelle `git check-ignore` et ne peut pas passer hors d'un dépôt (sans rapport avec ce travail).
+- **Vérifié en vrai :** Hub de test (port 5760), navigateur intégré : taberu → たべる → 食べる (JMdict), fiche de 食
+  et ordre des traits animé, clés 口 + 木 (261 kanji, clés impossibles grisées), 十 écrit à la souris reconnu en
+  tête (93 %), phrase coréenne analysée par Kiwi, Menu (sources, licences, voix), sous-onglet du Hub.
+- **Pas encore vérifié :** le bouton Son avec de vraies voix (le navigateur d'essai n'en voit aucune), l'appel des
+  outils par un modèle local via Hermes, l'installation complète depuis le bouton de la page (faite ici en ligne
+  de commande).

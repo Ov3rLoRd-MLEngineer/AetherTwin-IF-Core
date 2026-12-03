@@ -225,6 +225,9 @@ core/
     deps.js
     dev.css
     dev.js
+    dict_app.css
+    dict_app.html
+    dict_app.js
     ether_scene.js
     guide.css
     guide.html
@@ -334,6 +337,19 @@ modules/
     quota_watch.py
     relay_check.py
     tasks.py
+  dict_lab/
+    __init__.py
+    agent.py
+    app.py
+    build.py
+    dico.py
+    kana.py
+    manifest.json
+    mcp_server.py
+    module.py
+    README.md
+    sources.py
+    strokes.py
   gaming_hud/
     __init__.py
     __main__.py
@@ -646,6 +662,9 @@ tests/
     __init__.py
     test_dev_launcher.py
     test_quota_watch.py
+  dict_lab/
+    __init__.py
+    test_dict.py
   gaming_hud/
     __init__.py
     conftest.py
@@ -1725,6 +1744,120 @@ Tâches confiées à Claude Code local (par Hermes, par le Hub) : exécution san
   - `def start(self, task: str, folder: str='', model: str='', origin: str='hub') -> dict[str, Any]`
   - `def view(self, task_id: str, tail: int=6000) -> dict[str, Any]`
   - `def list(self, limit: int=20, origin: str='') -> list[dict[str, Any]]`
+
+### `modules/dict_lab/__init__.py`
+
+Dictionnaire Æther : dictionnaires ouverts (japonais, chinois, coréen, vietnamien, thaï) pour l'utilisateur et
+
+*(aucun symbole public)*
+
+### `modules/dict_lab/agent.py`
+
+Le dictionnaire comme outil des agents locaux (bus du Hub et serveur MCP `aethertwin_dico`).
+
+- `def dictionary() -> Dictionary`
+- `def release() -> None` — Ferme la base (avant une reconstruction).
+- `def call_tool(name: str, args: dict[str, Any]) -> dict[str, Any]`
+
+### `modules/dict_lab/app.py`
+
+Fenêtre de bureau du dictionnaire : `python -m modules.dict_lab.app` (lancée par le Hub).
+
+- `def page_url() -> str`
+- `def main() -> int`
+
+### `modules/dict_lab/build.py`
+
+Construit la base SQLite du dictionnaire (`data/dict_lab/dico.sqlite`) à partir des sources ouvertes.
+
+- **`class Writer`** — Accumule les lignes et les écrit par paquets.
+  - `def entry(self, lang: str, word: str, reading: str, roman: str, pos: str, common: bool, source: str, senses: list[tuple[str, str, str, str]], keys: list[tuple[str, int]], extra: dict | None=None) -> None`
+  - `def flush(self) -> None`
+- `def import_jmdict(w: Writer, path: Path) -> None`
+- `def import_kanjidic(db: sqlite3.Connection, path: Path) -> int`
+- `def import_radicals(db: sqlite3.Connection, path: Path) -> int` — RADKFILE (clé → kanji) et KRADFILE (kanji → clés), en EUC-JP dans l'archive kradzip.zip.
+- `def import_kanjivg(db: sqlite3.Connection, path: Path) -> int`
+- `def import_cedict(w: Writer, path: Path) -> None`
+- `def import_wikt(w: Writer, path: Path, lang: str, edition: str) -> None`
+- `def import_tatoeba(db: sqlite3.Connection, root: Path) -> int`
+- `def build(root: Path=SOURCES_DIR, out: Path=DB_PATH, log: Callable[[str], None]=print) -> dict[str, Any]` — Construit toute la base. Les sources absentes sont sautées (et signalées).
+- `def main() -> int`
+
+### `modules/dict_lab/dico.py`
+
+Recherche dans la base du dictionnaire : mots, sens inverses (français/anglais → langue), kanji, clés, exemples,
+
+- **`class NoDatabase(RuntimeError)`**
+- `def guess_langs(text: str) -> list[str]` — Langues possibles d'après l'écriture. Les sinogrammes seuls peuvent être du japonais ou du chinois.
+- **`class Dictionary`**
+  - `def close(self) -> None` — Ferme toutes les connexions (avant une reconstruction : Windows refuse de remplacer un fichier ouvert).
+  - `def db(self) -> sqlite3.Connection`
+  - `def status(self) -> dict[str, Any]`
+  - `def lookup(self, text: str, lang: str | None=None, limit: int=12) -> dict[str, Any]` — Cherche un mot (écriture, lecture, romaji, pinyin) ; sinon un sens en français ou en anglais.
+  - `def reverse(self, text: str, lang: str | None=None, limit: int=12) -> list[int]` — Recherche inverse : mots dont un sens contient ces mots français ou anglais.
+  - `def kanji(self, char: str) -> dict[str, Any]`
+  - `def radicals(self) -> list[dict[str, Any]]`
+  - `def by_radicals(self, keys: list[str], limit: int=200) -> dict[str, Any]` — Kanji qui contiennent toutes ces clés (RADKFILE), du plus simple au plus compliqué.
+  - `def examples(self, text: str, lang: str | None=None, limit: int=8) -> dict[str, Any]`
+  - `def recognizer(self) -> strokes.Recognizer`
+  - `def handwriting(self, drawn: list[list[list[float]]], limit: int=12) -> dict[str, Any]`
+  - `def analyze(self, sentence: str, lang: str | None=None, limit_senses: int=3) -> dict[str, Any]`
+- `def tokenize(d: Dictionary, sentence: str, lang: str) -> tuple[list[dict[str, Any]], str]` — Découpe en mots avec la bibliothèque de la langue si elle est installée, sinon par le plus long mot connu
+
+### `modules/dict_lab/kana.py`
+
+Kana : hiragana ↔ katakana, romaji (Hepburn) ↔ hiragana, pinyin à chiffres → pinyin à accents.
+
+- `def to_katakana(text: str) -> str`
+- `def to_hiragana(text: str) -> str`
+- `def romaji_to_hiragana(text: str) -> str` — « taberu » → たべる, « kitte » → きって, « konnichiha » → こんにちは. Le reste ne change pas.
+- `def hiragana_to_romaji(text: str) -> str` — Lecture en romaji Hepburn : « がっこう » → gakkou (sans macron, plus simple à taper).
+- `def is_romaji(text: str) -> bool`
+- `def pinyin_marks(numbered: str) -> str` — « zhong1 guo2 » → « zhōng guó » (format de CC-CEDICT).
+- `def pinyin_plain(text: str) -> str` — Pinyin sans tons ni espaces, pour chercher « zhongguo ».
+
+### `modules/dict_lab/mcp_server.py`
+
+Serveur MCP (stdio) du dictionnaire, pour Hermes Agent ou tout client MCP. Aucune écoute réseau.
+
+*(aucun symbole public)*
+
+### `modules/dict_lab/module.py`
+
+Module du Hub : dictionnaire Æther (japonais, chinois, coréen, vietnamien, thaï).
+
+- **`class Installer`** — Téléchargement des sources puis construction de la base, dans un fil à part (une seule à la fois).
+  - `def running(self) -> bool`
+  - `def start(self) -> dict[str, Any]`
+  - `def state(self) -> dict[str, Any]`
+- **`class DictLabModule(ModuleBase)`**
+  - `def start(self) -> None`
+  - `def stop(self) -> None`
+  - `def health(self) -> Health`
+  - `def hermes(self, register: bool=False) -> dict[str, Any]`
+  - `def handle_event(self, event: Event) -> None`
+  - `def status(self) -> dict[str, Any]`
+  - `def run(self, command: str, p: dict[str, Any]) -> Any` — Exécute une commande (aussi appelée directement par les tests).
+
+### `modules/dict_lab/sources.py`
+
+Sources ouvertes du dictionnaire : adresses, licences, téléchargement.
+
+- **`class Source`**
+- `def path(key: str, root: Path=SOURCES_DIR) -> Path`
+- `def download(source: Source, root: Path=SOURCES_DIR) -> Path` — Télécharge une source dans un fichier temporaire, puis la renomme : un fichier présent est complet.
+- `def main(argv: list[str] | None=None) -> int`
+
+### `modules/dict_lab/strokes.py`
+
+Traits des kanji (KanjiVG) : lecture des chemins SVG, traits ramenés à quelques points, reconnaissance de
+
+- `def path_points(d: str) -> list[tuple[float, float]]` — Points d'un chemin SVG de KanjiVG (commandes M, C, S, L, H, V, absolues ou relatives).
+- `def resample(points: list[tuple[float, float]] | np.ndarray, n: int=POINTS) -> np.ndarray` — `n` points régulièrement espacés le long du trait.
+- `def normalize(strokes: list[np.ndarray]) -> np.ndarray` — Traits (chacun POINTS×2) recadrés dans [0, 1] : même échelle en x et en y, dessin centré.
+- `def features(stroke_points: list[list[tuple[float, float]]]) -> np.ndarray`
+- **`class Recognizer`** — Modèles de traits groupés par nombre de traits : {n: (caractères, tableau n×POINTS×2 par caractère)}.
+  - `def recognize(self, strokes: list[list[list[float]]], limit: int=12) -> list[dict[str, Any]]`
 
 ### `modules/gaming_hud/__init__.py`
 

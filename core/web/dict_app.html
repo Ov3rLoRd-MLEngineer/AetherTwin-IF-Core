@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dictionnaire Æther — AetherTwin</title>
+  <link rel="icon" href="/static/logo.svg">
+  <link rel="icon" type="image/png" sizes="256x256" href="/static/logo-256.png">
+  <link rel="stylesheet" href="/static/dict_app.css">
+  <script src="/static/dict_app.js" defer></script>
+</head>
+<body>
+  <div class="device">
+    <!-- ==================== moitié haute : écran ==================== -->
+    <div class="lid">
+      <div class="lid-top">
+        <span class="wordmark">Aether<em>Twin</em></span>
+        <span class="model">DICO</span>
+        <span class="grow"></span>
+        <a class="lid-link" href="/static/guide.html?g=dict_lab" target="_blank" rel="noopener" title="Guide du dictionnaire">📖 Guide</a>
+      </div>
+      <div class="lid-body">
+        <nav class="side-keys" aria-label="Touches">
+          <button type="button" id="k-home" title="Accueil : les dictionnaires">⌂<small>Accueil</small></button>
+          <button type="button" id="k-history" title="Mots déjà cherchés">⟲<small>Historique</small></button>
+          <button type="button" id="k-sound" title="Prononcer avec une voix installée sur ce PC">♪<small>Son</small></button>
+          <button type="button" id="k-back" title="Écran précédent">↩<small>Retour</small></button>
+          <button type="button" id="k-menu" title="Sources, voix, installation">☰<small>Menu</small></button>
+        </nav>
+
+        <div class="screen" id="screen">
+          <div class="bar">
+            <div class="tabs" role="tablist" id="tabs">
+              <button role="tab" data-input="kana" aria-selected="true" title="Saisie japonaise : le romaji devient des kana">あいう</button>
+              <button role="tab" data-input="abc" aria-selected="false" title="Saisie telle quelle : romaji, pinyin, vietnamien, ou un sens en français/anglais">ABC</button>
+              <button role="tab" data-view="examples" aria-selected="false" title="Phrases d'exemple (Tatoeba)">例文</button>
+              <button role="tab" data-view="analyze" aria-selected="false" title="Découper une phrase et donner le sens de chaque mot">成句</button>
+            </div>
+            <select id="lang" title="Langue cherchée">
+              <option value="">Auto</option>
+              <option value="ja">日本語</option>
+              <option value="zh">中文</option>
+              <option value="ko">한국어</option>
+              <option value="vi">Tiếng Việt</option>
+              <option value="th">ไทย</option>
+            </select>
+          </div>
+          <div class="search">
+            <span class="search-label" id="search-label">見出し語</span>
+            <input id="query" type="text" autocomplete="off" spellcheck="false" placeholder="taberu, 食べる, 中国, 하다, máy, ไทย, chat…">
+            <button type="button" id="go" title="Chercher (Entrée)">検索</button>
+          </div>
+          <div class="view" id="view" aria-live="polite"></div>
+          <div class="foot" id="foot"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="hinge"></div>
+
+    <!-- ==================== moitié basse : clavier ==================== -->
+    <div class="base">
+      <div class="func-row">
+        <button type="button" data-fn="kanji">漢字<small>Kanji</small></button>
+        <button type="button" data-fn="radicals">部首<small>Clés</small></button>
+        <button type="button" data-fn="hand">手書き<small>Main</small></button>
+        <button type="button" data-fn="examples">例文<small>Exemples</small></button>
+        <button type="button" data-fn="analyze">解析<small>Phrase</small></button>
+        <button type="button" data-fn="mode">字種<small>あ / A</small></button>
+      </div>
+      <div class="keyboard" id="keyboard"></div>
+    </div>
+  </div>
+</body>
+</html>

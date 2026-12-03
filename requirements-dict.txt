@@ -1,0 +1,7 @@
+# Découpage des phrases du dictionnaire Æther (facultatif) : scripts\setup.ps1 -Dict
+# Sans eux, le module découpe par « plus long mot connu » du dictionnaire.
+SudachiPy==0.7.0          # japonais (Apache-2.0)
+SudachiDict-core==20261015  # dictionnaire de SudachiPy (Apache-2.0)
+jieba==0.42.1             # chinois (MIT)
+kiwipiepy==0.25.1         # coréen (Apache-2.0, apporte kiwipiepy_model)
+pythainlp==5.4.0          # thaï (Apache-2.0)

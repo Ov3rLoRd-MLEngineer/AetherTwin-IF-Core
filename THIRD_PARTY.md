@@ -110,6 +110,32 @@ Conversion de voix (module `voice`, `convert.py`). Les poids sont téléchargés
 VB-Cable (VB-Audio, donationware) n'est ni fourni ni téléchargé : la page donne le lien du site officiel et vérifie
 seulement s'il est installé.
 
+## Dictionnaire Æther (module `dict_lab`)
+
+Bibliothèques facultatives (`requirements-dict.txt`, `scripts\setup.ps1 -Dict`), ajoutées le 03/12/2026 :
+
+| Paquet | Version | Licence | Usage |
+|---|---|---|---|
+| SudachiPy | 0.7.0 | Apache-2.0 | découpage et forme de base des phrases japonaises |
+| SudachiDict-core | 20261015 | Apache-2.0 | dictionnaire de SudachiPy |
+| jieba | 0.42.1 | MIT | découpage des phrases chinoises |
+| kiwipiepy (+ kiwipiepy_model 0.25.0) | 0.25.1 | Apache-2.0 | découpage et lemmes coréens |
+| pythainlp | 5.4.0 | Apache-2.0 | découpage des phrases thaïes (newmm) |
+
+Données téléchargées à la demande (bouton « Installer les dictionnaires » ou `python -m modules.dict_lab.sources`)
+dans `data/dict_lab/sources/`, transformées en base locale ; aucune n'est versionnée ni redistribuée par AetherTwin.
+Chaque réponse du dictionnaire cite sa source.
+
+| Source | Adresse | Licence | Usage |
+|---|---|---|---|
+| JMdict, Electronic Dictionary Research and Development Group | http://ftp.edrdg.org/pub/Nihongo/JMdict.gz | CC BY-SA 4.0 | japonais → anglais, français |
+| KANJIDIC2, EDRDG | http://ftp.edrdg.org/pub/Nihongo/kanjidic2.xml.gz | CC BY-SA 4.0 | fiches des kanji |
+| RADKFILE / KRADFILE (Michael Raine, Jim Breen, EDRDG) | http://ftp.edrdg.org/pub/Nihongo/kradzip.zip | CC BY-SA 4.0 | recherche par clés |
+| KanjiVG (Ulrich Apel et contributeurs), version r20260714 | https://github.com/KanjiVG/kanjivg | CC BY-SA 3.0 | tracés, ordre des traits, modèles de l'écriture à la main |
+| CC-CEDICT (MDBG) | https://www.mdbg.net/chinese/dictionary?page=cc-cedict | CC BY-SA 4.0 | chinois → anglais |
+| Wiktionnaire (fr) et Wiktionary (en), extraits par kaikki.org (Tatu Ylonen, wiktextract) | https://kaikki.org | CC BY-SA 4.0 et GFDL | japonais, chinois, coréen, vietnamien, thaï |
+| Tatoeba | https://tatoeba.org | CC BY 2.0 FR | phrases d'exemple et leurs traductions |
+
 ## Addon HermesAssistant (en jeu)
 
 - Textures (`modules/gaming_hud/addon/HermesAssistant/Media/`) : dessinées par `scripts/gen_addon_media.py`, à partir

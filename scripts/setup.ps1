@@ -8,11 +8,13 @@
 #   -Desktop <dossier>               # raccourcis dans ce dossier au lieu du bureau (essais)
 #   .\scripts\setup.ps1 -Voice       # + reconnaissance vocale locale (faster-whisper) pour l'onglet Traduction ;
 #                                    #   le modèle « small » (~480 Mo, Hugging Face) se télécharge au premier message
+#   .\scripts\setup.ps1 -Dict        # + découpage des phrases du dictionnaire (SudachiPy, jieba, Kiwi, PyThaiNLP) ;
+#                                    #   les dictionnaires (~580 Mo) s'installent depuis la page (Menu › Installer)
 # Si Windows refuse d'exécuter le script (« l'exécution de scripts est désactivée »), passe par
 # `Installer AetherTwin.bat` à la racine : il autorise ce script pour ce lancement seulement, sans changer le
 # réglage de Windows.
 # Le script ne touche à rien en dehors du dossier du projet, sauf les raccourcis du bureau (-Shortcut, ou accord donné dans la fenêtre de -Ask).
-param([switch]$Gpu, [switch]$Weights, [switch]$Shortcut, [switch]$Voice, [switch]$Ask, [string]$Desktop = "")
+param([switch]$Gpu, [switch]$Weights, [switch]$Shortcut, [switch]$Voice, [switch]$Dict, [switch]$Ask, [string]$Desktop = "")
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
@@ -41,6 +43,12 @@ if ($Voice) {
     Write-Host "Reconnaissance vocale locale (faster-whisper)..."
     & $py -m pip install --quiet -r requirements-voice.txt
     if ($LASTEXITCODE -ne 0) { throw "Installation de faster-whisper impossible." }
+}
+
+if ($Dict) {
+    Write-Host "Découpage des phrases du dictionnaire (SudachiPy, jieba, Kiwi, PyThaiNLP)..."
+    & $py -m pip install --quiet -r requirements-dict.txt
+    if ($LASTEXITCODE -ne 0) { throw "Installation des bibliothèques du dictionnaire impossible." }
 }
 
 if ($Weights) {
