@@ -260,7 +260,7 @@ class VoicePack:
             json.dump(self.manifest, f, ensure_ascii=False, indent=1)
         with open(os.path.join(self.dir, "pack.lua"), "w", encoding="utf-8", newline="\n") as f:
             f.write(self.lua())
-        toc = ("## Interface: 11509, 20506, 50504, 120105, 120100, 120007, 16001\n"
+        toc = ("## Interface: 11509, 20506, 50504, 120107, 120105, 120100, 120007, 16001\n"
                f"## Title: Orihime - voix {self.manifest.get('label') or self.name}\n"
                f"## Notes: Pack de voix d'Orihime. {self.manifest.get('credit') or ''}\n"
                "## Dependencies: Orihime\n\npack.lua\n")

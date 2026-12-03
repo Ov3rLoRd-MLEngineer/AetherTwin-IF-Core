@@ -540,7 +540,7 @@ def rules_addon_files(rules, timers):
             "if not OrihimeNS then return end\n"
             "OrihimeNS.LoadRules(" + lua_value({"source": "WoW Assistant", "rules": list(rules),
                                                 "timers": timers_lua}) + ")\n")
-    toc = ("## Interface: 11509, 20506, 50504, 120105, 120100, 120007, 16001\n"
+    toc = ("## Interface: 11509, 20506, 50504, 120107, 120105, 120100, 120007, 16001\n"
            "## Title: Orihime - vos alertes\n"
            "## Notes: Écrit par WoW Assistant : vos alertes et vos timers de boss appris\n"
            "## Dependencies: Orihime\n\nRegles.lua\n")

@@ -16,7 +16,7 @@ liseré doré, croix rouge) :
 
 ## Versions du jeu
 
-Un seul dossier pour toutes : `## Interface: 11509, 20506, 50504, 120105, 120100, 120007, 16001` (Classic Era et
+Un seul dossier pour toutes : `## Interface: 11509, 20506, 50504, 120107, 120105, 120100, 120007, 16001` (Classic Era et
 Hardcore 1.15.9, TBC Anniversary 2.5.6, MoP Classic 5.5.4, Retail 12.x, WoW Forever). Chaque fonction teste la
 présence des API du jeu plutôt que le nom de la version :
 

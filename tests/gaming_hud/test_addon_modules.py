@@ -237,7 +237,7 @@ def load_addon(flavor: str = "classic", extra: str = "", before_aq: str = "", or
 def test_toc_targets_every_game_version_and_lists_existing_files() -> None:
     text = TOC.read_text(encoding="utf-8")
     interfaces = {int(v) for v in re.search(r"## Interface:\s*(.+)", text).group(1).split(",")}
-    assert {11509, 20506, 50504, 120105, 16001} <= interfaces
+    assert {11509, 20506, 50504, 120107, 120105, 16001} <= interfaces
     assert "HermesAssistantDB" in text and "HermesAssistantCharDB" in text
     files = toc_files()
     assert files[0] == "HermesAssistant.lua" and files[1] == "Theme.lua"        # le socle d'abord
@@ -1217,7 +1217,7 @@ def load_ori(flavor: str = "classic", extra: str = "", after_ori: str = ""):
 def test_orihime_toc_depends_on_hermes_and_lists_its_files() -> None:
     text = ORI_TOC.read_text(encoding="utf-8")
     interfaces = {int(v) for v in re.search(r"## Interface:\s*(.+)", text).group(1).split(",")}
-    assert {11509, 20506, 50504, 120105, 16001} <= interfaces
+    assert {11509, 20506, 50504, 120107, 120105, 16001} <= interfaces
     assert "## Dependencies: HermesAssistant" in text and "OrihimeDB" in text
     files = toc_files(ORI_TOC)
     assert files[0] == "Core.lua" and set(files) == {p.name for p in ORI_DIR.glob("*.lua")}

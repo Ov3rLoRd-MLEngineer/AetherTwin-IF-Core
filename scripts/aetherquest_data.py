@@ -37,7 +37,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_OUT = ROOT / "modules" / "gaming_hud" / "addon" / "AetherQuest_Data"
-INTERFACES = "11509, 20506, 50504, 120105, 120100, 120007, 16001"
+INTERFACES = "11509, 20506, 50504, 120107, 120105, 120100, 120007, 16001"
 
 LOCALES = {"koKR": 1, "frFR": 2, "deDE": 3, "zhCN": 4, "zhTW": 5, "esES": 6, "esMX": 7, "ruRU": 8}
 ALLIANCE_RACES = (1, 3, 4, 7, 11, 22, 25)       # humain, nain, elfe de la nuit, gnome, draeneï, worgen, pandaren

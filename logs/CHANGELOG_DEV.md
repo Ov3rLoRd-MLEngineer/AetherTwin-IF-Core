@@ -2351,3 +2351,20 @@ Il a autorisé les téléchargements nécessaires.
   2e essai `--reasoning medium` : `mcp__aethertwin_dico__dict_chercher` appelé (journal de Hermes), réponse
   « manger », JMdict, N5.
 - **Tests :** voir le commit (ruff, Windows, WSL).
+
+## 2026-12-03 — Addons : retail 12.1.7 ; WoW Assistant essayé avec les consignes permanentes
+
+- **Agent :** Cloud
+- **Fichiers :** `.toc` de `AetherQuest`, `HermesAssistant`, `Orihime` (et `AetherQuest_Data`, généré),
+  `modules/gaming_hud/addon/README.md`, `modules/gaming_hud/app/orihime.py` et `orihime_voice.py` (TOC générés),
+  `scripts/aetherquest_data.py`, `tests/gaming_hud/test_addon_modules.py`, `modules/dev_launcher/hermes_rules.py`.
+- **Constat :** versions installées (`.build.info`) : retail 12.1.7, Mists 5.5.4, Classic Era 1.15.9, Anniversary
+  2.5.6, Forever 1.60.1. Nos addons s'arrêtaient à 120105 : périmés en retail. `120107` ajouté ; copies du jeu
+  (5 versions × 5 addons, pack de voix compris) corrigées ; le code des addons était identique au dépôt.
+- **Essai Hermes (qwen3-27b, outils `wow_*` seulement, questions sans consigne) :** niveau/position →
+  `wow_character` (48, Quartier commerçant, conforme à la sauvegarde de l'addon du 29/11) ; quêtes → `wow_quests` ;
+  « Où est Hogger ? » → rien dans les bases, mais le modèle donnait quand même une position de mémoire, fausse,
+  « sans source vérifiée ». Règle durcie (pas de réponse de mémoire, même marquée) ; nouvel essai : il consulte
+  `wow_knowledge_search` puis `wow_bestiary` et répond qu'il ne sait pas.
+- **Non essayé :** questions posées depuis le jeu lancé (`/ori`, données fraîches).
+- **Tests :** voir le commit (ruff, Windows, WSL).
