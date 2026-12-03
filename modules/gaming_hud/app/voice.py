@@ -126,6 +126,38 @@ def _multipart(fields, files):
 CUDA_MISSING = re.compile(r"cublas|cudnn|cudart|CUDA", re.IGNORECASE)
 
 
+def cuda_usable():
+    """Vrai si faster-whisper peut vraiment calculer sur la carte graphique : une carte CUDA ET cuBLAS chargeable."""
+    try:
+        import ctranslate2
+        if ctranslate2.get_cuda_device_count() < 1:
+            return False
+    except Exception:
+        return False
+    if not IS_WINDOWS:
+        return True
+    import ctypes
+    for dll in ("cublas64_12.dll", "cublas64_11.dll"):
+        try:
+            ctypes.WinDLL(dll)
+            return True
+        except OSError:
+            continue
+    return False
+
+# Phrases que Whisper invente sur du bruit ou du silence (apprises des sous-titres de vidéos) : jamais envoyées.
+PHANTOMS = re.compile(
+    r"^\W*(sous[- ]titr\w*\b.*|.*amara\.org.*|merci d'avoir regardé.*|merci de (votre|ton) attention.*"
+    r"|thanks? (you )?for watching.*|subtitles by .*|\.+|…+)\W*$",
+    re.IGNORECASE)
+
+
+def is_phantom(text):
+    """Vrai pour une transcription vide ou une phrase fantôme de Whisper (« Sous-titres réalisés par Amara.org »)."""
+    text = (text or "").strip()
+    return not text or bool(PHANTOMS.match(text))
+
+
 class Transcriber:
     def __init__(self, settings):
         self.settings = settings
@@ -216,6 +248,10 @@ class Transcriber:
             except OSError:
                 pass
 
+    def _run_faster(self, path):
+        segments, _ = self._model.transcribe(path, language=self._cfg("language") or None, vad_filter=True)
+        return " ".join(seg.text.strip() for seg in segments).strip()
+
     def _faster(self, wav):
         try:
             from faster_whisper import WhisperModel
@@ -224,24 +260,29 @@ class Transcriber:
             version = f"{sys.version_info.major}.{sys.version_info.minor}"
             raise RuntimeError(f"faster-whisper absent de ce Python ({version}) : py -{version} -m pip install faster-whisper")
         name = faster_whisper_model(self._cfg("fw_model"), self._cfg("model"))
+        if self._device == "auto" and not cuda_usable():
+            self._device = "cpu"                   # carte graphique sans cuBLAS : planterait à la première phrase
         if self._model is None or self._model_name != name:
             self._model, self._model_name = WhisperModel(name, device=self._device, compute_type="int8"), name
         fd, path = tempfile.mkstemp(suffix=".wav")
         try:
             with os.fdopen(fd, "wb") as f:
                 f.write(wav)
+            retry = False
             try:
-                segments, _ = self._model.transcribe(path, language=self._cfg("language") or None)
-                return " ".join(seg.text.strip() for seg in segments).strip()
+                return self._run_faster(path)
             except RuntimeError as e:
-                # « auto » choisit la carte graphique dès qu'elle existe, même sans les bibliothèques CUDA
-                # (cublas64_12.dll…) : l'erreur n'arrive qu'à la première phrase. On repasse sur le processeur.
+                # filet : une autre bibliothèque CUDA manque (cuDNN…). Le modèle est rechargé hors du bloc
+                # d'exception, sinon la trace garde l'ancien en mémoire et le nouveau ne trouve plus de place.
                 if self._device == "cpu" or not CUDA_MISSING.search(str(e)):
                     raise
-                self._device = "cpu"
+                retry = True
+            if retry:
+                self._device, self._model = "cpu", None
+                import gc
+                gc.collect()
                 self._model = WhisperModel(name, device="cpu", compute_type="int8")
-                segments, _ = self._model.transcribe(path, language=self._cfg("language") or None)
-                return " ".join(seg.text.strip() for seg in segments).strip()
+                return self._run_faster(path)
         finally:
             try:
                 os.remove(path)
@@ -585,7 +626,10 @@ class VoiceManager:
     def _transcribe(self, pcm, oneshot):
         try:
             text = self.transcriber.transcribe(wav_bytes(pcm)).strip()
-            self.events.put(("oneshot" if oneshot else "text", text) if text else ("error", "Aucune parole reconnue"))
+            if is_phantom(text):
+                self.events.put(("error", "Aucune parole reconnue (bruit ou silence)"))
+            else:
+                self.events.put(("oneshot" if oneshot else "text", text))
         except Exception as e:
             self.events.put(("error", str(e)[:200] or e.__class__.__name__))
         finally:

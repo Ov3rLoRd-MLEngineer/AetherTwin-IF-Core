@@ -321,17 +321,63 @@ def test_faster_whisper_falls_back_to_cpu_without_cuda_libraries(monkeypatch) ->
             self.device = device
             devices.append(device)
 
-        def transcribe(self, path, language=None):
+        def transcribe(self, path, language=None, **kwargs):
             if self.device != "cpu":
                 raise RuntimeError("Library cublas64_12.dll is not found or cannot be loaded")
             return [types.SimpleNamespace(text=" Bonjour Hermes ")], None
 
     monkeypatch.setitem(sys.modules, "faster_whisper", types.SimpleNamespace(WhisperModel=FakeModel))
+    monkeypatch.setattr(voice, "cuda_usable", lambda: True)          # carte vue, mais une autre DLL manque
     s = settings_mod.Settings(path="inexistant.json")
     s.set("voice.stt.backend", "faster-whisper")
     t = voice.Transcriber(s)
     assert t.transcribe(b"RIFF") == "Bonjour Hermes" and devices == ["auto", "cpu"]
     assert t.transcribe(b"RIFF") == "Bonjour Hermes" and devices == ["auto", "cpu"]   # le modèle CPU est gardé
+
+
+def test_whisper_phantom_lines_never_reach_hermes() -> None:
+    import voice
+
+    for phantom in ("Sous-titres réalisés par l'Amara.org", "Sous-titrage ST' 501", "Merci d'avoir regardé !",
+                    "Thank you for watching.", "...", "", "  "):
+        assert voice.is_phantom(phantom), phantom
+    for real in ("Hermes, quelle est ma prochaine quête ?", "Où sont les sous-titres du jeu ?", "Merci Hermes"):
+        assert not voice.is_phantom(real), real
+
+    class Fake:
+        def transcribe(self, wav):
+            return "Sous-titres réalisés par la communauté d'Amara.org"
+
+    v = voice.VoiceManager(_FakeSettings(), transcriber=Fake())
+    v._transcribing = 1
+    v._transcribe(b"", False)
+    assert v.poll() == [("error", "Aucune parole reconnue (bruit ou silence)")]
+
+
+class _FakeSettings:
+    def __init__(self):
+        self.values = {}
+
+    def get(self, key, default=None):
+        return self.values.get(key, default)
+
+
+def test_spoken_answers_button_sits_under_the_chat_and_toggles_the_setting(app) -> None:
+    import pygame
+    import widgets_builtin as wb
+
+    app.settings.set("voice.speak_answers", False)
+    app._buttons = []
+    wb.draw_assistant(app, app.test_ctx, (20, 20, 700, 400))
+    found = [(rect, fn) for rect, fn in app._buttons if rect.h == 24 and rect.right == 720]
+    assert found, "bouton Réponse vocale absent sous Stop / Effacer"
+    found[0][1]()
+    assert app.settings.get("voice.speak_answers") is True
+    stopped = []
+    app.voice.stop_speaking = lambda: stopped.append(1)
+    wb.toggle_spoken_answers(app)
+    assert app.settings.get("voice.speak_answers") is False and stopped == [1]
+    assert isinstance(found[0][0], pygame.Rect)
 
 
 def test_faster_whisper_model_is_chosen_with_buttons(app) -> None:

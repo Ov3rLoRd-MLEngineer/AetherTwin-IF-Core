@@ -2415,3 +2415,18 @@ Il a autorisé les téléchargements nécessaires.
 - **Essai réel :** phrase dite par une voix Windows → « Herm, quel est ma prochaine quête ? » (5,3 s puis 2,0 s,
   processeur). **Non essayé avec le vrai micro dans le jeu** (l'appli doit être relancée).
 - **Tests :** voir le commit (ruff, Windows, WSL).
+
+## 2026-12-03 — WoW Assistant : bouton « Réponse vocale », phrases fantômes, carte graphique sans cuBLAS
+
+- **Agent :** Cloud
+- **Fichiers :** `modules/gaming_hud/app/widgets_builtin.py`, `voice.py`, `i18n_en.json`,
+  `tests/gaming_hud/test_ui_fixes.py`.
+- **Demande de Jérémy :** activer la réponse vocale depuis la fenêtre de discussion, sous Stop / Effacer.
+  Bouton « [x] Réponse vocale » (même réglage que Paramètres > Voix) ; pendant la lecture il devient
+  « Couper la voix » ; libellé court « Voix » dans un overlay étroit.
+- **Constat sur sa capture :** « Sous-titres réalisés par l'Amara.org » envoyé à Hermes : phrase inventée par
+  Whisper sur du bruit. Filtre `is_phantom` + `vad_filter=True` (silero, livré avec faster-whisper).
+- **Repli processeur revu :** recharger le modèle dans le bloc d'exception gardait l'ancien en mémoire
+  (`mkl_malloc: failed to allocate memory`). `cuda_usable()` vérifie cuBLAS avant de charger : ici, processeur
+  directement. Essai réel : phrase reconnue, 2 s de bruit → rien.
+- **Tests :** voir le commit (ruff, Windows, WSL).

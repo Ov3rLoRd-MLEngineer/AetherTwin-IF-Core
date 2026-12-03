@@ -511,9 +511,34 @@ def draw_assistant(ui, ctx, rect):
             lambda: setattr(chat, "include_player", not chat.include_player), font="tiny")
     ui.pill((x + 182, row, 84, 24), "Capture", False, lambda: ui.actions["capture"]() if "capture" in ui.actions else None, font="tiny")
     voice_label = ui.voice.STATUS_LABELS[ui.voice.status] if ui.voice else "Micro"
-    ui.pill((x + 272, row, max(110, ui.width(voice_label, "tiny") + 22), 24), voice_label,
+    mic_w = max(110, ui.width(voice_label, "tiny") + 22)
+    ui.pill((x + 272, row, mic_w, 24), voice_label,
             bool(ui.voice and ui.voice.status in ("listening", "idle")),
             lambda: ui.actions["mic_cycle"]() if "mic_cycle" in ui.actions else None, font="tiny")
+    # Réponse lue à voix haute : sous Stop / Effacer ; pendant la lecture, le même bouton coupe la voix
+    speaking = bool(ui.voice and ui.voice.status == "speaking")
+    spoken = bool(ui.settings and ui.settings.get("voice.speak_answers", False))
+    free = w - (278 + mic_w)                        # place restante à droite du bouton micro
+    for label in (("Couper la voix",) if speaking else
+                  (("[x] " if spoken else "[ ] ") + "Réponse vocale", ("[x] " if spoken else "[ ] ") + "Voix")):
+        sw = ui.width(label, "tiny") + 22
+        if sw <= free:                                  # widget étroit : libellé court, sinon pas de bouton
+            ui.pill((x + w - sw, row, sw, 24), label, spoken,
+                    (lambda: ui.voice.stop_speaking()) if speaking else (lambda: toggle_spoken_answers(ui)),
+                    font="tiny")
+            break
+
+
+def toggle_spoken_answers(ui):
+    """Active ou coupe la lecture des réponses (même réglage que Paramètres > Voix) ; couper arrête la lecture."""
+    if not ui.settings:
+        return
+    on = not ui.settings.get("voice.speak_answers", False)
+    ui.settings.set("voice.speak_answers", on)
+    ui.settings.save()
+    if not on and ui.voice:
+        ui.voice.stop_speaking()
+    ui.notify("Réponses lues à voix haute" if on else "Réponses en texte seulement", 3)
 
 
 def draw_coach(ui, ctx, rect):
