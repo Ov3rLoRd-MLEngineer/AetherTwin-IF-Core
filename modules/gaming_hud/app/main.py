@@ -18,6 +18,7 @@ from gamedata import GameData, make_context
 from game_connection import GameConnection
 from ui import UI
 import overlay as ov
+import tabs
 from bestiary import Bestiary
 from combat_report import ReportBuilder
 from orihime import Orihime
@@ -51,6 +52,28 @@ def resolve_game_path(settings):
             settings.save()
             return WoWConfig.WOW_PATH
     return ""
+
+
+def route_voice_text(ui, chat, vision, manager, settings, text):
+    """La voix va toujours dans la discussion avec Hermes (la même que l'overlay et l'onglet Hermes), jamais
+    dans une fenêtre d'envoi à part : overlay affiché → son widget ; sinon → l'onglet Hermes de l'appli."""
+    auto = settings.get("voice.auto_send", True)
+    in_overlay = ui.overlay_on and ui.overlay_visible
+    if in_overlay:
+        manager.set_enabled("assistant", True)
+    else:
+        compose = ui._modals.get("app")
+        if compose and compose.get("type") == "compose" and compose.get("stage") != "wait":
+            ui._modals.pop("app", None)              # sinon elle cacherait l'onglet Hermes
+        ui._switch_tab(tabs.DRAWERS.index(tabs.draw_hermes))
+    if not auto:
+        ui.inputs["chat_msg" if in_overlay else "hermes_msg"] = text
+        return
+    if chat.submit(text, ui.ctx, vision.payload()):
+        vision.clear()
+    else:
+        ui.inputs["chat_msg" if in_overlay else "hermes_msg"] = text
+        ui.notify("Hermes répond encore : votre phrase attend dans le champ de message", 6)
 
 
 def main():
@@ -215,18 +238,7 @@ def main():
     chat.on_answer = speak_answer
 
     def deliver_voice_text(text):
-        auto = settings.get("voice.auto_send", True)
-        if ui.overlay_on and ui.overlay_visible:
-            manager.set_enabled("assistant", True)
-            if auto:
-                chat.submit(text, ui.ctx, vision.payload())
-                vision.clear()
-            else:
-                ui.inputs["chat_msg"] = text
-        else:
-            ui.ask_assistant("Message vocal", player_context(), prefill=text)
-            if auto:
-                ui._modal_send()
+        route_voice_text(ui, chat, vision, manager, settings, text)
 
     def handle_voice_event(kind, payload):
         _, settings_modal = ui.any_modal("settings")

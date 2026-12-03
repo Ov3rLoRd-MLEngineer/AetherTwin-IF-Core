@@ -928,3 +928,53 @@ def test_tooltips_never_open_under_the_3d_window(app) -> None:
         assert app._tip_clear_of_3d(578, 300, 260, 200, (560, 286)) == 286
     finally:
         app.cur, app._overlay_3d = "app", None
+
+
+def test_voice_goes_to_the_hermes_chat_not_a_separate_send_window(app) -> None:
+    import main
+    import tabs
+
+    sent = []
+    app.chat.submit = lambda text, ctx, images=None: sent.append(text) or True
+
+    class Vision:
+        def payload(self):
+            return []
+
+        def clear(self):
+            pass
+
+    class Manager:
+        def set_enabled(self, wid, on):
+            pass
+
+    app.overlay_on = False
+    app.ask_assistant("Quête : Les parchemins", "contexte")            # fenêtre d'envoi d'une quête ouverte
+    main.route_voice_text(app, app.chat, Vision(), Manager(), app.settings, "où rendre cette quête ?")
+    assert sent == ["où rendre cette quête ?"]
+    assert app._modals.get("app") is None                               # la fenêtre ne cache plus la réponse
+    assert tabs.DRAWERS[app.active_tab] is tabs.draw_hermes
+    app.chat.submit = lambda text, ctx, images=None: False              # Hermes répond encore
+    main.route_voice_text(app, app.chat, Vision(), Manager(), app.settings, "et ensuite ?")
+    assert app.inputs["hermes_msg"] == "et ensuite ?"
+
+
+def test_silent_hermes_failure_is_explained_from_its_error_log(tmp_path) -> None:
+    import time
+
+    import hermes_bridge as hb
+
+    logs = tmp_path / "logs"
+    logs.mkdir()
+    old = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(time.time() - 3600))
+    now = time.strftime("%Y-%m-%d %H:%M:%S")
+    lines = [f"{old},1 ERROR x: ancienne erreur", f"{now},2 WARNING y: rien",
+             f"{now},3 ERROR agent.chat_completion_helpers: Error code: 500 - llama-server returned invalid tool call "
+             'arguments for "web_search": unexpected end of JSON input']
+    (logs / "errors.log").write_text(chr(10).join(lines) + chr(10), encoding="utf-8")
+    found = hb.last_logged_error(time.time() - 60, home=str(tmp_path))
+    assert "web_search" in found and "ancienne" not in found
+    assert "« web_search » mal formé" in hb.explain_error(found)
+    assert hb.last_logged_error(time.time() + 60, home=str(tmp_path)) == ""
+    assert hb.last_logged_error(0, home=str(tmp_path / "absent")) == ""
+    assert "vision" in hb.explain_error("No LLM provider configured for task=vision provider=auto")

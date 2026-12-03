@@ -2430,3 +2430,18 @@ Il a autorisé les téléchargements nécessaires.
   (`mkl_malloc: failed to allocate memory`). `cuda_usable()` vérifie cuBLAS avant de charger : ici, processeur
   directement. Essai réel : phrase reconnue, 2 s de bruit → rien.
 - **Tests :** voir le commit (ruff, Windows, WSL).
+
+## 2026-12-03 — WoW Assistant : la voix va dans la discussion Hermes ; « Échec de Hermes » expliqué
+
+- **Agent :** Cloud
+- **Fichiers :** `modules/gaming_hud/app/main.py`, `hermes_bridge.py`, `tests/gaming_hud/test_ui_fixes.py`.
+- **Constat (captures de Jérémy) :** overlay fermé, une phrase dite ouvrait la fenêtre d'envoi « classique » ;
+  la réponse finissait sur « Échec de Hermes » sans détail. Journal de Hermes (`logs/errors.log`, 20:27) :
+  `llama-server returned invalid tool call arguments for "web_search": unexpected end of JSON input` (erreur
+  500 du serveur du modèle, qwen3-27b). Plus tôt : `No LLM provider configured for task=vision` (image jointe).
+- **Correction :** `route_voice_text` : la voix va toujours dans la discussion Hermes (widget de l'overlay, sinon
+  onglet Hermes, la fenêtre d'envoi au repos est fermée) ; si Hermes répond encore, la phrase attend dans le
+  champ. Échec sans message → dernière erreur du journal de Hermes depuis le début de la question, expliquée
+  (appel d'outil mal formé, vision non configurée). Essai de `last_logged_error` sur le vrai journal : OK.
+- **Non fait :** configurer la vision de Hermes (choix de Jérémy).
+- **Tests :** voir le commit (ruff, Windows, WSL).

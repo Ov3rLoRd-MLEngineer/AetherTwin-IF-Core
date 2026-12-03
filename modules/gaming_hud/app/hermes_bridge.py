@@ -172,7 +172,43 @@ def explain_error(text):
                 "Hermes > Réflexion : Rapide ou Équilibrée ; dans Hermes, choisir Medium à côté du modèle.")
     if "Connection refused" in (text or "") or "ConnectError" in (text or ""):
         return "Hermes n'arrive pas à joindre son serveur de modèles (Ollama lancé ?). Détail : " + text[:200]
+    tool = re.search(r'invalid tool call arguments for "([^"]+)"', text or "")
+    if tool:
+        return (f"Le modèle a écrit un appel de l'outil « {tool.group(1)} » mal formé (JSON coupé) et son serveur l'a "
+                "refusé : ce n'est pas une panne de Hermes. Reposez la question ; si ça revient, Onglet Hermes > "
+                "Réflexion : Équilibrée, ou une question plus courte.")
+    if "No LLM provider configured for task=vision" in (text or ""):
+        return ("Hermes n'a pas de modèle pour lire les images (vision). Envoyez sans capture, ou configurez la "
+                "vision dans Hermes (hermes setup).")
     return text
+
+
+LOG_LINE = re.compile(r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)")
+
+
+def last_logged_error(since, home=None, max_bytes=200_000):
+    """Dernière erreur notée par Hermes dans logs/errors.log depuis `since` (secondes epoch), ou "".
+    Hermes signale parfois l'échec d'une réponse sans message : le détail n'est que dans son journal."""
+    path = os.path.join(home or hermes_home(), "logs", "errors.log")
+    try:
+        with open(path, "rb") as f:
+            f.seek(0, os.SEEK_END)
+            f.seek(max(0, f.tell() - max_bytes))
+            lines = f.read().decode("utf-8", "replace").splitlines()
+    except OSError:
+        return ""
+    found = ""
+    for line in lines:
+        stamp = LOG_LINE.match(line)
+        if not stamp or " ERROR " not in line:
+            continue
+        try:
+            when = time.mktime(time.strptime(stamp.group(1), "%Y-%m-%d %H:%M:%S"))
+        except ValueError:
+            continue
+        if when >= since - 1:
+            found = line[len(stamp.group(0)):].split(" ERROR ", 1)[-1].strip()
+    return found
 
 
 class HermesInfo:
@@ -407,7 +443,11 @@ class HermesClient:
                             "choices": p.get("choices") or ["once", "deny"]}
             job.note("approval", "Autorisation demandée : " + (p.get("description") or p.get("command") or "")[:160])
         elif name in ("run.failed", "error"):
-            job.error = explain_error(str(p.get("message") or p.get("error") or "Échec de Hermes"))
+            detail = str(p.get("message") or p.get("error") or "")
+            if not detail:                          # Hermes n'a rien dit : son journal d'erreurs, lui, sait
+                logged = last_logged_error(job.started)
+                detail = ("Échec de Hermes : " + logged[:300]) if logged else "Échec de Hermes (rien dans son journal)"
+            job.error = explain_error(detail)
         elif name == "run.cancelled":
             job.error = job.error or "Interrompu."
 
