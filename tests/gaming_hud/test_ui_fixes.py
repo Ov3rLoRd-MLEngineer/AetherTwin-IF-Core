@@ -288,6 +288,52 @@ def test_missing_package_message_names_the_python_actually_running(monkeypatch: 
         voice.Transcriber(settings_mod.Settings(path="inexistant.json"))._faster(b"")
 
 
+def test_empty_api_address_falls_back_to_local_faster_whisper(monkeypatch) -> None:
+    import settings as settings_mod
+    import voice
+
+    s = settings_mod.Settings(path="inexistant.json")
+    s.set("voice.stt.backend", "api")
+    s.set("voice.stt.endpoint", "")
+    t = voice.Transcriber(s)
+    monkeypatch.setattr(voice.Transcriber, "faster_whisper_installed", staticmethod(lambda: True))
+    assert t.backend() == "faster-whisper" and t.is_configured()      # réglage par défaut
+    s.set("voice.stt.endpoint", "http://127.0.0.1:5760/v1")
+    assert t.backend() == "api"                                         # une adresse donnée est respectée
+    s.set("voice.stt.endpoint", "")
+    monkeypatch.setattr(voice.Transcriber, "faster_whisper_installed", staticmethod(lambda: False))
+    assert t.backend() == "api" and not t.is_configured()
+    with pytest.raises(RuntimeError, match="aucune adresse de serveur"):
+        t.transcribe(b"")
+
+
+def test_faster_whisper_falls_back_to_cpu_without_cuda_libraries(monkeypatch) -> None:
+    import sys
+    import types
+
+    import settings as settings_mod
+    import voice
+
+    devices = []
+
+    class FakeModel:
+        def __init__(self, name, device="auto", compute_type="default"):
+            self.device = device
+            devices.append(device)
+
+        def transcribe(self, path, language=None):
+            if self.device != "cpu":
+                raise RuntimeError("Library cublas64_12.dll is not found or cannot be loaded")
+            return [types.SimpleNamespace(text=" Bonjour Hermes ")], None
+
+    monkeypatch.setitem(sys.modules, "faster_whisper", types.SimpleNamespace(WhisperModel=FakeModel))
+    s = settings_mod.Settings(path="inexistant.json")
+    s.set("voice.stt.backend", "faster-whisper")
+    t = voice.Transcriber(s)
+    assert t.transcribe(b"RIFF") == "Bonjour Hermes" and devices == ["auto", "cpu"]
+    assert t.transcribe(b"RIFF") == "Bonjour Hermes" and devices == ["auto", "cpu"]   # le modèle CPU est gardé
+
+
 def test_faster_whisper_model_is_chosen_with_buttons(app) -> None:
     app.settings.set("voice.stt.backend", "faster-whisper")
     app.open_settings("voice")

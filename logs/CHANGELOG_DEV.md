@@ -2400,3 +2400,18 @@ Il a autorisé les téléchargements nécessaires.
 - **Essai :** tests lupa sur les 5 versions (boutons créés, fenêtres pilotées, menu, TGA). Addons copiés dans
   les 5 versions du jeu (`F:`). **Non essayé dans le jeu lancé** (essai 97 à faire par Jérémy).
 - **Tests :** voir le commit (ruff, Windows, WSL).
+
+## 2026-12-03 — WoW Assistant : la voix n'arrivait jamais à Hermes
+
+- **Agent :** Cloud
+- **Fichiers :** `modules/gaming_hud/app/voice.py`, `modules/gaming_hud/app/ui.py`, `tests/gaming_hud/test_ui_fixes.py`.
+- **Constat :** micro actif, niveau qui bouge, mais rien dans la discussion (appuyer pour parler comme activation
+  vocale). Réglage de reconnaissance par défaut : « Serveur API » sans adresse → chaque phrase échouait.
+  En passant à faster-whisper (installé, modèle small déjà sur le PC), 2e panne : « auto » choisit la carte
+  graphique mais `cublas64_12.dll` manque → échec à la première phrase.
+- **Correction :** serveur API sans adresse + faster-whisper installé → faster-whisper ; erreur CUDA → modèle
+  rechargé sur le processeur et gardé. L'indicateur du micro dit « reconnaissance non configurée » au lieu
+  d'échouer en silence.
+- **Essai réel :** phrase dite par une voix Windows → « Herm, quel est ma prochaine quête ? » (5,3 s puis 2,0 s,
+  processeur). **Non essayé avec le vrai micro dans le jeu** (l'appli doit être relancée).
+- **Tests :** voir le commit (ruff, Windows, WSL).

@@ -123,25 +123,42 @@ def _multipart(fields, files):
 # ===========================================================================
 #  Reconnaissance vocale (STT)
 # ===========================================================================
+CUDA_MISSING = re.compile(r"cublas|cudnn|cudart|CUDA", re.IGNORECASE)
+
+
 class Transcriber:
     def __init__(self, settings):
         self.settings = settings
         self._model = None
         self._model_name = None
+        self._device = "auto"
 
     def _cfg(self, key):
         return self.settings.get(f"voice.stt.{key}", "")
 
-    def is_configured(self):
+    @staticmethod
+    def faster_whisper_installed():
+        import importlib.util
+        return importlib.util.find_spec("faster_whisper") is not None
+
+    def backend(self):
+        """Moteur réellement utilisé : « Serveur API » sans adresse (réglage par défaut) passe sur faster-whisper
+        quand il est installé, au lieu d'échouer à chaque phrase."""
         backend = self._cfg("backend")
+        if backend == "api" and not str(self._cfg("endpoint")).strip() and self.faster_whisper_installed():
+            return "faster-whisper"
+        return backend
+
+    def is_configured(self):
+        backend = self.backend()
         if backend == "api":
-            return bool(self._cfg("endpoint"))
+            return bool(str(self._cfg("endpoint")).strip())
         if backend == "exe":
             return bool(self._cfg("exe"))
         return backend == "faster-whisper"
 
     def transcribe(self, wav):
-        backend = self._cfg("backend")
+        backend = self.backend()
         if backend == "api":
             return self._api(wav)
         if backend == "exe":
@@ -160,7 +177,8 @@ class Transcriber:
 
     def _api(self, wav):
         if not self._cfg("endpoint"):
-            raise RuntimeError("Endpoint de reconnaissance vocale non défini.")
+            raise RuntimeError("Reconnaissance vocale : aucune adresse de serveur (Paramètres > Voix > Reconnaissance), "
+                               "ou choisir faster-whisper.")
         fields = {"model": self._cfg("model") or "whisper-1", "response_format": "json"}
         if self._cfg("language"):
             fields["language"] = self._cfg("language")
@@ -207,13 +225,23 @@ class Transcriber:
             raise RuntimeError(f"faster-whisper absent de ce Python ({version}) : py -{version} -m pip install faster-whisper")
         name = faster_whisper_model(self._cfg("fw_model"), self._cfg("model"))
         if self._model is None or self._model_name != name:
-            self._model, self._model_name = WhisperModel(name, compute_type="int8"), name
+            self._model, self._model_name = WhisperModel(name, device=self._device, compute_type="int8"), name
         fd, path = tempfile.mkstemp(suffix=".wav")
         try:
             with os.fdopen(fd, "wb") as f:
                 f.write(wav)
-            segments, _ = self._model.transcribe(path, language=self._cfg("language") or None)
-            return " ".join(seg.text.strip() for seg in segments).strip()
+            try:
+                segments, _ = self._model.transcribe(path, language=self._cfg("language") or None)
+                return " ".join(seg.text.strip() for seg in segments).strip()
+            except RuntimeError as e:
+                # « auto » choisit la carte graphique dès qu'elle existe, même sans les bibliothèques CUDA
+                # (cublas64_12.dll…) : l'erreur n'arrive qu'à la première phrase. On repasse sur le processeur.
+                if self._device == "cpu" or not CUDA_MISSING.search(str(e)):
+                    raise
+                self._device = "cpu"
+                self._model = WhisperModel(name, device="cpu", compute_type="int8")
+                segments, _ = self._model.transcribe(path, language=self._cfg("language") or None)
+                return " ".join(seg.text.strip() for seg in segments).strip()
         finally:
             try:
                 os.remove(path)

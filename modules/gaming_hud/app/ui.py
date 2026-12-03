@@ -712,7 +712,12 @@ class UI:
         if status == "idle":
             key = self.settings.get("voice.ptt_key", "F8") if self.settings else "F8"
             text += (f" · maintenir {key}" if voice.mode == "ptt" else " · activation vocale")
+        unusable = status == "idle" and not voice.transcriber.is_configured()
+        if unusable:                       # le micro entend, mais personne ne transcrit : on le dit au lieu d'échouer
+            text += " · reconnaissance non configurée (Paramètres > Voix)"
         color = {"listening": C["red"], "transcribing": C["orange"], "speaking": C["blue"], "error": C["red"]}.get(status, C["green"])
+        if unusable:
+            color = C["orange"]
         width = max(210, min(self.W - 40, self.width(text, "tiny") + 90))
         rect = (pygame.Rect(300, 12, width, 28) if self.mode == "app" else pygame.Rect(20, self.H - 44, width, 28))
         pygame.draw.rect(self.screen, (16, 16, 20), rect, border_radius=14)
