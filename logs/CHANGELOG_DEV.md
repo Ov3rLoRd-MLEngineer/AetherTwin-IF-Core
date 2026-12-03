@@ -2479,3 +2479,15 @@ Il a autorisé les téléchargements nécessaires.
 - **Fait :** `CheckDeath` ne regarde plus que `partyN` et `raidN` (hors joueur et familiers) ; nouvel essai qui
   échoue sans la correction. Fichier recopié dans les 5 dossiers de jeu (copies identiques au dépôt avant).
 - **Tests :** ruff OK, `tests/gaming_hud` OK. En jeu : à faire (`/reload`).
+
+## 2026-12-03 — Skill wow-coach 1.11.0 : les quêtes à rendre d'abord
+
+- **Agent :** Cloud
+- **Fichiers :** `modules/gaming_hud/app/hermes_skill/wow-coach/SKILL.md`, `logs/CHANGELOG_DEV.md`.
+- **Raison :** sur Forever, Hermes (`qwen3-coder:30b-a3b-64k`) a conseillé les quêtes en cours en oubliant
+  « Agitation élémentaire », déjà terminée et à rendre.
+- **Fait :** règle dans « Forme des réponses » : pour les quêtes, l'XP ou « que faire », appeler `wow_quests` et citer
+  d'abord toutes les quêtes terminées (à rendre). Skill recopié dans Hermes (`sync_skill`).
+- **À côté (hors dépôt) :** Hermes passé à `qwen3-coder:30b-a3b-64k` (≈2× plus rapide que `qwen3-27b` mesuré sur
+  Ollama, contexte de ~26 000 jetons) et `auxiliary.background_review.enabled: false` ; sauvegardes `.bak`.
+- **Tests :** `tests/gaming_hud/test_hermes.py` OK. Effet sur les réponses : à voir en jeu.
