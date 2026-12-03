@@ -2454,3 +2454,17 @@ Il a autorisé les téléchargements nécessaires.
   Essais 89 à 97 notés OK en Retail 12.1.7 ; Classic Era, TBC Anniversary, MoP Classic et Forever restent à essayer.
 - **À côté :** vision de Hermes branchée sur `qwen2.5vl:7b` (Ollama) dans `%LOCALAPPDATA%/hermes/config.yaml`
   (`auxiliary.vision`, sauvegarde `.bak`), hors dépôt ; essai direct du modèle OK, pas encore à travers Hermes.
+
+## 2026-12-03 — WoW Assistant lit la sauvegarde de la version jouée (Forever, Classic...)
+
+- **Agent :** Cloud
+- **Fichiers :** `modules/gaming_hud/app/game_connection.py`, `tests/gaming_hud/test_addon_account.py`,
+  `logs/CHANGELOG_DEV.md`.
+- **Raison :** sur WoW Forever, « Actualiser » ne montrait rien après `/ha scan` et `/ha save` : le dossier du jeu
+  réglé est `_retail_`, et seul son `WTF/Account` était lu.
+- **Fait :** `GameConnection` cherche aussi `HermesAssistant.lua` dans les dossiers de version voisins
+  (`_forever_`, `_classic_`, `_classic_era_`, `_anniversary_`...) et garde le plus récent ; la ligne d'état dit
+  quelle version est lue (ex. « Fichier écrit par WoW (_forever_) il y a 4 min »).
+- **Essai sur le vrai dossier :** sauvegarde de `_forever_` lue (personnage Inoue niv 1) alors que le réglage reste `_retail_`.
+- **Non fait :** prix (Auctionator, scans HV) et journal de combat suivent encore le dossier réglé.
+- **Tests :** ruff OK, `tests/gaming_hud` OK.

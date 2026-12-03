@@ -281,11 +281,38 @@ class GameConnection:
         """Fichier HermesAssistant.lua le plus récent (compte ou personnage)."""
         if not self.is_connected():
             return None
-        pattern = os.path.join(self.account_path, "**", "SavedVariables", WoWConfig.ADDON_LUA)
-        candidates = glob.glob(pattern, recursive=True)
+        candidates = []
+        for account in self.account_folders():
+            pattern = os.path.join(account, "**", "SavedVariables", WoWConfig.ADDON_LUA)
+            candidates += glob.glob(pattern, recursive=True)
         if not candidates:
             return None
         return max(candidates, key=os.path.getmtime)
+
+    def account_folders(self):
+        """WTF/Account du dossier choisi, plus ceux des autres versions du jeu installées à côté
+        (_retail_, _classic_, _classic_era_, _anniversary_, _forever_...) : on lit la sauvegarde
+        la plus récente, donc celle de la version jouée en ce moment."""
+        folders = [self.account_path]
+        here = os.path.normpath(self.wow_path)
+        name = os.path.basename(here)
+        if len(name) > 2 and name.startswith("_") and name.endswith("_"):
+            for sibling in sorted(glob.glob(os.path.join(os.path.dirname(here), "_*_"))):
+                account = os.path.join(sibling, "WTF", "Account")
+                if os.path.normpath(sibling) != here and os.path.isdir(account):
+                    folders.append(account)
+        return folders
+
+    def game_version_folder(self):
+        """Nom du dossier de version (ex. _forever_) du fichier lu, ou ''."""
+        if not self.file_path:
+            return ""
+        parts = os.path.normpath(self.file_path).split(os.sep)
+        if "WTF" in parts:
+            index = parts.index("WTF")
+            if index > 0:
+                return parts[index - 1]
+        return ""
 
     def refresh(self, force=False):
         """Relit le fichier seulement s'il a changé (ou si force). True si de nouvelles données sont chargées."""
@@ -427,7 +454,9 @@ class GameConnection:
         if not self.file_path:
             return [f"{WoWConfig.ADDON_LUA} introuvable : lance WoW avec l'addon puis tape /ha save"]
         age = _format_age(int(time.time() - self.file_mtime))
-        lines = [f"Fichier écrit par WoW il y a {age}  |  " + self.sync_info()]
+        version = self.game_version_folder()
+        where = f" ({version})" if version else ""
+        lines = [f"Fichier écrit par WoW{where} il y a {age}  |  " + self.sync_info()]
         if self.last_error:
             lines.append(self.last_error)
         return lines

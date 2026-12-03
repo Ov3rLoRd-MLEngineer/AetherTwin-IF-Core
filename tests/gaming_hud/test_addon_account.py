@@ -167,3 +167,33 @@ def test_raid_fights_and_spell_details_reach_the_agent() -> None:
     assert row["spells"][0] == {"spell": 133, "damage": 880, "healing": 0, "casts": 2, "crits": 1, "missed": 0,
                                 "parried": 0, "dodged": 0}
     assert row["spells"][1]["parried"] == 1 and row["spells"][1]["dodged"] == 2
+
+
+def test_reads_the_save_of_the_game_version_played_last(tmp_path: Path) -> None:
+    """Dossier choisi = _retail_, mais on joue à une autre version installée à côté (_forever_) :
+    après /ha save, c'est sa sauvegarde, plus récente, qui doit être lue."""
+    import os
+
+    from game_connection import GameConnection
+    retail = wow_folder(tmp_path)
+    old = NOW - 600
+    os.utime(retail / "WTF" / "Account" / "COMPTE" / "SavedVariables" / "HermesAssistant.lua", (old, old))
+    forever = tmp_path / "_forever_" / "WTF" / "Account" / "COMPTE" / "SavedVariables"
+    forever.mkdir(parents=True)
+    (forever / "HermesAssistant.lua").write_text(SAVED.replace('"Lyra"', '"Nyx"'), encoding="utf-8")
+    (tmp_path / "Data").mkdir()   # dossier du lanceur, pas une version du jeu
+
+    conn = GameConnection(str(retail))
+    assert conn.refresh(force=True)
+    assert "_forever_" in conn.file_path
+    assert conn.get_character_data().get("name") == "Nyx"
+    assert "(_forever_)" in conn.status_lines()[0]
+
+    # Une sauvegarde plus récente en Retail reprend la main
+    os.utime(forever / "HermesAssistant.lua", (old - 60, old - 60))
+    os.utime(retail / "WTF" / "Account" / "COMPTE" / "SavedVariables" / "HermesAssistant.lua", (NOW, NOW))
+    assert conn.refresh()
+    assert "_retail_" in conn.file_path
+
+    # Un dossier choisi hors de l'arborescence _version_ ne regarde pas à côté
+    assert GameConnection(str(tmp_path)).account_folders() == [str(tmp_path / "WTF" / "Account")]
