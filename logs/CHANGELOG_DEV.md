@@ -2368,3 +2368,15 @@ Il a autorisé les téléchargements nécessaires.
   `wow_knowledge_search` puis `wow_bestiary` et répond qu'il ne sait pas.
 - **Non essayé :** questions posées depuis le jeu lancé (`/ori`, données fraîches).
 - **Tests :** voir le commit (ruff, Windows, WSL).
+
+## 2026-12-03 — WoW Assistant : micro (sounddevice manquant)
+
+- **Agent :** Cloud
+- **Fichiers :** `requirements.txt`, `THIRD_PARTY.md`.
+- **Constat :** l'onglet Voix de WoW Assistant affichait « Module sounddevice absent de CE Python ». L'appli
+  tourne avec le `.venv` du dépôt ; `sounddevice` n'était déclaré que dans `modules/gaming_hud/app/requirements.txt`,
+  que `setup.ps1` n'installe pas. Les autres dépendances de l'appli (pygame, Pillow, pywebview) étaient présentes.
+- **Correction :** `sounddevice==0.5.6` (MIT, PortAudio inclus) ajouté au `requirements.txt` racine (Windows) et
+  installé dans le `.venv` avec l'accord de Jérémy. Essai réel : micro par défaut vu (Yeti), flux 16 kHz ouvert
+  avec les réglages de l'appli, blocs reçus.
+- **Tests :** voir le commit (ruff, Windows, WSL).

@@ -12,6 +12,7 @@ Liste tenue à jour à chaque ajout de dépendance. Licences relevées dans les 
 | fastapi | 0.163.1 | MIT | API HTTP locale (`core/api.py`) |
 | uvicorn | 0.54.0 | BSD-3-Clause | serveur de l'API locale |
 | pygame | 2.6.1 | LGPL-2.1 | interface de WoW Assistant / `gaming_hud` ; mode jeu de `calc_cas` |
+| sounddevice (Windows ; inclut PortAudio, licence MIT) | 0.5.6 | MIT | micro de WoW Assistant (`modules/gaming_hud/app/voice.py`) |
 | pillow | 13.0.0 | MIT-CMU | captures d'écran, presse-papier image, exports du studio pixel |
 
 ## Optionnelles
