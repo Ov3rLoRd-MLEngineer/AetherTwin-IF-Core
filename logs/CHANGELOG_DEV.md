@@ -2468,3 +2468,14 @@ Il a autorisé les téléchargements nécessaires.
 - **Essai sur le vrai dossier :** sauvegarde de `_forever_` lue (personnage Inoue niv 1) alors que le réglage reste `_retail_`.
 - **Non fait :** prix (Auctionator, scans HV) et journal de combat suivent encore le dossier réglé.
 - **Tests :** ruff OK, `tests/gaming_hud` OK.
+
+## 2026-12-03 — Orihime : un monstre tué n'est plus un « allié mort »
+
+- **Agent :** Cloud
+- **Fichiers :** `modules/gaming_hud/addon/Orihime/Alerts.lua`, `tests/gaming_hud/test_addon_modules.py`,
+  `logs/CHANGELOG_DEV.md`.
+- **Raison :** retour de Jérémy sur Forever : les monstres qu'il tue déclenchaient « Allié mort ».
+  `UNIT_HEALTH` arrive aussi pour `target`, `nameplateN`, `focus`, `boss1`... et `CheckDeath` acceptait toute unité.
+- **Fait :** `CheckDeath` ne regarde plus que `partyN` et `raidN` (hors joueur et familiers) ; nouvel essai qui
+  échoue sans la correction. Fichier recopié dans les 5 dossiers de jeu (copies identiques au dépôt avant).
+- **Tests :** ruff OK, `tests/gaming_hud` OK. En jeu : à faire (`/reload`).

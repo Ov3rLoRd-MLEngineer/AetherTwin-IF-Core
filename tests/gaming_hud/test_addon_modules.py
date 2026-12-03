@@ -1332,6 +1332,18 @@ def test_group_alerts_name_allies_in_game_but_only_slots_for_hermes() -> None:
     assert o.history[1].event == "aggro"
 
 
+def test_killed_enemies_are_not_dead_allies() -> None:
+    """UNIT_HEALTH arrive aussi pour la cible et les barres d'ennemis : un monstre tué n'est pas un allié mort."""
+    lua, g, ns, o = load_ori("retail")
+    before = len(o.history)
+    for unit in ("target", "nameplate3", "focus", "partypet1", "boss1", "mouseover"):
+        lua.execute(f"UNITS['{unit}'] = {{ name = 'Loup', dead = true }}")
+        g.FIRE("UNIT_HEALTH", unit)
+    assert len(o.history) == before                                            # aucune alerte
+    assert o.Alerts.IsGroupMember("party2") and o.Alerts.IsGroupMember("raid12")
+    assert not o.Alerts.IsGroupMember("target") and not o.Alerts.IsGroupMember("raidpet1")
+
+
 VOICE_PACK = r"""
 OrihimeNS.RegisterVoice("siwis", { label = "Siwis", credit = "Piper siwis (CC-BY 4.0)",
   base = "Interface\\AddOns\\Orihime_Voix_siwis\\sons\\",

@@ -288,9 +288,19 @@ function A.CheckAuras(unit)
     end
 end
 
+-- Membres du groupe seulement : UNIT_HEALTH arrive aussi pour la cible et les barres d'ennemis (target,
+-- nameplateN...), et un monstre tué ne doit pas devenir un « allié mort ».
+local function isGroupMember(unit)
+    if type(unit) ~= "string" then return false end
+    if not (unit:match("^party%d+$") or unit:match("^raid%d+$")) then return false end
+    if UnitIsUnit and UnitIsUnit(unit, "player") then return false end
+    return true
+end
+A.IsGroupMember = isGroupMember
+
 A.dead = {}
 function A.CheckDeath(unit)
-    if unit == "player" or not (UnitExists and UnitExists(unit)) then return end
+    if not isGroupMember(unit) or not (UnitExists and UnitExists(unit)) then return end
     local dead = plain(try(UnitIsDeadOrGhost, unit))
     if dead == nil then return end
     if dead and not A.dead[unit] then
