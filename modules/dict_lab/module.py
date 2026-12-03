@@ -164,6 +164,13 @@ class DictLabModule(ModuleBase):
             return machine.translate(str(p.get("text", "")), p.get("lang") or None, chat,
                                      list(senses) if isinstance(senses, list) else None,
                                      str(self.config.get("model", "")))
+        if command in ("voix", "parler"):
+            from modules.dict_lab import speech
+
+            if command == "voix":
+                voices = speech.all_voices()
+                return {"voix": voices, "par_langue": speech.by_language(voices), "aide": speech.INSTALL_HINT}
+            return speech.speak(str(p.get("text", "")), str(p.get("lang", "")), float(p.get("rate", 0.9) or 0.9))
         if self.installer.running:
             raise ValueError("installation des dictionnaires en cours : réessaie quand elle est finie")
         d = agent.dictionary()

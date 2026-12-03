@@ -331,6 +331,7 @@ modules/
     bridge_mcp.py
     catalog.py
     hermes_link.py
+    hermes_rules.py
     launch.py
     manifest.json
     module.py
@@ -350,6 +351,7 @@ modules/
     module.py
     README.md
     sources.py
+    speech.py
     strokes.py
   gaming_hud/
     __init__.py
@@ -1671,6 +1673,16 @@ Lien avec Hermes Agent : pont MCP déclaré chez Hermes, questions posées à He
 - `def backup(path: Path) -> str`
 - `def register(exe: str, runner: Callable[..., Any]=subprocess.run) -> dict[str, Any]` — Déclare le pont chez Hermes avec sa propre commande, config.yaml sauvegardé avant.
 - `def register_server(exe: str, name: str, args: list[str], runner: Callable[..., Any]=subprocess.run, command: str='') -> dict[str, Any]` — Déclare un serveur MCP stdio (lancé par le Python du Hub) chez Hermes, config.yaml sauvegardé avant.
+- `def rules() -> dict[str, Any]` — Met à jour les consignes permanentes des outils dans SOUL.md (voir `hermes_rules`) ; jamais bloquant.
+
+### `modules/dev_launcher/hermes_rules.py`
+
+Consignes permanentes des outils AetherTwin chez Hermes (« prompt maître » des outils).
+
+- `def mcp_servers(config_text: str) -> list[str]` — Noms des serveurs de la section `mcp_servers` de config.yaml (lecture texte, sans YAML).
+- `def block(servers: list[str]) -> str` — Bloc de consignes pour les serveurs AetherTwin présents (vide si aucun).
+- `def merge(soul: str, new_block: str) -> str` — Remplace notre bloc dans SOUL.md (ou l'ajoute à la fin) ; le reste est conservé tel quel.
+- `def install(home: Path) -> dict[str, Any]` — Écrit le bloc dans `home/SOUL.md` d'après `home/config.yaml` ; sauvegarde avant si le fichier change.
 
 ### `modules/dev_launcher/launch.py`
 
@@ -1863,6 +1875,18 @@ Sources ouvertes du dictionnaire : adresses, licences, téléchargement.
 - `def path(key: str, root: Path=SOURCES_DIR) -> Path`
 - `def download(source: Source, root: Path=SOURCES_DIR) -> Path` — Télécharge une source dans un fichier temporaire, puis la renomme : un fichier présent est complet.
 - `def main(argv: list[str] | None=None) -> int`
+
+### `modules/dict_lab/speech.py`
+
+Bouton Son du dictionnaire : prononcer un mot avec une voix installée sur ce PC.
+
+- `def parse_onecore(lines: str) -> list[dict[str, str]]`
+- `def onecore_voices() -> list[dict[str, str]]`
+- `def piper_voices(folder: Path=PIPER_DIR) -> list[dict[str, str]]`
+- `def all_voices() -> list[dict[str, str]]`
+- `def pick(voices: list[dict[str, str]], lang: str) -> dict[str, str] | None` — Première voix dont la langue commence par le code demandé (ja → ja-JP) ; Windows avant Piper.
+- `def by_language(voices: list[dict[str, str]]) -> dict[str, dict[str, str] | None]`
+- `def speak(text: str, lang: str, rate: float=0.9, voices: list[dict[str, str]] | None=None) -> dict[str, Any]` — Renvoie {audio: WAV en base64, voix, moteur} ou {absent: True, message} si aucune voix ne parle la langue.
 
 ### `modules/dict_lab/strokes.py`
 

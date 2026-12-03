@@ -78,7 +78,7 @@ def register_server(exe: str, name: str, args: list[str],
         raise ValueError(f"nom de serveur MCP invalide : {name!r}")
     config = hermes_home() / "config.yaml"
     if registered(config.read_text(encoding="utf-8", errors="replace") if config.is_file() else "", name):
-        return {"pont": True, "deja": True, "sauvegarde": ""}
+        return {"pont": True, "deja": True, "sauvegarde": "", **rules()}
     saved = backup(config)
     python = command or sys.executable  # par défaut le Python du Hub ; sinon un programme externe (ex. ArtCraft)
     if not command and python.lower().endswith("pythonw.exe"):
@@ -90,4 +90,14 @@ def register_server(exe: str, name: str, args: list[str],
     if not ok:
         tail = ((result.stdout or "") + (result.stderr or "")).strip().splitlines()[-3:]
         raise ValueError("échec de « hermes mcp add » : " + " / ".join(tail))
-    return {"pont": True, "deja": False, "sauvegarde": saved}
+    return {"pont": True, "deja": False, "sauvegarde": saved, **rules()}
+
+
+def rules() -> dict[str, Any]:
+    """Met à jour les consignes permanentes des outils dans SOUL.md (voir `hermes_rules`) ; jamais bloquant."""
+    from modules.dev_launcher import hermes_rules
+
+    try:
+        return {"consignes": hermes_rules.install(hermes_home())}
+    except OSError as exc:
+        return {"consignes": {"regles": False, "erreur": str(exc)}}

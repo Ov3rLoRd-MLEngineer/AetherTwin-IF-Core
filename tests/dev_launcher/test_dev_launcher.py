@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 
 from core.terminals import TerminalError, TerminalManager, child_env
-from modules.dev_launcher import bridge_mcp, catalog, hermes_link, launch, relay_check
+from modules.dev_launcher import bridge_mcp, catalog, hermes_link, hermes_rules, launch, relay_check
 from modules.dev_launcher.tasks import DENY, TaskError, TaskRunner, clean_env
 
 LIST = {"data": [
@@ -176,6 +176,32 @@ def test_hermes_registration_backs_up_the_config(tmp_path: Path, monkeypatch: py
     assert hermes_link.register("hermes.exe", runner=runner)["deja"] is True and len(calls) == 1
     with pytest.raises(ValueError):
         hermes_link.register("")
+    # consignes permanentes : écrites dans SOUL.md pour les outils branchés
+    soul = (tmp_path / "SOUL.md").read_text(encoding="utf-8")
+    assert hermes_rules.START in soul and "wow_*" in soul and "Lanceur de développement" in soul
+    assert "dict_chercher" not in soul          # le dictionnaire n'est pas branché : pas de consigne pour lui
+
+
+def test_hermes_rules_block_is_ours_only(tmp_path: Path) -> None:
+    (tmp_path / "config.yaml").write_text(
+        "mcp_servers:\n  rea:\n    command: x\n  aethertwin_dico:\n    args:\n      - -I\n"
+        "  artcraft_gridcraft:\n    command: y\n  aethertwin_futur:\n    command: z\nautre: 1\n  pas_un_serveur:\n",
+        encoding="utf-8")
+    soul_path = tmp_path / "SOUL.md"
+    soul_path.write_text("Tu es Hermes.\nGarde ce texte.\n", encoding="utf-8")
+    first = hermes_rules.install(tmp_path)
+    assert first["modifie"] and Path(first["sauvegarde"]).is_file()
+    assert first["outils"] == ["rea", "aethertwin_dico", "artcraft_gridcraft", "aethertwin_futur"]
+    soul = soul_path.read_text(encoding="utf-8")
+    assert soul.startswith("Tu es Hermes.\nGarde ce texte.\n\n")
+    assert "dict_chercher" in soul and "command_list" in soul and "aethertwin_futur : outil AetherTwin" in soul
+    assert "N'invente rien" in soul and soul.count(hermes_rules.START) == 1
+    assert hermes_rules.install(tmp_path)["modifie"] is False   # rien ne change : ni écriture ni sauvegarde
+    soul_path.write_text(soul + "\nNote ajoutée par l'utilisateur.\n", encoding="utf-8")
+    (tmp_path / "config.yaml").write_text("mcp_servers:\n  rea:\n    command: x\n", encoding="utf-8")
+    hermes_rules.install(tmp_path)                              # plus aucun outil AetherTwin : bloc retiré
+    soul = soul_path.read_text(encoding="utf-8")
+    assert hermes_rules.START not in soul and "Garde ce texte." in soul and "Note ajoutée" in soul
 
 
 # -- pont MCP

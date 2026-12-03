@@ -681,33 +681,59 @@
   }
 
   // ---------- son (voix installées sur ce PC uniquement) ----------
+  // 1) le Hub prononce avec une voix Windows ou Piper (marche même sans synthèse vocale dans la fenêtre) ;
+  // 2) sinon, voix locale du navigateur. Jamais de voix en ligne.
   function localVoice(lang) {
     if (!("speechSynthesis" in window)) return null;
     return speechSynthesis.getVoices().find((v) => v.localService && v.lang.toLowerCase().startsWith(SPEECH[lang] || "--")) || null;
   }
-  function speak() {
+  // Web Audio : le WAV est décodé en mémoire (la CSP du Hub n'autorise pas de média data: ni blob:).
+  let audioCtx = null, playing = null;
+  async function playWav(b64) {
+    audioCtx = audioCtx || new AudioContext();
+    if (audioCtx.state === "suspended") await audioCtx.resume();
+    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    const buffer = await audioCtx.decodeAudioData(bytes.buffer);
+    if (playing) { try { playing.stop(); } catch { /* déjà fini */ } }
+    playing = audioCtx.createBufferSource();
+    playing.buffer = buffer; playing.connect(audioCtx.destination); playing.start();
+    return buffer.duration;
+  }
+  async function speak() {
     const text = state.speakText, lang = state.speakLang;
     if (!text) { say("Rien à prononcer : cherche d'abord un mot."); return; }
     if (!lang) { say("Choisis la langue pour la prononciation.", true); return; }
+    let hub = null;
+    try { hub = await call("parler", { text, lang, rate: 0.9 }); } catch (e) { hub = { erreur: e.message }; }
+    if (hub && hub.audio) {
+      try {
+        await playWav(hub.audio);
+        say(`♪ ${text} — ${hub.voix} (${hub.moteur === "piper" ? "Piper" : "voix de Windows"})`);
+      } catch (e) { say(`Lecture du son impossible : ${e.message}`, true); }
+      return;
+    }
     const voice = localVoice(lang);
-    if (!voice) { say(`Aucune voix ${LANG_NAMES[lang]} installée sur ce PC (Windows : Paramètres › Heure et langue › Voix). Rien n'est envoyé en ligne.`, true); return; }
-    speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.voice = voice; u.lang = voice.lang; u.rate = 0.9;
-    speechSynthesis.speak(u);
-    say(`♪ ${text} — ${voice.name}`);
+    if (voice) {
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.voice = voice; u.lang = voice.lang; u.rate = 0.9;
+      speechSynthesis.speak(u);
+      say(`♪ ${text} — ${voice.name}`);
+      return;
+    }
+    say(hub && hub.message ? hub.message : `Aucune voix ${LANG_NAMES[lang]} disponible${hub && hub.erreur ? ` (${hub.erreur})` : ""}. Rien n'est envoyé en ligne.`, true);
   }
   if ("speechSynthesis" in window) speechSynthesis.addEventListener?.("voiceschanged", () => {});
 
   // ---------- menu : installation, sources, voix ----------
   async function menu() {
     await guard(async () => {
-      const [st, src] = await Promise.all([call("status"), call("sources")]);
-      show("menu", () => renderMenu(st, src));
+      const [st, src, vx] = await Promise.all([call("status"), call("sources"), call("voix").catch(() => null)]);
+      show("menu", () => renderMenu(st, src, vx));
     });
   }
   let poll = null;
-  function renderMenu(st, src) {
+  function renderMenu(st, src, vx) {
     const sec1 = el("div", "menu-sec");
     sec1.append(el("h3", null, "dictionnaires"));
     if (st.installe) {
@@ -726,11 +752,14 @@
     const vs = ("speechSynthesis" in window) ? speechSynthesis.getVoices().filter((v) => v.localService) : [];
     const tbl = el("table");
     for (const l of Object.keys(LANG_NAMES)) {
+      const h = vx && vx.par_langue ? vx.par_langue[l] : null;
       const v = vs.find((x) => x.lang.toLowerCase().startsWith(l));
-      const tr = el("tr"); tr.append(el("td", null, LANG_NAMES[l]), el("td", null, v ? v.name : "aucune voix installée"));
+      const name = h ? `${h.nom} (${h.moteur === "piper" ? "Piper" : "Windows"})` : v ? `${v.name} (navigateur)` : "aucune voix installée";
+      const tr = el("tr"); tr.append(el("td", null, LANG_NAMES[l]), el("td", null, name));
       tbl.append(tr);
     }
     sec2.append(tbl);
+    if (vx && vx.aide && Object.values(vx.par_langue || {}).some((x) => !x)) sec2.append(el("div", null, `Pour ajouter une voix : ${vx.aide}`));
     const sec3 = el("div", "menu-sec");
     sec3.append(el("h3", null, "sources et licences"));
     const t3 = el("table");

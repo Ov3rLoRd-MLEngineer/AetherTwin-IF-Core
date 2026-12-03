@@ -333,3 +333,36 @@ def test_page_wired():
     assert "innerHTML" not in js and "localService" in js   # nœud par nœud ; voix locales seulement
     assert '"traduire"' in js and "avertissement" in js     # traduction automatique toujours marquée
     assert 'data-fn="furigana"' in page and 'data-fn="cards"' in page
+
+
+# ---------------------------------------------------------------- bouton Son
+def test_speech_pick_and_absent(monkeypatch):
+    from modules.dict_lab import speech
+
+    listing = "Microsoft Haruka|ja-JP|HKLM/Tokens/MSTTS_V110_jaJP_HarukaM\nbruit\nMicrosoft Julie|fr-FR|X\n"
+    voices = speech.parse_onecore(listing) + [{"moteur": "piper", "nom": "zh_CN-huayan", "langue": "zh-CN",
+                                               "id": "zh_CN-huayan"}]
+    assert [v["nom"] for v in voices[:2]] == ["Haruka", "Julie"]
+    table = speech.by_language(voices)
+    assert table["ja"]["moteur"] == "windows" and table["zh"]["moteur"] == "piper" and table["ko"] is None
+    absent = speech.speak("하다", "ko", voices=voices)
+    assert absent["absent"] and "coréen" in absent["message"] and "Paramètres" in absent["message"]
+    seen = {}
+
+    def fake(text, voice_id, rate):
+        seen.update(text=text, voice=voice_id, rate=rate)
+        return b"RIFF" + b"\0" * 60
+
+    monkeypatch.setattr(speech, "_synth_onecore", fake)
+    out = speech.speak("  食べる \n", "ja", rate=9, voices=voices)
+    assert out["voix"] == "Haruka" and out["moteur"] == "windows" and out["audio"]
+    assert seen == {"text": "食べる", "voice": "HKLM/Tokens/MSTTS_V110_jaJP_HarukaM", "rate": 2.0}
+    with pytest.raises(ValueError):
+        speech.speak("x", "fr", voices=voices)     # jamais une voix d'une autre langue
+    with pytest.raises(ValueError):
+        speech.speak("   ", "ja", voices=voices)
+
+
+def test_speech_page_uses_hub_first():
+    js = (Path(__file__).resolve().parents[2] / "core/web/dict_app.js").read_text(encoding="utf-8")
+    assert 'call("parler"' in js and "decodeAudioData" in js and "new Audio(" not in js  # CSP : pas de média data:

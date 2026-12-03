@@ -58,10 +58,17 @@ efface le dernier, « → saisie » ajoute le premier candidat à la recherche.
 
 ### Son
 
-Le bouton Son lit le mot avec une **voix installée sur ce PC** (synthèse vocale de Windows, voix « locales »
-seulement) : rien n'est envoyé en ligne. Si aucune voix de la langue n'est installée, la page le dit ; on en ajoute
-dans Windows : Paramètres › Heure et langue › Voix (japonais, chinois, coréen, vietnamien, thaï). Menu liste les
-voix trouvées.
+Le bouton Son lit le mot avec une **voix installée sur ce PC** ; rien n'est envoyé en ligne (`speech.py`) :
+
+1. le Hub prononce avec une **voix de Windows « OneCore »** (API Windows.Media.SpeechSynthesis via PowerShell, texte
+   par l'entrée standard) ou, à défaut, une **voix Piper** du module voice qui parle la langue ; le WAV revient à la
+   page, décodé par Web Audio (la CSP du Hub n'autorise pas de média `data:`). Ça marche donc aussi dans une
+   fenêtre sans synthèse vocale (navigateur intégré, WebView : essai du 03/12, ils ne voient aucune voix) ;
+2. sinon, voix locale du navigateur (`speechSynthesis`, `localService` seulement).
+
+Jamais de voix d'une autre langue à la place : sans voix japonaise, la page le dit et explique où en ajouter
+(Windows : Paramètres › Heure et langue › Voix › Ajouter des voix ; droits d'administrateur). Menu liste, langue par
+langue, la voix retenue (Windows, Piper ou navigateur).
 
 ### Analyse de phrase
 
@@ -75,9 +82,17 @@ Serveur MCP `aethertwin_dico` (`python -I modules/dict_lab/mcp_server.py`) : `di
 `dict_kanji`, `dict_cles`, `dict_exemples`, `dict_furigana`, `dict_etat`. Si un outil répond `trouve: false`, l'agent doit dire qu'il
 ne sait pas au lieu d'inventer un sens. Commande Hub `hermes_register` pour le déclarer chez Hermes.
 
+Hermes ne transmet pas au modèle les consignes des serveurs MCP : chaque branchement chez Hermes (ce module et tous
+les autres, via `hermes_link.register_server`) réécrit donc un bloc de **consignes permanentes** dans le `SOUL.md`
+de Hermes (`modules/dev_launcher/hermes_rules.py`) : appeler l'outil avant de répondre, ne rien inventer, citer la
+source et le niveau, plus une ligne par outil branché (dictionnaire, WoW Assistant, calculatrice, chimie, données,
+Linux, voix, pixel, JRPG, ArtCraft). Seul ce bloc est géré ; le reste de SOUL.md n'est pas touché, sauvegarde avant.
+Plus besoin d'écrire « cherche avec dict_chercher, cite la source » dans chaque question.
+
 Commandes du module (`POST /modules/dict_lab/command/<commande>`) : `status`, `install`, `lookup`, `analyze`,
 `kanji`, `radicals`, `by_radicals`, `examples`, `handwriting`, `furigana`, `traduire` (traduction automatique,
-marquée), `sources`, `tools`, `tool`, `hermes`, `hermes_register`.
+marquée), `voix` (voix trouvées, par langue), `parler` (WAV en base64, ou `absent` avec la marche à suivre),
+`sources`, `tools`, `tool`, `hermes`, `hermes_register`.
 
 ## Sources
 

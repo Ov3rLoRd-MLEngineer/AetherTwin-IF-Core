@@ -2328,3 +2328,26 @@ Il a autorisé les téléchargements nécessaires.
 - **Données :** `kanjium_accents.txt` (3,2 Mo), `jlpt_words.csv` (0,5 Mo), `hsk_complete.json` (3,0 Mo), base
   reconstruite : 7 313 niveaux JLPT, 18 513 HSK, 123 951 accents.
 - **Tests :** voir le commit (ruff, Windows, WSL).
+
+## 2026-12-03 — Dictionnaire : bouton Son par le Hub ; consignes permanentes des outils chez Hermes
+
+- **Agent :** Cloud
+- **Fichiers :** `modules/dict_lab/speech.py` (nouveau), `modules/dict_lab/module.py` (commandes `voix`, `parler`),
+  `core/web/dict_app.js`, `modules/dev_launcher/hermes_rules.py` (nouveau), `modules/dev_launcher/hermes_link.py`,
+  tests `tests/dict_lab/test_dict.py`, `tests/dev_launcher/test_dev_launcher.py`, `modules/dict_lab/README.md`.
+- **Raison :** demande de Jérémy : bouton Son avec de vraies voix Windows, outils `dict_*` appelés par un modèle local
+  via Hermes, puis « que ce genre de consigne soit en prompt maître […] pour les autres outils, comme wow assistant ».
+- **Constats (essais réels) :** Edge sans fenêtre et le navigateur intégré ne voient **aucune** voix par
+  `speechSynthesis` ; le PC n'a que des voix françaises et anglaises (OneCore Hortense, Julie, Paul). La CSP du Hub
+  bloque un son `data:`. Hermes ne transmet **pas** les `instructions` des serveurs MCP au modèle (`tools/mcp_tool.py`),
+  mais charge toujours `SOUL.md`.
+- **Décisions :**
+  - le Hub prononce lui-même (voix OneCore par Windows.Media.SpeechSynthesis via PowerShell, sinon Piper), la page
+    joue le WAV par Web Audio (pas d'élargissement de la CSP) ; voix du navigateur en dernier recours ; jamais une voix
+    d'une autre langue ;
+  - consignes permanentes : bloc balisé dans `SOUL.md` de Hermes, réécrit à chaque branchement d'un outil, limité
+    aux serveurs présents dans `config.yaml` ; le reste du fichier n'est jamais touché ; sauvegarde `.bak` avant.
+- **Essais Hermes (qwen3-27b local) :** 1er essai `--reasoning low` : boucle de répétition coupée par Hermes ;
+  2e essai `--reasoning medium` : `mcp__aethertwin_dico__dict_chercher` appelé (journal de Hermes), réponse
+  « manger », JMdict, N5.
+- **Tests :** voir le commit (ruff, Windows, WSL).
