@@ -459,6 +459,7 @@ contexte, la VRAM d'une seule carte de 16 Go. Ollama les répartit donc sur les 
 | 95 | Orihime : lien Hermes et mode raid | `/ori diag canal` hors combat, puis WoW Assistant > onglet Orihime ; `/ori lien <canal arrivé>` ; mourir en groupe ; `/ori raid`, faire un combat | l'onglet affiche le canal arrivé ; Hermes dit « Attention, le tank est mort. » ; en mode raid, rien pendant le combat et un seul résumé à la fin | à essayer |
 | 96 | Orihime : voix, alertes perso, timers | WoW Assistant > Orihime : « Créer le pack de voix », relancer le jeu, `/ori voix test` ; ajouter une alerte « Incantation », « Installer dans le jeu », /reload, `/ori regles` ; après un boss (journal de combat actif), « Installer » puis le même boss | voix féminine siwis ; l'alerte perso s'affiche ; compte à rebours des sorts du boss en haut à droite, « Dans 5 s : … » | à essayer |
 
+| 97 | Fenêtres d'Aether Quest et d'Orihime | relancer le jeu ; repérer Fuma (tigré) et Inoue (calico) au bord de la minicarte ; clic gauche sur chacun, cliquer les boutons ; clic droit : menu ; « Cacher cette icône » puis `/aq icone`, `/ori icone` | aucune erreur Lua ; les boutons font la même chose que les commandes (`/aq suivant`, `/aq quetes carte off`, `/ori raid`, `/ori alerte aggro off`, `/ori test …`) ; la position des icônes est gardée après /reload ; en Retail, les deux addons dans le compartiment des addons | à essayer |
 
 ## Points attendus de Jérémy
 

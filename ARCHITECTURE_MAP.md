@@ -369,8 +369,12 @@ modules/
         Core.lua
         Data.lua
         Guides.lua
+        Media/
+          icon.tga
+          portrait.tga
         Planner.lua
         Quests.lua
+        UI.lua
       HermesAssistant/
         Auction.lua
         AuctionPanel.lua
@@ -404,9 +408,13 @@ modules/
         Bridge.lua
         Core.lua
         Diag.lua
+        Media/
+          icon.tga
+          portrait.tga
         Orihime.toc
         Rules.lua
         Timers.lua
+        UI.lua
         Voice.lua
       README.md
     app/
@@ -598,6 +606,7 @@ scripts/
   extract_ui_strings.py
   gen_addon_media.py
   gen_architecture_map.py
+  gen_cat_icons.py
   relay_orchestrator.py
   setup.ps1
 config/
@@ -2923,6 +2932,19 @@ Génère la partie automatique de ARCHITECTURE_MAP.md (arborescence + signatures
 - `def generate() -> str`
 - `def render(current: str) -> str`
 - `def main(argv: list[str] | None=None) -> int`
+
+### `scripts/gen_cat_icons.py`
+
+Logos d'Orihime (Inoue, chatte calico) et d'Aether Quest (Fuma, chat tigré gris-brun), dessinés par le code.
+
+- **`class Cat`**
+- `def mirror(points)`
+- `def head_mask(cat: Cat) -> Image.Image`
+- `def draw_cat(cat: Cat) -> Image.Image`
+- `def ring_icon(face: Image.Image, cat: Cat) -> Image.Image` — Visage dans un disque coloré et l'anneau doré de Hermes Assistant (64×64).
+- `def write(img: Image.Image, path: Path) -> None`
+- `def build() -> dict[str, dict[str, Image.Image]]`
+- `def main() -> None`
 
 ### `scripts/relay_orchestrator.py`
 

@@ -3,7 +3,8 @@
 ## Notes: Assistant de quêtes : base apprise en jouant, paquets de données locaux, prochaine quête optimisée et parcours de montée de niveau
 ## Author: Jérémy
 ## Version: 1.0.0
-## IconTexture: Interface\AddOns\HermesAssistant\Media\icon
+## IconTexture: Interface\AddOns\AetherQuest\Media\icon
+## AddonCompartmentFunc: AetherQuest_OnCompartmentClick
 ## Dependencies: HermesAssistant
 ## SavedVariables: AetherQuestDB
 
@@ -12,3 +13,4 @@ Data.lua
 Quests.lua
 Planner.lua
 Guides.lua
+UI.lua

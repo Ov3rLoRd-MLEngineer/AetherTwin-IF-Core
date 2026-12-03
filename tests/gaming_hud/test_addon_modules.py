@@ -1392,3 +1392,111 @@ def test_learned_boss_timers_count_down_and_warn_five_seconds_before() -> None:
     assert len([1 for i in range(1, len(o.history) + 1) if o.history[i].event == "timer"]) == 1
     g.FIRE("ENCOUNTER_END", 1234)
     assert o.Timers.running is None and not g.OrihimeTimersFrame.shown
+
+
+# --------------------------------------------------------------------------- fenêtres et boutons de la minicarte
+def click(button, mouse: str = "LeftButton") -> None:
+    button.scripts.OnClick(button, mouse)
+
+
+@pytest.mark.parametrize("flavor", sorted(FLAVORS))
+def test_each_addon_gets_its_own_minimap_button_with_its_cat_face(flavor: str) -> None:
+    lua, g, ns, o = load_ori(flavor)
+    buttons = {"HermesAssistantMinimapButton": "HermesAssistant", "AetherQuestMinimapButton": "AetherQuest",
+               "OrihimeMinimapButton": "Orihime"}
+    for name, addon in buttons.items():
+        b = g[name]
+        assert b is not None, name
+        assert addon in b.icon.texture
+    assert g.AetherQuestMinimapButton.icon.desaturated is not True    # le visage garde ses couleurs
+    assert g.OrihimeMinimapButton.icon.desaturated is not True
+    assert g.HermesAssistantMinimapButton.spec.tint is True            # le logo Hermes suit le métal du thème
+    assert g.AetherQuestMinimapButton.spec.tint is False and g.OrihimeMinimapButton.spec.tint is False
+    for addon in ("AetherQuest", "Orihime"):
+        toc = (ADDON_DIR.parent / addon / f"{addon}.toc").read_text(encoding="utf-8")
+        assert rf"## IconTexture: Interface\AddOns\{addon}\Media\icon" in toc
+        assert f"## AddonCompartmentFunc: {addon}_OnCompartmentClick" in toc
+        assert g[f"{addon}_OnCompartmentClick"] is not None
+
+
+@pytest.mark.parametrize("addon", ["AetherQuest", "Orihime"])
+@pytest.mark.parametrize("name", ["icon", "portrait"])
+def test_cat_faces_are_uncompressed_power_of_two_tga(addon: str, name: str) -> None:
+    data = (ADDON_DIR.parent / addon / "Media" / f"{name}.tga").read_bytes()
+    image_type, width, height, depth = data[2], *struct.unpack("<HH", data[12:16]), data[16]
+    assert image_type == 2 and depth == 32
+    assert width == height and width in (64, 128)
+
+
+def test_aether_quest_window_drives_planner_quests_and_guides() -> None:
+    lua, g, ns, o = load_ori("classic")
+    g.SlashCmdList.AETHERQUEST("fenetre")
+    win = g.AetherQuestWindow
+    assert win.shown and win.next.text and "Le GPS suit le planificateur : oui" in win.plan.label.text
+    click(win.plan)
+    assert ns.QuestDB().settings.plan is False and "non" in win.plan.label.text
+    carte = win.toggles[1]
+    assert carte.label.text == "Carte : oui"
+    click(carte)
+    assert ns.AccountDB().settings.questMap is False and carte.label.text == "Carte : non"
+    click(win.go)                                                      # ne doit pas lever d'erreur
+    shown = [b for b in win.list.values() if b.shown]
+    if shown:                                                          # un parcours livré pour cette version
+        click(shown[0])
+        guide, index, _ = ns.Guides.Current()
+        assert guide is not None and index == 1 and str(guide.title or guide.id) in win.guide.text
+        click(win.nextStep)
+        assert ns.Guides.Current()[1] == 2
+        click(win.stop)
+        assert ns.Guides.Current() is None
+    click(win.rec)
+    assert ns.Guides.recording is not None and win.rec.label.text == "Terminer"
+    click(win.rec)
+    assert ns.Guides.recording is None
+    g.SlashCmdList.AETHERQUEST("fenetre")
+    assert not win.shown
+
+
+def test_orihime_window_toggles_alerts_thresholds_link_and_raid() -> None:
+    lua, g, ns, o = load_ori("classic")
+    g.SlashCmdList.ORIHIME("fenetre")
+    win = g.OrihimeWindow
+    s = o.Settings()
+    assert win.shown and win.enabled.label.text == "Active"
+    click(win.enabled)
+    assert s.enabled is False and win.enabled.label.text == "En pause"
+    click(win.enabled)
+    click(win.raid)
+    assert s.hermesCombat is False and "oui" in win.raid.label.text
+    links = []
+    for _ in range(3):
+        click(win.link)
+        links.append(s.link)
+    assert links == ["print", "chuchoter", "off"]
+    aggro = next(b for b in win.alerts.values() if b.id == "aggro")
+    click(aggro)
+    assert s.alerts.aggro is False and aggro.label.text.endswith(": off")
+    start = s.pvBas
+    click(win.pv.plus)
+    assert s.pvBas == start + 5 and win.pv.text == f"PV bas : {start + 5} %"
+    click(win.res.minus)
+    assert s.ressourceBasse == 15
+    click(aggro.test)                                                  # essai d'une alerte coupée : rien
+    click(next(b for b in win.alerts.values() if b.id == "interruption").test)
+    assert "Essai : Interruption" in g.OrihimeAlertFrame.text.text
+    g.SlashCmdList.ORIHIME("icone")
+    assert s.minimap.hidden is True
+    g.SlashCmdList.ORIHIME("icone")
+    assert g.OrihimeMinimapButton.shown and s.minimap.hidden is False
+
+
+def test_minimap_menu_lists_live_state_and_a_hide_entry() -> None:
+    lua, g, ns, o = load_ori("classic")
+    b = g.OrihimeMinimapButton
+    click(b, "RightButton")
+    labels = [i.label.text for i in ns.Minimap.menus[b]["items"].values() if i.shown]
+    assert labels[0] == "Ouvrir la fenêtre" and labels[-1] == "Cacher cette icône"
+    assert any(text.startswith("Mode raid : non") for text in labels)
+    hide = [i for i in ns.Minimap.menus[b]["items"].values() if i.shown][-1]
+    click(hide)
+    assert o.Settings().minimap.hidden is True

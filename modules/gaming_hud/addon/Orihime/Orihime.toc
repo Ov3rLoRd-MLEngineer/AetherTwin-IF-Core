@@ -3,7 +3,8 @@
 ## Notes: Alertes de combat, packs de voix et lien vers Hermes (WoW Assistant) ; seulement ce que l'API du jeu permet
 ## Author: Jérémy
 ## Version: 0.1.0
-## IconTexture: Interface\AddOns\HermesAssistant\Media\icon
+## IconTexture: Interface\AddOns\Orihime\Media\icon
+## AddonCompartmentFunc: Orihime_OnCompartmentClick
 ## Dependencies: HermesAssistant
 ## SavedVariables: OrihimeDB
 
@@ -14,3 +15,4 @@ Voice.lua
 Rules.lua
 Alerts.lua
 Timers.lua
+UI.lua

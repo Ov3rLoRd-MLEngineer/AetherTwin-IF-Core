@@ -13,6 +13,8 @@ liseré doré, croix rouge) :
 | **Hôtel des ventes** : scan complet, prix et historique, infobulles ; panneau Prix / Vendre / Liste d'achats, prix conseillé selon une stratégie | Auctionator | bouton « Scanner (Hermes) », panneau à droite de l'HV, `/ha hv`, `/ha hv achats` |
 | **Compteur de dégâts et de soins** + **analyse du combat** : par joueur, camembert et tableau des sorts (utilisations, critiques, ratés, parés, esquivés), cycle en « partition » avec les icônes du jeu, rapport complet, export ; **mode Raid** (crâne) : tous les combats gardés avec leur détail | Recount, Details, sites d'analyse de raid (dans le jeu, rien n'est envoyé) | `/ha meter`, `/ha meter details`, `/ha meter raid`, `/ha meter reset` |
 | **Icône de la minicarte** (logo AetherTwin), déplaçable tout autour | — | `/ha icon` (cacher / remontrer) |
+| **Fenêtre Aether Quest** (visage de Fuma, son icône près de la minicarte) : prochaine étape et bouton GPS, affichage des quêtes sur la carte / minicarte / GPS, parcours à lancer, avancer, arrêter ou enregistrer | — | clic gauche sur Fuma, `/aq fenetre`, `/aq icone` |
+| **Fenêtre Orihime** (visage d'Inoue, son icône près de la minicarte) : active / pause, mode raid, lien Hermes, une bascule et un essai par alerte, seuils PV et ressource, voix, diagnostic | — | clic gauche sur Inoue, `/ori fenetre`, `/ori icone` |
 
 ## Versions du jeu
 
@@ -151,12 +153,19 @@ Dessinées par `scripts/gen_addon_media.py` (Pillow, hasard fixé : relancer red
 Polices : celles livrées avec le jeu (Morpheus pour les titres, standard sinon), désignées par leur chemin, jamais
 copiées.
 
+Les visages de chats d'Aether Quest (Fuma, tigré) et d'Orihime (Inoue, calico) sont dessinés par
+`scripts/gen_cat_icons.py` (Pillow, formes simples façon manga, d'après des photos des chats de Jérémy qui ne
+sont pas dans le dépôt) : `Media/icon.tga` (64 px, anneau doré) et `Media/portrait.tga` (128 px). Ils gardent
+leurs couleurs : seul le logo de Hermes suit le métal du thème. Chaque addon pose son bouton avec
+`NS.Minimap.AddButton` (Hermes) ; clic gauche : sa fenêtre, clic droit : son menu, glisser : le déplacer.
+
 ## Essai en jeu (à faire par le joueur)
 
 Copier les dossiers `HermesAssistant` et `AetherQuest` (et `AetherQuest_Data` si vous l'avez généré) dans
 `Interface/AddOns` de chaque version (remplace l'ancien), lancer le jeu, cocher les addons. Aucune erreur Lua ne doit apparaître (`/console scriptErrors 1` pour les voir).
 
-1. **Icône** : le logo doré apparaît au bord de la minicarte ; le glisser le fait tourner autour ; clic droit : menu.
+1. **Icônes** : le logo doré, Fuma et Inoue apparaissent au bord de la minicarte ; les glisser les fait tourner
+   autour ; clic droit : menu de chacun ; clic gauche sur Fuma / Inoue : fenêtre d'Aether Quest / d'Orihime.
 2. **Carnet** : clic gauche sur l'icône → le livre s'ouvre ; cibler un joueur, clic droit sur son portrait →
    « Ajouter au carnet » ; la fiche montre niveau, classe, guilde ; écrire une note, choisir « À éviter » ; fermer
    (Échap) et rouvrir : la note est là ; survoler ce joueur : sa note dans l'infobulle.

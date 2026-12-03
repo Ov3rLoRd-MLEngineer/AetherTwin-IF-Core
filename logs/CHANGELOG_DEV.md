@@ -2380,3 +2380,23 @@ Il a autorisé les téléchargements nécessaires.
   installé dans le `.venv` avec l'accord de Jérémy. Essai réel : micro par défaut vu (Yeti), flux 16 kHz ouvert
   avec les réglages de l'appli, blocs reçus.
 - **Tests :** voir le commit (ruff, Windows, WSL).
+
+## 2026-12-03 — Addons : fenêtres et icônes de minicarte pour Aether Quest et Orihime
+
+- **Agent :** Cloud
+- **Demande de Jérémy :** comme Hermes Assistant, une icône autour de la minicarte et une interface avec les
+  menus pour Aether Quest et Orihime ; logos dessinés d'après ses chats, style un peu manga : Fuma (tigré)
+  pour Aether Quest, Inoue (calico) pour Orihime.
+- **Fichiers :** `scripts/gen_cat_icons.py` (nouveau), `AetherQuest/UI.lua` et `Orihime/UI.lua` (nouveaux),
+  `AetherQuest/Media/` et `Orihime/Media/` (icon 64 px, portrait 128 px), les deux `.toc` (UI.lua, IconTexture,
+  AddonCompartmentFunc), `HermesAssistant/Minimap.lua`, `modules/gaming_hud/addon/README.md`,
+  `tests/gaming_hud/test_addon_modules.py`, `PROJECT_STATUS.md` (essai 97), `THIRD_PARTY.md`.
+- **Minimap.lua :** le bouton de Hermes devient un cas de `NS.Minimap.AddButton(spec)` (nom, icône, teinte,
+  angle, réglages, clic gauche, menu relu à chaque ouverture + « Cacher cette icône »). Menus rangés dans
+  `M.menus` ; cacher/remontrer suit le réglage sauvegardé.
+- **Fenêtres :** chaque bouton appelle une commande existante (`/aq plan`, `/aq quetes carte on|off`,
+  `Guides.Start/Step/Stop/RecStart/RecStop`, `/ori on|off|raid|lien|alertes|seuil|test|voix|diag|timers|regles`) :
+  rien de neuf côté données. Nouvelles commandes `/aq fenetre`, `/aq icone`, `/ori fenetre`, `/ori icone`.
+- **Essai :** tests lupa sur les 5 versions (boutons créés, fenêtres pilotées, menu, TGA). Addons copiés dans
+  les 5 versions du jeu (`F:`). **Non essayé dans le jeu lancé** (essai 97 à faire par Jérémy).
+- **Tests :** voir le commit (ruff, Windows, WSL).
