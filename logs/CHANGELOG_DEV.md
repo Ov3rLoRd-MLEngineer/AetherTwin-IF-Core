@@ -2445,3 +2445,12 @@ Il a autorisé les téléchargements nécessaires.
   (appel d'outil mal formé, vision non configurée). Essai de `last_logged_error` sur le vrai journal : OK.
 - **Non fait :** configurer la vision de Hermes (choix de Jérémy).
 - **Tests :** voir le commit (ruff, Windows, WSL).
+
+## 2026-12-03 — Essais en jeu des addons : Retail validé par Jérémy
+
+- **Agent :** Cloud
+- **Fichiers :** `PROJECT_STATUS.md`, `logs/CHANGELOG_DEV.md`.
+- **Retour de Jérémy :** « ça fonctionne correctement, combat, log, suivi quête, gps etc... sur midnight ».
+  Essais 89 à 97 notés OK en Retail 12.1.7 ; Classic Era, TBC Anniversary, MoP Classic et Forever restent à essayer.
+- **À côté :** vision de Hermes branchée sur `qwen2.5vl:7b` (Ollama) dans `%LOCALAPPDATA%/hermes/config.yaml`
+  (`auxiliary.vision`, sauvegarde `.bak`), hors dépôt ; essai direct du modèle OK, pas encore à travers Hermes.
