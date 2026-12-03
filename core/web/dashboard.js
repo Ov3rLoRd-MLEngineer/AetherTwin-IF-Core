@@ -892,7 +892,7 @@ function showBubbleEditor(bubbles, outputName) {
   for (const b of bubbles) {
     const input = el("input", { class: "full", value: b.translation || "", "data-index": String(b.index),
                                 "aria-label": `traduction de la bulle ${b.index}` });
-    body.append(el("tr", {}, el("td", {}, String(b.index)), el("td", { lang: "ja" }, b.source || "—"),
+    body.append(el("tr", {}, el("td", {}, String(b.index)), el("td", { lang: $("scan-lang").value }, b.source || "—"),
                     el("td", {}, input)));
   }
   table.append(body);
@@ -1224,7 +1224,8 @@ function renderManualRows() {
   if (!manual.zones.length) return;
   const body = el("tbody");
   for (const [i, zone] of manual.zones.entries()) {
-    const source = el("input", { class: "full", lang: "ja", value: zone.source, "aria-label": `texte lu, zone ${i + 1}` });
+    const source = el("input", { class: "full", lang: $("scan-lang").value, value: zone.source,
+                                 "aria-label": `texte lu, zone ${i + 1}` });
     source.addEventListener("input", () => { zone.source = source.value; });
     const target = el("input", { class: "full", value: zone.translation, "aria-label": `traduction, zone ${i + 1}` });
     target.addEventListener("input", () => { zone.translation = target.value; });
@@ -1277,7 +1278,17 @@ async function manualStep(button, waiting, fn) {
   }
 }
 
-async function manualCall(command, body) {  // langue, type de page et série : ceux choisis en haut de l'onglet
+// Langue et type de page : un seul réglage, affiché dans les deux sous-onglets (Automatique et Manuel)
+for (const [auto, man] of [["scan-lang", "man-lang"], ["scan-layout", "man-layout"]]) {
+  $(man).value = $(auto).value;
+  $(auto).addEventListener("change", () => { $(man).value = $(auto).value; });
+  $(man).addEventListener("change", () => {
+    $(auto).value = $(man).value;
+    if (auto === "scan-lang") renderManualRows();  // le texte lu est marqué dans la langue choisie
+  });
+}
+
+async function manualCall(command, body) {  // langue et type de page : le réglage partagé ; série : celle de l'onglet
   const reply = await post(`/scantrad/manual/${command}`, {
     lang: $("scan-lang").value, layout: $("scan-layout").value, series: $("scan-series").value.trim(), ...body });
   if (!reply.ok) throw new Error(reply.error || "échec");

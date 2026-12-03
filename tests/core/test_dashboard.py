@@ -226,6 +226,22 @@ def test_panels_use_subtabs_and_system_assets(client) -> None:
     assert "setupSubtabs" in client.get("/static/dashboard.js").text
 
 
+def test_scantrad_manual_tab_shows_the_source_language(client) -> None:
+    """Le mode manuel a son propre choix de langue et de type de page (retour de Jérémy du 03/12 : un scantrad
+    anglais ne pouvait pas être lu en manuel, le choix n'était visible que dans l'onglet Automatique). Les deux
+    réglages restent un seul : synchronisés, et c'est leur valeur que le mode manuel envoie."""
+    page = client.get("/").text
+    manual = page.split('<section data-sub="Manuel">', 1)[1].split("</section>", 1)[0]
+    for select in ("man-lang", "man-layout"):
+        assert f'<select id="{select}"' in manual
+    for code in ("ja", "zh", "ko", "en"):
+        assert f'<option value="{code}">' in manual.split('id="man-lang"', 1)[1].split("</select>", 1)[0]
+    js = client.get("/static/dashboard.js").text
+    assert '[["scan-lang", "man-lang"], ["scan-layout", "man-layout"]]' in js
+    assert 'lang: $("scan-lang").value, layout: $("scan-layout").value, series' in js
+    assert 'lang: "ja"' not in js  # le texte lu est marqué dans la langue choisie, plus toujours en japonais
+
+
 def test_hub_always_opens_on_home_overview(client) -> None:
     """Au démarrage ou au rechargement, le Hub montre Accueil > Vue d'ensemble, quel que soit le dernier onglet."""
     js = client.get("/static/dashboard.js").text

@@ -571,8 +571,24 @@
         <p class="muted">Pour une page où la détection rate des bulles. <b>1.</b> Trace une boîte autour de chaque
           bulle, <b>dans l'ordre de lecture</b> (le numéro s'affiche). Les onomatopées et le texte hors bulle se
           posent avec l'outil <b>Annexe</b> (facultatif). <b>2.</b> « Lire le texte », puis « Traduire » ; pendant
-          la traduction, <b>gomme</b> ce qui doit disparaître. <b>3.</b> « Réincruster ». La langue et le type de
-          page sont ceux choisis plus haut.</p>
+          la traduction, <b>gomme</b> ce qui doit disparaître. <b>3.</b> « Réincruster ». Choisis d'abord la
+          langue de la page : elle sert à la lecture et à la traduction (le même réglage que l'onglet
+          Automatique).</p>
+        <div class="row">
+          <label>Langue
+            <select id="man-lang" aria-label="langue de la page (mode manuel)">
+              <option value="ja">japonais (manga)</option>
+              <option value="zh">chinois (manhua)</option>
+              <option value="ko">coréen (manhwa)</option>
+              <option value="en">anglais (comic)</option>
+            </select></label>
+          <label>Pages
+            <select id="man-layout" aria-label="page simple ou double page (mode manuel)">
+              <option value="auto">deviner (plus large que haute = double)</option>
+              <option value="simple">page simple</option>
+              <option value="double">double page</option>
+            </select></label>
+        </div>
         <div class="row">
           <input id="man-file" type="file" accept="image/png,image/jpeg,image/webp" aria-label="page à traduire">
           <button id="man-suggest" type="button" class="ghost">Partir de la détection automatique</button>
