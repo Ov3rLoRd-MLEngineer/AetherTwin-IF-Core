@@ -135,6 +135,9 @@ Chaque réponse du dictionnaire cite sa source.
 | CC-CEDICT (MDBG) | https://www.mdbg.net/chinese/dictionary?page=cc-cedict | CC BY-SA 4.0 | chinois → anglais |
 | Wiktionnaire (fr) et Wiktionary (en), extraits par kaikki.org (Tatu Ylonen, wiktextract) | https://kaikki.org | CC BY-SA 4.0 et GFDL | japonais, chinois, coréen, vietnamien, thaï |
 | Tatoeba | https://tatoeba.org | CC BY 2.0 FR | phrases d'exemple et leurs traductions |
+| Kanjium (mifunetoshiro), `accents.txt` | https://github.com/mifunetoshiro/kanjium | CC BY-SA 4.0 | accent tonal japonais (ajouté le 03/12/2026) |
+| Listes JLPT de Jonathan Waller (tanos.co.uk), mises en CSV par elzup/jlpt-word-list (`out/all.csv`) | https://github.com/elzup/jlpt-word-list | CC BY (listes de J. Waller) | niveau JLPT des mots, indicatif : il n'y a plus de liste officielle |
+| complete-hsk-vocabulary (Yanis Zafirópulos), `complete.min.json` | https://github.com/drkameleon/complete-hsk-vocabulary | MIT | niveau HSK 3.0 (sinon HSK 2.0) des mots chinois |
 
 ## Addon HermesAssistant (en jeu)
 

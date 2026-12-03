@@ -344,6 +344,7 @@ modules/
     build.py
     dico.py
     kana.py
+    machine.py
     manifest.json
     mcp_server.py
     module.py
@@ -552,6 +553,7 @@ modules/
     __main__.py
     cli.py
     detect.py
+    dico_check.py
     hub_stages.py
     lama.py
     languages.py
@@ -559,6 +561,7 @@ modules/
     manual.py
     module.py
     pipeline.py
+    raw_clean.py
     README.md
     testpage.py
     typeset.py
@@ -715,6 +718,7 @@ tests/
   scantrad/
     __init__.py
     test_manual.py
+    test_raw_and_check.py
     test_scantrad.py
     test_scantrad_module.py
   test_architecture_map.py
@@ -1780,6 +1784,9 @@ Construit la base SQLite du dictionnaire (`data/dict_lab/dico.sqlite`) à partir
 - `def import_cedict(w: Writer, path: Path) -> None`
 - `def import_wikt(w: Writer, path: Path, lang: str, edition: str) -> None`
 - `def import_tatoeba(db: sqlite3.Connection, root: Path) -> int`
+- `def import_jlpt(db: sqlite3.Connection, path: Path) -> int` — Listes JLPT de Jonathan Waller (CSV : expression, reading, meaning, tags « JLPT_3 JLPT »). Ce ne sont pas
+- `def import_hsk(db: sqlite3.Connection, path: Path) -> int` — Niveaux HSK (complete-hsk-vocabulary) : HSK 3.0 (« n1 » à « n7 », 7 = niveaux 7 à 9) en priorité, sinon
+- `def import_accents(db: sqlite3.Connection, path: Path) -> int` — Accent tonal (Kanjium) : « mot<TAB>lecture<TAB>2 » ; plusieurs accents possibles (« 0,2 »).
 - `def build(root: Path=SOURCES_DIR, out: Path=DB_PATH, log: Callable[[str], None]=print) -> dict[str, Any]` — Construit toute la base. Les sources absentes sont sautées (et signalées).
 - `def main() -> int`
 
@@ -1793,6 +1800,7 @@ Recherche dans la base du dictionnaire : mots, sens inverses (français/anglais 
   - `def close(self) -> None` — Ferme toutes les connexions (avant une reconstruction : Windows refuse de remplacer un fichier ouvert).
   - `def db(self) -> sqlite3.Connection`
   - `def status(self) -> dict[str, Any]`
+  - `def tables(self) -> set[str]` — Tables présentes (une base construite avant l'ajout des niveaux n'a ni `levels` ni `accents`).
   - `def lookup(self, text: str, lang: str | None=None, limit: int=12) -> dict[str, Any]` — Cherche un mot (écriture, lecture, romaji, pinyin) ; sinon un sens en français ou en anglais.
   - `def reverse(self, text: str, lang: str | None=None, limit: int=12) -> list[int]` — Recherche inverse : mots dont un sens contient ces mots français ou anglais.
   - `def kanji(self, char: str) -> dict[str, Any]`
@@ -1801,7 +1809,9 @@ Recherche dans la base du dictionnaire : mots, sens inverses (français/anglais 
   - `def examples(self, text: str, lang: str | None=None, limit: int=8) -> dict[str, Any]`
   - `def recognizer(self) -> strokes.Recognizer`
   - `def handwriting(self, drawn: list[list[list[float]]], limit: int=12) -> dict[str, Any]`
+  - `def furigana(self, text: str) -> dict[str, Any]` — Lectures au-dessus des kanji d'un texte japonais : liste de morceaux {texte, lecture?}. La lecture vient
   - `def analyze(self, sentence: str, lang: str | None=None, limit_senses: int=3) -> dict[str, Any]`
+- `def ruby(surface: str, reading: str) -> list[dict[str, str]]` — Place la lecture sur les seuls kanji : 食べる/たべる → 食(た) + べる ; 取り扱い → 取(と) り 扱(あつか) い.
 - `def tokenize(d: Dictionary, sentence: str, lang: str) -> tuple[list[dict[str, Any]], str]` — Découpe en mots avec la bibliothèque de la langue si elle est installée, sinon par le plus long mot connu
 
 ### `modules/dict_lab/kana.py`
@@ -1815,6 +1825,12 @@ Kana : hiragana ↔ katakana, romaji (Hepburn) ↔ hiragana, pinyin à chiffres 
 - `def is_romaji(text: str) -> bool`
 - `def pinyin_marks(numbered: str) -> str` — « zhong1 guo2 » → « zhōng guó » (format de CC-CEDICT).
 - `def pinyin_plain(text: str) -> str` — Pinyin sans tons ni espaces, pour chercher « zhongguo ».
+
+### `modules/dict_lab/machine.py`
+
+Traduction automatique d'appoint, par le modèle local du Hub, **séparée** des réponses du dictionnaire.
+
+- `def translate(text: str, lang: str | None, chat: Chat, senses: list[str] | None=None, model: str='') -> dict[str, Any]`
 
 ### `modules/dict_lab/mcp_server.py`
 
@@ -2443,12 +2459,23 @@ Détection heuristique des bulles (OpenCV) et effacement du texte d'origine (inp
 - `def reading_key(box: tuple[int, int, int, int], page_height: int, page_width: int=0) -> tuple[int, int, int]` — Ordre de lecture du manga : de haut en bas par bandes, et de droite à gauche dans une bande. Une double
 - `def clean_bubbles(page: np.ndarray, bubbles: list[Bubble], radius: int=3, grow: int=2) -> np.ndarray` — Efface le texte de chaque bulle par inpainting (OpenCV, Telea), sans toucher au contour de la bulle.
 
+### `modules/scantrad/dico_check.py`
+
+Vérification des termes au Dictionnaire Æther (module `dict_lab`) avant et après la traduction.
+
+- **`class Check`**
+- `def look_up(texts: list[str], lang: str, dictionary: Any | None=None) -> Check` — Sens au dictionnaire des mots pleins de la page, et mots absents de chaque bulle.
+- `def glossary_misses(source: str, translation: str, entries: dict[str, str]) -> list[str]` — Entrées du glossaire présentes dans le texte d'origine mais absentes de la traduction.
+- `def remarks(check: Check, sources: list[str], translations: list[str], glossary: dict[str, str]) -> list[list[str]]` — Remarques par bulle, dans l'ordre : mots absents du dictionnaire, glossaire non suivi.
+
 ### `modules/scantrad/hub_stages.py`
 
 OCR et traduction par les modèles locaux, **via le Hub** (API compatible OpenAI sur 127.0.0.1).
 
 - `def accept_ocr(text: str, lang: str='ja') -> str` — Texte lu, ou "" si le modèle dit qu'il n'y a rien, ou s'il ne rend aucun caractère de la langue attendue.
-- `def hub_chat(hub_api: str='http://127.0.0.1:5750', timeout_s: float=300.0) -> Chat`
+- `def default_hub_api() -> str` — Adresse du Hub qui fait tourner ce module (port donné par le démon), 5750 sinon.
+- `def unwrap_quotes(text: str) -> str` — Retire les guillemets que le modèle met **autour** de sa réponse, jamais ceux du lettrage : « "VENOM
+- `def hub_chat(hub_api: str='', timeout_s: float=300.0) -> Chat`
 - `def strip_thinking(text: str) -> str`
 - `def bubble_png(page: np.ndarray, bubble: Bubble, pad: int=0, min_side: int=224) -> bytes` — Découpe le texte avec une marge (30 % de sa taille : un mot court, découpé au ras, n'est pas reconnu),
 - `def make_vision_ocr(chat: Chat, model: str='qwen2.5vl:7b', num_ctx: int=4096, prompt: str=OCR_PROMPT, lang: str='ja') -> Callable[..., str]`
@@ -2458,9 +2485,10 @@ OCR et traduction par les modèles locaux, **via le Hub** (API compatible OpenAI
   - `def load(cls, path: Path) -> Glossary`
   - `def save(self) -> None`
   - `def relevant(self, texts: list[str]) -> dict[str, str]` — Entrées présentes dans la page (on n'encombre pas le prompt avec tout le glossaire).
-- `def translation_prompt(texts: list[str], glossary: Glossary | None, target: str='français', lang: str='ja') -> str`
+- `def translation_prompt(texts: list[str], glossary: Glossary | None, target: str='français', lang: str='ja', hints: dict[str, str] | None=None) -> str`
 - `def parse_translations(answer: str, count: int) -> list[str] | None`
-- `def make_translator(chat: Chat, glossary: Glossary | None=None, model: str='', target: str='français', lang: str='ja') -> Callable[[list[str]], list[str]]`
+- **`class Translator`** — Traduit les bulles d'une page. Avant l'appel, les mots sont cherchés au Dictionnaire Æther (japonais,
+- `def make_translator(chat: Chat, glossary: Glossary | None=None, model: str='', target: str='français', lang: str='ja', dictionary: bool=True) -> Translator`
 
 ### `modules/scantrad/lama.py`
 
@@ -2523,6 +2551,23 @@ Chaîne de traduction d'une page : détection → OCR → effacement → traduct
   - `def summary(self) -> dict[str, Any]`
 - **`class Scantrad`**
   - `def run(self, page: np.ndarray) -> PageResult` — Traduit une page (image BGR, uint8). Sans OCR ou sans traducteur : détection et effacement seuls.
+
+### `modules/scantrad/raw_clean.py`
+
+Préparer un raw : rendre exploitable une page photographiée ou mal numérisée **avant** la traduction.
+
+- **`class RawOptions`**
+  - `def from_dict(cls, data: dict[str, Any] | None) -> RawOptions`
+- `def crop_bands(gray: np.ndarray, dark: int=80, flat: float=4.0, max_part: float=0.2) -> tuple[int, int, int, int]` — Cadre (haut, bas, gauche, droite) sans les bandes sombres ou unies des bords (au plus 20 % par côté).
+- `def skew_angle(gray: np.ndarray, max_deg: float=5.0) -> float` — Inclinaison (degrés) mesurée sur les longs traits presque horizontaux ou verticaux (bords de cases).
+- `def rotate(image: np.ndarray, angle: float) -> np.ndarray`
+- `def flatten_paper(gray: np.ndarray) -> np.ndarray` — Divise par le fond (fermeture + grand flou sur une image réduite) : papier blanc, éclairage égal.
+- `def auto_levels(gray: np.ndarray, gamma: float=1.0, low_pct: float=3.0, high_pct: float=92.0) -> np.ndarray` — Point noir au 3e centile, point blanc au 92e (le papier domine une page de manga), puis gamma.
+- `def unsharp(image: np.ndarray, amount: float, radius: float=1.2) -> np.ndarray`
+- `def prepare(image: np.ndarray, options: RawOptions | None=None) -> tuple[np.ndarray, dict[str, Any]]` — Applique les étapes choisies à une image BGR ; rend l'image (BGR) et le compte rendu de chaque étape.
+- `def photocraft_cli() -> str` — Chemin de `photocraft-cli` installé par l'onglet ArtCraft du Hub, ou "".
+- `def photocraft_command(cli: str, source: Path, target: Path, steps: list[tuple[str, dict[str, Any]]]=PHOTOCRAFT_STEPS) -> list[str]`
+- `def photocraft_finish(source: Path, target: Path, cli: str | None=None, timeout_s: float=300) -> str` — Passe la page dans PhotoCraft ; rend un message (vide si tout va bien).
 
 ### `modules/scantrad/testpage.py`
 

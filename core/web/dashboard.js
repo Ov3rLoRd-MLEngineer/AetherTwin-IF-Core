@@ -892,8 +892,10 @@ function showBubbleEditor(bubbles, outputName) {
   for (const b of bubbles) {
     const input = el("input", { class: "full", value: b.translation || "", "data-index": String(b.index),
                                 "aria-label": `traduction de la bulle ${b.index}` });
+    const cell = el("td", {}, input);
+    for (const note of b.notes || []) cell.append(el("div", { class: "check-note" }, `⚠ ${note}`));
     body.append(el("tr", {}, el("td", {}, String(b.index)), el("td", { lang: $("scan-lang").value }, b.source || "—"),
-                    el("td", {}, input)));
+                    cell));
   }
   table.append(body);
   const button = el("button", { type: "button" }, "Réincruster mes corrections");
@@ -955,6 +957,90 @@ $("glo-save").addEventListener("click", async () => {
   } catch (error) {
     $("glo-line").textContent = `Erreur : ${error.message}`;
   }
+});
+
+// ---------- scantrad, préparer un raw ----------
+// Chaque page choisie est envoyée avec les réglages ; le Hub rend la page préparée (redressée, blanchie,
+// débruitée, agrandie), que l'on enregistre ou que l'on ouvre directement dans le mode manuel.
+const raws = { pages: [], current: -1 };
+
+function rawOptions() {
+  const o = {};
+  for (const k of ["bands", "deskew", "paper", "levels", "color", "photocraft"]) o[k] = $(`raw-${k}`).checked;
+  for (const k of ["gamma", "denoise", "height", "sharpen"]) o[k] = $(`raw-${k}`).value;
+  return o;
+}
+
+function showRaw(index) {
+  const page = raws.pages[index];
+  if (!page) return;
+  raws.current = index;
+  $("raw-images").hidden = false;
+  $("raw-before").src = page.inputUrl;
+  if (page.url) $("raw-after").src = `${page.url}?t=${Date.now()}`; else $("raw-after").removeAttribute("src");
+  $("raw-actions").hidden = !raws.pages.some((p) => p.url);
+  $("raw-save").disabled = $("raw-manual").disabled = !page.url;
+  for (const [i, thumb] of [...$("raw-gallery").children].entries()) thumb.setAttribute("aria-current", String(i === index));
+  if (page.report) $("raw-line").textContent = `${page.name} : ${page.report.etapes.join(" · ")}`;
+}
+
+$("raw-go").addEventListener("click", async () => {
+  const files = [...$("raw-file").files].sort((a, b) => a.name.localeCompare(b.name, "fr", { numeric: true }));
+  if (!files.length) { $("raw-line").textContent = "Choisis d'abord une ou plusieurs pages."; return; }
+  const button = $("raw-go");
+  button.disabled = true;
+  raws.pages = files.map((file) => ({ name: file.name, inputUrl: URL.createObjectURL(file) }));
+  $("raw-gallery").replaceChildren(...raws.pages.map((page, i) => {
+    const thumb = el("button", { type: "button", title: page.name }, el("img", { src: page.inputUrl, alt: "" }),
+                     `${i + 1}. en attente`);
+    thumb.addEventListener("click", () => showRaw(i));
+    return thumb;
+  }));
+  const query = new URLSearchParams(rawOptions());
+  let failed = 0;
+  for (const [i, file] of files.entries()) {
+    const thumb = $("raw-gallery").children[i];
+    thumb.lastChild.textContent = `${i + 1}. en cours…`;
+    $("raw-line").textContent = `Page ${i + 1}/${files.length} : ${file.name}…`;
+    try {
+      const reply = await api(`/scantrad/raw?${query}`, {
+        method: "POST", body: file, headers: { "Content-Type": file.type || "image/png" } });
+      if (!reply.ok) throw new Error(reply.error || "échec");
+      Object.assign(raws.pages[i], { url: reply.url, image: reply.image, report: reply.result });
+      thumb.querySelector("img").src = `${reply.url}?t=${Date.now()}`;
+      thumb.lastChild.textContent = `${i + 1}. ${reply.result.taille_apres.join(" × ")}`;
+      showRaw(i);
+    } catch (error) {
+      failed += 1;
+      thumb.lastChild.textContent = `${i + 1}. erreur`;
+      $("raw-line").textContent = `Erreur : ${error.message}`;
+    }
+  }
+  if (files.length > 1) $("raw-line").textContent = `${files.length - failed} page(s) préparée(s)${failed ? `, ${failed} en erreur` : ""}. Clique sur une vignette pour la revoir.`;
+  button.disabled = false;
+});
+
+function saveRaw(page) {
+  const stem = page.name.replace(/\.[^.]+$/, "").replace(/[^\w\-. ]+/g, "_");
+  const link = el("a", { href: `${page.url}?t=${Date.now()}`, download: `${stem}_prep.png` });
+  document.body.append(link);
+  link.click();
+  link.remove();
+}
+$("raw-save").addEventListener("click", () => { const p = raws.pages[raws.current]; if (p && p.url) saveRaw(p); });
+$("raw-save-all").addEventListener("click", async () => {
+  for (const page of raws.pages.filter((p) => p.url)) {
+    saveRaw(page);
+    await new Promise((resolve) => setTimeout(resolve, 400));
+  }
+});
+$("raw-manual").addEventListener("click", async () => {
+  const page = raws.pages[raws.current];
+  if (!page || !page.url) return;
+  const panel = document.querySelector('.panel[data-panel="scantrad"]');
+  if (panel) showSubtab(panel, "Manuel");
+  try { await openManual({ image: page.image, url: page.url }, page.name); }
+  catch (error) { manualLine(`Erreur : ${error.message}`); }
 });
 
 // ---------- scantrad, mode manuel ----------
@@ -1097,23 +1183,28 @@ $("man-file").addEventListener("change", async () => {
   try {
     const up = await api("/scantrad/upload", { method: "POST", body: file,
                                                headers: { "Content-Type": file.type || "image/png" } });
-    Object.assign(manual, { name: up.image, fileName: file.name, zones: [], undo: [], painted: false,
-                            base: await loadBase(up.url), outputUrl: "", mask: null, maskShown: null });
-    const canvas = $("man-canvas");
-    canvas.width = manual.base.width;
-    canvas.height = manual.base.height;
-    $("man-view").hidden = false;
-    $("man-zoom").hidden = false;
-    setManualZoom(manualFitScale());
-    requestAnimationFrame(() => setManualZoom(manualFitScale()));  // une fois la vue réellement mise en page
-    $("man-result").hidden = true;
-    setTool("zones");
-    renderManualRows();
-    manualLine("Trace une boîte autour de chaque bulle, dans l'ordre de lecture.");
+    await openManual(up, file.name);
   } catch (error) {
     manualLine(`Erreur : ${error.message}`);
   }
 });
+
+// ouvre dans le mode manuel une page déjà sur le Hub ({image, url}) : envoyée ici, ou préparée (« Préparer un raw »)
+async function openManual(up, fileName) {
+  Object.assign(manual, { name: up.image, fileName, zones: [], undo: [], painted: false,
+                          base: await loadBase(up.url), outputUrl: "", mask: null, maskShown: null });
+  const canvas = $("man-canvas");
+  canvas.width = manual.base.width;
+  canvas.height = manual.base.height;
+  $("man-view").hidden = false;
+  $("man-zoom").hidden = false;
+  setManualZoom(manualFitScale());
+  requestAnimationFrame(() => setManualZoom(manualFitScale()));  // une fois la vue réellement mise en page
+  $("man-result").hidden = true;
+  setTool("zones");
+  renderManualRows();
+  manualLine("Trace une boîte autour de chaque bulle, dans l'ordre de lecture.");
+}
 
 // zoom à la molette : de « toute la page visible » jusqu'à la taille réelle de l'image (pas au-delà),
 // en gardant sous le curseur le point visé ; la vue défile quand l'image dépasse
@@ -1258,6 +1349,7 @@ function renderManualRows() {
       number.append(el("br"), el("span", { class: "annex" }, "annexe"));
       cells[3].append(style);
     }
+    for (const note of zone.notes || []) cells[3].append(el("div", { class: "check-note" }, `⚠ ${note}`));
     body.append(el("tr", {}, ...cells));
   }
   box.append(el("table", { class: "bubble-edit" },
@@ -1367,8 +1459,12 @@ $("man-translate").addEventListener("click", (event) => manualStep(event.current
     if (!zones.some((z) => z.source.trim())) throw new Error("aucun texte à traduire : lis d'abord le texte");
     const reply = await manualCall("translate", { texts: zones.map((z) => z.source) });
     reply.result.translations.forEach((text, i) => { if (text) zones[i].translation = text; });
+    (reply.result.notes || []).forEach((notes, i) => { zones[i].notes = notes; });
     renderManualRows();
-    manualLine("Traduit. Vérifie, puis « Réincruster ».");
+    const checked = Object.keys(reply.result.dictionnaire || {}).length;
+    const flagged = zones.filter((z) => z.notes && z.notes.length).length;
+    manualLine(`Traduit${checked ? ` (${checked} mot(s) vérifié(s) au dictionnaire)` : ""}.`
+      + (flagged ? ` ${flagged} zone(s) à vérifier (⚠).` : "") + " Vérifie, puis « Réincruster ».");
   }));
 
 $("man-compose").addEventListener("click", (event) => manualStep(event.currentTarget, "Réincrustation…",

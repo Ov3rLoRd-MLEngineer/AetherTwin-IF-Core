@@ -29,11 +29,12 @@ class Bubble:
     text_box: tuple[int, int, int, int] | None = None  # cadre de `text_mask` s'il diffère de `box`
     kind: str = "bulle"  # « bulle », ou « annexe » (onomatopée, texte hors bulle : mode manuel)
     outline: bool = False  # texte blanc cerné de noir, posé sur le dessin sans l'effacer
+    notes: list[str] = field(default_factory=list)  # remarques de la vérification (dictionnaire, glossaire)
 
     def to_dict(self) -> dict[str, Any]:
         return {"index": self.index, "box": list(self.box), "source": self.source, "translation": self.translation,
                 "area": list(self.area) if self.area else None, "vertical": self.vertical, "kind": self.kind,
-                "outline": self.outline}
+                "outline": self.outline, "notes": list(self.notes)}
 
 
 class Detector(Protocol):
@@ -116,6 +117,9 @@ class Scantrad:
                 todo = [b for b in bubbles if b.source]
                 for bubble, text in zip(todo, self.translate([b.source for b in todo]), strict=True):
                     bubble.translation = text.strip()
+                notes = getattr(self.translate, "notes", None) or []
+                for bubble, note in zip(todo, notes, strict=False):
+                    bubble.notes = list(note)
             stage("traduction", translate_all)
             output = stage("incrustation", lambda: self.typeset(cleaned, bubbles))
         metrics = {"seconds": times, "total_s": round(sum(times.values()), 3), "bubbles": len(bubbles),

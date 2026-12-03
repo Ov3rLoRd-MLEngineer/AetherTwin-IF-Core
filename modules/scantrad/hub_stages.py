@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import base64
 import json
+import os
 import re
 import urllib.request
 from collections.abc import Callable
@@ -39,13 +40,37 @@ JAPANESE = LANGUAGES["ja"].script
 
 def accept_ocr(text: str, lang: str = "ja") -> str:
     """Texte lu, ou "" si le modèle dit qu'il n'y a rien, ou s'il ne rend aucun caractère de la langue attendue."""
-    text = " ".join(strip_thinking(text).split()).strip("「」『』\"' ")
+    text = unwrap_quotes(" ".join(strip_thinking(text).split()))
     if not text or "AUCUN" in text.upper() or not language(lang).script.search(text):
         return ""
     return text
 
 
-def hub_chat(hub_api: str = "http://127.0.0.1:5750", timeout_s: float = 300.0) -> Chat:
+def default_hub_api() -> str:
+    """Adresse du Hub qui fait tourner ce module (port donné par le démon), 5750 sinon."""
+    port = os.environ.get("AETHERTWIN_HUB_PORT", "5750")
+    return f"http://127.0.0.1:{port if port.isdigit() else '5750'}"
+
+
+PAIRS = {"「": "」", "『": "』", '"': '"', "'": "'", "“": "”", "«": "»"}
+
+
+def unwrap_quotes(text: str) -> str:
+    """Retire les guillemets que le modèle met **autour** de sa réponse, jamais ceux du lettrage : « "VENOM
+    SPADA"!! » garde son guillemet ouvrant (essai du 03/12 : il disparaissait, la VF affichait « VENOM SPADA" !! »).
+    """
+    text = text.strip()
+    while len(text) >= 2 and PAIRS.get(text[0]) == text[-1]:
+        inner = text[1:-1].strip()
+        if text[0] in inner and text[0] not in "「『":  # "A" et "B" : guillemets du texte, pas de l'enrobage
+            break
+        text = inner
+    return text
+
+
+def hub_chat(hub_api: str = "", timeout_s: float = 300.0) -> Chat:
+    hub_api = hub_api or default_hub_api()
+
     def chat(messages: list[dict[str, Any]], extra: dict[str, Any]) -> str:
         body = json.dumps({"messages": messages, **extra}).encode("utf-8")
         request = urllib.request.Request(hub_api.rstrip("/") + "/v1/chat/completions", data=body,  # noqa: S310
@@ -163,7 +188,7 @@ class Glossary:
 
 
 def translation_prompt(texts: list[str], glossary: Glossary | None, target: str = "français",
-                       lang: str = "ja") -> str:
+                       lang: str = "ja", hints: dict[str, str] | None = None) -> str:
     spec = language(lang)
     lines = [f"Tu traduis une page de {spec.work} du {spec.name} vers le {target}.",
              f"Ton : {glossary.tone if glossary else 'naturel et oral'}.",
@@ -175,6 +200,9 @@ def translation_prompt(texts: list[str], glossary: Glossary | None, target: str 
     entries = glossary.relevant(texts) if glossary else {}
     if entries:
         lines.append("Glossaire imposé : " + " ; ".join(f"{jp} = {fr}" for jp, fr in entries.items()) + ".")
+    if hints:
+        lines.append("Sens vérifiés au dictionnaire (le glossaire reste prioritaire ; choisis le sens qui va avec le "
+                     "contexte) : " + " ; ".join(f"{w} = {g}" for w, g in hints.items()) + ".")
     lines.append('Réponds uniquement en JSON : {"1": "…", "2": "…"} avec une entrée par bulle.')
     lines.append("Bulles :")
     lines += [f"{i}. {text}" for i, text in enumerate(texts, start=1)]
@@ -195,21 +223,51 @@ def parse_translations(answer: str, count: int) -> list[str] | None:
     return out if all(out) else None
 
 
-def make_translator(chat: Chat, glossary: Glossary | None = None, model: str = "",
-                    target: str = "français", lang: str = "ja") -> Callable[[list[str]], list[str]]:
-    extra: dict[str, Any] = {"think": False, "temperature": 0.3}
-    if model:
-        extra["model"] = model
+class Translator:
+    """Traduit les bulles d'une page. Avant l'appel, les mots sont cherchés au Dictionnaire Æther (japonais,
+    chinois, coréen) ; après, `notes` donne pour chaque bulle les mots absents du dictionnaire et le glossaire non
+    suivi (voir `dico_check.py`)."""
 
-    def translate(texts: list[str]) -> list[str]:
-        answer = chat([{"role": "user", "content": translation_prompt(texts, glossary, target, lang)}], extra)
-        parsed = parse_translations(answer, len(texts))
+    def __init__(self, chat: Chat, glossary: Glossary | None = None, model: str = "", target: str = "français",
+                 lang: str = "ja", dictionary: bool = True, lookup: Callable[..., Any] | None = None):
+        self.chat, self.glossary, self.target, self.lang = chat, glossary, target, lang
+        self.extra: dict[str, Any] = {"think": False, "temperature": 0.3}
+        if model:
+            self.extra["model"] = model
+        self.dictionary = dictionary
+        self.lookup = lookup
+        self.notes: list[list[str]] = []
+        self.hints: dict[str, str] = {}
+        self.dictionary_source = ""
+
+    def __call__(self, texts: list[str]) -> list[str]:
+        from modules.scantrad import dico_check
+
+        check = dico_check.Check(absent=[[] for _ in texts])
+        if self.dictionary:
+            check = (self.lookup or dico_check.look_up)(texts, self.lang)
+        self.hints, self.dictionary_source = check.hints, check.source
+        out = self._translate(texts, check.hints)
+        entries = {**self.glossary.characters, **self.glossary.terms} if self.glossary else {}
+        self.notes = dico_check.remarks(check, texts, out, entries)
+        return out
+
+    def _ask(self, texts: list[str], hints: dict[str, str]) -> str:
+        prompt = translation_prompt(texts, self.glossary, self.target, self.lang, hints)
+        return self.chat([{"role": "user", "content": prompt}], self.extra)
+
+    def _translate(self, texts: list[str], hints: dict[str, str]) -> list[str]:
+        parsed = parse_translations(self._ask(texts, hints), len(texts))
         if parsed is not None:
             return parsed
         single = []  # repli : une bulle à la fois, la réponse brute est la traduction
         for text in texts:
-            reply = chat([{"role": "user", "content": translation_prompt([text], glossary, target, lang)}], extra)
+            reply = self._ask([text], hints)
             one = parse_translations(reply, 1)
             single.append(one[0] if one else strip_thinking(reply).splitlines()[0].strip())
         return single
-    return translate
+
+
+def make_translator(chat: Chat, glossary: Glossary | None = None, model: str = "",
+                    target: str = "français", lang: str = "ja", dictionary: bool = True) -> Translator:
+    return Translator(chat, glossary, model, target, lang, dictionary)

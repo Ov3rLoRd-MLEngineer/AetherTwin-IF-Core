@@ -77,6 +77,15 @@ def _write_sources(root: Path) -> None:
     for name, recs in rows.items():
         (root / name).write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in recs) + "\nnot json\n",
                                  encoding="utf-8")
+    (root / "jlpt_words.csv").write_text(
+        "expression,reading,meaning,tags\n食べる,たべる,to eat,JLPT_5 JLPT\n食べる,たべる,to eat,JLPT_3 JLPT\n"
+        "鱒,ます,trout,JLPT_1 JLPT\nコーヒー,コーヒー,coffee,JLPT_5 JLPT\nsans niveau,x,y,autre\n", encoding="utf-8")
+    (root / "hsk_complete.json").write_text(json.dumps([
+        {"s": "中国", "l": ["n1", "o1"], "f": [{"t": "中國"}]},
+        {"s": "学习", "l": ["o1"], "f": [{"t": "學習"}]},
+        {"s": "无", "l": []}], ensure_ascii=False), encoding="utf-8")
+    (root / "kanjium_accents.txt").write_text("食べる\tたべる\t2\n鱒\tます\t0,1\n１０月\tじゅうがつ\t4\nmal\tformé\n",
+                                              encoding="utf-8")
     for name, text in {"tatoeba_jpn.tsv.bz2": "1\tjpn\t食べる。\n3\tjpn\t訳なし。\n",
                        "tatoeba_jpn-fra.tsv.bz2": "1\t2\n", "tatoeba_fra.tsv.bz2": "2\tfra\tJe mange.\n"}.items():
         (root / name).write_bytes(bz2.compress(text.encode("utf-8")))
@@ -212,6 +221,54 @@ def test_analyze_japanese_with_sudachi(dico):
     assert words["ます"]["entree"]["mot"] == "〼"  # auxiliaire, pas la truite
 
 
+def test_levels_and_accent(dico):
+    e = dico.lookup("taberu")["resultats"][0]
+    assert e["niveau"] == "JLPT N5" and "Waller" in e["niveau_source"]  # deux niveaux : le plus facile
+    assert e["accent"] == [2] and e["accent_source"] == "Kanjium"
+    trout = dico.lookup("trout", "ja")["resultats"][0]
+    assert trout["niveau"] == "JLPT N1" and trout["accent"] == [0, 1]
+    assert dico.lookup("koohii")["resultats"][0]["niveau"] == "JLPT N5"  # mot en kana, lecture seule
+    zh = dico.lookup("中国")["resultats"][0]
+    assert zh["niveau"] == "HSK 1" and "accent" not in zh
+    assert dico.lookup("学习")["resultats"][0]["niveau"] == "HSK 1 (ancien)"
+    assert dico.lookup("中國")["resultats"][0]["niveau"] == "HSK 1"
+
+
+def test_ruby_and_furigana(dico):
+    from modules.dict_lab.dico import ruby
+
+    assert ruby("食べる", "たべる") == [{"texte": "食", "lecture": "た"}, {"texte": "べる"}]
+    assert ruby("取り扱い", "とりあつかい") == [{"texte": "取", "lecture": "と"}, {"texte": "り"},
+                                         {"texte": "扱", "lecture": "あつか"}, {"texte": "い"}]
+    assert ruby("日々", "ひび") == [{"texte": "日々", "lecture": "ひび"}]
+    assert ruby("コーヒー", "こーひー") == [{"texte": "コーヒー"}]
+    assert ruby("鱒", "") == [{"texte": "鱒"}]
+    r = dico.furigana("食べる\nコーヒー")
+    assert r["morceaux"][0] == {"texte": "食", "lecture": "た"}
+    assert "\n" in "".join(p["texte"] for p in r["morceaux"])
+    with pytest.raises(ValueError):
+        dico.furigana(" ")
+
+
+def test_machine_translation_is_marked():
+    from modules.dict_lab import machine
+
+    seen = []
+
+    def chat(messages, extra):
+        seen.append(messages[0]["content"])
+        return "INCONNU" if "xyz" in messages[0]["content"] else "<think>…</think>« nouilles »\nbanquet"
+
+    r = machine.translate("xyz", "ja", chat)
+    assert r["traduction"] == "" and r["automatique"] and "dictionnaire" in r["avertissement"]
+    r = machine.translate("국수", None, chat, senses=["noodles", "wedding feast"])
+    assert r["langue"] == "ko" and r["sens_fr"] == ["nouilles", "banquet"] and "noodles" in seen[-1]
+    with pytest.raises(ValueError):
+        machine.translate("", "ja", chat)
+    with pytest.raises(ValueError):
+        machine.translate("a", "fr", chat)
+
+
 def test_missing_database(tmp_path):
     with pytest.raises(NoDatabase):
         Dictionary(tmp_path / "absente.sqlite")
@@ -227,13 +284,14 @@ def tools(dico, monkeypatch):
 
 def test_agent_tools(tools):
     assert {s["function"]["name"] for s in agent.TOOL_SPECS} == {
-        "dict_chercher", "dict_analyser", "dict_kanji", "dict_cles", "dict_exemples", "dict_etat"}
+        "dict_chercher", "dict_analyser", "dict_kanji", "dict_cles", "dict_exemples", "dict_furigana", "dict_etat"}
     r = agent.call_tool("dict_chercher", {"texte": "taberu"})
     assert r["ok"] and r["result"]["resultats"][0]["mot"] == "食べる"
     assert "chemins" not in agent.call_tool("dict_kanji", {"kanji": "食"})["result"]
     assert agent.call_tool("dict_cles", {"cles": ["口", "木"]})["result"]["kanji"] == ["味"]
     assert agent.call_tool("dict_etat", {})["result"]["kanji"] == 1
     assert agent.call_tool("dict_chercher", {"texte": ""})["ok"] is False
+    assert agent.call_tool("dict_furigana", {"texte": "食べる"})["result"]["morceaux"][0]["lecture"] == "た"
     assert agent.call_tool("nope", {})["ok"] is False
 
 
@@ -257,6 +315,7 @@ def test_module_commands(tools):
     assert m.run("lookup", {"text": "taberu"})["trouve"]
     assert m.run("kanji", {"char": "食"})["traits"] == 9
     assert m.run("by_radicals", {"keys": ["口"]})["kanji"] == ["味"]
+    assert m.run("furigana", {"text": "食べる"})["morceaux"][0]["texte"] == "食"
     assert m.run("handwriting", {"strokes": [[[0, 0], [50, 0]]]})["candidats"][0]["kanji"] == "一"
     assert all(s["licence"] for s in m.run("sources", {}))
     with pytest.raises(ValueError):
@@ -272,3 +331,5 @@ def test_page_wired():
     assert "style=" not in page and "<script>" not in page   # CSP : ni style ni script en ligne
     js = (root / "core/web/dict_app.js").read_text(encoding="utf-8")
     assert "innerHTML" not in js and "localService" in js   # nœud par nœud ; voix locales seulement
+    assert '"traduire"' in js and "avertissement" in js     # traduction automatique toujours marquée
+    assert 'data-fn="furigana"' in page and 'data-fn="cards"' in page

@@ -2,6 +2,7 @@
 
     module.scantrad.cmd.page       {"request_id", "input": "page.png", "series": "demo", "output": "", "no_llm": false}
     module.scantrad.cmd.retypeset  {"request_id", "output": "…_fr.png", "translations": {"1": "…", "2": "…"}}
+    module.scantrad.cmd.raw        {"input", "output", "options": {…}}  → raw préparé (voir `raw_clean.py`)
 
 Mode manuel (zones posées à la main, voir `manual.py`) :
 
@@ -87,7 +88,8 @@ def retypeset(output: Path, translations: dict[str, str], font: str = "") -> lis
         bubbles.append(Bubble(row["index"], tuple(row["box"]), np.full((h, w), 255, np.uint8),
                               np.zeros((h, w), np.uint8), row["source"], row["translation"],
                               area=tuple(row["area"]), vertical=bool(row.get("vertical")),
-                              kind=str(row.get("kind") or "bulle"), outline=bool(row.get("outline"))))
+                              kind=str(row.get("kind") or "bulle"), outline=bool(row.get("outline")),
+                              notes=[str(n) for n in row.get("notes") or []]))
     write_image(output, make_typesetter(font)(read_image(clean_path), bubbles))
     job_path.write_text(json.dumps(job, ensure_ascii=False, indent=1), encoding="utf-8")
     return job["bubbles"]
@@ -169,6 +171,8 @@ class ScantradModule(ModuleBase):
                     raise ValueError("`translations` : dictionnaire {numéro de bulle: texte}")
                 result = {"bubbles": retypeset(output, translations, str(self.config.get("font", ""))),
                           "output": str(output)}
+            elif command == "raw":
+                result = self._raw(payload)
             elif command in MANUAL_COMMANDS:
                 result = getattr(self, f"_manual_{command}")(payload)
             else:
@@ -188,7 +192,7 @@ class ScantradModule(ModuleBase):
         return source
 
     def _chat(self) -> Any:
-        return hub_chat(str(self.config.get("hub_api", "http://127.0.0.1:5750")))
+        return hub_chat(str(self.config.get("hub_api") or ""))
 
     def _manual_suggest(self, payload: dict[str, Any]) -> dict[str, Any]:
         spec = language(payload.get("lang"))
@@ -227,12 +231,17 @@ class ScantradModule(ModuleBase):
         glossary = glossary_for(series, Path(self.config.get("data_dir") or DEFAULT_DATA)) if series else None
         todo = [i for i, text in enumerate(texts) if text.strip()]
         out = [""] * len(texts)
+        notes: list[list[str]] = [[] for _ in texts]
+        hints: dict[str, str] = {}
         if todo:
             translate = make_translator(self._chat(), glossary, str(self.config.get("model", "")),
                                         lang=language(payload.get("lang")).code)
             for i, text in zip(todo, translate([texts[i].strip() for i in todo]), strict=True):
                 out[i] = text.strip()
-        return {"translations": out}
+            for i, note in zip(todo, translate.notes, strict=False):
+                notes[i] = note
+            hints = translate.hints
+        return {"translations": out, "notes": notes, "dictionnaire": hints}
 
     def _manual_rebuild(self, payload: dict[str, Any]) -> dict[str, Any]:
         """Outil « Reconstruire » : les pixels peints par l'utilisateur sont redessinés (LaMa, sinon OpenCV) sur la
@@ -263,6 +272,25 @@ class ScantradModule(ModuleBase):
                           lang=language(payload.get("lang")).code)
         self.pages += 1
         return {"bubbles": bubbles, "output": str(output)}
+
+    def _raw(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """Préparer un raw (voir `raw_clean.py`) : redresser, blanchir, niveaux, débruiter, agrandir ; finition
+        PhotoCraft facultative."""
+        from modules.scantrad import raw_clean
+
+        output = Path(str(payload["output"]))
+        options = raw_clean.RawOptions.from_dict(payload.get("options"))
+        image, report = raw_clean.prepare(read_image(self._source(payload)), options)
+        write_image(output, image)
+        if options.photocraft:
+            finished = output.with_name(output.stem + "_pc.png")
+            problem = raw_clean.photocraft_finish(output, finished)
+            if problem:
+                report["etapes"].append(problem)
+            else:
+                finished.replace(output)
+                report["etapes"].append("finition PhotoCraft (bruit JPEG, netteté)")
+        return {**report, "output": str(output)}
 
     def _page(self, payload: dict[str, Any]) -> dict[str, Any]:
         source = Path(str(payload["input"]))

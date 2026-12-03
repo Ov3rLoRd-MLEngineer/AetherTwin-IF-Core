@@ -147,6 +147,8 @@
     { t: "手書き", s: "écrire un kanji à la souris ou au stylet", c: "#117a65", go: () => hand() },
     { t: "例文", s: "phrases d'exemple traduites (Tatoeba)", c: "#1f618d", go: () => examplesHome() },
     { t: "成句・解析", s: "découper une phrase, sens de chaque mot", c: "#6c3483", go: () => analyzeHome() },
+    { t: "ふりがな", s: "lectures au-dessus des kanji d'un texte collé", c: "#943126", go: () => furiganaHome() },
+    { t: "暗記", s: "cartes de révision (répétition espacée)", c: "#1a5276", go: () => cardsHome() },
     { t: "履歴", s: "mots déjà cherchés", c: "#566573", go: () => historyView() },
   ];
   function focusLang(lang, input) { langSel.value = lang; setInput(input); home(); query.focus(); say(lang ? `Recherche en ${LANG_NAMES[lang]}.` : "Recherche inverse : tape un mot français ou anglais."); }
@@ -184,6 +186,10 @@
       const box = el("div", "none");
       box.append(el("b", null, `« ${r.requete} » n'est dans aucun des dictionnaires installés.`),
         el("div", null, "Essaie la forme de base (dictionnaire), une autre orthographe, ou une autre langue. Rien n'est inventé ici."));
+      const mt = el("button", "btn", "Proposer une traduction automatique (modèle local)");
+      mt.title = "Demande au modèle local du Hub : ce n'est pas un dictionnaire, la réponse est marquée comme telle";
+      mt.addEventListener("click", () => machine(box, mt, { text: r.requete, lang: langSel.value || undefined }));
+      box.append(mt);
       view.append(box);
       setSpeak(r.requete, langSel.value || "");
       return;
@@ -210,6 +216,7 @@
     if (e.romanisation) meta.append(el("span", "tag", e.romanisation));
     if (e.nature) meta.append(el("span", "tag", e.nature));
     if (e.courant) meta.append(el("span", "tag common", "courant"));
+    if (e.niveau) { const t = el("span", "tag lvl", e.niveau); t.title = `Niveau d'après : ${e.niveau_source}`; meta.append(t); }
     if (e.traditionnel) meta.append(el("span", "tag", `trad. ${e.traditionnel}`));
     if (e.hanja) meta.append(el("span", "tag", `hanja ${[].concat(e.hanja).join("、")}`));
     if (e.formes && e.formes.length) meta.append(el("span", "tag", `aussi ${e.formes.join("、")}`));
@@ -222,7 +229,15 @@
       if (s.notes) li.append(el("span", "pos", `(${s.notes})`));
       ol.append(li);
     }
-    box.append(h, meta, ol);
+    box.append(h, meta);
+    if (e.accent && e.accent.length) box.append(pitch(e.lecture || e.mot, e.accent));
+    box.append(ol);
+    if (e.sens.length && !e.sens.some((s) => s.langue === "fr")) {
+      const mt = el("button", "btn", "Sens en français (traduction automatique)");
+      mt.title = "Le modèle local traduit les sens anglais ; le résultat est marqué comme traduction automatique";
+      mt.addEventListener("click", () => machine(box, mt, { text: e.mot, lang: e.langue, sens: e.sens.map((s) => s.sens) }));
+      box.append(mt);
+    }
     const kanjis = [...new Set([...e.mot].filter((c) => /[㐀-鿿豈-﫿]/.test(c)))];
     const chips = el("div", "chips");
     for (const c of kanjis) {
@@ -234,8 +249,178 @@
     ex.addEventListener("click", () => examples(e.mot, e.langue));
     const sp = el("button", "chip", "♪ son");
     sp.addEventListener("click", speak);
-    chips.append(ex, sp);
+    const card = el("button", "chip", hasCard(e) ? "暗記 ✓ dans les cartes" : "＋ 暗記 carte");
+    card.addEventListener("click", () => { addCard(e); card.textContent = "暗記 ✓ dans les cartes"; say(`« ${e.mot} » ajouté aux cartes de révision.`); });
+    chips.append(ex, sp, card);
     box.append(chips);
+  }
+
+  // ---------- accent tonal (Kanjium) ----------
+  const SMALL = "ゃゅょぁぃぅぇぉゎャュョァィゥェォヮ";
+  function moras(reading) {
+    const out = [];
+    for (const c of reading) { if (SMALL.includes(c) && out.length) out[out.length - 1] += c; else out.push(c); }
+    return out;
+  }
+  // 0 : plat (bas puis haut, sans chute) ; 1 : haut puis bas ; n : bas, haut jusqu'à la n-ième more, puis chute
+  function pitch(reading, accents) {
+    const wrap = el("div");
+    for (const n of accents) {
+      const m = moras(reading), row = el("div", "pitch");
+      m.forEach((mo, i) => {
+        const high = n === 1 ? i === 0 : (i > 0 && (n === 0 || i < n));
+        const s = el("span", high ? "hi" : "lo", mo);
+        if (n > 0 && i === n - 1) s.classList.add("drop");
+        row.append(s);
+      });
+      const label = n === 0 ? "plat (heiban)" : n === 1 ? "chute après la 1re more (atamadaka)" : n === m.length ? `chute après la dernière more (odaka) [${n}]` : `chute après la ${n}e more (nakadaka) [${n}]`;
+      wrap.append(row, el("span", "pitch-row", ` ${label}`), el("br"));
+    }
+    wrap.append(el("span", "pitch-row", "accent tonal : Kanjium (CC BY-SA 4.0)"));
+    return wrap;
+  }
+
+  // ---------- traduction automatique (modèle local, marquée comme telle) ----------
+  async function machine(box, button, payload) {
+    button.disabled = true;
+    say("Le modèle local traduit… (ce n'est pas le dictionnaire)");
+    await guard(async () => {
+      const r = await call("traduire", payload);
+      const out = el("div", "machine");
+      if (r.sens_fr) {
+        out.append(el("b", null, "Sens en français — traduction automatique"));
+        const ol = el("ol", "senses");
+        for (const s of r.sens_fr) ol.append(el("li", null, s));
+        out.append(ol);
+      } else {
+        out.append(el("b", null, r.traduction ? `Traduction automatique : ${r.traduction}` : "Le modèle local ne connaît pas ce mot non plus."));
+      }
+      out.append(el("span", "warn-line", r.avertissement));
+      button.replaceWith(out);
+      say("Traduction automatique affichée (à vérifier).", true);
+    });
+    button.disabled = false;
+  }
+
+  // ---------- furigana ----------
+  function furiganaHome() {
+    show("furigana", () => {
+      const ta = el("textarea", "sentence"); ta.placeholder = "Colle un texte japonais : les lectures s'affichent au-dessus des kanji.";
+      ta.value = state.furiText || query.value;
+      const go = el("button", "btn main", "ふりがな afficher les lectures");
+      const out = el("div", "furi");
+      go.addEventListener("click", () => furigana(ta.value, out));
+      ta.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.ctrlKey) { e.preventDefault(); furigana(ta.value, out); } });
+      view.append(ta, go, out);
+      if (ta.value.trim()) furigana(ta.value, out);
+      ta.focus();
+    });
+    $("search-label").textContent = "ふりがな";
+  }
+  async function furigana(text, out) {
+    text = (text || "").trim();
+    if (!text) return;
+    state.furiText = text;
+    await guard(async () => {
+      const r = await call("furigana", { text });
+      out.replaceChildren();
+      for (const p of r.morceaux) {
+        if (p.lecture) { const rb = el("ruby", null, p.texte); rb.append(el("rp", null, "("), el("rt", null, p.lecture), el("rp", null, ")")); out.append(rb); }
+        else out.append(document.createTextNode(p.texte));
+      }
+      setSpeak(text, "ja");
+      say(`Lectures : ${r.decoupage}${r.sans_lecture.length ? ` — sans lecture connue : ${r.sans_lecture.join("、")}` : ""}`, r.sans_lecture.length > 0);
+    });
+  }
+
+  // ---------- cartes de révision (répétition espacée, gardées dans ce navigateur) ----------
+  const DAY = 86400000;
+  const cards = JSON.parse(localStorage.getItem("dict_lab.cards") || "[]");
+  const saveCards = () => localStorage.setItem("dict_lab.cards", JSON.stringify(cards));
+  const cardId = (e) => `${e.langue}|${e.mot}|${e.lecture || ""}`;
+  function hasCard(e) { return cards.some((c) => c.id === cardId(e)); }
+  function addCard(e) {
+    if (hasCard(e)) return false;
+    const fr = e.sens.filter((s) => s.langue === "fr").map((s) => s.sens);
+    cards.push({ id: cardId(e), mot: e.mot, lecture: e.lecture || e.romanisation || "", langue: e.langue,
+      sens: (fr.length ? fr : e.sens.map((s) => s.sens)).slice(0, 4), source: e.source, accent: e.accent || [],
+      due: Date.now(), interval: 0, ease: 2.5, reps: 0 });
+    saveCards();
+    return true;
+  }
+  // SM-2 simplifié : 0 = à revoir (demain au plus tard : 10 min), 3 = difficile, 4 = bien, 5 = facile
+  function grade(c, q) {
+    if (q < 3) { c.reps = 0; c.interval = 0; c.due = Date.now() + 10 * 60000; }
+    else {
+      c.reps += 1;
+      c.interval = c.reps === 1 ? 1 : c.reps === 2 ? 3 : Math.round(c.interval * c.ease * (q === 3 ? 0.8 : q === 5 ? 1.3 : 1));
+      c.ease = Math.max(1.3, c.ease + 0.1 - (5 - q) * (0.08 + (5 - q) * 0.02));
+      c.due = Date.now() + c.interval * DAY;
+    }
+    saveCards();
+  }
+  function cardsHome() {
+    show("cards", () => {
+      const due = cards.filter((c) => c.due <= Date.now());
+      view.append(el("h3", null, "暗記 cartes de révision"),
+        el("div", null, `${cards.length} carte(s), ${due.length} à réviser maintenant. Les cartes restent dans ce navigateur ; les sens viennent du dictionnaire.`));
+      const row = el("div", "chips");
+      const rev = el("button", "btn main", `Réviser (${due.length})`);
+      rev.disabled = !due.length;
+      rev.addEventListener("click", () => review());
+      const fromHist = el("button", "btn", "Ajouter les mots de l'historique");
+      fromHist.addEventListener("click", () => cardsFromHistory());
+      const clear = el("button", "btn", "Tout effacer");
+      clear.addEventListener("click", () => { if (confirm("Effacer toutes les cartes de révision ?")) { cards.length = 0; saveCards(); cardsHome(); } });
+      row.append(rev, fromHist, clear);
+      view.append(row);
+      const list = el("div", "chips");
+      for (const c of [...cards].sort((a, b) => a.due - b.due)) {
+        const b = el("button", "chip", c.mot);
+        b.title = `${c.lecture} — prochaine révision : ${new Date(c.due).toLocaleDateString("fr-FR")}`;
+        b.addEventListener("click", () => { query.value = c.mot; search(c.mot); });
+        list.append(b);
+      }
+      view.append(list);
+    });
+  }
+  async function cardsFromHistory() {
+    let added = 0;
+    await guard(async () => {
+      for (const h of history.slice(0, 40)) {
+        say(`Cartes : « ${h} »…`);
+        const r = await call("lookup", { text: h, limit: 1 });
+        if (r.trouve && r.recherche !== "sens" && addCard(r.resultats[0])) added += 1;
+      }
+    });
+    cardsHome();
+    say(`${added} carte(s) ajoutée(s) depuis l'historique (mots trouvés au dictionnaire seulement).`);
+  }
+  function review() {
+    const due = cards.filter((c) => c.due <= Date.now()).sort((a, b) => a.due - b.due);
+    if (!due.length) { cardsHome(); say("Rien à réviser pour l'instant."); return; }
+    const c = due[0];
+    show("cards", () => {
+      const box = el("div", "card"), front = el("div", "front", c.mot), back = el("div", "back");
+      box.append(front, el("div", "pitch-row", `${due.length} carte(s) à réviser`));
+      const showBtn = el("button", "btn main", "Montrer la réponse");
+      showBtn.addEventListener("click", () => {
+        showBtn.remove();
+        if (c.lecture && c.lecture !== c.mot) back.append(el("div", "headword", c.lecture));
+        if (c.langue === "ja" && c.accent.length && c.lecture) back.append(pitch(c.lecture, c.accent));
+        const ol = el("ol", "senses"); for (const s of c.sens) ol.append(el("li", null, s)); back.append(ol, el("span", "tag src", c.source));
+        const g = el("div", "grades");
+        for (const [q, t] of [[0, "À revoir"], [3, "Difficile"], [4, "Bien"], [5, "Facile"]]) {
+          const b = el("button", q === 4 ? "btn main" : "btn", t);
+          b.addEventListener("click", () => { grade(c, q); review(); });
+          g.append(b);
+        }
+        back.append(g);
+        setSpeak(c.langue === "ja" && c.lecture ? c.lecture : c.mot, c.langue);
+      });
+      box.append(back, showBtn);
+      view.append(box);
+    }, state.view !== "cards");
   }
 
   // ---------- kanji ----------
@@ -610,6 +795,8 @@
     if (fn === "hand") return hand();
     if (fn === "examples") return query.value.trim() ? examples(currentText()) : examplesHome();
     if (fn === "analyze") return analyzeHome();
+    if (fn === "furigana") return furiganaHome();
+    if (fn === "cards") return cardsHome();
     if (fn === "mode") return setInput(state.input === "kana" ? "abc" : "kana");
   }));
   $("k-home").addEventListener("click", () => home());

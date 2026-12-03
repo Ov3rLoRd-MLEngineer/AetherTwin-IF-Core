@@ -21,6 +21,51 @@
 Chaque étape est un objet passé à `Scantrad` (`pipeline.py`) : on en change une sans toucher aux autres.
 Rien ne part sur Internet : l'OCR et la traduction passent par le routeur du Hub sur `127.0.0.1`.
 
+## Préparer un raw
+
+Sous-onglet **Préparer un raw** de l'onglet Scantrad, avant la traduction.
+
+**Ce que font les équipes de scantrad.** Le « raw » est la page d'origine. Les bonnes équipes partent d'un scan à
+plat (magazine ou volume) ou de la page numérique officielle. Viennent ensuite, à la main dans un logiciel de
+retouche :
+1. recadrer et redresser ;
+2. régler les niveaux, pour un papier blanc et une encre noire ;
+3. retirer la trame d'impression (moiré) et le bruit JPEG ;
+4. agrandir si la page est petite ;
+5. le « redraw » : effacer le texte et les onomatopées, puis redessiner le dessin caché dessous.
+
+La traduction, le lettrage (« typeset ») et la relecture viennent ensuite. Le raw public d'un magazine est souvent une **photo** : page de travers,
+papier jauni, éclairage inégal, petite définition, bulles parfois blanchies d'avance, logo du site qui l'a publié.
+Ce qu'une photo n'a pas capté ne se retrouve pas : on obtient une page **lisible et propre**, pas la qualité d'une
+page numérique officielle.
+
+**Ce que fait le Hub, en un clic par chapitre** (`raw_clean.py`, chaque étape désactivable) :
+
+| Étape | Comment | Réglage |
+|---|---|---|
+| Bandes des bords | lignes du bord sombres ou unies retirées (bandeau du site, fond autour de la photo), 20 % au plus par côté | case |
+| Redresser | inclinaison mesurée sur les traits des cases (Hough), corrigée jusqu'à ±5° | case |
+| Papier | division par le fond estimé (fermeture puis grand flou) : papier blanc, éclairage égal, teinte jaune retirée | case |
+| Niveaux | point noir au 3e centile, point blanc au 92e, puis gamma | case, gamma |
+| Débruiter | « non-local means » d'OpenCV | force 0 à 20 |
+| Agrandir | Lanczos jusqu'à la hauteur voulue, puis masque flou | hauteur, netteté |
+| Finition PhotoCraft | si PhotoCraft est installé (onglet Outils › ArtCraft) : sa réduction de bruit avec suppression des artefacts JPEG, puis son masque flou, par `photocraft-cli run`, sans fenêtre | case |
+
+La page préparée s'enregistre (`<nom>_prep.png`) ou s'ouvre directement dans le **mode manuel**. Le logo d'un site posé sur le dessin s'efface là, avec l'outil **Reconstruire** (LaMa) : un passage de pinceau, et le dessin est redessiné dessous.
+
+Mesuré le 03/12 sur 13 raws photographiés (environ 1 000 × 1 400 px) : 0,5 à 1 s par page, PhotoCraft 0,5 s de
+plus.
+
+## Vérification au dictionnaire
+
+Pour une page en japonais, chinois ou coréen, si le **Dictionnaire Æther** est installé (Outils › Dictionnaire) :
+- avant la traduction, chaque bulle est découpée en mots ; les sens vérifiés des mots pleins sont donnés au modèle
+  (le glossaire reste prioritaire) ;
+- après, chaque bulle peut porter un **⚠** : mots absents du dictionnaire (nom propre, faute d'OCR, argot : à
+  vérifier, ou à mettre dans le glossaire) et entrée du glossaire non suivie par la traduction.
+
+Pour l'anglais, seule la vérification du glossaire a lieu (le dictionnaire ne couvre pas l'anglais).
+
 ## Utilisation
 
 Le Hub doit tourner (raccourci **AetherTwin** du bureau, ou `Lancer AetherTwin.bat`). Depuis le dossier du projet :
@@ -84,8 +129,8 @@ traduction. Premier essai, avant ce travail : une seule bulle trouvée, texte no
 
 ## Limites connues
 
-- **Japonais vers français uniquement** pour l'instant : les consignes d'OCR et le tri des lectures attendent
-  des caractères japonais.
+- Langues sources : japonais, chinois, coréen, anglais (vers le français). Seul le japonais a été essayé sur de
+  nombreuses vraies pages.
 - Les onomatopées dessinées et le texte manuscrit ne sont pas traduits ; le texte posé sur le dessin (hors
   papier clair) n'est pas détecté.
 - En automatique, un bloc détecté peut englober un morceau du dessin voisin : le dessin y est alors abîmé à

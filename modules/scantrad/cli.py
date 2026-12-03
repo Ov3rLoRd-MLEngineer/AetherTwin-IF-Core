@@ -75,7 +75,7 @@ def build(settings: dict[str, Any], series: str = "", use_llm: bool = True, lang
     spec = language(lang)
     if layout not in LAYOUTS:
         raise ValueError(f"mise en page inconnue : {layout!r} (auto, simple, double)")
-    chat = hub_chat(str(settings.get("hub_api", "http://127.0.0.1:5750")))
+    chat = hub_chat(str(settings.get("hub_api") or ""))
     glossary = glossary_for(series, Path(settings.get("data_dir") or DEFAULT_DATA)) if series else None
     closed_bubbles = settings.get("detector") == "bubbles"  # ancienne heuristique : bulles fermées sur fond gris
     model = str(settings.get("ocr_model", "qwen2.5vl:7b"))

@@ -28,6 +28,8 @@ SCRIPTS = {
     "viet": re.compile(r"[ăâđêôơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]", re.IGNORECASE),
 }
 MAX_RESULTS = 30
+# SudachiPy donne la lecture soutenue de quelques mots ; les furigana prennent la lecture courante
+USUAL_READING = {("私", "わたくし"): "わたし"}
 GRAMMAR_POS = {"助動詞": "auxiliary", "助詞": "particle"}  # nature SudachiPy → nature JMdict
 
 
@@ -106,9 +108,41 @@ class Dictionary:
             if not e:
                 continue
             extra = json.loads(e["extra"]) if e["extra"] else {}
+            extra.update(self._level_accent(e["lang"], e["word"], e["reading"] or ""))
             out.append({"mot": e["word"], "langue": e["lang"], "lecture": e["reading"] or "",
                         "romanisation": e["roman"] or "", "nature": e["pos"] or "", "courant": bool(e["common"]),
                         "source": SOURCE_NAMES.get(e["source"], e["source"]), **extra, "sens": e.get("sens", [])})
+        return out
+
+    @property
+    def tables(self) -> set[str]:
+        """Tables présentes (une base construite avant l'ajout des niveaux n'a ni `levels` ni `accents`)."""
+        cached = getattr(self._local, "tables", None)
+        if cached is None:
+            cached = {r[0] for r in self.db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+            self._local.tables = cached
+        return cached
+
+    def _level_accent(self, lang: str, word: str, reading: str) -> dict[str, Any]:
+        """Niveau JLPT ou HSK, et accent tonal japonais (Kanjium), quand les listes le connaissent."""
+        out: dict[str, Any] = {}
+        if "levels" in self.tables and lang in ("ja", "zh"):
+            row = self.db.execute(
+                "SELECT level FROM levels WHERE lang = ? AND word = ? AND reading IN (?, '') "
+                "ORDER BY reading = '' LIMIT 1", (lang, word, kana.to_hiragana(reading))).fetchone()
+            if row is None and lang == "ja" and reading and SCRIPTS["han"].search(word) is None:
+                row = self.db.execute("SELECT level FROM levels WHERE lang = 'ja' AND word = ? LIMIT 1",
+                                      (kana.to_hiragana(reading),)).fetchone()
+            if row:
+                out["niveau"] = row["level"]
+                out["niveau_source"] = ("listes JLPT de J. Waller (non officielles)" if lang == "ja"
+                                        else "complete-hsk-vocabulary")
+        if "accents" in self.tables and lang == "ja":
+            hira = kana.to_hiragana(reading or word)
+            row = self.db.execute("SELECT accent FROM accents WHERE word = ? AND reading = ?", (word, hira)).fetchone()
+            if row:
+                out["accent"] = [int(a) for a in row["accent"].split(",") if a.isdigit()]
+                out["accent_source"] = "Kanjium"
         return out
 
     def _keys(self, key: str, langs: list[str] | None, prefix: bool = False, limit: int = MAX_RESULTS) -> list[int]:
@@ -254,6 +288,47 @@ class Dictionary:
         found = self.recognizer().recognize(drawn, limit)
         return {"traits": len(drawn), "candidats": found}
 
+    # ------------------------------------------------------------ furigana
+    def furigana(self, text: str) -> dict[str, Any]:
+        """Lectures au-dessus des kanji d'un texte japonais : liste de morceaux {texte, lecture?}. La lecture vient
+        de SudachiPy (ou, sans lui, de l'entrée du dictionnaire) ; un mot sans lecture connue reste sans furigana."""
+        text = (text or "").strip()
+        if not text:
+            raise ValueError("texte vide")
+        if len(text) > 5000:
+            raise ValueError("texte trop long (5 000 caractères au plus)")
+        parts: list[dict[str, str]] = []
+        engine = "SudachiPy (dictionnaire core)"
+        for line_no, line in enumerate(text.split("\n")):
+            if line_no:
+                parts.append({"texte": "\n"})
+            if not line.strip():
+                continue
+            tokens, engine = tokenize(self, line, "ja")
+            pos = 0
+            for tok in tokens:
+                surface = tok["surface"]
+                at = line.find(surface, pos)
+                if at > pos:  # espaces sautés par le découpage
+                    parts.append({"texte": line[pos:at]})
+                pos = (at if at >= 0 else pos) + len(surface)
+                reading = USUAL_READING.get((surface, tok.get("lecture") or ""), tok.get("lecture") or "")
+                if not reading and SCRIPTS["han"].search(surface):
+                    ids = self._keys(surface, ["ja"], limit=1)
+                    entry = self._entries(ids)[:1]
+                    reading = entry[0]["lecture"] if entry else ""
+                parts += ruby(surface, kana.to_hiragana(reading))
+            if pos < len(line):
+                parts.append({"texte": line[pos:]})
+        merged: list[dict[str, str]] = []
+        for part in parts:  # morceaux sans lecture voisins : réunis
+            if merged and "lecture" not in part and "lecture" not in merged[-1]:
+                merged[-1] = {"texte": merged[-1]["texte"] + part["texte"]}
+            else:
+                merged.append(part)
+        unread = [p["texte"] for p in merged if "lecture" not in p and SCRIPTS["han"].search(p["texte"])]
+        return {"texte": text, "morceaux": merged, "decoupage": engine, "sans_lecture": unread}
+
     # ------------------------------------------------------------ analyse de phrase
     def analyze(self, sentence: str, lang: str | None = None, limit_senses: int = 3) -> dict[str, Any]:
         sentence = (sentence or "").strip()
@@ -295,6 +370,26 @@ class Dictionary:
             out.append(item)
         return {"phrase": sentence, "langue": lang, "decoupage": engine, "mots": out,
                 "absents": [t["mot"] for t in out if "entree" in t and t["entree"] is None]}
+
+
+def ruby(surface: str, reading: str) -> list[dict[str, str]]:
+    """Place la lecture sur les seuls kanji : 食べる/たべる → 食(た) + べる ; 取り扱い → 取(と) り 扱(あつか) い."""
+    if not reading or not SCRIPTS["han"].search(surface) or kana.to_hiragana(surface) == reading:
+        return [{"texte": surface}]
+    runs = re.findall(r"[㐀-鿿豈-﫿々〆ヶ𠀀-𯿿]+|[^㐀-鿿豈-﫿々〆ヶ𠀀-𯿿]+", surface)
+    is_han = [bool(SCRIPTS["han"].search(r) or "々" in r) for r in runs]
+    pattern = "".join("(.+?)" if han else re.escape(kana.to_hiragana(r)) for r, han in zip(runs, is_han, strict=True))
+    m = re.fullmatch(pattern, reading)
+    if not m:
+        return [{"texte": surface, "lecture": reading}]
+    out, group = [], 1
+    for r, han in zip(runs, is_han, strict=True):
+        if han:
+            out.append({"texte": r, "lecture": m.group(group)})
+            group += 1
+        else:
+            out.append({"texte": r})
+    return out
 
 
 def _split(value: str | None, sep: str) -> list[str]:

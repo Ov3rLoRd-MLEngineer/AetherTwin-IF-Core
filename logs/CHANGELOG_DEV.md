@@ -2304,3 +2304,27 @@ Il a autorisé les téléchargements nécessaires.
 - **Pas encore vérifié :** le bouton Son avec de vraies voix (le navigateur d'essai n'en voit aucune), l'appel des
   outils par un modèle local via Hermes, l'installation complète depuis le bouton de la page (faite ici en ligne
   de commande).
+
+## 2026-12-03 — Dictionnaire : niveaux, accent, furigana, cartes ; Scantrad : vérification et raw
+
+- **Agent :** Cloud
+- **Fichiers :** `modules/dict_lab/{sources,build,dico,agent,module}.py`, `modules/dict_lab/machine.py` (nouveau),
+  `core/web/dict_app.{html,css,js}`, `modules/scantrad/{hub_stages,pipeline,module,cli}.py`,
+  `modules/scantrad/dico_check.py` et `raw_clean.py` (nouveaux), `core/api.py` (`POST /scantrad/raw`),
+  `core/daemon.py` (variable `AETHERTWIN_HUB_PORT`), `core/web/dashboard.{html,js,css}`, tests
+  `tests/dict_lab/test_dict.py`, `tests/scantrad/test_raw_and_check.py`, READMEs, `THIRD_PARTY.md`.
+- **Raison :** idées acceptées par Jérémy après le premier dictionnaire (JLPT/HSK, accent tonal, furigana, cartes,
+  Scantrad + dictionnaire), traduction proposée quand un mot manque, et question sur le traitement des raws.
+- **Décisions :**
+  - la traduction automatique n'est **pas** un outil des agents : seulement un bouton de la page, toujours marquée
+    « traduction automatique, à vérifier », pour qu'un modèle ne la prenne jamais pour un sens de dictionnaire ;
+  - les modules qui rappellent le Hub (OCR, traduction) suivent le port réel du démon au lieu de 5750 en dur
+    (sur le Hub de test, la traduction partait vers le Hub principal) ;
+  - l'OCR ne retire plus que les guillemets qui **entourent** la réponse : le guillemet ouvrant du lettrage
+    (« "VENOM SPADA"!! ») disparaissait ;
+  - raw : traitement OpenCV dans Scantrad (rapide, testable sans logiciel externe) ; PhotoCraft seulement en
+    finition facultative par `photocraft-cli run` ; pas d'outil dédié à effacer les logos de sites : l'outil
+    « Reconstruire » du mode manuel sert à tout ce qui est posé sur le dessin.
+- **Données :** `kanjium_accents.txt` (3,2 Mo), `jlpt_words.csv` (0,5 Mo), `hsk_complete.json` (3,0 Mo), base
+  reconstruite : 7 313 niveaux JLPT, 18 513 HSK, 123 951 accents.
+- **Tests :** voir le commit (ruff, Windows, WSL).

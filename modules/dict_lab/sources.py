@@ -60,6 +60,13 @@ SOURCES: list[Source] = [
     Source("wikt_en_ko", _kaikki("en", "Korean", "Korean"), "wikt_en_ko.jsonl", WIKI_LIC, WIKI, ("ko",)),
     Source("wikt_en_vi", _kaikki("en", "Vietnamese", "Vietnamese"), "wikt_en_vi.jsonl", WIKI_LIC, WIKI, ("vi",)),
     Source("wikt_en_th", _kaikki("en", "Thai", "Thai"), "wikt_en_th.jsonl", WIKI_LIC, WIKI, ("th",)),
+    Source("accents", "https://raw.githubusercontent.com/mifunetoshiro/kanjium/master/data/source_files/raw/"
+           "accents.txt", "kanjium_accents.txt", "CC BY-SA 4.0", "Kanjium (accent tonal), mifunetoshiro", ("ja",)),
+    Source("jlpt", "https://raw.githubusercontent.com/elzup/jlpt-word-list/master/out/all.csv", "jlpt_words.csv",
+           "CC BY", "Listes JLPT de Jonathan Waller (tanos.co.uk), mises en forme par elzup/jlpt-word-list",
+           ("ja",)),
+    Source("hsk", "https://raw.githubusercontent.com/drkameleon/complete-hsk-vocabulary/main/complete.min.json",
+           "hsk_complete.json", "MIT", "complete-hsk-vocabulary, Yanis Zafirópulos (drkameleon)", ("zh",)),
 ]
 TATOEBA_LANGS = {"ja": "jpn", "zh": "cmn", "ko": "kor", "vi": "vie", "th": "tha"}
 for _lang, _code in TATOEBA_LANGS.items():

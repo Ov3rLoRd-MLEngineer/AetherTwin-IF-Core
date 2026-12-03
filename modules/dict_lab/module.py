@@ -15,6 +15,9 @@ Commandes (`POST /modules/dict_lab/command/<commande>`, ou bus `module.dict_lab.
     by_radicals  {"keys"}                             kanji contenant toutes ces clés
     examples     {"text", "lang"?, "limit"?}          phrases Tatoeba
     handwriting  {"strokes"}                          kanji les plus proches d'un tracé à la main
+    furigana     {"text"}                             lectures au-dessus des kanji d'un texte japonais
+    traduire     {"text", "lang"?, "sens"?}           traduction AUTOMATIQUE (modèle local du Hub), marquée
+                                                      comme telle : mot absent, ou sens anglais mis en français
     sources      {}                                   sources, licences, présence sur le disque
     tools {}  ·  tool {"name", "arguments"}           outils des agents (mêmes que le serveur MCP)
     hermes {}  ·  hermes_register {}                  serveur MCP « aethertwin_dico » chez Hermes
@@ -152,6 +155,15 @@ class DictLabModule(ModuleBase):
             return agent.call_tool(str(p.get("name", "")), p.get("arguments") or {})
         if command in ("hermes", "hermes_register"):
             return self.hermes(register=command == "hermes_register")
+        if command == "traduire":
+            from modules.dict_lab import machine
+            from modules.scantrad.hub_stages import hub_chat
+
+            chat = hub_chat(str(self.config.get("hub_api") or ""), timeout_s=180)
+            senses = p.get("sens")
+            return machine.translate(str(p.get("text", "")), p.get("lang") or None, chat,
+                                     list(senses) if isinstance(senses, list) else None,
+                                     str(self.config.get("model", "")))
         if self.installer.running:
             raise ValueError("installation des dictionnaires en cours : réessaie quand elle est finie")
         d = agent.dictionary()
@@ -167,6 +179,8 @@ class DictLabModule(ModuleBase):
         if command == "by_radicals":
             keys = p.get("keys")
             return d.by_radicals(list(keys) if isinstance(keys, list) else [])
+        if command == "furigana":
+            return d.furigana(str(p.get("text", "")))
         if command == "examples":
             return d.examples(str(p.get("text", "")), lang, self._limit(p.get("limit"), 10, 50))
         if command == "handwriting":

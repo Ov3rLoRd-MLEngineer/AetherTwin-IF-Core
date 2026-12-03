@@ -576,6 +576,41 @@
         </div>
         <div id="scan-bubbles"></div>
       </section>
+      <section data-sub="Préparer un raw">
+        <h2>Préparer un raw <a class="guide-link small" href="/static/guide.html?g=scantrad" target="_blank" rel="noopener" title="Ouvrir le guide dans une nouvelle fenêtre">📖 Guide</a></h2>
+        <p class="muted">Pour une page photographiée ou mal numérisée, <b>avant</b> la traduction : bandes du bord
+          retirées, page redressée, papier blanchi, niveaux, bruit JPEG réduit, agrandissement. Ce qui est caché sous
+          un logo ou du texte se redessine ensuite avec l'outil « Reconstruire » du mode manuel.</p>
+        <div class="row">
+          <input id="raw-file" type="file" accept="image/png,image/jpeg,image/webp" multiple aria-label="pages du raw">
+          <button id="raw-go" type="button">Préparer</button>
+        </div>
+        <div class="row">
+          <label><input type="checkbox" id="raw-bands" checked> retirer les bandes des bords</label>
+          <label><input type="checkbox" id="raw-deskew" checked> redresser</label>
+          <label><input type="checkbox" id="raw-paper" checked> blanchir le papier</label>
+          <label><input type="checkbox" id="raw-levels" checked> niveaux</label>
+          <label><input type="checkbox" id="raw-color"> garder la couleur</label>
+          <label title="réduction de bruit JPEG et netteté par PhotoCraft (onglet Outils › ArtCraft)"><input type="checkbox" id="raw-photocraft"> finition PhotoCraft</label>
+        </div>
+        <div class="row">
+          <label>Gamma <input id="raw-gamma" type="number" min="0.3" max="3" step="0.1" value="1"></label>
+          <label>Débruitage <input id="raw-denoise" type="number" min="0" max="20" step="1" value="6"></label>
+          <label>Hauteur (px, 0 = garder) <input id="raw-height" type="number" min="0" max="6000" step="100" value="2000"></label>
+          <label>Netteté <input id="raw-sharpen" type="number" min="0" max="2" step="0.1" value="0.6"></label>
+        </div>
+        <p id="raw-line" class="muted"></p>
+        <div class="row" id="raw-actions" hidden>
+          <button id="raw-save" type="button" class="ghost">Enregistrer cette page</button>
+          <button id="raw-save-all" type="button" class="ghost">Enregistrer toutes les pages</button>
+          <button id="raw-manual" type="button" class="ghost">Ouvrir dans le mode manuel</button>
+        </div>
+        <div id="raw-gallery" class="gallery"></div>
+        <div id="raw-images" class="compare" hidden>
+          <figure><figcaption>Raw</figcaption><img id="raw-before" alt="raw d'origine"></figure>
+          <figure><figcaption>Préparé</figcaption><img id="raw-after" alt="raw préparé"></figure>
+        </div>
+      </section>
       <section data-sub="Manuel">
         <h2>Mode manuel : zones posées à la main</h2>
         <p class="muted">Pour une page où la détection rate des bulles. <b>1.</b> Trace une boîte autour de chaque

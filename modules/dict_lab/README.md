@@ -7,7 +7,7 @@ absent.
 
 ## Installation
 
-1. Une fois : touche **Menu → Installer les dictionnaires**. Environ 580 Mo sont téléchargés depuis les sites des
+1. Une fois : touche **Menu → Installer les dictionnaires**. Environ 590 Mo sont téléchargés depuis les sites des
    sources (liste plus bas) dans `data/dict_lab/sources/`, puis la base `data/dict_lab/dico.sqlite` (≈ 330 Mo) est
    construite en une minute environ. Ensuite tout marche hors ligne. Même chose en ligne de commande :
    `.venv\Scripts\python.exe -m modules.dict_lab.sources` puis `.venv\Scripts\python.exe -m modules.dict_lab.build`.
@@ -31,6 +31,25 @@ La page imite un dictionnaire électronique à clapet : écran en haut, clavier 
   écritures, sinogramme traditionnel, hanja, source). Un mot absent : « n'est dans aucun des dictionnaires
   installés », jamais un sens deviné.
 
+### Niveau, accent, furigana, cartes
+
+- **Niveau** : une étiquette « JLPT N5 » à « N1 » (listes de Jonathan Waller : il n'existe plus de liste officielle,
+  c'est donc indicatif) ou « HSK 1 » à « HSK 7-9 » (HSK 3.0, sinon l'ancien HSK 2.0, marqué « ancien »).
+- **Accent tonal** (japonais, Kanjium) : sous le mot, les mores hautes sont soulignées en haut, les basses en bas, et
+  la chute est marquée ; « plat (heiban) », « atamadaka », « nakadaka » ou « odaka » en clair.
+- **ふりがな** : colle un texte japonais, les lectures s'affichent au-dessus des kanji (SudachiPy ; sans lui, la
+  lecture du dictionnaire). Les kanji dont la lecture est inconnue sont listés. Même chose pour les agents :
+  outil `dict_furigana`.
+- **暗記 (cartes)** : « ＋ 暗記 carte » sur une fiche, ou « Ajouter les mots de l'historique ». Révision par
+  répétition espacée (À revoir, Difficile, Bien, Facile) ; les cartes restent dans ce navigateur.
+
+### Traduction automatique (bouton)
+
+Quand un mot est absent, ou quand ses sens n'existent qu'en anglais, un bouton demande une traduction au **modèle
+local** du Hub. La réponse est encadrée et marquée « traduction automatique, ne vient d'aucun dictionnaire, à
+vérifier » ; si le modèle ne connaît pas le mot, il le dit. Ce bouton n'existe pas pour les agents : leurs outils ne
+donnent que ce qui est dans les dictionnaires.
+
 ### Écriture à la main
 
 Les traits tracés sont comparés aux 6 700 modèles de KanjiVG (kanji et kana), **dans l'ordre et dans le sens** des
@@ -53,12 +72,12 @@ grisées et les verbes ramenés à leur forme en -다 (가 → 가다). Les mots
 ## Pour les agents (MCP)
 
 Serveur MCP `aethertwin_dico` (`python -I modules/dict_lab/mcp_server.py`) : `dict_chercher`, `dict_analyser`,
-`dict_kanji`, `dict_cles`, `dict_exemples`, `dict_etat`. Si un outil répond `trouve: false`, l'agent doit dire qu'il
+`dict_kanji`, `dict_cles`, `dict_exemples`, `dict_furigana`, `dict_etat`. Si un outil répond `trouve: false`, l'agent doit dire qu'il
 ne sait pas au lieu d'inventer un sens. Commande Hub `hermes_register` pour le déclarer chez Hermes.
 
 Commandes du module (`POST /modules/dict_lab/command/<commande>`) : `status`, `install`, `lookup`, `analyze`,
-`kanji`, `radicals`, `by_radicals`, `examples`, `handwriting`, `sources`, `tools`, `tool`, `hermes`,
-`hermes_register`.
+`kanji`, `radicals`, `by_radicals`, `examples`, `handwriting`, `furigana`, `traduire` (traduction automatique,
+marquée), `sources`, `tools`, `tool`, `hermes`, `hermes_register`.
 
 ## Sources
 
@@ -73,3 +92,6 @@ Téléchargées sur ce PC, jamais redistribuées par le dépôt ; chacune garde 
 | CC-CEDICT (MDBG) | chinois → anglais | CC BY-SA 4.0 |
 | Wiktionnaire / Wiktionary, extraits kaikki.org | japonais, chinois, coréen, vietnamien, thaï | CC BY-SA 4.0 et GFDL |
 | Tatoeba | phrases d'exemple traduites | CC BY 2.0 FR |
+| Kanjium (mifunetoshiro) | accent tonal japonais | CC BY-SA 4.0 |
+| Listes JLPT de Jonathan Waller (via elzup/jlpt-word-list) | niveau JLPT (indicatif) | CC BY |
+| complete-hsk-vocabulary (drkameleon) | niveau HSK | MIT |

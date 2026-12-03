@@ -619,6 +619,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--activate", action="append", default=[], metavar="MODULE",
                         help="active ce module dès le démarrage (répétable)")
     args = parser.parse_args(argv)
+    os.environ["AETHERTWIN_HUB_PORT"] = str(args.port)  # les modules qui rappellent le Hub (OCR, traduction)
     url = f"http://127.0.0.1:{args.port}/"
 
     if not args.no_api and port_in_use(args.port):

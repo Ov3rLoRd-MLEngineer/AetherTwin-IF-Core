@@ -8,6 +8,7 @@ sa source (JMdict, CC-CEDICT, Wiktionnaire…) : les réponses la citent toujour
 from __future__ import annotations
 
 import bz2
+import csv
 import gzip
 import io
 import json
@@ -15,6 +16,7 @@ import re
 import sqlite3
 import sys
 import time
+import unicodedata
 import xml.etree.ElementTree as ET
 import zipfile
 from collections.abc import Callable, Iterator
@@ -49,6 +51,8 @@ CREATE TABLE kanji(char TEXT PRIMARY KEY, strokes INTEGER, grade INTEGER, jlpt I
 CREATE TABLE radicals(radical TEXT PRIMARY KEY, strokes INTEGER, kanji TEXT);
 CREATE TABLE kanjivg(char TEXT PRIMARY KEY, paths TEXT, feats BLOB);
 CREATE TABLE examples(id INTEGER PRIMARY KEY, lang TEXT, text TEXT, fr TEXT, en TEXT);
+CREATE TABLE levels(lang TEXT, word TEXT, reading TEXT, level TEXT, rank INTEGER, PRIMARY KEY(lang, word, reading));
+CREATE TABLE accents(word TEXT, reading TEXT, accent TEXT, PRIMARY KEY(word, reading));
 """
 INDEXES = """
 CREATE INDEX keys_key ON keys(key, lang);
@@ -342,6 +346,65 @@ def import_tatoeba(db: sqlite3.Connection, root: Path) -> int:
     return len(rows)
 
 
+# ---------------------------------------------------------------- niveaux et accent
+def import_jlpt(db: sqlite3.Connection, path: Path) -> int:
+    """Listes JLPT de Jonathan Waller (CSV : expression, reading, meaning, tags « JLPT_3 JLPT »). Ce ne sont pas
+    des listes officielles (il n'y en a plus depuis 2010) : la page le dit. Un mot présent à deux niveaux garde le
+    plus facile (N5 est le plus facile)."""
+    best: dict[tuple[str, str], int] = {}
+    with path.open(encoding="utf-8", newline="") as fh:
+        for row in csv.DictReader(fh):
+            m = re.search(r"JLPT_(\d)", row.get("tags") or "")
+            if not m:
+                continue
+            n = int(m.group(1))
+            reading = kana.to_hiragana((row.get("reading") or "").strip())
+            for word in re.split(r"[;、,／/]", row.get("expression") or ""):
+                word = word.strip()
+                if word:
+                    key = (word, reading if reading != word else "")
+                    best[key] = max(best.get(key, 0), n)
+    db.executemany("INSERT OR REPLACE INTO levels VALUES ('ja',?,?,?,?)",
+                   [(w, r, f"JLPT N{n}", n) for (w, r), n in best.items()])
+    return len(best)
+
+
+def import_hsk(db: sqlite3.Connection, path: Path) -> int:
+    """Niveaux HSK (complete-hsk-vocabulary) : HSK 3.0 (« n1 » à « n7 », 7 = niveaux 7 à 9) en priorité, sinon
+    l'ancien HSK 2.0 (« o1 » à « o6 »). Enregistré pour l'écriture simplifiée et la traditionnelle."""
+    rows: dict[str, tuple[str, int]] = {}
+    for rec in json.loads(path.read_text(encoding="utf-8")):
+        codes = rec.get("l") or []
+        new = sorted(int(c[1:]) for c in codes if re.fullmatch(r"n\d", c))
+        old = sorted(int(c[1:]) for c in codes if re.fullmatch(r"o\d", c))
+        if new:
+            level, rank = ("HSK 7-9" if new[0] == 7 else f"HSK {new[0]}"), new[0]
+        elif old:
+            level, rank = f"HSK {old[0]} (ancien)", old[0]
+        else:
+            continue
+        words = {rec.get("s") or ""} | {f.get("t") or "" for f in rec.get("f") or []}
+        for word in words - {""}:
+            if word not in rows or rows[word][1] > rank:
+                rows[word] = (level, rank)
+    db.executemany("INSERT OR REPLACE INTO levels VALUES ('zh',?,'',?,?)",
+                   [(w, lv, rk) for w, (lv, rk) in rows.items()])
+    return len(rows)
+
+
+def import_accents(db: sqlite3.Connection, path: Path) -> int:
+    """Accent tonal (Kanjium) : « mot<TAB>lecture<TAB>2 » ; plusieurs accents possibles (« 0,2 »)."""
+    rows = []
+    with path.open(encoding="utf-8") as fh:
+        for line in fh:
+            parts = line.rstrip("\n").split("\t")
+            if len(parts) >= 3 and re.fullmatch(r"[\d,]+", parts[2].strip()):
+                word = unicodedata.normalize("NFKC", parts[0])
+                rows.append((word, kana.to_hiragana(parts[1] or word), parts[2].strip()))
+    db.executemany("INSERT OR REPLACE INTO accents VALUES (?,?,?)", rows)
+    return len(rows)
+
+
 # ---------------------------------------------------------------- assemblage
 def build(root: Path = SOURCES_DIR, out: Path = DB_PATH, log: Callable[[str], None] = print) -> dict[str, Any]:
     """Construit toute la base. Les sources absentes sont sautées (et signalées)."""
@@ -375,6 +438,9 @@ def build(root: Path = SOURCES_DIR, out: Path = DB_PATH, log: Callable[[str], No
         step(f"Wiktionnaire {lang}", f"wikt_fr_{lang}.jsonl", lambda p, lang=lang: import_wikt(w, p, lang, "fr"))
     for lang in ("ko", "vi", "th"):
         step(f"Wiktionary {lang}", f"wikt_en_{lang}.jsonl", lambda p, lang=lang: import_wikt(w, p, lang, "en"))
+    step("niveaux JLPT", "jlpt_words.csv", lambda p: import_jlpt(db, p))
+    step("niveaux HSK", "hsk_complete.json", lambda p: import_hsk(db, p))
+    step("accent tonal (Kanjium)", "kanjium_accents.txt", lambda p: import_accents(db, p))
     if (root / "tatoeba_fra.tsv.bz2").is_file() or (root / "tatoeba_eng.tsv.bz2").is_file():
         t = time.time()
         log(f"Tatoeba : {import_tatoeba(db, root)} phrases ({time.time() - t:.0f} s)")

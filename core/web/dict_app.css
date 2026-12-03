@@ -151,7 +151,7 @@ textarea.sentence { width: 100%; font: inherit; font-size: 17px; min-height: 56p
 .log { font-family: Consolas, monospace; font-size: 11px; background: #0f1115; color: #cfe3c8; padding: 6px; border-radius: 4px; max-height: 160px; overflow: auto; white-space: pre-wrap; }
 
 /* ---------- clavier ---------- */
-.func-row { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-bottom: 12px; }
+.func-row { display: grid; grid-template-columns: repeat(8, 1fr); gap: 8px; margin-bottom: 12px; }
 .func-row button { border: 1px solid #000; border-radius: 8px; background: linear-gradient(#3b3e46, #24262b); color: #f2e7c4; height: 46px; font-size: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.05; }
 .func-row button small { font-size: 10px; color: var(--key-sub); }
 .func-row button.on { box-shadow: 0 0 0 2px var(--accent); }
@@ -174,3 +174,20 @@ textarea.sentence { width: 100%; font: inherit; font-size: 17px; min-height: 56p
   .side-keys button { width: 54px; }
   .kanji-grid, .hand, .rad-wrap, .split { grid-template-columns: 1fr; }
 }
+
+/* niveau, accent tonal, traduction automatique, furigana, cartes */
+.tag.lvl { background: #e8dcf7; color: #4a2380; }
+.pitch { display: inline-flex; align-items: flex-end; gap: 0; margin: 2px 0 6px; font-size: 15px; }
+.pitch span { padding: 0 2px; border-top: 2px solid transparent; border-bottom: 2px solid transparent; }
+.pitch .hi { border-top-color: #c0392b; }
+.pitch .lo { border-bottom-color: #7f8c8d; }
+.pitch .drop { border-right: 2px solid #c0392b; }
+.pitch-row { font-size: 12px; color: var(--lcd-dim); }
+.machine { margin-top: 8px; padding: 6px 8px; border: 1px dashed #c48a00; background: #fff8e1; border-radius: 4px; }
+.machine .warn-line { font-size: 11px; color: #8a5a00; display: block; margin-top: 3px; }
+.furi { font-size: 22px; line-height: 2.1; white-space: pre-wrap; margin-top: 8px; }
+.furi rt { font-size: 11px; color: #c0392b; }
+.card { margin: 10px auto; max-width: 520px; text-align: center; padding: 16px; border: 1px solid var(--lcd-line); border-radius: 6px; background: #fff; }
+.card .front { font-size: 40px; color: var(--head); }
+.card .back { margin-top: 10px; font-size: 15px; }
+.grades { display: flex; gap: 6px; justify-content: center; margin-top: 10px; }

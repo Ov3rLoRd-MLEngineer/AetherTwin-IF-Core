@@ -52,6 +52,7 @@ from core.terminals import TerminalError, TerminalManager
 
 WEB_DIR = Path(__file__).resolve().parent / "web"
 SCANTRAD_DIR = REPO_ROOT / "data" / "scantrad"
+RAW_OPTIONS = ("bands", "deskew", "paper", "levels", "gamma", "denoise", "height", "sharpen", "color", "photocraft")
 LAUNCHES_DIR = REPO_ROOT / "data" / "dev_launcher" / "lancements"  # écrits par le module dev_launcher
 SYSTEM_DIR = REPO_ROOT / "data" / "system"  # lectures des courbes de ventilateurs du BIOS
 IMAGE_TYPES = {"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp"}
@@ -323,6 +324,20 @@ def create_app(daemon: Daemon) -> FastAPI:
     async def scantrad_upload(request: Request) -> dict[str, Any]:
         source = await save_upload(request, SCANTRAD_DIR / "entrees")
         return {"image": source.name, "url": f"/scantrad/files/entrees/{source.name}"}
+
+    @app.post("/scantrad/raw")
+    async def scantrad_raw(request: Request) -> dict[str, Any]:
+        """Préparer un raw : la page envoyée est redressée, blanchie, débruitée, agrandie (options dans l'URL).
+        Le résultat va dans `entrees/<nom>_prep.png` : le mode manuel peut l'ouvrir directement."""
+        options = {k: v for k, v in request.query_params.items() if k in RAW_OPTIONS}
+        source = await save_upload(request, SCANTRAD_DIR / "entrees")
+        prepared = source.with_name(f"{source.stem}_prep.png")
+        reply = await run_in_threadpool(module_call, "scantrad", "raw", {
+            "input": str(source), "output": str(prepared), "options": options})
+        if reply.get("ok"):
+            reply.update({"image": prepared.name, "url": f"/scantrad/files/entrees/{prepared.name}",
+                          "input_url": f"/scantrad/files/entrees/{source.name}"})
+        return reply
 
     @app.post("/scantrad/manual/cleaned")
     async def scantrad_cleaned(request: Request, image: str) -> dict[str, Any]:

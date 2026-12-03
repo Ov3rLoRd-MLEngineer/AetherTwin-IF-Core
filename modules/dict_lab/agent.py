@@ -63,6 +63,9 @@ TOOL_SPECS: list[dict[str, Any]] = [
           "française ou anglaise.",
           {"texte": {"type": "string"}, "langue": LANG,
            "limite": {"type": "integer", "description": "8 par défaut, 30 au plus."}}, ["texte"]),
+    _spec("dict_furigana", "Lectures en hiragana au-dessus des kanji d'un texte japonais (SudachiPy, sinon "
+          "dictionnaire) : morceaux {texte, lecture}. `sans_lecture` liste les kanji dont la lecture est inconnue.",
+          {"texte": {"type": "string"}}, ["texte"]),
     _spec("dict_etat", "État des dictionnaires installés : nombre d'entrées par langue, kanji, exemples, date.",
           {}, []),
 ]
@@ -93,6 +96,8 @@ def call_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
         elif name == "dict_exemples":
             result = d.examples(str(args.get("texte", "")), args.get("langue") or None,
                                 _limit(args.get("limite"), 8, 30))
+        elif name == "dict_furigana":
+            result = d.furigana(str(args.get("texte", "")))
         elif name == "dict_etat":
             result = d.status()
         else:
