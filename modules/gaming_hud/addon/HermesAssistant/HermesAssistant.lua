@@ -617,11 +617,48 @@ end
 -- Talents, grimoire, hauts faits, collections du bataillon, recettes
 -- (collectes "paresseuses" : refaites seulement quand un événement les invalide)
 ---------------------------------------------------------------------------
+-- Classic, Season of Discovery, TBC : 3 arbres (GetTalentTabInfo / GetTalentInfo), pas de C_Traits.
+-- GetTalentTabInfo rend « nom, icône, points... » ou, sur les clients récents, « id, nom, description, icône, points ».
+-- GetTalentInfo rend « nom, icône, rangée, colonne, rang, rang max » ; pas d'identifiant de sort.
+function A:CollectLegacyTalents()
+    local out = { points = 0, nodes = {}, loadout = "", hero = "", trees = "" }
+    local tabs = try(GetNumTalentTabs) or 0
+    if tabs <= 0 or type(GetTalentInfo) ~= "function" then return out end
+    local spent = {}
+    for tab = 1, tabs do
+        local r = { try(GetTalentTabInfo, tab) }
+        local treeName = (type(r[1]) == "string" and r[1]) or (type(r[2]) == "string" and r[2]) or ("Arbre " .. tab)
+        local treePoints = 0
+        for i = 1, (try(GetNumTalents, tab) or 0) do
+            local name, _, tier, column, rank, maxRank = try(GetTalentInfo, tab, i)
+            rank = tonumber(rank) or 0
+            if type(name) == "string" and rank > 0 and #out.nodes < 150 then
+                out.nodes[#out.nodes + 1] = {
+                    id = tab * 100 + i, spellID = 0, name = name, tree = treeName, tab = tab,
+                    rank = rank, maxRank = tonumber(maxRank) or 1,
+                    x = tonumber(column) or 0, y = tonumber(tier) or 0,
+                }
+                treePoints = treePoints + rank
+            end
+        end
+        out.points = out.points + treePoints
+        spent[#spent + 1] = treeName .. " " .. treePoints
+    end
+    out.trees = table.concat(spent, " / ")
+    table.sort(out.nodes, function(a, b)
+        if a.tab ~= b.tab then return a.tab < b.tab end
+        if a.y ~= b.y then return a.y < b.y end
+        return a.x < b.x
+    end)
+    -- arbres lus (même à 0 point, sous le niveau 10) : la collecte est complète
+    return out, true
+end
+
 function A:CollectTalents()
     local out = { points = 0, nodes = {}, loadout = "", hero = "" }
-    if not (C_ClassTalents and C_Traits) then return out end
+    if not (C_ClassTalents and C_Traits) then return self:CollectLegacyTalents() end
     local configID = try(C_ClassTalents.GetActiveConfigID)
-    if not configID then return out end
+    if not configID then return self:CollectLegacyTalents() end
     local config = try(C_Traits.GetConfigInfo, configID)
     if type(config) ~= "table" or type(config.treeIDs) ~= "table" then return out end
 
@@ -1434,6 +1471,7 @@ A.dirty = { talents = true, spellbook = true, achievements = true, collections =
 local EVENT_DIRTY = {
     PLAYER_TALENT_UPDATE = { "talents", "spellbook" },
     TRAIT_CONFIG_UPDATED = { "talents" },
+    CHARACTER_POINTS_CHANGED = { "talents" },   -- Classic / TBC : point de talent placé
     PLAYER_SPECIALIZATION_CHANGED = { "talents", "spellbook" },
     ACTIVE_PLAYER_SPECIALIZATION_CHANGED = { "talents", "spellbook" },
     SPELLS_CHANGED = { "spellbook" },
@@ -1757,7 +1795,7 @@ local optionalEvents = {
     "BAG_UPDATE_DELAYED", "QUEST_LOG_UPDATE", "PLAYER_MONEY", "PLAYER_XP_UPDATE",
     "PLAYER_LEVEL_UP", "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED",
     "PLAYER_SPECIALIZATION_CHANGED", "SKILL_LINES_CHANGED", "PLAYER_EQUIPMENT_CHANGED",
-    "PLAYER_TALENT_UPDATE", "TIME_PLAYED_MSG", "TRAIT_CONFIG_UPDATED",
+    "PLAYER_TALENT_UPDATE", "TIME_PLAYED_MSG", "TRAIT_CONFIG_UPDATED", "CHARACTER_POINTS_CHANGED",
     "ACTIVE_PLAYER_SPECIALIZATION_CHANGED", "SPELLS_CHANGED", "ACHIEVEMENT_EARNED",
     "NEW_MOUNT_ADDED", "NEW_PET_ADDED", "NEW_TOY_ADDED", "HEIRLOOMS_UPDATED",
     "TRADE_SKILL_LIST_UPDATE", "TRADE_SKILL_SHOW",

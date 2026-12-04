@@ -21,7 +21,8 @@ function D.Caps()
     local c = {}
     c.flavor = NS.Flavor()
     c.secrets = type(issecretvalue) == "function"
-    c.combatLog = type(CombatLogGetCurrentEventInfo) == "function" and C_DamageMeter == nil
+    c.combatLog = type(CombatLogGetCurrentEventInfo) == "function"
+        and (C_DamageMeter == nil or c.flavor == "classic" or c.flavor == "tbc")
     c.health = type(UnitHealth) == "function" and type(UnitHealthMax) == "function"
     c.power = type(UnitPower) == "function" and type(UnitPowerMax) == "function"
     c.cast = type(UnitCastingInfo) == "function" and event("UNIT_SPELLCAST_START")

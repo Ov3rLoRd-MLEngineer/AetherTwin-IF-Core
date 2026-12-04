@@ -1513,3 +1513,44 @@ def test_minimap_menu_lists_live_state_and_a_hide_entry() -> None:
     hide = [i for i in ns.Minimap.menus[b]["items"].values() if i.shown][-1]
     click(hide)
     assert o.Settings().minimap.hidden is True
+
+
+LEGACY_TALENTS = """
+GetNumTalentTabs = function() return 3 end
+GetTalentTabInfo = function(tab)
+  local names = { "Équilibre", "Combat farouche", "Restauration" }
+  if tab == 2 then return 282, names[tab], "desc", 132276, 0 end      -- forme des clients récents : id d'abord
+  return names[tab], 136096, 0, "DruidBalance"
+end
+GetNumTalents = function(tab) return 2 end
+GetTalentInfo = function(tab, i)
+  local data = { [1] = { { "Colère améliorée", 1, 1, 5, 5 }, { "Grâce de la nature", 3, 2, 1, 1 } },
+                 [2] = { { "Férocité", 1, 2, 0, 5 }, { "Instinct de survie", 2, 1, 0, 1 } },
+                 [3] = { { "Furie de la nature", 1, 1, 2, 5 }, { "Soins naturels", 2, 3, 0, 3 } } }
+  local t = data[tab][i]
+  return t[1], 1, t[2], t[3], t[4], t[5], false, true
+end
+"""
+
+
+@pytest.mark.parametrize("flavor", ["classic", "tbc"])
+def test_classic_and_tbc_talents_come_from_the_three_trees(flavor: str) -> None:
+    """Retour de Jérémy (04/12) : en SoD et en TBC, l'arbre de talents n'était pas récupéré (seul C_Traits était lu)."""
+    lua, g, ns = load_addon(flavor, LEGACY_TALENTS)
+    out, complete = ns.A.CollectTalents(ns.A)
+    assert complete
+    nodes = [(n.name, n.rank, n.maxRank, n.tree) for n in out.nodes.values()]
+    assert nodes == [("Colère améliorée", 5, 5, "Équilibre"), ("Grâce de la nature", 1, 1, "Équilibre"),
+                     ("Furie de la nature", 2, 5, "Restauration")]
+    assert out.points == 8 and out.trees == "Équilibre 6 / Combat farouche 0 / Restauration 2"
+
+
+@pytest.mark.parametrize("flavor", ["classic", "tbc"])
+def test_classic_and_tbc_count_damage_from_the_combat_log_even_with_the_game_meter(flavor: str) -> None:
+    """Retour de Jérémy (04/12) : en TBC le compteur gardait le cycle sans les dégâts, en SoD rien. Leurs clients
+    récents ont aussi C_DamageMeter, vide : le journal de combat, ouvert aux addons ici, reste la source."""
+    lua, g, ns = load_addon(flavor, "C_DamageMeter = { GetAvailableCombatSessions = function() return {} end }")
+    assert ns.Meter.mode == "cleu"
+    assert any(f.events["COMBAT_LOG_EVENT_UNFILTERED"] for f in g.FRAMES.values())
+    assert ns.Meter.ChooseMode("retail", True) == "blizzard" and ns.Meter.ChooseMode("mists", True) == "blizzard"
+    assert ns.Meter.ChooseMode("forever", True) == "blizzard" and ns.Meter.ChooseMode("retail", False) == "cleu"

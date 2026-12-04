@@ -308,7 +308,7 @@ def tool_talents(data, args):
     nodes = [f"{n.get('name')} ({n.get('rank', 0)}/{n.get('maxRank', 1)})" for n in t.get("nodes") or []
              if n.get("rank")]
     return {"points": t.get("points"), "héros": t.get("hero") or None, "code_de_configuration": t.get("loadout"),
-            "talents_choisis": nodes}
+            "arbres": t.get("trees") or None, "talents_choisis": nodes}
 
 
 def tool_progress(data, args):

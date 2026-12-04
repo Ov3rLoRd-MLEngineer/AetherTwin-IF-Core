@@ -200,6 +200,7 @@ def _normalize_talents(raw):
         "points": raw.get("points", 0),
         "loadout": raw.get("loadout", "") if isinstance(raw.get("loadout"), str) else "",
         "hero": raw.get("hero", ""),
+        "trees": raw.get("trees", "") if isinstance(raw.get("trees"), str) else "",   # Classic / TBC : 3 arbres
         "nodes": _dict_list(raw.get("nodes")),
     }
 

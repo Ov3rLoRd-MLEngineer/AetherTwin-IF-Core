@@ -31,7 +31,13 @@ local band = bit and bit.band or bit32 and bit32.band or function(a, b)
     return r
 end
 
-MT.mode = (C_DamageMeter and "blizzard") or "cleu"
+-- Classic (Era, SoD, Hardcore) et TBC Anniversary : leur client récent a aussi C_DamageMeter, mais il y reste vide
+-- (seuls les sorts lancés remontaient : « le cycle sans les dégâts ») ; le journal de combat y est ouvert aux addons.
+function MT.ChooseMode(flavor, hasMeter)
+    if hasMeter and flavor ~= "classic" and flavor ~= "tbc" then return "blizzard" end
+    return "cleu"
+end
+MT.mode = MT.ChooseMode(NS.Flavor and (NS.Flavor()) or "", C_DamageMeter ~= nil)
 MT.view = { kind = "damage", segment = "current" }
 
 local function now() return GetTime and GetTime() or 0 end
@@ -597,7 +603,7 @@ for _, name in ipairs({ "PLAYER_LOGIN", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_E
                         "UNIT_PET", "ENCOUNTER_START", "ENCOUNTER_END" }) do
     pcall(ev.RegisterEvent, ev, name)
 end
--- Le journal de combat n'est écouté QUE sans C_DamageMeter : sur Midnight, l'écouter est interdit aux addons
+-- Le journal de combat n'est écouté QUE hors mode « blizzard » : sur Midnight, l'écouter est interdit aux addons
 -- (fenêtre d'erreur du jeu). On ne tente même pas. Le cycle y vient des sorts lancés par le groupe.
 if MT.mode == "cleu" and type(CombatLogGetCurrentEventInfo) == "function" then
     pcall(ev.RegisterEvent, ev, "COMBAT_LOG_EVENT_UNFILTERED")

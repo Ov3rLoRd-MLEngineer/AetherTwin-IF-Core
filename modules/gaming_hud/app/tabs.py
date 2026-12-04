@@ -31,6 +31,8 @@ def draw_talents(ui, ctx, rect):
     info = f"Points dépensés : {t['points']}"
     if t.get("hero"):
         info += f"   ·   Héros : {t['hero']}"
+    if t.get("trees"):                                     # Classic / TBC : points par arbre
+        info += f"   ·   {t['trees']}"
     ui.text(ui.fit(info, "small", 488), "small", "label", (x + 16, y + 102))
     if t.get("loadout"):
         url = talent_calc_url(t["loadout"])
@@ -57,10 +59,15 @@ def draw_talents(ui, ctx, rect):
                     (area.x + 50, ry + 11))
             ui.text(f"{node.get('rank', 1)}/{node.get('maxRank', 1)}", "small", "gold" if maxed else "light_gray",
                     (area.right - 22, ry + 11), anchor="topright")
-            ui.tip(row, {"rows": [(node.get("name", ""), C["gold"], ""),
-                                  (f"Rang {node.get('rank', 1)}/{node.get('maxRank', 1)}", C["text"], "")],
-                         "footer": "Clic : ouvrir sur Wowhead"})
-            ui.link(row, spell_url(node.get("spellID")))
+            rows = [(node.get("name", ""), C["gold"], ""),
+                    (f"Rang {node.get('rank', 1)}/{node.get('maxRank', 1)}", C["text"], "")]
+            if node.get("tree"):
+                rows.append((f"Arbre : {node['tree']}", C["light_gray"], ""))
+            if node.get("spellID"):
+                ui.tip(row, {"rows": rows, "footer": "Clic : ouvrir sur Wowhead"})
+                ui.link(row, spell_url(node.get("spellID")))
+            else:                                          # Classic / TBC : le jeu ne donne pas l'identifiant du sort
+                ui.tip(row, {"rows": rows})
         ui.scroll_end()
 
     # ---------------- Grimoire

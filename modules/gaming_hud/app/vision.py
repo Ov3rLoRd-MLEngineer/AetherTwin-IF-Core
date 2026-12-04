@@ -4,7 +4,7 @@ Gestionnaire de captures d'écran pour la vision de l'assistant IA.
 Deux façons d'obtenir une image :
   1. Bouton / raccourci de capture : l'overlay se masque brièvement, la fenêtre de WoW est capturée, puis il réapparaît.
   2. Presse-papier : dès qu'une nouvelle image y est déposée (Impr. écran, Win + Maj + S), une notification propose de
-     la joindre. Désactivable (« Laisser Impr. écran au jeu » dans l'assistant, ou Paramètres > Vision).
+     la joindre. Désactivable (bouton « Impr. écran : Hermes / jeu » de l'assistant, ou Paramètres > Vision).
   3. Capture du jeu : la dernière image que WoW a rangée dans son dossier Screenshots (seulement le jeu).
 Les images jointes sont réduites et encodées en JPEG avant d'être envoyées avec la question.
 Dépendance : Pillow (pip install pillow), chargée seulement à l'usage.

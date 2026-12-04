@@ -2552,3 +2552,27 @@ Il a autorisé les téléchargements nécessaires.
   par ceux du vocabulaire, elle reste donc désactivée par défaut. Les voix de synthèse ne sont pas une vraie voix :
   la mesure qui compte se fait avec `--record` puis `--dir` au micro.
 - **Tests :** ruff OK, `tests/gaming_hud` OK (5 essais ajoutés, rendu des Paramètres vérifié).
+
+## 2026-12-04 — Interrupteur Impr. écran, talents et compteur de Classic / TBC
+
+- **Agent :** Cloud
+- **Fichiers :** `modules/gaming_hud/app/widgets_builtin.py`, `vision.py`, `i18n_en.json`, `tabs.py`,
+  `game_connection.py`, `hermes_mcp.py`, `modules/gaming_hud/addon/HermesAssistant/HermesAssistant.lua`, `Meter.lua`,
+  `modules/gaming_hud/addon/Orihime/Diag.lua`, `tests/gaming_hud/test_ui_fixes.py`, `test_addon_modules.py`,
+  `logs/CHANGELOG_DEV.md`.
+- **Raison :** retours de Jérémy en jeu : le bouton « Laisser Impr. écran au jeu » devenait « Joindre capture du jeu »
+  sans retour possible ; en Season of Discovery et en TBC l'arbre de talents n'arrivait pas ; le compteur ne marchait
+  pas en SoD et ne gardait en TBC que le cycle, sans les dégâts.
+- **Fait :**
+  - Chat de l'overlay : interrupteur « Impr. écran : Hermes / jeu » toujours visible ; sur « jeu »,
+    « Joindre capture du jeu » s'ajoute à sa gauche.
+  - Talents : sans `C_Traits`, lecture des 3 arbres (`GetTalentTabInfo` / `GetTalentInfo`, les deux formes de retour),
+    points par arbre (« Équilibre 6 / … ») dans l'onglet Talents et pour Hermes ; pas de lien Wowhead (le jeu ne donne
+    pas l'identifiant du sort). `CHARACTER_POINTS_CHANGED` relance la lecture.
+  - Compteur : les clients récents de Classic et TBC exposent `C_DamageMeter`, qui y reste vide ; le compteur prenait
+    donc le mode « lecture du compteur du jeu » (cycle seul). Sur Classic / SoD / TBC il lit de nouveau le journal de
+    combat ; Retail, MoP Classic et Forever ne changent pas. Diagnostic d'Orihime aligné.
+  - Les sauvegardes de l'addon de TBC et de SoD n'avaient aucun combat gardé (dégâts à 0), ce qui va avec cette cause.
+  - Addons recopiés dans les 5 versions du jeu.
+- **Tests :** ruff OK, `tests/gaming_hud` OK (5 essais ajoutés, rendus vérifiés). En jeu : à refaire (/reload en SoD
+  et TBC, un combat, onglet Talents). Le double message à la capture n'est pas encore compris (voir avec Jérémy).

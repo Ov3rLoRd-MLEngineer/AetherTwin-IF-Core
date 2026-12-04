@@ -529,28 +529,34 @@ def draw_assistant(ui, ctx, rect):
                     font="tiny")
             used = sw + 6
             break
-    # Impr. écran : proposée à Hermes (presse-papier) ou laissée au jeu ; laissée au jeu, le bouton joint sa capture
+    # Impr. écran : interrupteur Hermes / jeu, toujours là ; laissée au jeu, « Joindre capture du jeu » s'ajoute à côté
     watching = bool(ui.settings.get("vision.watch_clipboard", True)) if ui.settings else True
-    labels = (("Laisser Impr. écran au jeu", "Impr. écran au jeu") if watching else
-              ("Joindre capture du jeu", "Capture du jeu"))
-    for label in labels:
-        sw = ui.width(label, "tiny") + 22
-        if used and sw <= free - used:
-            ui.pill((x + w - used - sw, row, sw, 24), label, False,
-                    (lambda: leave_print_screen_to_game(ui)) if watching else (lambda: attach_game_screenshot(ui)),
-                    font="tiny")
+    buttons = [((("Impr. écran : Hermes", "Impr. : Hermes") if watching else ("Impr. écran : jeu", "Impr. : jeu")),
+                watching, lambda: toggle_print_screen(ui))]
+    if not watching:
+        buttons.append((("Joindre capture du jeu", "Capture du jeu"), False, lambda: attach_game_screenshot(ui)))
+    for labels, active, action in buttons:
+        if not used:
             break
+        for label in labels:
+            sw = ui.width(label, "tiny") + 22
+            if sw <= free - used:
+                ui.pill((x + w - used - sw, row, sw, 24), label, active, action, font="tiny")
+                used += sw + 6
+                break
 
 
-def leave_print_screen_to_game(ui):
-    """Impr. écran n'est plus proposée à Hermes (même réglage que Paramètres > Vision) : utile pour documenter."""
+def toggle_print_screen(ui):
+    """Impr. écran proposée à Hermes, ou laissée au jeu (même réglage que Paramètres > Vision) : utile pour documenter."""
     if not ui.settings:
         return
-    ui.settings.set("vision.watch_clipboard", False)
+    on = not ui.settings.get("vision.watch_clipboard", True)
+    ui.settings.set("vision.watch_clipboard", on)
     ui.settings.save()
     if ui.vision:
         ui.vision.dismiss_toast()
-    ui.notify("Impr. écran laissée au jeu. Pour la rendre à Hermes : Paramètres > Vision", 5)
+    ui.notify("Impr. écran proposée à Hermes" if on else
+              "Impr. écran laissée au jeu : « Joindre capture du jeu » prend la dernière capture du jeu", 5)
 
 
 def attach_game_screenshot(ui):

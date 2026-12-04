@@ -1006,19 +1006,22 @@ def test_print_screen_can_be_left_to_the_game_and_its_capture_joined(app, tmp_pa
 
     app.settings.set("vision.watch_clipboard", True)
     app.settings.set("voice.speak_answers", False)
-    before = toolbar()
-    leave = [fn for x, fn in sorted(before.items()) if x > 20 + 278][-2]   # à gauche de « Réponse vocale »
-    leave()
+    before = [fn for x, fn in sorted(toolbar().items()) if x > 20 + 278]
+    toggle = before[-2]                                                        # à gauche de « Réponse vocale »
+    toggle()
     assert app.settings.get("vision.watch_clipboard") is False
     app.vision.clear()
-    attach = [fn for x, fn in sorted(toolbar().items()) if x > 20 + 278][-2]
+    after = [fn for x, fn in sorted(toolbar().items()) if x > 20 + 278]
+    assert len(after) == len(before) + 1                                       # « Joindre capture du jeu » en plus
     shot(app, "assistant_joindre_capture_du_jeu")
-    attach()
+    after[-3]()                                                                # joindre : à gauche de l'interrupteur
     assert len(app.vision.attachments) == 1
     assert app.vision.attachments[0].size == (80, 40)                         # la plus récente, autre version du jeu
     assert app.vision.attachments[0].source == "capture du jeu"
+    after[-2]()                                                                # l'interrupteur reste : retour à Hermes
+    assert app.settings.get("vision.watch_clipboard") is True
+    assert len([x for x in toolbar() if x > 20 + 278]) == len(before)         # « Joindre » repart avec la touche
     app.vision.clear()
-    app.settings.set("vision.watch_clipboard", True)
 
 
 def test_clipboard_images_copied_while_left_to_the_game_are_never_proposed() -> None:
@@ -1049,3 +1052,23 @@ def test_vision_settings_page_explains_print_screen_without_cut_text(app) -> Non
     app.draw(app.test_ctx)
     shot(app, "parametres_vision_impr_ecran")
     assert app.screen.cut == []
+
+
+def test_classic_talent_trees_are_shown_without_a_broken_wowhead_link(app) -> None:
+    """Classic / TBC (04/12) : talents sans identifiant de sort, points par arbre affichés."""
+    import game_connection
+    import tabs
+
+    t = game_connection._normalize_talents({"points": 8, "trees": "Équilibre 6 / Combat farouche 0 / Restauration 2",
+                                            "nodes": [{"name": "Colère améliorée", "rank": 5, "maxRank": 5,
+                                                       "spellID": 0, "tree": "Équilibre"}]})
+    assert t["trees"].startswith("Équilibre 6")
+    assert game_connection._normalize_talents({"trees": 3})["trees"] == ""
+    app.test_ctx.data.talents = t
+    app._buttons = []
+    app.screen.cut.clear()
+    links = []
+    app.link = lambda rect, url: links.append(url)
+    tabs.draw_talents(app, app.test_ctx, (20, 60, 1200, 600))
+    assert app.screen.cut == [] and links == []
+    shot(app, "talents_classic")
