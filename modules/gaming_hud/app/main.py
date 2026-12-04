@@ -26,7 +26,7 @@ from model3d import Viewer3D
 from focus import CombatMonitor, FocusManager
 from hotkeys import Hotkeys
 from vision import VisionManager
-from voice import VoiceManager
+from voice import VoiceManager, game_vocabulary
 from webwidget import WebHost
 from widgets_builtin import VIEW3D_ID, WEB_URL_SETTINGS
 from widgets import WidgetManager
@@ -108,6 +108,8 @@ def main():
     vision = VisionManager(settings, hide=lambda: ui.set_overlay_visible(False),
                            show=lambda: ui.set_overlay_visible(True), game_rect=ov.find_game_rect)
     voice = VoiceManager(settings)
+    # vocabulaire du moment pour la dictée : personnage, zone, titres des quêtes (mieux reconnus par Whisper)
+    voice.transcriber.context = lambda: {"words": game_vocabulary(connection.snapshot)}
     ui.vision, ui.voice = vision, voice
     webhost = WebHost(settings)
     ui.webhost = webhost

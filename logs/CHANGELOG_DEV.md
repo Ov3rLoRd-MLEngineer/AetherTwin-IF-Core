@@ -2532,3 +2532,23 @@ Il a autorisé les téléchargements nécessaires.
   images copiées », oui / non) avec le même bouton « Joindre capture du jeu ». Une image copiée pendant que la touche
   est laissée au jeu n'est pas proposée quand on réactive. Traductions anglaises ajoutées.
 - **Tests :** ruff OK, `tests/gaming_hud` OK (3 essais ajoutés, rendus vérifiés). En jeu : à essayer (relancer WoW Assistant).
+
+## 2026-12-04 — Dictée plus juste : large-v3-turbo sur la carte graphique, vocabulaire du jeu
+
+- **Agent :** Cloud
+- **Fichiers :** `modules/gaming_hud/app/voice.py`, `main.py`, `ui.py`, `settings.py`, `scripts/stt_bench.py`,
+  `tests/gaming_hud/test_dictation.py`, `tests/gaming_hud/test_ui_fixes.py`, `THIRD_PARTY.md`, `logs/CHANGELOG_DEV.md`.
+- **Raison :** demande de Jérémy : la dictée de WoW Assistant fait des fautes (« me la listez ») ; objectif 97 à 99 % de
+  mots justes sur une voix claire, calcul sur la carte graphique.
+- **Fait :** modèle `large-v3-turbo` proposé (« turbo ») ; faster-whisper passe sur la carte graphique (bibliothèques
+  NVIDIA installées par pip, dossiers ajoutés au chargement des DLL), float16, repli sur le processeur. Whisper reçoit une
+  amorce : vocabulaire du jeu, personnage, classe, zone et titres des quêtes en cours (instantané de l'addon) et les
+  « Mots à reconnaître » des Paramètres. Recherche plus large (beam 5), français forcé, 300 ms d'écoute en plus après le
+  relâchement de la touche, 500 ms gardées avant. Correction facultative par le modèle local (Ollama), bornée : une
+  réponse trop différente de la phrase entendue est refusée.
+- **Mesure (`scripts/stt_bench.py --synth --correct`, 20 phrases lues par 4 voix Piper, 260 mots) :**
+  ancien réglage (small, processeur, sans amorce) 20,8 % d'erreurs, 3,00 s par phrase ; nouveau (large-v3-turbo, carte
+  graphique, amorce) 6,5 %, 1,13 s ; nouveau + correction locale 10,4 %, 6,97 s : la correction remplace des mots justes
+  par ceux du vocabulaire, elle reste donc désactivée par défaut. Les voix de synthèse ne sont pas une vraie voix :
+  la mesure qui compte se fait avec `--record` puis `--dir` au micro.
+- **Tests :** ruff OK, `tests/gaming_hud` OK (5 essais ajoutés, rendu des Paramètres vérifié).

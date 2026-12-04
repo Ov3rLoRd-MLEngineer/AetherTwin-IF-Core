@@ -37,7 +37,9 @@ MOUSE_KEYS = {"mouse3": 0x04, "mouse4": 0x05, "mouse5": 0x06}
 _MOD_VK = {"ctrl": 0x11, "control": 0x11, "alt": 0x12, "shift": 0x10, "win": 0x5B}
 MIN_SPEECH_SECONDS = 0.4
 MAX_SPEECH_BLOCKS = 400          # 20 s
-FASTER_WHISPER_MODELS = ("tiny", "base", "small", "medium", "large-v3")     # tailles proposées dans les Paramètres
+FASTER_WHISPER_MODELS = ("tiny", "base", "small", "medium", "large-v3", "large-v3-turbo")  # proposés dans les Paramètres
+PTT_TAIL_BLOCKS = 6              # 300 ms gardées après le relâchement de la touche : la fin du dernier mot
+PREROLL_BLOCKS = 10              # 500 ms avant le début détecté : le début du premier mot
 
 
 def faster_whisper_model(choice, legacy=""):
@@ -124,6 +126,32 @@ def _multipart(fields, files):
 #  Reconnaissance vocale (STT)
 # ===========================================================================
 CUDA_MISSING = re.compile(r"cublas|cudnn|cudart|CUDA", re.IGNORECASE)
+_NVIDIA_DLLS_ADDED = []
+
+
+def register_nvidia_dlls():
+    """Rend trouvables les DLL CUDA installées par pip (nvidia-cublas-cu12, nvidia-cudnn-cu12 : dossiers
+    site-packages/nvidia/*/bin). Sans cela, Windows ne les cherche pas là et Whisper retombe sur le processeur."""
+    if not IS_WINDOWS or _NVIDIA_DLLS_ADDED:
+        return list(_NVIDIA_DLLS_ADDED)
+    import site
+    roots = list(getattr(site, "getsitepackages", lambda: [])()) + [os.path.dirname(os.path.dirname(os.__file__))]
+    for root in roots:
+        base = os.path.join(root, "nvidia")
+        if not os.path.isdir(base):
+            base = os.path.join(root, "Lib", "site-packages", "nvidia")
+        if not os.path.isdir(base):
+            continue
+        for name in sorted(os.listdir(base)):
+            folder = os.path.join(base, name, "bin")
+            if os.path.isdir(folder) and folder not in _NVIDIA_DLLS_ADDED:
+                try:
+                    os.add_dll_directory(folder)
+                except (OSError, AttributeError):
+                    pass
+                os.environ["PATH"] = folder + os.pathsep + os.environ.get("PATH", "")
+                _NVIDIA_DLLS_ADDED.append(folder)
+    return list(_NVIDIA_DLLS_ADDED)
 
 
 def cuda_usable():
@@ -136,6 +164,7 @@ def cuda_usable():
         return False
     if not IS_WINDOWS:
         return True
+    register_nvidia_dlls()
     import ctypes
     for dll in ("cublas64_12.dll", "cublas64_11.dll"):
         try:
@@ -144,6 +173,37 @@ def cuda_usable():
         except OSError:
             continue
     return False
+
+
+# Mots que Whisper doit s'attendre à entendre (WoW, Hermes) : donnés en « amorce » avant chaque phrase.
+GAME_WORDS = ("Hermes", "World of Warcraft", "WoW", "quête", "quêtes", "XP", "PNJ", "donjon", "raid", "Mythique+",
+              "hôtel des ventes", "talents", "équipement", "niveau", "Aether Quest", "Orihime", "addon")
+PROMPT_MAX_CHARS = 600           # l'amorce de Whisper est limitée (~224 jetons)
+
+
+def game_vocabulary(snapshot, max_quests=15):
+    """Mots du moment tirés des données de l'addon : personnage, zone, titres et zones des quêtes en cours."""
+    snapshot = snapshot if isinstance(snapshot, dict) else {}
+    char = snapshot.get("character") if isinstance(snapshot.get("character"), dict) else {}
+    words = [char.get(k) for k in ("name", "class", "race", "specialization", "zone", "subzone")]
+    quests = snapshot.get("quests") if isinstance(snapshot.get("quests"), dict) else {}
+    for quest in (quests.get("list") or [])[:max_quests]:
+        if isinstance(quest, dict):
+            words += [quest.get("title"), quest.get("zone")]
+    return [str(w).strip() for w in words if w and str(w).strip()]
+
+
+def build_prompt(context=None, extra=""):
+    """Amorce pour Whisper : une phrase française bien écrite qui contient le vocabulaire attendu (jeu, personnage,
+    zone, titres des quêtes, mots du joueur). Whisper reprend ces graphies et ce style au lieu d'en inventer."""
+    context = context or {}
+    words = []
+    for word in [*GAME_WORDS, *(context.get("words") or []), *[w.strip() for w in str(extra or "").split(",")]]:
+        word = str(word or "").strip()
+        if word and word.lower() not in {w.lower() for w in words}:
+            words.append(word)
+    text = "Conversation en français avec Hermes, l'assistant de jeu, sur World of Warcraft : " + ", ".join(words) + "."
+    return text[:PROMPT_MAX_CHARS].rsplit(",", 1)[0] + "." if len(text) > PROMPT_MAX_CHARS else text
 
 # Phrases que Whisper invente sur du bruit ou du silence (apprises des sous-titres de vidéos) : jamais envoyées.
 PHANTOMS = re.compile(
@@ -158,12 +218,52 @@ def is_phantom(text):
     return not text or bool(PHANTOMS.match(text))
 
 
+CORRECT_SYSTEM = (
+    "Tu corriges une phrase dictée à la voix et transcrite automatiquement, en français, par un joueur de World of "
+    "Warcraft qui parle à son assistant Hermes. Corrige SEULEMENT les mots mal entendus (homophones, noms du jeu, "
+    "accords) en t'aidant du vocabulaire fourni. Ne réponds pas à la question, ne reformule pas, n'ajoute rien, garde "
+    "le tutoiement ou le vouvoiement. Renvoie uniquement la phrase corrigée, sans guillemets ni commentaire.")
+
+
+def _similar_enough(before, after):
+    """La correction ne doit toucher que quelques mots : sinon c'est une réponse ou une réécriture, on la refuse."""
+    import difflib
+    a, b = before.lower().split(), after.lower().split()
+    return bool(b) and difflib.SequenceMatcher(None, a, b).ratio() >= 0.6 and len(b) <= len(a) * 1.4 + 2
+
+
+def correct_transcript(text, vocabulary, settings, post=None):
+    """Seconde passe facultative (Paramètres > Voix) : un modèle local d'Ollama corrige les mots mal entendus.
+    Retourne le texte d'origine si le modèle est injoignable, lent, ou s'il réécrit trop."""
+    url = str(settings.get("voice.stt.correct_url", "") or "http://127.0.0.1:11434").rstrip("/") + "/api/chat"
+    model = str(settings.get("voice.stt.correct_model", "") or "qwen3-coder:30b-a3b-64k")
+    body = {"model": model, "stream": False, "think": False, "options": {"temperature": 0},
+            "messages": [{"role": "system", "content": CORRECT_SYSTEM},
+                         {"role": "user", "content": f"Vocabulaire : {', '.join(vocabulary)}\nPhrase : {text}"}]}
+
+    def default_post(payload):
+        request = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"),
+                                         headers={"Content-Type": "application/json"}, method="POST")
+        with urllib.request.urlopen(request, timeout=20) as response:
+            return json.loads(response.read().decode("utf-8"))
+
+    try:
+        data = (post or default_post)(body)
+        fixed = str((data.get("message") or {}).get("content", "")).strip().strip('"«» ').strip()
+    except Exception:
+        return text
+    fixed = re.sub(r"(?s)<think>.*?</think>", "", fixed).strip()
+    return fixed if _similar_enough(text, fixed) else text
+
+
 class Transcriber:
     def __init__(self, settings):
         self.settings = settings
         self._model = None
         self._model_name = None
         self._device = "auto"
+        self.context = None           # fonction -> {"words": [...]} : personnage, zone, quêtes (branchée par main.py)
+        self.last_device = ""         # « carte graphique » ou « processeur » : affiché dans Paramètres > Voix
 
     def _cfg(self, key):
         return self.settings.get(f"voice.stt.{key}", "")
@@ -248,9 +348,31 @@ class Transcriber:
             except OSError:
                 pass
 
+    def _context(self):
+        try:
+            return self.context() if callable(self.context) else None
+        except Exception:
+            return None
+
+    def vocabulary(self):
+        """Mots du moment (jeu) et mots ajoutés par le joueur (Paramètres > Voix)."""
+        words = list((self._context() or {}).get("words") or [])
+        return words + [w.strip() for w in str(self._cfg("vocabulary") or "").split(",") if w.strip()]
+
+    def prompt(self):
+        return build_prompt(self._context(), self._cfg("vocabulary"))
+
     def _run_faster(self, path):
-        segments, _ = self._model.transcribe(path, language=self._cfg("language") or None, vad_filter=True)
+        segments, _ = self._model.transcribe(
+            path, language=self._cfg("language") or None, vad_filter=True,
+            vad_parameters={"min_silence_duration_ms": 700, "speech_pad_ms": 400},
+            beam_size=5, condition_on_previous_text=False, initial_prompt=self.prompt())
         return " ".join(seg.text.strip() for seg in segments).strip()
+
+    def _load(self, WhisperModel, name, device):
+        compute = "float16" if device == "cuda" else "int8"
+        self._model = WhisperModel(name, device=device, compute_type=compute)
+        self._model_name, self.last_device = name, ("carte graphique" if device == "cuda" else "processeur")
 
     def _faster(self, wav):
         try:
@@ -260,10 +382,11 @@ class Transcriber:
             version = f"{sys.version_info.major}.{sys.version_info.minor}"
             raise RuntimeError(f"faster-whisper absent de ce Python ({version}) : py -{version} -m pip install faster-whisper")
         name = faster_whisper_model(self._cfg("fw_model"), self._cfg("model"))
-        if self._device == "auto" and not cuda_usable():
-            self._device = "cpu"                   # carte graphique sans cuBLAS : planterait à la première phrase
+        if self._device == "auto":
+            # carte graphique seulement si cuBLAS se charge : sinon elle planterait à la première phrase
+            self._device = "cuda" if cuda_usable() else "cpu"
         if self._model is None or self._model_name != name:
-            self._model, self._model_name = WhisperModel(name, device=self._device, compute_type="int8"), name
+            self._load(WhisperModel, name, self._device)
         fd, path = tempfile.mkstemp(suffix=".wav")
         try:
             with os.fdopen(fd, "wb") as f:
@@ -281,7 +404,7 @@ class Transcriber:
                 self._device, self._model = "cpu", None
                 import gc
                 gc.collect()
-                self._model = WhisperModel(name, device="cpu", compute_type="int8")
+                self._load(WhisperModel, name, "cpu")
                 return self._run_faster(path)
         finally:
             try:
@@ -468,11 +591,12 @@ class VoiceManager:
                      "transcribing": "Transcription…", "speaking": "Hermes parle…", "error": "Erreur micro"}
 
     def _reset_capture(self):
-        self._preroll = deque(maxlen=6)
+        self._preroll = deque(maxlen=PREROLL_BLOCKS)
         self._buf = []
         self._recording = False
         self._speech = 0
         self._silence = 0
+        self._tail = 0               # blocs gardés après le relâchement de la touche
 
     # ------------------------------------------------------------------ flux audio
     # ------------------------------------------------------------------ périphériques
@@ -587,7 +711,9 @@ class VoiceManager:
                 self._begin()
             if self._recording:
                 self._buf.append(block)
-                if not pressed:
+                # touche relâchée : on garde encore 300 ms, on relâche souvent pendant la dernière syllabe
+                self._tail = 0 if pressed else self._tail + 1
+                if self._tail > PTT_TAIL_BLOCKS:
                     self._finish()
             else:
                 self._preroll.append(block)
@@ -629,6 +755,9 @@ class VoiceManager:
             if is_phantom(text):
                 self.events.put(("error", "Aucune parole reconnue (bruit ou silence)"))
             else:
+                if self.settings.get("voice.stt.correct", False):
+                    words = [*GAME_WORDS, *self.transcriber.vocabulary()]
+                    text = correct_transcript(text, words, self.settings)
                 self.events.put(("oneshot" if oneshot else "text", text))
         except Exception as e:
             self.events.put(("error", str(e)[:200] or e.__class__.__name__))

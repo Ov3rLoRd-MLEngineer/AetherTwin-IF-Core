@@ -2376,7 +2376,8 @@ class UI:
                         ("set_v_ptt", "voice.ptt_key"), ("set_v_stt_endpoint", "voice.stt.endpoint"),
                         ("set_v_stt_model", "voice.stt.model"), ("set_v_stt_key", "voice.stt.api_key"),
                         ("set_v_stt_exe", "voice.stt.exe"), ("set_v_stt_args", "voice.stt.args"),
-                        ("set_v_stt_lang", "voice.stt.language"), ("set_v_tts_exe", "voice.tts.piper_exe"),
+                        ("set_v_stt_lang", "voice.stt.language"), ("set_v_stt_vocab", "voice.stt.vocabulary"),
+                        ("set_v_tts_exe", "voice.tts.piper_exe"),
                         ("set_v_tts_model", "voice.tts.piper_model"), ("set_v_tts_hub", "voice.tts.hub_url"),
                         ("set_v_tts_hubvoice", "voice.tts.hub_voice"), ("set_w_openwebui", "web.openwebui_url"),
                         ("set_w_video", "web.video_url"), ("set_w_allowed", "web.allowed_hosts"))
@@ -3054,10 +3055,17 @@ class UI:
         else:
             # choix parmi les tailles acceptées par faster-whisper (« whisper-1 » est un nom de l'API, il y est refusé)
             y = self._pill_choice(x, y, "Modèle faster-whisper", "voice.stt.fw_model",
-                                  tuple((name, name) for name in voice_mod.FASTER_WHISPER_MODELS), label_w=270, pw=112)
-            self.text("Du plus rapide (tiny) au plus précis (large-v3). Le modèle est téléchargé à la première utilisation.",
-                      "tiny", "gray", (x + 270, y - 8))
+                                  tuple((name, "turbo" if name == "large-v3-turbo" else name)
+                                        for name in voice_mod.FASTER_WHISPER_MODELS), label_w=270, pw=96)
+            device = getattr(getattr(self.voice, "transcriber", None), "last_device", "") if self.voice else ""
+            self.text("Du plus rapide (tiny) au plus précis (large-v3 ; turbo : précis et rapide sur carte graphique)."
+                      + (f" Calcul : {device}." if device else ""), "tiny", "gray", (x + 270, y - 8))
             y += 18
+            y = self._field(x, y, "Mots à reconnaître", "set_v_stt_vocab",
+                            "noms, lieux, sorts… séparés par des virgules (le jeu ajoute déjà perso, zone et quêtes)",
+                            270, 640)
+            y = self._toggle_row(x, y, "Corriger la phrase avec le modèle local (Ollama, un peu plus lent)",
+                                 "voice.stt.correct", 640)
         y = self._pill_choice(x, y, "Voix (TTS)", "voice.tts.backend",
                               (("sapi", "Voix Windows"), ("piper", "Piper"), ("hub", "Voix du Hub"),
                                ("off", "Désactivée")), pw=150)

@@ -331,8 +331,9 @@ def test_faster_whisper_falls_back_to_cpu_without_cuda_libraries(monkeypatch) ->
     s = settings_mod.Settings(path="inexistant.json")
     s.set("voice.stt.backend", "faster-whisper")
     t = voice.Transcriber(s)
-    assert t.transcribe(b"RIFF") == "Bonjour Hermes" and devices == ["auto", "cpu"]
-    assert t.transcribe(b"RIFF") == "Bonjour Hermes" and devices == ["auto", "cpu"]   # le modèle CPU est gardé
+    assert t.transcribe(b"RIFF") == "Bonjour Hermes" and devices == ["cuda", "cpu"]
+    assert t.transcribe(b"RIFF") == "Bonjour Hermes" and devices == ["cuda", "cpu"]   # le modèle CPU est gardé
+    assert t.last_device == "processeur"
 
 
 def test_whisper_phantom_lines_never_reach_hermes() -> None:

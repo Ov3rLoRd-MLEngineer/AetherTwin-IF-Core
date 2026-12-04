@@ -36,6 +36,7 @@ FastAPI installe aussi `starlette` (BSD-3-Clause) et `pydantic` (MIT).
 |---|---|---|---|
 | onnxruntime | 1.32.0 | MIT | exécute LaMa sur le processeur (Scantrad) |
 | faster-whisper (facultatif, `-Voice`) | 1.2.1 | MIT | reconnaissance vocale locale (onglet Traduction, module `voice`) |
+| nvidia-cublas-cu12, nvidia-cudnn-cu12, nvidia-cuda-nvrtc-cu12 (facultatifs) | 12.9 / 9.29 / 12.9 | NVIDIA Software License | calcul de faster-whisper sur la carte graphique (bibliothèques non distribuées, installées par pip) |
 | lupa (développement seulement) | 2.8 | MIT | tests : compile l'addon HermesAssistant et exécute ses fonctions sur un faux jeu |
 | sympy (ajouté le 23/11) | 1.14.0 | BSD-3-Clause | calcul formel du module `calc_cas` |
 | mpmath (apporté par sympy) | 1.3.0 | BSD-3-Clause | arithmétique multiprécision de SymPy |
@@ -66,6 +67,7 @@ Modèles téléchargés (non versionnés, dans `models/` ou le cache Hugging Fac
 |---|---|---|
 | LaMa (big-lama), export ONNX `Carve/LaMa-ONNX` | Apache-2.0 | effacement par reconstruction (Scantrad) |
 | Whisper `small` (OpenAI), conversion CTranslate2 de faster-whisper | MIT | reconnaissance vocale |
+| Whisper `large-v3-turbo` (OpenAI), conversion CTranslate2 `mobiuslabsgmbh/faster-whisper-large-v3-turbo` | MIT | dictée de WoW Assistant sur la carte graphique |
 
 ## Outils externes (non distribués avec le projet)
 
