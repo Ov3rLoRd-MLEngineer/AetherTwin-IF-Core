@@ -2504,3 +2504,17 @@ Il a autorisé les téléchargements nécessaires.
   (rangés dans les addons parents, toujours présents grâce à la dépendance). Icônes copiées et `.toc` des paquets déjà
   générés complétés dans les 5 versions du jeu. Icônes existantes inchangées octet pour octet.
 - **Tests :** ruff OK, tests des addons, d'Orihime et des données d'Aether Quest OK. En jeu : à voir (relancer le jeu, un `.toc` n'est relu qu'au démarrage).
+
+## 2026-12-04 — HermesAssistant : plus de crash de MoP Classic pendant /ha scan
+
+- **Agent :** Cloud
+- **Fichiers :** `modules/gaming_hud/addon/HermesAssistant/HermesAssistant.lua`, `tests/gaming_hud/test_addon_lua.py`,
+  `logs/CHANGELOG_DEV.md`.
+- **Raison :** 4 crashs de `WowClassic.exe` 5.5.4.71089 (MoP Classic), ACCESS_VIOLATION à la même adresse. Les rapports
+  `_classic_/Errors/*_Crash_*.txt` donnent tous la même pile Lua : fin de `/ha scan` (étape « logis »),
+  `A:ScanDecor` → `try(C_HousingCatalog.GetDecorTotalOwnedCount)`. Ce client expose l'API du logis mais l'appel plante
+  dans le code du jeu ; `pcall` ne rattrape pas ce genre de plantage. Le crash « en enregistrant la fenêtre de discussion »
+  avait la même pile : l'analyse automatique tombait au même moment.
+- **Fait :** l'analyse du logis ne tourne qu'en Retail (`NS.Flavor()`). Essai : en MoP, aucune fonction du catalogue
+  n'est appelée (échoue sans la correction). Addon recopié dans les 5 versions du jeu.
+- **Tests :** ruff OK, `tests/gaming_hud` OK. En jeu : à refaire (`/reload` puis `/ha scan` en MoP Classic).

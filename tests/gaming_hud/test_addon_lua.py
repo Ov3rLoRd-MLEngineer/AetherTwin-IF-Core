@@ -181,6 +181,9 @@ def test_way_command_sets_a_game_waypoint() -> None:
 
 
 DECOR_GAME = """
+WOW_PROJECT_MAINLINE, WOW_PROJECT_MISTS_CLASSIC = 1, 19
+WOW_PROJECT_ID = WOW_PROJECT_MAINLINE
+HOUSING_CALLS = 0
 local frame = { RegisterEvent = function() end, SetScript = function() end }
 CreateFrame = function() return frame end
 SlashCmdList = {}
@@ -229,10 +232,17 @@ def test_housing_decor_scan_is_defensive() -> None:
     from game_connection import _normalize_decor
     out = _normalize_decor({"owned": 42, "max": 5000, "list": decor.list})
     assert out["list"][0]["placed"] == 2 and out["list"][1]["stored"] == 4 and out["list"][1]["record"] == 8
+    # MoP Classic 5.5.4 : le catalogue existe mais l'appeler fait planter le jeu (crash du 04/12) -> jamais touché
+    lua.execute("WOW_PROJECT_ID = WOW_PROJECT_MISTS_CLASSIC "
+                "for k, fn in pairs(C_HousingCatalog) do "
+                "  C_HousingCatalog[k] = function() HOUSING_CALLS = HOUSING_CALLS + 1 end end")
+    a.ScanDecor(a, lambda: done.append(3))
+    assert done == [1, 3] and g.HOUSING_CALLS == 0
     # sans le catalogue (vieille version du jeu) : rien ne casse
+    lua.execute("WOW_PROJECT_ID = WOW_PROJECT_MAINLINE")
     g.C_HousingCatalog = None
     a.ScanDecor(a, lambda: done.append(2))
-    assert done == [1, 2]
+    assert done == [1, 3, 2]
 
 
 CLASSIC_GAME = """

@@ -1271,7 +1271,9 @@ end
 
 function A:ScanDecor(done)
     local HC = C_HousingCatalog
-    if not HC then return done() end
+    -- Logis : Retail seulement. Le client MoP Classic 5.5.4 expose C_HousingCatalog, mais l'appel plante le jeu
+    -- (ACCESS_VIOLATION dans le code du jeu, que pcall ne peut pas rattraper) : on n'y touche pas ailleurs.
+    if not HC or NS.Flavor() ~= "retail" then return done() end
     local out = { updated = time(), owned = 0, exempt = 0, max = 0, list = "" }
     local owned, exempt = try(HC.GetDecorTotalOwnedCount)
     out.owned, out.exempt = tonumber(owned) or 0, tonumber(exempt) or 0
