@@ -519,6 +519,7 @@ def draw_assistant(ui, ctx, rect):
     speaking = bool(ui.voice and ui.voice.status == "speaking")
     spoken = bool(ui.settings and ui.settings.get("voice.speak_answers", False))
     free = w - (278 + mic_w)                        # place restante à droite du bouton micro
+    used = 0
     for label in (("Couper la voix",) if speaking else
                   (("[x] " if spoken else "[ ] ") + "Réponse vocale", ("[x] " if spoken else "[ ] ") + "Voix")):
         sw = ui.width(label, "tiny") + 22
@@ -526,7 +527,42 @@ def draw_assistant(ui, ctx, rect):
             ui.pill((x + w - sw, row, sw, 24), label, spoken,
                     (lambda: ui.voice.stop_speaking()) if speaking else (lambda: toggle_spoken_answers(ui)),
                     font="tiny")
+            used = sw + 6
             break
+    # Impr. écran : proposée à Hermes (presse-papier) ou laissée au jeu ; laissée au jeu, le bouton joint sa capture
+    watching = bool(ui.settings.get("vision.watch_clipboard", True)) if ui.settings else True
+    labels = (("Laisser Impr. écran au jeu", "Impr. écran au jeu") if watching else
+              ("Joindre capture du jeu", "Capture du jeu"))
+    for label in labels:
+        sw = ui.width(label, "tiny") + 22
+        if used and sw <= free - used:
+            ui.pill((x + w - used - sw, row, sw, 24), label, False,
+                    (lambda: leave_print_screen_to_game(ui)) if watching else (lambda: attach_game_screenshot(ui)),
+                    font="tiny")
+            break
+
+
+def leave_print_screen_to_game(ui):
+    """Impr. écran n'est plus proposée à Hermes (même réglage que Paramètres > Vision) : utile pour documenter."""
+    if not ui.settings:
+        return
+    ui.settings.set("vision.watch_clipboard", False)
+    ui.settings.save()
+    if ui.vision:
+        ui.vision.dismiss_toast()
+    ui.notify("Impr. écran laissée au jeu. Pour la rendre à Hermes : Paramètres > Vision", 5)
+
+
+def attach_game_screenshot(ui):
+    """Joint la dernière capture faite par le jeu (dossier Screenshots), sans le reste du bureau."""
+    if not ui.vision:
+        return
+    from config import WoWConfig
+    att = ui.vision.attach_game_screenshot(WoWConfig.WOW_PATH)
+    if att is None:
+        ui.notify(ui.vision.error or "Aucune capture du jeu", 5)
+    else:
+        ui.notify(f"Capture du jeu jointe ({att.size[0]}×{att.size[1]})", 3)
 
 
 def toggle_spoken_answers(ui):

@@ -3116,17 +3116,23 @@ class UI:
         self.text("Vision : captures d'écran jointes aux questions", "medium", "gold", (x, y), shadow=True)
         y += 36
         for line in ("Bouton « Capture » : l'overlay se masque un instant, la fenêtre de WoW est capturée, puis il réapparaît.",
-                     "Win + Maj + S : toute image copiée dans le presse-papier vous est proposée (notification « Joindre »).",
+                     "Impr. écran, Win + Maj + S : toute image copiée dans le presse-papier vous est proposée (« Joindre »).",
+                     "Sur « non » : Impr. écran reste au jeu (captures pour documenter) ; « Joindre capture du jeu » prend la",
+                     "dernière image du dossier Screenshots de WoW, sans le reste du bureau.",
                      "Nécessite la bibliothèque Pillow (pip install pillow). Le modèle de l'assistant doit accepter les images."):
             self.text(line, "small", "gray", (x, y))
             y += 24
         y += 10
-        y = self._toggle_row(x, y, "Surveiller le presse-papier (Win + Maj + S)", "vision.watch_clipboard", 560)
+        y = self._toggle_row(x, y, "Proposer à Hermes les images copiées (Impr. écran, Win + Maj + S)",
+                             "vision.watch_clipboard", 560)
         y = self._pill_choice(x, y, "Masquage avant capture", "vision.hide_ms", ((50, "50 ms"), (80, "80 ms"), (150, "150 ms"), (300, "300 ms")), pw=110)
         y = self._pill_choice(x, y, "Taille maximale de l'image", "vision.max_edge", ((1024, "1024 px"), (1600, "1600 px"), (2048, "2048 px")), pw=120)
         y = self._field(x, y, "Raccourci de capture", "set_hk_capture", "F7", 230, 220)
         self.pill((x, y + 6, 240, 34), "Tester la capture", False,
                   lambda: self.actions["capture"]() if "capture" in self.actions else None)
+        import widgets_builtin
+        self.pill((x, y + 46, 240, 34), "Joindre capture du jeu", False,
+                  lambda: widgets_builtin.attach_game_screenshot(self))
         if self.vision and self.vision.attachments:
             self.draw_attachments(x + 260, y + 4, 600)
 

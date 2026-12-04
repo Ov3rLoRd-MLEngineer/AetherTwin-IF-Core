@@ -1348,5 +1348,14 @@
  "Réponse vocale": "Spoken answers",
  "Couper la voix": "Stop voice",
  "Réponses lues à voix haute": "Answers read aloud",
- "Réponses en texte seulement": "Text answers only"
+ "Réponses en texte seulement": "Text answers only",
+ "Laisser Impr. écran au jeu": "Leave Print Screen to the game",
+ "Impr. écran au jeu": "Print Screen to game",
+ "Joindre capture du jeu": "Attach game screenshot",
+ "Proposer à Hermes les images copiées (Impr. écran, Win + Maj + S)": "Offer copied images to Hermes (Print Screen, Win + Shift + S)",
+ "Impr. écran, Win + Maj + S : toute image copiée dans le presse-papier vous est proposée (« Joindre »).": "Print Screen, Win + Shift + S: any image copied to the clipboard is offered to you (“Attach”).",
+ "Sur « non » : Impr. écran reste au jeu (captures pour documenter) ; « Joindre capture du jeu » prend la": "When set to “no”: Print Screen stays with the game (screenshots for docs); “Attach game screenshot” takes the",
+ "dernière image du dossier Screenshots de WoW, sans le reste du bureau.": "latest image from WoW's Screenshots folder, without the rest of the desktop.",
+ "Impr. écran laissée au jeu. Pour la rendre à Hermes : Paramètres > Vision": "Print Screen left to the game. To give it back to Hermes: Settings > Vision",
+ "Aucune capture du jeu : appuyez sur Impr. écran en jeu (dossier Screenshots du jeu).": "No game screenshot: press Print Screen in the game (game's Screenshots folder)."
 }

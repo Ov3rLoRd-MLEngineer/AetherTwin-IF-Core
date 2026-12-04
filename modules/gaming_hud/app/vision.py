@@ -3,15 +3,43 @@ Gestionnaire de captures d'écran pour la vision de l'assistant IA.
 
 Deux façons d'obtenir une image :
   1. Bouton / raccourci de capture : l'overlay se masque brièvement, la fenêtre de WoW est capturée, puis il réapparaît.
-  2. Presse-papier : dès qu'une nouvelle image y est déposée (Win + Maj + S), une notification propose de la joindre.
+  2. Presse-papier : dès qu'une nouvelle image y est déposée (Impr. écran, Win + Maj + S), une notification propose de
+     la joindre. Désactivable (« Laisser Impr. écran au jeu » dans l'assistant, ou Paramètres > Vision).
+  3. Capture du jeu : la dernière image que WoW a rangée dans son dossier Screenshots (seulement le jeu).
 Les images jointes sont réduites et encodées en JPEG avant d'être envoyées avec la question.
 Dépendance : Pillow (pip install pillow), chargée seulement à l'usage.
 """
 import base64
+import glob
 import hashlib
 import io
+import os
 import threading
 import time
+
+SCREENSHOT_EXT = (".jpg", ".jpeg", ".png", ".tga")
+
+
+def game_screenshot_folders(wow_path):
+    """Dossiers Screenshots du jeu : celui de la version réglée et ceux des versions installées à côté
+    (_retail_, _classic_, _forever_...), où WoW range ses propres captures (touche Impr. écran en jeu)."""
+    if not wow_path:
+        return []
+    here = os.path.normpath(wow_path)
+    folders = [os.path.join(here, "Screenshots")]
+    name = os.path.basename(here)
+    if len(name) > 2 and name.startswith("_") and name.endswith("_"):
+        for sibling in sorted(glob.glob(os.path.join(os.path.dirname(here), "_*_"))):
+            if os.path.normpath(sibling) != here:
+                folders.append(os.path.join(sibling, "Screenshots"))
+    return [f for f in folders if os.path.isdir(f)]
+
+
+def latest_game_screenshot(wow_path):
+    """Chemin de la capture la plus récente faite par le jeu, ou None."""
+    files = [os.path.join(folder, n) for folder in game_screenshot_folders(wow_path)
+             for n in os.listdir(folder) if n.lower().endswith(SCREENSHOT_EXT)]
+    return max(files, key=os.path.getmtime) if files else None
 
 
 class Attachment:
@@ -123,6 +151,25 @@ class VisionManager:
                 pass
         return self.add(image, "capture")
 
+    def attach_game_screenshot(self, wow_path):
+        """Joint la dernière capture enregistrée par le jeu (seulement le jeu, pas tout le bureau)."""
+        self.error = ""
+        path = latest_game_screenshot(wow_path)
+        if not path:
+            self.error = "Aucune capture du jeu : appuyez sur Impr. écran en jeu (dossier Screenshots du jeu)."
+            return None
+        try:
+            from PIL import Image
+            with Image.open(path) as img:
+                image = img.convert("RGB")
+        except ImportError:
+            self.error = "Pillow est requis pour les captures : pip install pillow"
+            return None
+        except Exception as e:
+            self.error = f"Capture du jeu illisible : {e}"
+            return None
+        return self.add(image, "capture du jeu")
+
     # ------------------------------------------------------------------ presse-papier (Win + Maj + S)
     @staticmethod
     def _signature(image):
@@ -139,8 +186,9 @@ class VisionManager:
     def stop_watch(self):
         self._stop.set()
 
-    def check_clipboard(self):
-        """Une lecture du presse-papier ; retourne True si une nouvelle image a été détectée."""
+    def check_clipboard(self, propose=True):
+        """Une lecture du presse-papier ; retourne True si une nouvelle image a été détectée.
+        propose=False : surveillance coupée, on retient seulement l'image pour ne pas la proposer à la réactivation."""
         try:
             image = self._clipboard()
         except ImportError:
@@ -155,7 +203,7 @@ class VisionManager:
         if signature == self._last_sig:
             return False
         self._last_sig = signature
-        if not self._primed:          # première lecture : l'image déjà présente au démarrage est ignorée
+        if not self._primed or not propose:   # image du démarrage, ou surveillance coupée : ignorée
             self._primed = True
             return False
         self.toast = Attachment(image.convert("RGB"), "presse-papier")
@@ -167,8 +215,7 @@ class VisionManager:
         self.check_clipboard()
         self._primed = True
         while not self._stop.wait(0.6):
-            if self.settings.get("vision.watch_clipboard", True):
-                self.check_clipboard()
+            self.check_clipboard(propose=bool(self.settings.get("vision.watch_clipboard", True)))
 
     def accept_toast(self):
         if self.toast is not None:

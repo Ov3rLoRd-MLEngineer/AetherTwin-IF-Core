@@ -2518,3 +2518,17 @@ Il a autorisé les téléchargements nécessaires.
 - **Fait :** l'analyse du logis ne tourne qu'en Retail (`NS.Flavor()`). Essai : en MoP, aucune fonction du catalogue
   n'est appelée (échoue sans la correction). Addon recopié dans les 5 versions du jeu.
 - **Tests :** ruff OK, `tests/gaming_hud` OK. En jeu : à refaire (`/reload` puis `/ha scan` en MoP Classic).
+
+## 2026-12-04 — Impr. écran laissée au jeu, et « Joindre capture du jeu »
+
+- **Agent :** Cloud
+- **Fichiers :** `modules/gaming_hud/app/vision.py`, `widgets_builtin.py`, `ui.py`, `i18n_en.json`,
+  `tests/gaming_hud/test_ui_fixes.py`, `logs/CHANGELOG_DEV.md`.
+- **Raison :** demande de Jérémy : pour documenter WoW Assistant en jeu, Impr. écran ne doit pas être proposée à Hermes à
+  chaque fois (l'image du presse-papier contient en plus tout le bureau).
+- **Fait :** dans le chat de l'overlay, à gauche de « Réponse vocale », bouton « Laisser Impr. écran au jeu » ; une fois
+  cliqué, il devient « Joindre capture du jeu » : la dernière image du dossier Screenshots de WoW (version réglée ou
+  versions voisines, la plus récente), sans le reste du bureau. Réglage dans Paramètres > Vision (« Proposer à Hermes les
+  images copiées », oui / non) avec le même bouton « Joindre capture du jeu ». Une image copiée pendant que la touche
+  est laissée au jeu n'est pas proposée quand on réactive. Traductions anglaises ajoutées.
+- **Tests :** ruff OK, `tests/gaming_hud` OK (3 essais ajoutés, rendus vérifiés). En jeu : à essayer (relancer WoW Assistant).

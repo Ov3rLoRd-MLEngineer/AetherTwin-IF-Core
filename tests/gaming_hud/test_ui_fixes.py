@@ -978,3 +978,73 @@ def test_silent_hermes_failure_is_explained_from_its_error_log(tmp_path) -> None
     assert hb.last_logged_error(time.time() + 60, home=str(tmp_path)) == ""
     assert hb.last_logged_error(0, home=str(tmp_path / "absent")) == ""
     assert "vision" in hb.explain_error("No LLM provider configured for task=vision provider=auto")
+
+
+def test_print_screen_can_be_left_to_the_game_and_its_capture_joined(app, tmp_path, monkeypatch) -> None:
+    """Demande de Jérémy (04/12) : pour documenter, Impr. écran doit rester au jeu ; le bouton devient alors
+    « Joindre capture du jeu » (image du dossier Screenshots de WoW, sans le reste du bureau)."""
+    import widgets_builtin as wb
+    from PIL import Image
+
+    from config import WoWConfig
+
+    retail, classic = tmp_path / "_retail_", tmp_path / "_classic_"
+    (retail / "Screenshots").mkdir(parents=True)
+    (classic / "Screenshots").mkdir(parents=True)
+    Image.new("RGB", (64, 32), (10, 20, 30)).save(retail / "Screenshots" / "WoWScrnShot_old.jpg")
+    os.utime(retail / "Screenshots" / "WoWScrnShot_old.jpg", (1000, 1000))
+    Image.new("RGB", (80, 40), (200, 10, 10)).save(classic / "Screenshots" / "WoWScrnShot_new.jpg")
+    monkeypatch.setattr(WoWConfig, "WOW_PATH", str(retail))
+
+    def toolbar():
+        app._buttons = []
+        app.screen.cut.clear()
+        wb.draw_assistant(app, app.test_ctx, (20, 20, 900, 400))
+        assert app.screen.cut == []
+        return {rect.x: fn for rect, fn in app._buttons if rect.h == 24}
+
+    app.settings.set("vision.watch_clipboard", True)
+    app.settings.set("voice.speak_answers", False)
+    before = toolbar()
+    leave = [fn for x, fn in sorted(before.items()) if x > 20 + 278][-2]   # à gauche de « Réponse vocale »
+    leave()
+    assert app.settings.get("vision.watch_clipboard") is False
+    app.vision.clear()
+    attach = [fn for x, fn in sorted(toolbar().items()) if x > 20 + 278][-2]
+    shot(app, "assistant_joindre_capture_du_jeu")
+    attach()
+    assert len(app.vision.attachments) == 1
+    assert app.vision.attachments[0].size == (80, 40)                         # la plus récente, autre version du jeu
+    assert app.vision.attachments[0].source == "capture du jeu"
+    app.vision.clear()
+    app.settings.set("vision.watch_clipboard", True)
+
+
+def test_clipboard_images_copied_while_left_to_the_game_are_never_proposed() -> None:
+    import vision
+    from PIL import Image
+
+    class S:
+        values = {"vision.watch_clipboard": True}
+
+        def get(self, key, default=None):
+            return self.values.get(key, default)
+
+    images = [Image.new("RGB", (8, 8), (0, 0, 0))]
+    v = vision.VisionManager(S(), clipboard=lambda: images[-1])
+    v.check_clipboard()                                     # image déjà là au démarrage : ignorée
+    images.append(Image.new("RGB", (8, 8), (255, 0, 0)))    # Impr. écran pendant que la touche est laissée au jeu
+    assert v.check_clipboard(propose=False) is False and v.toast is None
+    assert v.check_clipboard() is False and v.toast is None  # réactivé : la vieille capture n'est pas proposée
+    images.append(Image.new("RGB", (8, 8), (0, 255, 0)))
+    assert v.check_clipboard() is True and v.toast is not None
+    assert vision.latest_game_screenshot("") is None and vision.game_screenshot_folders(None) == []
+
+
+def test_vision_settings_page_explains_print_screen_without_cut_text(app) -> None:
+    app.open_settings("vision")
+    app.draw(app.test_ctx)
+    app.screen.cut.clear()
+    app.draw(app.test_ctx)
+    shot(app, "parametres_vision_impr_ecran")
+    assert app.screen.cut == []
