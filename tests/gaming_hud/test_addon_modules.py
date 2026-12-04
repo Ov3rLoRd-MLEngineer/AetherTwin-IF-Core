@@ -1431,8 +1431,9 @@ def test_each_addon_gets_its_own_minimap_button_with_its_cat_face(flavor: str) -
         assert g[f"{addon}_OnCompartmentClick"] is not None
 
 
-@pytest.mark.parametrize("addon", ["AetherQuest", "Orihime"])
-@pytest.mark.parametrize("name", ["icon", "portrait"])
+@pytest.mark.parametrize(("addon", "name"), [("AetherQuest", "icon"), ("AetherQuest", "portrait"),
+                                             ("AetherQuest", "icon_donnees"), ("Orihime", "icon"),
+                                             ("Orihime", "portrait"), ("Orihime", "icon_voix")])
 def test_cat_faces_are_uncompressed_power_of_two_tga(addon: str, name: str) -> None:
     data = (ADDON_DIR.parent / addon / "Media" / f"{name}.tga").read_bytes()
     image_type, width, height, depth = data[2], *struct.unpack("<HH", data[12:16]), data[16]

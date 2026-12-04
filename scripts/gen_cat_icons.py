@@ -8,6 +8,9 @@ Deux visages de chat façon manga, inspirés des photos des chats de Jérémy (I
 - `modules/gaming_hud/addon/Orihime/Media/icon.tga` et `AetherQuest/Media/icon.tga` (64×64) : le visage dans
   l'anneau doré du bouton de la minicarte (même anneau que le logo de Hermes Assistant) ;
 - `portrait.tga` (128×128) dans les mêmes dossiers : le visage seul, sans anneau, pour l'en-tête des fenêtres.
+- variantes pour les paquets qui dépendent de ces addons (icône de la liste des addons) :
+  `AetherQuest/Media/icon_donnees.tga` (Fuma, fond vert, petit livre : données locales d'Aether Quest) et
+  `Orihime/Media/icon_voix.tga` (Inoue, fond turquoise, note de musique : paquets de voix d'Orihime).
 
 `--apercu <dossier>` écrit aussi des PNG agrandis pour vérifier le dessin.
 """
@@ -172,7 +175,7 @@ FUMA = Cat(
 )
 
 
-def ring_icon(face: Image.Image, cat: Cat) -> Image.Image:
+def ring_icon(face: Image.Image, cat: Cat, size_out: int = 64) -> Image.Image:
     """Visage dans un disque coloré et l'anneau doré de Hermes Assistant (64×64)."""
     size = 256
     img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
@@ -203,7 +206,7 @@ def ring_icon(face: Image.Image, cat: Cat) -> Image.Image:
     shine = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     ImageDraw.Draw(shine).arc((14, 14, size - 14, size - 14), 200, 340, fill=(255, 255, 235, 150), width=5)
     img.alpha_composite(shine.filter(ImageFilter.GaussianBlur(1.5)))
-    return img.resize((64, 64), Image.LANCZOS)
+    return img if size_out == size else img.resize((size_out, size_out), Image.LANCZOS)
 
 
 def write(img: Image.Image, path: Path) -> None:
@@ -214,11 +217,62 @@ def write(img: Image.Image, path: Path) -> None:
     img.convert("RGBA").save(path, format="TGA", compression=None)
 
 
+def _badge_disc(img: Image.Image, center: tuple[int, int], radius: int, fill: tuple[int, int, int]) -> None:
+    """Pastille ronde cerclée d'or, en bas à droite de l'icône (toile 256×256)."""
+    cx, cy = center
+    d = ImageDraw.Draw(img)
+    d.ellipse((cx - radius - 7, cy - radius - 7, cx + radius + 7, cy + radius + 7), fill=(70, 44, 10, 255))
+    gold = Image.new("L", img.size, 0)
+    ImageDraw.Draw(gold).ellipse((cx - radius - 5, cy - radius - 5, cx + radius + 5, cy + radius + 5), fill=255)
+    img.paste(gold_gradient(img.size), (0, 0), gold)
+    d.ellipse((cx - radius, cy - radius, cx + radius, cy + radius), fill=(*fill, 255), outline=LINE, width=3)
+
+
+def badge_book(img: Image.Image) -> None:
+    """Petit livre ouvert : les données locales d'Aether Quest."""
+    cx, cy, r = 196, 196, 44
+    _badge_disc(img, (cx, cy), r, (58, 96, 62))
+    d = ImageDraw.Draw(img)
+    page = (246, 236, 208, 255)
+    d.polygon([(cx - 30, cy - 18), (cx - 2, cy - 12), (cx - 2, cy + 24), (cx - 30, cy + 18)], fill=page, outline=LINE)
+    d.polygon([(cx + 30, cy - 18), (cx + 2, cy - 12), (cx + 2, cy + 24), (cx + 30, cy + 18)], fill=page, outline=LINE)
+    for i in range(3):                                                   # lignes de texte
+        y = cy - 6 + i * 9
+        d.line((cx - 25, y - 3, cx - 8, y), fill=(120, 96, 70, 255), width=2)
+        d.line((cx + 8, y, cx + 25, y - 3), fill=(120, 96, 70, 255), width=2)
+    d.line((cx, cy - 13, cx, cy + 25), fill=(150, 40, 40, 255), width=3)   # signet
+
+
+def badge_note(img: Image.Image) -> None:
+    """Double croche : les paquets de voix d'Orihime."""
+    cx, cy, r = 196, 196, 44
+    _badge_disc(img, (cx, cy), r, (34, 110, 118))
+    d = ImageDraw.Draw(img)
+    ink = (250, 246, 236, 255)
+    d.ellipse((cx - 26, cy + 8, cx - 8, cy + 22), fill=ink)               # têtes de note
+    d.ellipse((cx + 6, cy + 2, cx + 24, cy + 16), fill=ink)
+    d.line((cx - 10, cy + 14, cx - 10, cy - 22), fill=ink, width=5)      # hampes
+    d.line((cx + 22, cy + 8, cx + 22, cy - 28), fill=ink, width=5)
+    d.polygon([(cx - 12, cy - 24), (cx + 24, cy - 30), (cx + 24, cy - 20), (cx - 12, cy - 14)], fill=ink)  # barre
+
+
+def variant_icon(face: Image.Image, cat: Cat, backdrop, badge) -> Image.Image:
+    """Même visage dans l'anneau doré, autre fond et une pastille : icône d'un paquet lié (64×64)."""
+    other = Cat(**{**cat.__dict__, "backdrop": backdrop})
+    big = ring_icon(face, other, size_out=256)
+    badge(big)
+    return big.resize((64, 64), Image.LANCZOS)
+
+
 def build() -> dict[str, dict[str, Image.Image]]:
     out = {}
     for addon, cat in (("Orihime", INOUE), ("AetherQuest", FUMA)):
         face = draw_cat(cat)
         out[addon] = {"icon": ring_icon(face, cat), "portrait": face.resize((128, 128), Image.LANCZOS)}
+        if addon == "Orihime":
+            out[addon]["icon_voix"] = variant_icon(face, cat, ((120, 214, 206), (22, 92, 104)), badge_note)
+        else:
+            out[addon]["icon_donnees"] = variant_icon(face, cat, ((176, 206, 140), (44, 84, 50)), badge_book)
     return out
 
 

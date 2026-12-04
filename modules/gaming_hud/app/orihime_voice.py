@@ -263,7 +263,8 @@ class VoicePack:
         toc = ("## Interface: 11509, 20506, 50504, 120107, 120105, 120100, 120007, 16001\n"
                f"## Title: Orihime - voix {self.manifest.get('label') or self.name}\n"
                f"## Notes: Pack de voix d'Orihime. {self.manifest.get('credit') or ''}\n"
-               "## Dependencies: Orihime\n\npack.lua\n")
+               "## Dependencies: Orihime\n"
+               "## IconTexture: Interface\\AddOns\\Orihime\\Media\\icon_voix\n\npack.lua\n")
         with open(os.path.join(self.dir, f"{PACK_PREFIX}{self.name}.toc"), "w", encoding="utf-8",
                   newline="\n") as f:
             f.write(toc)

@@ -252,6 +252,7 @@ def test_voice_pack_is_synthesized_installed_and_registered_in_lua(tmp_path: Pat
     assert not (target / "pack.json").exists()
     toc = (target / "Orihime_Voix_siwis.toc").read_text(encoding="utf-8")
     assert "## Dependencies: Orihime" in toc and "CC-BY 4.0" in toc
+    assert "## IconTexture: Interface\\AddOns\\Orihime\\Media\\icon_voix\n" in toc   # Inoue et sa note
     lua = lupa.LuaRuntime(unpack_returned_tuples=True)
     lua.execute("PACK = nil OrihimeNS = { RegisterVoice = function(n, p) PACK = { n, p } end }")
     lua.execute((target / "pack.lua").read_text(encoding="utf-8"))

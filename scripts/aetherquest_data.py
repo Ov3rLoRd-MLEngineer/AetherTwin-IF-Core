@@ -534,7 +534,8 @@ def write_addon(out: Path, name: str, text: str) -> Path:
     files = sorted(p.name for p in out.glob("*.lua"))
     toc = [f"## Interface: {INTERFACES}", "## Title: Aether Quest — données locales",
            "## Notes: Généré sur ce PC par scripts/aetherquest_data.py (données GPL d'un émulateur) : ne pas publier",
-           "## Dependencies: AetherQuest", "", *files]
+           "## Dependencies: AetherQuest", r"## IconTexture: Interface\AddOns\AetherQuest\Media\icon_donnees", "",
+           *files]
     (out / "AetherQuest_Data.toc").write_text("\n".join(toc) + "\n", encoding="utf-8", newline="\n")
     return target
 

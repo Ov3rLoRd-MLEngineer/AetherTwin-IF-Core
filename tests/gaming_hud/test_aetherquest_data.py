@@ -238,6 +238,7 @@ def test_generated_addon_loads_in_the_game_and_feeds_aether_quest(cmangos: Path,
                     "--source", "un vidage fictif"]) == 0
     toc = (out / "AetherQuest_Data.toc").read_text(encoding="utf-8")
     assert "## Dependencies: AetherQuest" in toc and toc.rstrip().endswith("classic.lua")
+    assert "## IconTexture: Interface\\AddOns\\AetherQuest\\Media\\icon_donnees\n" in toc   # Fuma et son livre
     text = (out / "classic.lua").read_text(encoding="utf-8")
     assert "NE PAS PUBLIER" in text and "un vidage fictif" in text
     # le travail des autres est cité : en tête du fichier, dans le paquet, et chaque parcours est marqué « paquet »

@@ -2491,3 +2491,16 @@ Il a autorisé les téléchargements nécessaires.
 - **À côté (hors dépôt) :** Hermes passé à `qwen3-coder:30b-a3b-64k` (≈2× plus rapide que `qwen3-27b` mesuré sur
   Ollama, contexte de ~26 000 jetons) et `auxiliary.background_review.enabled: false` ; sauvegardes `.bak`.
 - **Tests :** `tests/gaming_hud/test_hermes.py` OK. Effet sur les réponses : à voir en jeu.
+
+## 2026-12-04 — Icônes des paquets : Fuma au livre, Inoue à la note
+
+- **Agent :** Cloud
+- **Fichiers :** `scripts/gen_cat_icons.py`, `scripts/aetherquest_data.py`, `modules/gaming_hud/app/orihime_voice.py`,
+  `modules/gaming_hud/addon/AetherQuest/Media/icon_donnees.tga`, `modules/gaming_hud/addon/Orihime/Media/icon_voix.tga`,
+  `tests/gaming_hud/test_addon_modules.py`, `test_orihime.py`, `test_aetherquest_data.py`, `logs/CHANGELOG_DEV.md`.
+- **Raison :** « Aether Quest — données locales » et « Orihime - voix Siwis » avaient un « ? » dans la liste des addons.
+- **Fait :** variantes dessinées par le code : Fuma sur fond vert avec un petit livre (données), Inoue sur fond
+  turquoise avec une double croche (voix). Les générateurs de paquets écrivent `## IconTexture` vers ces fichiers
+  (rangés dans les addons parents, toujours présents grâce à la dépendance). Icônes copiées et `.toc` des paquets déjà
+  générés complétés dans les 5 versions du jeu. Icônes existantes inchangées octet pour octet.
+- **Tests :** ruff OK, tests des addons, d'Orihime et des données d'Aether Quest OK. En jeu : à voir (relancer le jeu, un `.toc` n'est relu qu'au démarrage).
