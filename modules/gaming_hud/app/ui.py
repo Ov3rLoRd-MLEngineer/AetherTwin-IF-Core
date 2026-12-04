@@ -1111,7 +1111,69 @@ class UI:
                                           ("WoW n'écrit ses données qu'au /reload ou /ha save.", C["gray"], "")]})
         self.tip(overlay_rect, {"rows": [("Fenêtre transparente au premier plan avec des widgets déplaçables.", C["light_gray"], ""),
                                           ("Raccourcis globaux (Windows) : voir Paramètres généraux > Overlay.", C["gray"], "")]})
-        return overlay_rect.x - 16
+        if "characters" not in self.actions:
+            return overlay_rect.x - 16
+        chars_rect = pygame.Rect(overlay_rect.x - 8 - 130, 10, 130, 34)
+        self.pill(chars_rect, "Personnages", False, self.open_characters, font="small")
+        self.tip(chars_rect, {"rows": [("Recharger un personnage déjà vu, même jeu fermé.", C["light_gray"], ""),
+                                        ("Toutes les versions du jeu installées.", C["gray"], "")]})
+        return chars_rect.x - 16
+
+    # ------------------------------------------------------------------ personnages déjà vus
+    def open_characters(self):
+        try:
+            entries = self.actions["characters"]()
+        except Exception as e:                               # noqa: BLE001 - jamais bloquant
+            self.notify(f"Personnages illisibles : {e}", 5)
+            return
+        self.scroll.pop("characters", None)
+        self.modal = {"type": "characters", "entries": entries, "current": self.actions["character_key"]()}
+
+    def _draw_characters(self, m):
+        from character import CLASS_COLORS
+        from snapcache import version_label
+
+        w, h = 760, 560
+        rect = pygame.Rect((self.W - w) // 2, (self.H - h) // 2, w, h)
+        self.frame(rect, "Personnages")
+        x, y = rect.x + 24, rect.y + 48
+        self.text("Cliquez sur un personnage pour l'afficher, même si le jeu est fermé.", "small", "light_gray", (x, y))
+        self.text("Actualiser (ou une sauvegarde du jeu) revient au personnage joué.", "tiny", "gray", (x, y + 24))
+        area = pygame.Rect(x, y + 56, w - 48, h - 180)
+        entries = m["entries"]
+        if not entries:
+            self.text("Aucun personnage mémorisé pour l'instant : jouez-en un avec l'addon (/ha save).", "small",
+                      "gray", area.center, anchor="center")
+        else:
+            row_h = 52
+            top = self.scroll_begin("characters", area, len(entries) * row_h)
+            for i, e in enumerate(entries):
+                ry = top + i * row_h
+                if ry + row_h < area.y or ry > area.bottom:
+                    continue
+                row = pygame.Rect(area.x, ry, area.w - 14, row_h - 6)
+                current = e["key"] == m.get("current")
+                hover = row.collidepoint(pygame.mouse.get_pos())
+                if current or hover:
+                    pygame.draw.rect(self.screen, C["row_hover"], row, border_radius=5)
+                if current:
+                    pygame.draw.rect(self.screen, C["gold"], row, 1, border_radius=5)
+                color = CLASS_COLORS.get(str(e.get("classFile") or "").upper(), C["text"])
+                self.text(self.fit(e["name"] or "?", "medium", 250), "medium", color, (row.x + 12, row.y + 4))
+                realm = f"  ·  {e['realm']}" if e.get("realm") else ""
+                detail = f"Niveau {e['level']}  ·  {e.get('spec') or ''} {e.get('class') or ''}".replace("  ", " ")
+                self.text(self.fit(detail.strip() + realm, "tiny", 420), "tiny", "light_gray", (row.x + 12, row.y + 28))
+                self.text(version_label(e.get("version")) or "—", "small", "gold", (row.right - 12, row.y + 4),
+                          anchor="topright")
+                day = time.strftime("%d/%m/%Y %H:%M", time.localtime(e["when"])) if e.get("when") else ""
+                self.text(day, "tiny", "gray", (row.right - 12, row.y + 28), anchor="topright")
+                self.click(row.clip(area), lambda k=e["key"]: self._pick_character(k))
+            self.scroll_end()
+        self.pill((rect.right - 24 - 140, rect.bottom - 58, 140, 38), "Fermer", False, self.close_modal)
+
+    def _pick_character(self, key):
+        self.close_modal()
+        self.actions["load_character"](key)
 
     def _draw_raidbots_buttons(self, rect):
         """Cadre d'équipement : « Profil Raidbots » / « Résultat Raidbots » (simc.py). Absent sur Forever."""
@@ -2262,6 +2324,8 @@ class UI:
             self._draw_quit()
         elif self.modal["type"] == "compose":
             self._draw_compose(self.modal)
+        elif self.modal["type"] == "characters":
+            self._draw_characters(self.modal)
         else:
             self._draw_settings(self.modal)
 

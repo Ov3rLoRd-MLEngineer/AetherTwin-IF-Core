@@ -33,6 +33,7 @@ class WoWConfig:
     LAYOUT_FILE = os.path.join(BASE_DIR, "layout.json")           # disposition des widgets de l'overlay
     CHAT_FILE = os.path.join(BASE_DIR, "chat_history.json")       # conversation avec l'assistant
     SNAPSHOT_CACHE_FILE = os.path.join(BASE_DIR, "cache", "last_snapshot.json")
+    CHARACTERS_DIR = os.path.join(BASE_DIR, "cache", "characters")   # personnages déjà vus (bouton Personnages)
     RECIPES_FILE = os.path.join(BASE_DIR, "recipes.json")
     HISTORY_MIN_INTERVAL = 300      # secondes entre deux points d'historique
     HISTORY_MAX_ENTRIES = 5000

@@ -3,6 +3,7 @@ Point d'entrée de WoW Assistant
 """
 import os
 import sys
+import threading
 import time
 
 import pygame
@@ -33,7 +34,7 @@ from widgets import WidgetManager
 from widgets_builtin import ChatState, build_specs
 from settings import Settings
 from llm import LLMClient
-from snapcache import SnapshotCache
+from snapcache import CharacterLibrary, SnapshotCache, version_label
 from bnet import BattleNet
 from media import MediaStore
 
@@ -332,7 +333,40 @@ def main():
         apply_snapshot(merged)
         cache.save(merged)
         cached = merged
+        library.save(merged, connection.game_version_folder())
+        viewing.clear()                        # le jeu a écrit : on revient au personnage joué
         return True
+
+    # ------------------------------------------------------------------ personnages déjà vus (jeu fermé)
+    library = CharacterLibrary(WoWConfig.CHARACTERS_DIR)
+    viewing = {}
+
+    def collect_characters():
+        """Range dans la bibliothèque le dernier personnage de chaque version du jeu (fichiers de l'addon)."""
+        for version, snapshot in connection.read_all():
+            library.save(snapshot, version)
+
+    def load_character(key):
+        """Affiche un personnage mémorisé ; « Actualiser » ou une nouvelle sauvegarde du jeu reviennent au jeu."""
+        nonlocal cached
+        snapshot = library.load(key)
+        if not snapshot:
+            ui.notify("Personnage introuvable dans la mémoire de l'appli", 5)
+            return False
+        connection.snapshot = snapshot
+        cached = snapshot
+        apply_snapshot(snapshot, from_cache=True)
+        cache.save(snapshot)
+        viewing.update(key=key, name=snapshot["character"].get("name", ""),
+                       version=version_label(snapshot.get("gameVersion", "")),
+                       when=snapshot.get("fileTime") or snapshot.get("cachedAt") or 0)
+        ui.notify(f"Personnage chargé : {viewing['name']}", 4)
+        return True
+
+    threading.Thread(target=collect_characters, daemon=True).start()
+    ui.actions.update(characters=library.entries, load_character=load_character,
+                      character_key=lambda: viewing.get("key") or (
+                          library.key(cached, connection.game_version_folder()) if cached else ""))
 
     # 1) on affiche tout de suite le dernier état mémorisé (stuff, stats, sacs, métiers, quêtes...)
     if cached:
@@ -415,6 +449,10 @@ def main():
         status = connection.status_lines()
         if cached and not connection.file_path and cached.get("cachedAt"):
             status = [f"Données mémorisées du {time.strftime('%d/%m/%Y %H:%M', time.localtime(cached['cachedAt']))} (fichier du jeu absent)"]
+        if viewing:
+            where = f" ({viewing['version']})" if viewing.get("version") else ""
+            day = time.strftime('%d/%m/%Y %H:%M', time.localtime(viewing["when"])) if viewing.get("when") else "?"
+            status = [f"Personnage mémorisé : {viewing['name']}{where}, données du {day}  |  Actualiser : retour au jeu"]
         ctx = make_context(
             character=character, quests=quests, inventory=inventory, craft=craft,
             history=history, activity=activity, data=data,

@@ -347,102 +347,38 @@ class GameConnection:
         self._parsed_path, self._parsed_mtime = path, mtime
         # Données de compte (carnet, prix, GPS, compteur) : à part, jamais dans l'instantané partagé
         self.account = normalize_account(parsed.get(ACCOUNT_VARIABLE))
-
-        db = parsed.get(WoWConfig.DB_VARIABLE)
-        if not isinstance(db, dict):
-            self.last_error = (f"Variable {WoWConfig.DB_VARIABLE} absente du fichier "
-                               f"(vérifie la ligne '## SavedVariables' du .toc)")
+        snapshot, error = build_snapshot(parsed, mtime)
+        if snapshot is None:
+            self.last_error = error
             return False
-
-        char = _as_dict(db.get("characterData", db))   # ancien format plat toléré
-        if not char.get("name"):
-            self.last_error = "Fichier trouvé mais sans données de personnage (fais /reload en jeu)"
-            return False
-
-        inventory = _as_dict(db.get("inventory"))
-        quests = _as_dict(db.get("quests"))
-
-        self.data = {
-            "name": char.get("name", ""),
-            "realm": char.get("realm", ""),
-            "level": char.get("level", 1),
-            "race": char.get("race", ""),
-            "raceFile": char.get("raceFile", ""),
-            "class": char.get("class", ""),
-            "classFile": char.get("classFile", ""),
-            "faction": char.get("faction", ""),
-            "sex": char.get("sex", 0),
-            "specialization": char.get("specialization", ""),
-            "ilvl": char.get("ilvl", 0),
-            "xp": char.get("xp", 0),
-            "xpMax": char.get("xpMax", 0),
-            "restedXP": char.get("restedXP", 0),
-            "money": char.get("money", 0),
-            "zone": char.get("zone", ""),
-            "subzone": char.get("subzone", ""),
-            "stats": _as_dict(char.get("stats")),
-            "titleName": char.get("titleName", ""),
-            "armor": char.get("armor", 0),
-            "crit": char.get("crit", 0),
-            "haste": char.get("haste", 0),
-            "mastery": char.get("mastery", 0),
-            "versatility": char.get("versatility", 0),
-            "updated": char.get("updated", 0),
-        }
-        self.snapshot = {
-            "character": self.data,
-            "inventory": {
-                "capacity": inventory.get("capacity", 0),
-                "used": inventory.get("used", 0),
-                "items": [_as_dict(i) for i in _as_list(inventory.get("items"))],
-            },
-            "quests": {
-                "count": quests.get("count", 0),
-                "completedTotal": quests.get("completedTotal", 0),
-                "max": quests.get("max", 35),
-                "list": [
-                    dict(_as_dict(q),
-                         objectives=[_as_dict(o) for o in _as_list(_as_dict(q).get("objectives"))],
-                         rewards=[_as_dict(r) for r in _as_list(_as_dict(q).get("rewards"))])
-                    for q in _as_list(quests.get("list"))
-                ],
-            },
-            "professions": [_as_dict(p) for p in _as_list(db.get("professions"))],
-            "equipment": [
-                dict(_as_dict(i), tooltip=[_as_dict(l) for l in _as_list(_as_dict(i).get("tooltip"))])
-                for i in _as_list(db.get("equipment"))
-            ],
-            "played": _as_dict(db.get("played")),
-            "talents": _normalize_talents(db.get("talents")),
-            "spellbook": _normalize_spellbook(db.get("spellbook")),
-            "achievements": _normalize_achievements(db.get("achievements")),
-            "collections": _normalize_collections(db.get("collections")),
-            "recipes": _normalize_recipes(db.get("recipes")),
-            "achv": _normalize_achv(db.get("achv")),
-            "stats": _normalize_stats(db.get("stats")),
-            "mounts": _normalize_mounts(db.get("mounts")),
-            "pets": _normalize_pets(db.get("pets")),
-            "toys": _normalize_toys(db.get("toys")),
-            "heirlooms": _normalize_heirlooms(db.get("heirlooms")),
-            "transmog": _normalize_transmog(db.get("transmog")),
-            "decor": _normalize_decor(db.get("decor")),
-            "currencies": _dict_list(db.get("currencies")),
-            "factions": _dict_list(db.get("factions")),
-            "lockouts": _normalize_lockouts(db.get("lockouts")),
-            "vault": _normalize_vault(db.get("vault")),
-            "mythicPlus": _normalize_mythic(db.get("mythicPlus")),
-            "characterBank": _normalize_bank(db.get("characterBank")),
-            "bestiary": _normalize_bestiary(db.get("bestiary")),
-            "warbandBank": _normalize_bank(db.get("warbandBank")),
-            "guildBank": _normalize_guild_bank(db.get("guildBank")),
-            "log": _dict_list(db.get("log")),
-            "scanInfo": _as_dict(db.get("scanInfo")),
-            "fileTime": mtime,
-            "settings": _as_dict(db.get("settings")),
-        }
+        self.data, self.snapshot = snapshot["character"], snapshot
         self.last_error = ""
         print(f"Données chargées depuis {path} : {self.data.get('name')} niv {self.data.get('level')}")
         return True
+
+    def saved_files(self):
+        """[(dossier de version, chemin)] : la sauvegarde de l'addon de chaque version du jeu installée."""
+        out = []
+        for account in self.account_folders() if self.is_connected() else []:
+            version = os.path.basename(os.path.dirname(os.path.dirname(os.path.normpath(account))))
+            for path in glob.glob(os.path.join(account, "**", "SavedVariables", WoWConfig.ADDON_LUA), recursive=True):
+                out.append((version, path))
+        return out
+
+    def read_all(self):
+        """[(dossier de version, instantané)] des personnages présents dans les sauvegardes de toutes les versions
+        (l'addon garde le dernier personnage joué de chaque version). Rien n'est appliqué à l'interface."""
+        out = []
+        for version, path in self.saved_files():
+            try:
+                with open(path, "r", encoding="utf-8", errors="replace") as f:
+                    parsed = parse_lua_file(f.read())
+                snapshot, _error = build_snapshot(parsed, os.path.getmtime(path))
+            except (OSError, LuaParseError, IndexError, ValueError):
+                continue
+            if snapshot is not None:
+                out.append((version, snapshot))
+        return out
 
     def get_character_data(self):
         self.refresh()
@@ -467,3 +403,96 @@ class GameConnection:
         if isinstance(minutes, (int, float)) and minutes > 0:
             return f"Sync auto : toutes les {int(minutes)} min"
         return "Sync auto désactivée (/ha auto 5 en jeu)"
+
+
+def build_snapshot(parsed, mtime):
+    """(instantané normalisé, "") ou (None, message d'erreur) à partir du fichier de l'addon déjà lu."""
+    db = parsed.get(WoWConfig.DB_VARIABLE)
+    if not isinstance(db, dict):
+        return None, (f"Variable {WoWConfig.DB_VARIABLE} absente du fichier "
+                      f"(vérifie la ligne '## SavedVariables' du .toc)")
+    char = _as_dict(db.get("characterData", db))   # ancien format plat toléré
+    if not char.get("name"):
+        return None, "Fichier trouvé mais sans données de personnage (fais /reload en jeu)"
+    inventory = _as_dict(db.get("inventory"))
+    quests = _as_dict(db.get("quests"))
+
+    data = {
+        "name": char.get("name", ""),
+        "realm": char.get("realm", ""),
+        "level": char.get("level", 1),
+        "race": char.get("race", ""),
+        "raceFile": char.get("raceFile", ""),
+        "class": char.get("class", ""),
+        "classFile": char.get("classFile", ""),
+        "faction": char.get("faction", ""),
+        "sex": char.get("sex", 0),
+        "specialization": char.get("specialization", ""),
+        "ilvl": char.get("ilvl", 0),
+        "xp": char.get("xp", 0),
+        "xpMax": char.get("xpMax", 0),
+        "restedXP": char.get("restedXP", 0),
+        "money": char.get("money", 0),
+        "zone": char.get("zone", ""),
+        "subzone": char.get("subzone", ""),
+        "stats": _as_dict(char.get("stats")),
+        "titleName": char.get("titleName", ""),
+        "armor": char.get("armor", 0),
+        "crit": char.get("crit", 0),
+        "haste": char.get("haste", 0),
+        "mastery": char.get("mastery", 0),
+        "versatility": char.get("versatility", 0),
+        "updated": char.get("updated", 0),
+    }
+    snapshot = {
+        "character": data,
+        "inventory": {
+            "capacity": inventory.get("capacity", 0),
+            "used": inventory.get("used", 0),
+            "items": [_as_dict(i) for i in _as_list(inventory.get("items"))],
+        },
+        "quests": {
+            "count": quests.get("count", 0),
+            "completedTotal": quests.get("completedTotal", 0),
+            "max": quests.get("max", 35),
+            "list": [
+                dict(_as_dict(q),
+                     objectives=[_as_dict(o) for o in _as_list(_as_dict(q).get("objectives"))],
+                     rewards=[_as_dict(r) for r in _as_list(_as_dict(q).get("rewards"))])
+                for q in _as_list(quests.get("list"))
+            ],
+        },
+        "professions": [_as_dict(p) for p in _as_list(db.get("professions"))],
+        "equipment": [
+            dict(_as_dict(i), tooltip=[_as_dict(l) for l in _as_list(_as_dict(i).get("tooltip"))])
+            for i in _as_list(db.get("equipment"))
+        ],
+        "played": _as_dict(db.get("played")),
+        "talents": _normalize_talents(db.get("talents")),
+        "spellbook": _normalize_spellbook(db.get("spellbook")),
+        "achievements": _normalize_achievements(db.get("achievements")),
+        "collections": _normalize_collections(db.get("collections")),
+        "recipes": _normalize_recipes(db.get("recipes")),
+        "achv": _normalize_achv(db.get("achv")),
+        "stats": _normalize_stats(db.get("stats")),
+        "mounts": _normalize_mounts(db.get("mounts")),
+        "pets": _normalize_pets(db.get("pets")),
+        "toys": _normalize_toys(db.get("toys")),
+        "heirlooms": _normalize_heirlooms(db.get("heirlooms")),
+        "transmog": _normalize_transmog(db.get("transmog")),
+        "decor": _normalize_decor(db.get("decor")),
+        "currencies": _dict_list(db.get("currencies")),
+        "factions": _dict_list(db.get("factions")),
+        "lockouts": _normalize_lockouts(db.get("lockouts")),
+        "vault": _normalize_vault(db.get("vault")),
+        "mythicPlus": _normalize_mythic(db.get("mythicPlus")),
+        "characterBank": _normalize_bank(db.get("characterBank")),
+        "bestiary": _normalize_bestiary(db.get("bestiary")),
+        "warbandBank": _normalize_bank(db.get("warbandBank")),
+        "guildBank": _normalize_guild_bank(db.get("guildBank")),
+        "log": _dict_list(db.get("log")),
+        "scanInfo": _as_dict(db.get("scanInfo")),
+        "fileTime": mtime,
+        "settings": _as_dict(db.get("settings")),
+    }
+    return snapshot, ""

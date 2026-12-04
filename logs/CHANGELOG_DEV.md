@@ -2576,3 +2576,20 @@ Il a autorisé les téléchargements nécessaires.
   - Addons recopiés dans les 5 versions du jeu.
 - **Tests :** ruff OK, `tests/gaming_hud` OK (5 essais ajoutés, rendus vérifiés). En jeu : à refaire (/reload en SoD
   et TBC, un combat, onglet Talents). Le double message à la capture n'est pas encore compris (voir avec Jérémy).
+
+## 2026-12-04 — Bouton « Personnages » : recharger un personnage déjà vu, jeu fermé
+
+- **Agent :** Cloud
+- **Fichiers :** `modules/gaming_hud/app/game_connection.py`, `snapcache.py`, `main.py`, `ui.py`, `config.py`,
+  `tests/gaming_hud/test_characters.py`, `logs/CHANGELOG_DEV.md`.
+- **Raison :** demande de Jérémy : choisir un personnage déjà scanné et l'afficher quand le jeu n'est pas lancé.
+- **Fait :** l'addon ne garde que le dernier personnage joué de chaque version du jeu ; l'appli les mémorise désormais
+  tous dans `cache/characters/` (un fichier par personnage et par version ; une copie plus ancienne ne remplace
+  jamais une plus récente). Au lancement, les sauvegardes des 5 versions sont lues (0,4 s sur le poste), puis chaque
+  lecture du jeu ajoute le personnage joué. Bouton « Personnages » à côté de « Mode overlay » : liste (classe en
+  couleur, niveau, spécialisation, royaume, version, date) ; un clic affiche le personnage et la ligne d'état le dit.
+  « Actualiser » ou une nouvelle sauvegarde du jeu reviennent au personnage joué. La construction de l'instantané
+  sort de `GameConnection.refresh` (`build_snapshot`), sans changement de contenu.
+- **Vérifié sur les vraies sauvegardes (lecture seule) :** 5 personnages trouvés ; talents de Dreådy (Classic Era)
+  « Equilibre 14 / Combat farouche 32 / Restauration 5 », comme dans le jeu.
+- **Tests :** ruff OK, `tests/gaming_hud` OK (3 essais ajoutés, rendu vérifié). Appli : à relancer.
