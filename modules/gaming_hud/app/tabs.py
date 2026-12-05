@@ -24,6 +24,34 @@ def _arrow(ui, color, start, end):
     pygame.draw.line(ui.screen, color, start, end, 3)
 
 
+def _derive_talent_tabs(t):
+    """Anciens exports Classic / TBC : talents placés (arbre, x, y) mais sans la liste des arbres. On la refait
+    à partir des talents (nom de l'arbre, points dépensés) pour afficher les 3 arbres comme dans le jeu."""
+    nodes = t.get("nodes") or []
+    if t.get("tabs") or not nodes or not all(n.get("tab") and n.get("x") and n.get("y") for n in nodes):
+        return
+    tabs = []
+    for index in range(1, max(n["tab"] for n in nodes) + 1):
+        mine = [n for n in nodes if n["tab"] == index]
+        tabs.append({"name": next((n.get("tree") for n in mine if n.get("tree")), f"Arbre {index}"),
+                     "points": sum(n.get("rank", 0) for n in mine)})
+    t["tabs"] = tabs
+
+
+def _fill_talent_icons(ui, c, t):
+    """Classic / TBC : icônes des talents et des arbres retrouvées dans les tables du jeu (une fois, en arrière-plan)."""
+    import threading
+
+    import features
+    done = ui.__dict__.setdefault("_talent_icons_done", set())
+    key = (features.current_folder(), c.realm, c.name)
+    if key in done or not ui.icons.local_ready():
+        return
+    done.add(key)
+    threading.Thread(target=ui.icons.local_ids.talent_icons, daemon=True,
+                     args=(c.class_file, t["nodes"], t["tabs"], features.current_folder())).start()
+
+
 def draw_talent_trees(ui, t, area):
     """Classic / TBC : 3 arbres côte à côte, rangées × 4 colonnes ; talents pris en couleur (doré au rang maximal),
     les autres assombris ; flèches des prérequis. Icônes : numéro de fichier du jeu, nom lu sur Wowhead."""
@@ -88,6 +116,7 @@ def draw_talent_trees(ui, t, area):
 def draw_talents(ui, ctx, rect):
     x, y, w, h = rect
     c, data = ctx.character, ctx.data
+    _derive_talent_tabs(data.talents)
     trees = bool(data.talents.get("tabs") and data.talents["nodes"])   # Classic / TBC : 3 arbres, plus large
     lw = 3 * 4 * TREE_CELL + 2 * TREE_GAP + 3 * 12 + 20 if trees else 520
     left = (x, y, lw, h)
@@ -112,6 +141,8 @@ def draw_talents(ui, ctx, rect):
     area = pygame.Rect(x + 10, y + 166, 500, h - 178)
     nodes = t["nodes"]
     if t.get("tabs") and nodes:                             # Classic / TBC : les 3 arbres comme dans le jeu
+        if any(not n.get("icon") and not n.get("iconName") for n in nodes):
+            _fill_talent_icons(ui, c, t)
         draw_talent_trees(ui, t, pygame.Rect(x + 10, y + 130, lw - 20, h - 142))
     elif not nodes:
         _message(ui, area, ["Aucun talent exporté", "(niveau < 10, ou tapez /ha save en jeu)"])

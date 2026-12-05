@@ -273,7 +273,8 @@ def _pets(ui, ctx, rect):
     def cell(rc, p, selected):
         tint = PET_TYPE_COLORS.get(p["type"], (150, 150, 150))
         icon = pygame.Rect(rc.x + 5, rc.y + 5, 40, 40)
-        surf = ui.icons.get(p["id"], 36, "battle-pet") if "battle-pet" in ui.icons.resolvers else None
+        surf = (ui.icons.get(p["id"], 36, "battle-pet")
+                if "battle-pet" in ui.icons.resolvers or ui.icons.local_ready() else None)
         if surf is not None:                       # vraie icône, bordée de la couleur de la famille
             pygame.draw.rect(ui.screen, (9, 9, 12), icon, border_radius=5)
             if not p["owned"]:
@@ -663,7 +664,7 @@ def _tm_3d_loader(ui, c, tried):
     pieces = sorted((slot, t["item"], t.get("display")) for slot, t in tried.items())
 
     def load():
-        base = model3d.character_model(ui.media.bnet, c.realm, c.name)
+        base = ui.character_3d(c)                  # Battle.net (Retail), sinon l'export de l'addon
         displays = []
         for _slot, item, display in pieces:
             found = model3d.appearance_display(ui.media.bnet, item)

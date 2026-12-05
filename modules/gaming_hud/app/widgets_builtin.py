@@ -119,10 +119,10 @@ def equipment_3d(ui, c, model):
     isolé, comme les widgets web) s'y place. Rend True si la vue 3D occupe la zone (rien d'autre à dessiner)."""
     manager, host = getattr(ui, "manager", None), getattr(ui, "webhost", None)
     if (getattr(ui, "cur", "app") != "overlay" or manager is None or host is None or not ui.view3d_enabled()
-            or not (c.name and c.realm) or ui.state.get("eq3d_flat")):
+            or ui.viewer3d is None or not c.name or ui.state.get("eq3d_flat")):
         return False
     key = f"3d:char:{c.realm}:{c.name}"
-    ui.media.request(key, lambda: ui.character_3d(c.realm, c.name))
+    ui.media.request(key, lambda: ui.character_3d(c))
     found = ui.media.value(key)
     if found:
         ui.viewer3d.show(found, "overlay")

@@ -434,6 +434,7 @@ modules/
         m2.py
         render.py
         scene.py
+        snapshot.py
         view.py
       bestiary.py
       bnet.py
@@ -448,6 +449,7 @@ modules/
       features.py
       focus.py
       game_connection.py
+      game_db_icons.py
       gamedata.py
       gameversion.py
       hermes_bridge.py
@@ -727,6 +729,7 @@ tests/
     test_settings_bnet.py
     test_simc.py
     test_ui_fixes.py
+    test_versions_icons_3d.py
     test_waypoints.py
     test_webhost_close.py
   genesis_lab/

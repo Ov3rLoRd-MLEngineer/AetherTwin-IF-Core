@@ -139,6 +139,9 @@ class LinkResolver:
 # ===========================================================================
 #  Icônes
 # ===========================================================================
+LOCAL_KINDS = ("item", "spell", "achievement", "currency", "battle-pet")   # retrouvées d'abord dans le jeu
+
+
 class IconCache:
     """Icônes (objets, sorts, hauts faits) : téléchargées en arrière-plan, gardées sur disque.
     Clé de cache : l'identifiant seul pour les objets (compatible avec l'ancien cache), 'spell:ID'
@@ -223,9 +226,14 @@ class IconCache:
                         os.remove(path)   # fichier corrompu : il sera retéléchargé
                     except OSError:
                         pass
-        if ident and (self.enabled or (kind == "icon" and self._game() is not None)):
+        if ident and (self.enabled or (kind == "icon" and self._game() is not None)
+                      or (kind in LOCAL_KINDS and self._local() is not None)):
             self._enqueue(kind, ident)
         return None
+
+    def local_ready(self):
+        """True si les icônes peuvent être retrouvées dans les tables du jeu installé (sans réseau)."""
+        return self._local() is not None
 
     def request(self, ident, kind="item"):
         """Demande le téléchargement (nom + icône) sans attendre le résultat."""
@@ -366,7 +374,35 @@ class IconCache:
         self._save_json(self.names_file, self._names)
         return True
 
+    def _local(self):
+        """Tables du jeu installé (numéro de fichier de l'icône d'un objet, d'un sort…), ou None."""
+        if getattr(self, "local_ids", None) is None:
+            self.local_ids = False
+            root = os.path.dirname(os.path.normpath(WoWConfig.WOW_PATH or ""))
+            if getattr(WoWConfig, "GAME_ICONS", True) and self._game() is not None:
+                from game_db_icons import LocalIconIds
+                local = LocalIconIds(root, os.path.join(os.path.dirname(self.cache_dir), "aetherwow3d"))
+                self.local_ids = local if local.available() else False
+        return self.local_ids or None
+
+    def _from_tables(self, kind, ident):
+        """Icône retrouvée par les tables du jeu de la version courante, puis lue dans ses fichiers. True si trouvée."""
+        local = self._local()
+        if local is None:
+            return False
+        import features
+        fid = local.file_id(kind, ident, features.current_folder())
+        if not fid or not self._from_game(fid):
+            return False
+        self._names[self._key(kind, ident)] = f"jeu_{int(fid)}"
+        self._save_json(self.names_file, self._names)
+        return True
+
     def _download(self, kind, ident):
+        if kind in LOCAL_KINDS and self._from_tables(kind, ident):
+            return
+        if kind in LOCAL_KINDS and not self.enabled and self._local() is not None:   # pour le jeu seulement
+            raise ValueError("icône absente des tables du jeu (icônes en ligne coupées)")
         if kind == "icon" and str(ident).strip().isdigit():
             if self._from_game(str(ident).strip()):
                 return

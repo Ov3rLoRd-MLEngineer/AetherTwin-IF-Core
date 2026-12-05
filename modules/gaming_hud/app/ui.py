@@ -1745,9 +1745,9 @@ class UI:
 
         model_h = 8 * self.PITCH - (self.PITCH - self.SLOT)
         self._draw_model_placeholder((model_x, top, model_w, model_h), c)
-        if c.name and c.realm:
+        if c.name:                                           # Forever : pas de royaume
             self.view3d_box((model_x, top, model_w, model_h), f"char:{c.realm}:{c.name}",
-                            lambda: self.character_3d(c.realm, c.name))
+                            lambda: self.character_3d(c))
 
         bottom_y = top + 8 * self.PITCH + 4
         weapons = EQUIPMENT_LAYOUT["bottom"]
@@ -1772,9 +1772,11 @@ class UI:
     VIEW3D_STRIP = 28        # bandeau au-dessus de la vue incrustée (aide + bouton Image / 3D)
 
     def view3d_enabled(self):
-        return bool(self.settings and self.settings.get("model3d.enabled", False)
-                    and (self.viewer3d is not None or self.engine3d_active())
-                    and self.media is not None and self.media.available())
+        if not (self.settings and self.settings.get("model3d.enabled", False) and self.media is not None):
+            return False
+        if self.engine3d_active():                           # vue locale : Battle.net seulement pour Retail
+            return True
+        return self.viewer3d is not None and self.media.available()
 
     def engine3d_active(self):
         """Vue 3D locale (AetherWow3D) choisie et utilisable ; sinon la visionneuse de Wowhead."""
@@ -1885,9 +1887,26 @@ class UI:
         except OSError as e:
             self.notify(f"Vue 3D impossible : {e}")
 
-    def character_3d(self, realm, name):
+    def character_3d(self, c):
+        """Retail : apparence Battle.net (personnalisation et transmogrification comprises). Autres versions (ou
+        Battle.net muet) : race, sexe et objets de l'export de l'addon, apparences lues dans les tables du jeu."""
+        import features
         import model3d
-        return model3d.character_model(self.media.bnet, realm, name)
+        folder = features.current_folder()
+        bnet_error = None
+        if folder == "_retail_" and c.realm and self.media is not None and self.media.available():
+            try:
+                return model3d.character_model(self.media.bnet, c.realm, c.name)
+            except Exception as exc:
+                bnet_error = exc
+        if self.engine3d is None:
+            raise bnet_error or ValueError("personnage hors Retail : vue 3D locale (AetherWow3D) indisponible")
+        from aetherwow3d.snapshot import describe
+        from aetherwow3d.view import community_data_ready, fetch_community_data
+        if not community_data_ready(self.engine3d.cache_dir):
+            fetch_community_data(self.engine3d.cache_dir)
+        equipment = {slot: {"id": item.get("id")} for slot, item in c.equipment.items()}
+        return describe(self.engine3d.assets(folder), c.race_file, c.sex, equipment)
 
     def _sync_view3d(self):
         """En fin d'image : place (ou masque) la vue incrustée et lui donne le modèle de l'aperçu affiché."""

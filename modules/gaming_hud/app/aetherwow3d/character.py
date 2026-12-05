@@ -234,7 +234,7 @@ class Characters:
         scene = build_scene(look.model, look.skin, textures, shown, self.assets, look.caption, ready)
         for entry in look.extra_models:
             fid, groups = entry[0], entry[1]
-            extra_textures = dict(textures, **(entry[2] if len(entry) > 2 else {}))
+            extra_textures = {**textures, **(entry[2] if len(entry) > 2 else {})}   # clés : numéros (pas des noms)
             try:
                 extra = self.assets.model(fid)
                 extra_skin = self.assets.skin(extra.skin_ids[0])
