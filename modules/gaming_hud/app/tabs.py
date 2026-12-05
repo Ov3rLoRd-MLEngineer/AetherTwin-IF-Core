@@ -17,11 +17,81 @@ from tabutil import format_age, hover as _hover, message as _message
 # ===========================================================================
 #  Talents et grimoire
 # ===========================================================================
+TREE_CELL, TREE_ICON, TREE_GAP = 46, 36, 8               # pas de la grille, taille des icônes, écart entre arbres
+
+
+def _arrow(ui, color, start, end):
+    pygame.draw.line(ui.screen, color, start, end, 3)
+
+
+def draw_talent_trees(ui, t, area):
+    """Classic / TBC : 3 arbres côte à côte, rangées × 4 colonnes ; talents pris en couleur (doré au rang maximal),
+    les autres assombris ; flèches des prérequis. Icônes : numéro de fichier du jeu, nom lu sur Wowhead."""
+    tabs = t["tabs"]
+    tree_w = (area.w - TREE_GAP * (len(tabs) - 1)) // max(1, len(tabs))
+    tiers = max([n.get("y", 1) for n in t["nodes"]] + [1])
+    content_h = 40 + tiers * TREE_CELL + 6
+    top = ui.scroll_begin("talents", area, content_h)
+    for index, tab in enumerate(tabs, 1):
+        ox = area.x + (index - 1) * (tree_w + TREE_GAP)
+        panel = pygame.Rect(ox, top, tree_w, content_h)
+        pygame.draw.rect(ui.screen, (14, 14, 18), panel, border_radius=6)
+        pygame.draw.rect(ui.screen, C["frame"], panel, 1, border_radius=6)
+        ui.icon("icon", tab.get("icon") or tab.get("iconName"), (ox + 6, top + 6, 26, 26), fallback=tab.get("name", "?"))
+        ui.text(ui.fit(tab.get("name", ""), "small", tree_w - 76), "small", "gold", (ox + 38, top + 10))
+        ui.text(str(tab.get("points", 0)), "small", "text", (panel.right - 8, top + 10), anchor="topright")
+        left = ox + (tree_w - 4 * TREE_CELL) // 2 + (TREE_CELL - TREE_ICON) // 2
+        mine = [n for n in t["nodes"] if n.get("tab") == index]
+        cells, by_cell = {}, {}
+        for n in mine:
+            key = (n.get("x", 1), n.get("y", 1))
+            cells[key] = pygame.Rect(left + (key[0] - 1) * TREE_CELL, top + 40 + (key[1] - 1) * TREE_CELL,
+                                     TREE_ICON, TREE_ICON)
+            by_cell[key] = n
+        for n in mine:                                      # flèches d'abord, sous les icônes
+            req_key = (n.get("reqX"), n.get("reqY"))
+            req = cells.get(req_key)
+            if not req:
+                continue
+            cell = cells[(n.get("x", 1), n.get("y", 1))]
+            done = by_cell[req_key].get("rank", 0) >= by_cell[req_key].get("maxRank", 1)
+            color = C["gold"] if done else C["frame_hi"]
+            if req.centerx == cell.centerx:
+                _arrow(ui, color, (req.centerx, req.bottom), (cell.centerx, cell.y - 1))
+            elif req.centery == cell.centery:               # même rangée : flèche horizontale
+                _arrow(ui, color, (req.right, req.centery) if cell.x > req.x else (req.x, req.centery),
+                       (cell.x - 1, cell.centery) if cell.x > req.x else (cell.right + 1, cell.centery))
+            else:                                           # en équerre : de côté, puis vers le bas
+                corner = (cell.centerx, req.centery)
+                _arrow(ui, color, (req.right, req.centery) if cell.x > req.x else (req.x, req.centery), corner)
+                _arrow(ui, color, corner, (cell.centerx, cell.y - 1))
+        for n in mine:
+            cell = cells[(n.get("x", 1), n.get("y", 1))]
+            rank, max_rank = n.get("rank", 0), n.get("maxRank", 1)
+            border = C["gold"] if rank >= max_rank else C["green"] if rank else C["frame"]
+            ui.icon("icon", n.get("icon") or n.get("iconName"), cell, border=border, fallback=n.get("name", "?"))
+            if not rank:                                    # pas pris : assombri comme dans le jeu
+                shade = pygame.Surface(cell.size, pygame.SRCALPHA)
+                shade.fill((0, 0, 0, 160))
+                ui.screen.blit(shade, cell.topleft)
+            else:                                           # rang dans un petit encart, en bas à droite
+                badge = pygame.Rect(cell.right - 12, cell.bottom - 10, 16, 14)
+                pygame.draw.rect(ui.screen, (8, 8, 10), badge, border_radius=3)
+                pygame.draw.rect(ui.screen, border, badge, 1, border_radius=3)
+                ui.text(str(rank), "tiny", "gold" if rank >= max_rank else "green", badge.center, anchor="center")
+            ui.tip(cell, {"rows": [(n.get("name", ""), C["gold"], ""),
+                                   (f"Rang {rank}/{max_rank}", C["text"], ""),
+                                   (f"Arbre : {n.get('tree') or tab.get('name', '')}", C["light_gray"], "")]})
+    ui.scroll_end()
+
+
 def draw_talents(ui, ctx, rect):
     x, y, w, h = rect
     c, data = ctx.character, ctx.data
-    left = (x, y, 520, h)
-    right = (x + 536, y, w - 536, h)
+    trees = bool(data.talents.get("tabs") and data.talents["nodes"])   # Classic / TBC : 3 arbres, plus large
+    lw = 3 * 4 * TREE_CELL + 2 * TREE_GAP + 3 * 12 + 20 if trees else 520
+    left = (x, y, lw, h)
+    right = (x + lw + 16, y, w - lw - 16, h)
 
     # ---------------- Talents
     t = data.talents
@@ -31,9 +101,9 @@ def draw_talents(ui, ctx, rect):
     info = f"Points dépensés : {t['points']}"
     if t.get("hero"):
         info += f"   ·   Héros : {t['hero']}"
-    if t.get("trees"):                                     # Classic / TBC : points par arbre
+    if t.get("trees") and not trees:                       # points par arbre : déjà en tête de chaque arbre
         info += f"   ·   {t['trees']}"
-    ui.text(ui.fit(info, "small", 488), "small", "label", (x + 16, y + 102))
+    ui.text(ui.fit(info, "small", lw - 32), "small", "label", (x + 16, y + 102))
     if t.get("loadout"):
         url = talent_calc_url(t["loadout"])
         ui.pill((x + 16, y + 126, 310, 28), "Ouvrir dans le calculateur Wowhead", False,
@@ -41,7 +111,9 @@ def draw_talents(ui, ctx, rect):
 
     area = pygame.Rect(x + 10, y + 166, 500, h - 178)
     nodes = t["nodes"]
-    if not nodes:
+    if t.get("tabs") and nodes:                             # Classic / TBC : les 3 arbres comme dans le jeu
+        draw_talent_trees(ui, t, pygame.Rect(x + 10, y + 130, lw - 20, h - 142))
+    elif not nodes:
         _message(ui, area, ["Aucun talent exporté", "(niveau < 10, ou tapez /ha save en jeu)"])
     else:
         top = ui.scroll_begin("talents", area, len(nodes) * 44)
@@ -101,9 +173,13 @@ def draw_talents(ui, ctx, rect):
         ui.icon("spell", spell.get("id"), (cell.x + 4, cell.y + 3, 36, 36),
                 border=C["frame"] if spell.get("passive") else C["light_gray"], fallback=spell["name"])
         ui.text(ui.fit(spell["name"], "small", cell.w - 56), "small", "text", (cell.x + 48, cell.y + 5))
-        ui.text("Passif" if spell.get("passive") else "Actif", "tiny", "gray", (cell.x + 48, cell.y + 24))
+        kind = "Passif" if spell.get("passive") else "Actif"
+        if spell.get("rank"):                               # Classic / TBC : rang le plus haut appris
+            kind = f"{spell['rank']} · {kind}"
+        ui.text(ui.fit(kind, "tiny", cell.w - 56), "tiny", "gray", (cell.x + 48, cell.y + 24))
         ui.tip(cell, {"rows": [(spell["name"], C["gold"], ""),
-                               ("Passif" if spell.get("passive") else "Sort actif", C["light_gray"], "")],
+                               (kind if spell.get("rank") else ("Passif" if spell.get("passive") else "Sort actif"),
+                                C["light_gray"], "")],
                       "footer": "Clic : ouvrir sur Wowhead"})
         ui.link(cell, spell_url(spell.get("id")))
     ui.scroll_end()

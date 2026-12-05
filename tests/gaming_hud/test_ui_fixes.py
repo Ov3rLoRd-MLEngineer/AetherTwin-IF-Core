@@ -1072,3 +1072,54 @@ def test_classic_talent_trees_are_shown_without_a_broken_wowhead_link(app) -> No
     tabs.draw_talents(app, app.test_ctx, (20, 60, 1200, 600))
     assert app.screen.cut == [] and links == []
     shot(app, "talents_classic")
+
+
+def test_classic_talents_are_drawn_as_three_trees_with_prerequisites(app) -> None:
+    """Classic / TBC (05/12) : les 3 arbres en grille comme dans le jeu, icônes par numéro de fichier (Wowhead)."""
+    import game_connection
+    import tabs
+
+    nodes = []
+    for tab, tree in ((1, "Equilibre"), (2, "Combat farouche"), (3, "Restauration")):
+        for tier in range(1, 8):
+            for col in (1, 2, 3, 4):
+                if (tier + col + tab) % 3:
+                    continue
+                rank = 0 if tab == 3 and tier > 1 else min(tier, 5)
+                nodes.append({"name": f"Talent {tab}-{tier}-{col}", "tab": tab, "tree": tree, "x": col, "y": tier,
+                              "rank": rank, "maxRank": 5, "icon": 136000 + tab * 100 + tier * 4 + col,
+                              "reqX": col if tier > 3 else 0, "reqY": tier - 3 if tier > 3 else 0})
+    nodes.append({"name": "Talent à côté", "tab": 1, "tree": "Equilibre", "x": 4, "y": 2, "rank": 1, "maxRank": 1,
+                  "icon": 136999, "reqX": 3, "reqY": 2})          # prérequis sur la même rangée
+    raw = {"points": 51, "trees": "Equilibre 14 / Combat farouche 32 / Restauration 5", "nodes": nodes,
+           "tabs": [{"name": "Equilibre", "points": 14, "icon": 136096},
+                    {"name": "Combat farouche", "points": 32, "icon": 132276},
+                    {"name": "Restauration", "points": 5, "icon": 136041}]}
+    t = game_connection._normalize_talents(raw)
+    assert len(t["tabs"]) == 3 and len(t["nodes"]) == len(nodes)
+    asked = []
+    real_get = app.icons.get
+    app.icons.get = lambda ident, size, kind="item": asked.append((kind, ident)) or real_get(ident, size, kind)
+    app.test_ctx.data.talents = t
+    app._buttons = []
+    app.screen.cut.clear()
+    tabs.draw_talents(app, app.test_ctx, (20, 60, 1560, 700))
+    app.icons.get = real_get
+    assert app.screen.cut == []
+    assert ("icon", 136096) in asked and ("icon", nodes[0]["icon"]) in asked
+    shot(app, "talents_classic_arbres")
+
+
+def test_wowhead_gives_the_icon_name_of_a_file_id() -> None:
+    from wowhead import IconCache
+
+    cache = IconCache(enabled=False)
+    pages = []
+
+    def fetch(url):
+        pages.append(url)
+        return b"<html><head><title>spell_nature_starfall - Icon - World of Warcraft</title></head></html>"
+    cache._http_get = fetch
+    assert cache.resolvers["icon"](136096) == "spell_nature_starfall"
+    assert pages == ["https://www.wowhead.com/icon=136096"]
+    assert cache.resolvers["icon"]("Spell_Nature_HealingTouch") == "spell_nature_healingtouch" and len(pages) == 1

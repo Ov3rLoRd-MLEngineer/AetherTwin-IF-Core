@@ -618,30 +618,48 @@ end
 -- (collectes "paresseuses" : refaites seulement quand un événement les invalide)
 ---------------------------------------------------------------------------
 -- Classic, Season of Discovery, TBC : 3 arbres (GetTalentTabInfo / GetTalentInfo), pas de C_Traits.
--- GetTalentTabInfo rend « nom, icône, points... » ou, sur les clients récents, « id, nom, description, icône, points ».
--- GetTalentInfo rend « nom, icône, rangée, colonne, rang, rang max » ; pas d'identifiant de sort.
+-- GetTalentTabInfo rend « nom, icône, points, fond » ou, sur les clients récents, « id, nom, description, icône,
+-- points, fond ». GetTalentInfo rend « nom, icône, rangée, colonne, rang, rang max » ; pas d'identifiant de sort.
+-- L'icône est un numéro de fichier (clients récents) ou un chemin « Interface\Icons\... » (anciens).
+-- Tous les talents sont exportés, même à 0 point, pour dessiner les arbres comme dans le jeu.
+local function iconOf(value)
+    if type(value) == "number" then return value, "" end
+    if type(value) == "string" and value ~= "" then
+        local name = (value:match("([^\\/]+)$") or value):gsub("%.%a+$", "")
+        return 0, name:lower()
+    end
+    return 0, ""
+end
+
 function A:CollectLegacyTalents()
-    local out = { points = 0, nodes = {}, loadout = "", hero = "", trees = "" }
+    local out = { points = 0, nodes = {}, loadout = "", hero = "", trees = "", tabs = {} }
     local tabs = try(GetNumTalentTabs) or 0
     if tabs <= 0 or type(GetTalentInfo) ~= "function" then return out end
     local spent = {}
     for tab = 1, tabs do
         local r = { try(GetTalentTabInfo, tab) }
-        local treeName = (type(r[1]) == "string" and r[1]) or (type(r[2]) == "string" and r[2]) or ("Arbre " .. tab)
+        local modern = type(r[1]) == "number" and type(r[2]) == "string"
+        local treeName = (modern and r[2]) or (type(r[1]) == "string" and r[1]) or ("Arbre " .. tab)
+        local tabIcon, tabIconName = iconOf(modern and r[4] or r[2])
         local treePoints = 0
         for i = 1, (try(GetNumTalents, tab) or 0) do
-            local name, _, tier, column, rank, maxRank = try(GetTalentInfo, tab, i)
+            local name, icon, tier, column, rank, maxRank = try(GetTalentInfo, tab, i)
             rank = tonumber(rank) or 0
-            if type(name) == "string" and rank > 0 and #out.nodes < 150 then
+            if type(name) == "string" and #out.nodes < 150 then
+                local fileID, iconName = iconOf(icon)
+                local reqY, reqX = try(GetTalentPrereqs, tab, i)
                 out.nodes[#out.nodes + 1] = {
                     id = tab * 100 + i, spellID = 0, name = name, tree = treeName, tab = tab,
                     rank = rank, maxRank = tonumber(maxRank) or 1,
                     x = tonumber(column) or 0, y = tonumber(tier) or 0,
+                    icon = fileID, iconName = iconName,
+                    reqX = tonumber(reqX) or 0, reqY = tonumber(reqY) or 0,
                 }
                 treePoints = treePoints + rank
             end
         end
         out.points = out.points + treePoints
+        out.tabs[#out.tabs + 1] = { name = treeName, points = treePoints, icon = tabIcon, iconName = tabIconName }
         spent[#spent + 1] = treeName .. " " .. treePoints
     end
     out.trees = table.concat(spent, " / ")
@@ -701,9 +719,43 @@ function A:CollectTalents()
     return out, #out.nodes > 0
 end
 
+-- Grimoire de Classic / TBC : onglets GetSpellTabInfo (nom, icône, début, nombre) et sorts par index.
+-- Le jeu y garde tous les rangs d'un sort : on ne montre que le plus haut (le dernier de l'onglet).
+function A:CollectLegacySpellbook()
+    local out = {}
+    local tabs = try(GetNumSpellTabs) or 0
+    local book = BOOKTYPE_SPELL or "spell"
+    for t = 1, tabs do
+        local tabName, _, offset, count = try(GetSpellTabInfo, t)
+        offset, count = tonumber(offset) or 0, tonumber(count) or 0
+        local spells, byName = {}, {}
+        for index = offset + 1, offset + count do
+            local name, subtext = try(GetSpellBookItemName, index, book)
+            if not name and GetSpellName then name, subtext = try(GetSpellName, index, book) end
+            local kind, spellID = try(GetSpellBookItemInfo, index, book)
+            if type(spellID) ~= "number" and type(name) == "string" then
+                spellID = select(7, try(GetSpellInfo, name))
+            end
+            if type(name) == "string" and name ~= "" and kind ~= "FUTURESPELL" then
+                local entry = { id = tonumber(spellID) or 0, name = name,
+                                rank = type(subtext) == "string" and subtext or "",
+                                passive = (try(IsPassiveSpell, index, book)) and true or false }
+                if byName[name] then
+                    spells[byName[name]] = entry          -- rang plus haut : remplace le précédent
+                elseif #spells < 150 then
+                    spells[#spells + 1] = entry
+                    byName[name] = #spells
+                end
+            end
+        end
+        if #spells > 0 then out[#out + 1] = { name = tabName or ("Onglet " .. t), spells = spells } end
+    end
+    return out, #out > 0
+end
+
 function A:CollectSpellbook()
     local out = {}
-    if not (C_SpellBook and C_SpellBook.GetNumSpellBookSkillLines) then return out end
+    if not (C_SpellBook and C_SpellBook.GetNumSpellBookSkillLines) then return self:CollectLegacySpellbook() end
     local bank = (Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player) or 0
     local spellType = Enum and Enum.SpellBookItemType and Enum.SpellBookItemType.Spell
     local lineCount = try(C_SpellBook.GetNumSpellBookSkillLines) or 0
@@ -730,7 +782,8 @@ function A:CollectSpellbook()
             end
         end
     end
-    return out, #out > 0
+    if #out == 0 then return self:CollectLegacySpellbook() end   -- client Classic qui expose C_SpellBook vide
+    return out, true
 end
 
 function A:CollectAchievements()

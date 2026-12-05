@@ -1528,7 +1528,11 @@ GetTalentInfo = function(tab, i)
                  [2] = { { "Férocité", 1, 2, 0, 5 }, { "Instinct de survie", 2, 1, 0, 1 } },
                  [3] = { { "Furie de la nature", 1, 1, 2, 5 }, { "Soins naturels", 2, 3, 0, 3 } } }
   local t = data[tab][i]
-  return t[1], 1, t[2], t[3], t[4], t[5], false, true
+  local icon = (tab == 3) and "Interface\\\\Icons\\\\Spell_Nature_HealingTouch.blp" or (135000 + tab * 10 + i)
+  return t[1], icon, t[2], t[3], t[4], t[5], false, true
+end
+GetTalentPrereqs = function(tab, i)
+  if tab == 1 and i == 2 then return 1, 1, true end                   -- Grâce de la nature demande Colère améliorée
 end
 """
 
@@ -1539,10 +1543,44 @@ def test_classic_and_tbc_talents_come_from_the_three_trees(flavor: str) -> None:
     lua, g, ns = load_addon(flavor, LEGACY_TALENTS)
     out, complete = ns.A.CollectTalents(ns.A)
     assert complete
-    nodes = [(n.name, n.rank, n.maxRank, n.tree) for n in out.nodes.values()]
-    assert nodes == [("Colère améliorée", 5, 5, "Équilibre"), ("Grâce de la nature", 1, 1, "Équilibre"),
-                     ("Furie de la nature", 2, 5, "Restauration")]
+    nodes = [(n.name, n.rank, n.maxRank, n.tree, n.x, n.y) for n in out.nodes.values()]
+    assert nodes == [("Colère améliorée", 5, 5, "Équilibre", 1, 1), ("Grâce de la nature", 1, 1, "Équilibre", 2, 3),
+                     ("Férocité", 0, 5, "Combat farouche", 2, 1), ("Instinct de survie", 0, 1, "Combat farouche", 1, 2),
+                     ("Furie de la nature", 2, 5, "Restauration", 1, 1), ("Soins naturels", 0, 3, "Restauration", 3, 2)]
     assert out.points == 8 and out.trees == "Équilibre 6 / Combat farouche 0 / Restauration 2"
+    grace = out.nodes[2]
+    assert (grace.reqX, grace.reqY, grace.icon) == (1, 1, 135012) and out.nodes[1].reqX == 0
+    assert (out.nodes[5].icon, out.nodes[5].iconName) == (0, "spell_nature_healingtouch")   # ancien client : chemin
+    tabs = [(tb.name, tb.points, tb.icon) for tb in out.tabs.values()]
+    assert tabs == [("Équilibre", 6, 136096), ("Combat farouche", 0, 132276), ("Restauration", 2, 136096)]
+
+
+LEGACY_BOOK = """
+BOOKTYPE_SPELL = "spell"
+GetNumSpellTabs = function() return 2 end
+GetSpellTabInfo = function(t)
+  if t == 1 then return "Général", 1, 0, 2 end
+  return "Équilibre", 2, 2, 4
+end
+local BOOK = { { "Attaque", "", 6603, false }, { "Pêche", "Apprenti", 7620, false },
+  { "Colère", "Rang 1", 5176, false }, { "Colère", "Rang 2", 5177, false },
+  { "Instinct de la nature", "Passif", 16814, true }, { "Ouragan", "Rang 1", 16914, false } }
+GetSpellBookItemName = function(i) local s = BOOK[i] return s[1], s[2] end
+GetSpellBookItemInfo = function(i) if i == 6 then return "FUTURESPELL", 16914 end return "SPELL", BOOK[i][3] end
+IsPassiveSpell = function(i) return BOOK[i][4] end
+"""
+
+
+@pytest.mark.parametrize("flavor", ["classic", "tbc"])
+def test_classic_and_tbc_spellbook_keeps_the_highest_rank_of_each_spell(flavor: str) -> None:
+    """Grimoire de Classic / TBC (05/12) : vide jusqu'ici (seul C_SpellBook de Retail était lu)."""
+    lua, g, ns = load_addon(flavor, LEGACY_BOOK)
+    out, complete = ns.A.CollectSpellbook(ns.A)
+    assert complete
+    book = [(line.name, [(s.name, s.id, s.rank, s.passive) for s in line.spells.values()]) for line in out.values()]
+    assert book == [("Général", [("Attaque", 6603, "", False), ("Pêche", 7620, "Apprenti", False)]),
+                    ("Équilibre", [("Colère", 5177, "Rang 2", False),
+                                   ("Instinct de la nature", 16814, "Passif", True)])]
 
 
 @pytest.mark.parametrize("flavor", ["classic", "tbc"])

@@ -166,7 +166,7 @@ class IconCache:
         self.locale = "en"
         # kind -> fonction(ident) qui rend le nom de fichier de l'icône quand Wowhead ne le donne pas
         # (mascottes : l'infobulle « battle-pet » n'a pas d'icône ; Battle.net la donne)
-        self.resolvers = {}
+        self.resolvers = {"icon": self._icon_from_file}
 
     def set_locale(self, locale):
         """Langue des noms lus sur Wowhead : un fichier de noms par langue (l'ancien, sans suffixe, est l'anglais)."""
@@ -296,6 +296,18 @@ class IconCache:
             url = WoWConfig.WOWHEAD_TOOLTIP_BASE.format(kind=kind, id=ident)
         locale = getattr(self, "locale", "en")
         return url + (f"&locale={WOWHEAD_LOCALES[locale]}" if locale in WOWHEAD_LOCALES and locale != "en" else "")
+
+    def _icon_from_file(self, ident):
+        """Classic / TBC : le jeu donne l'icône d'un talent par son numéro de fichier ; la page « icon » de Wowhead
+        porte son nom dans le titre (« spell_nature_starfall - Icon - ... »). Un nom déjà connu passe tel quel."""
+        ident = str(ident).strip()
+        if not ident.isdigit():
+            return ident.lower()
+        html = self._http_get(self._page_url("icon", ident)).decode("utf-8", "ignore")
+        match = re.search(r"<title>\s*([A-Za-z0-9_\-]+) - Icon", html)
+        if not match:
+            raise ValueError("nom d'icône introuvable")
+        return match.group(1).lower()
 
     @staticmethod
     def _page_url(kind, ident):

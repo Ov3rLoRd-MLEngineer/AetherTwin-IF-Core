@@ -2593,3 +2593,23 @@ Il a autorisé les téléchargements nécessaires.
 - **Vérifié sur les vraies sauvegardes (lecture seule) :** 5 personnages trouvés ; talents de Dreådy (Classic Era)
   « Equilibre 14 / Combat farouche 32 / Restauration 5 », comme dans le jeu.
 - **Tests :** ruff OK, `tests/gaming_hud` OK (3 essais ajoutés, rendu vérifié). Appli : à relancer.
+
+## 2026-12-05 — Talents en 3 arbres et grimoire pour Classic / TBC
+
+- **Agent :** Cloud
+- **Fichiers :** `modules/gaming_hud/addon/HermesAssistant/HermesAssistant.lua`, `modules/gaming_hud/app/tabs.py`,
+  `game_connection.py`, `wowhead.py`, `tests/gaming_hud/test_addon_modules.py`, `test_ui_fixes.py`,
+  `logs/CHANGELOG_DEV.md`.
+- **Raison :** demande d'Ov3rLoRd : refaire talents et grimoire de Classic / SoD / TBC pour toutes les classes.
+- **Fait :**
+  - Addon : tous les talents des 3 arbres sont exportés (même à 0 point), avec icône (numéro de fichier ou chemin des
+    anciens clients), rangée, colonne et prérequis (`GetTalentPrereqs`) ; nom, points et icône de chaque arbre.
+  - Addon : grimoire Classic (`GetNumSpellTabs`, `GetSpellTabInfo`, `GetSpellBookItemName` / `Info`), rang le plus haut
+    de chaque sort, passifs ; les sorts « à venir » sont ignorés. Repli sur cette lecture si `C_SpellBook` est vide.
+  - Appli : onglet Talents élargi, 3 arbres en grille (4 colonnes) comme dans le jeu ; pris en couleur (doré au rang
+    maximal), non pris assombris, rang dans un encart, flèches des prérequis. Grimoire : rang affiché.
+  - Icônes par numéro de fichier : nom lu dans le titre de la page « icon » de Wowhead (ex. 136096 →
+    `spell_nature_starfall`, vérifié en ligne), puis image et cache habituels.
+  - Addon recopié dans les 5 versions du jeu.
+- **Tests :** ruff OK, `tests/gaming_hud` OK (essais ajoutés : arbres complets, grimoire, rendu, icônes). En jeu : à
+  refaire (/reload en Classic Era ou TBC, puis Actualiser).
