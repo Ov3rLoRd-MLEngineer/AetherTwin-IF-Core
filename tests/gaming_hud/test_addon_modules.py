@@ -273,7 +273,7 @@ def test_every_file_loads_on_every_version(flavor: str) -> None:
     lua, g, ns = load_addon(flavor)
     name, interface = ns.Flavor()
     assert name == flavor and interface == FLAVORS[flavor]["interface"]
-    expected = "blizzard" if FLAVORS[flavor]["damage_meter"] else "cleu"
+    expected = "blizzard" if FLAVORS[flavor]["damage_meter"] and flavor in ("retail", "forever") else "cleu"
     assert ns.Meter.mode == expected
     listens = any(f.events["COMBAT_LOG_EVENT_UNFILTERED"] for f in g.FRAMES.values())
     assert listens is (expected == "cleu")       # Midnight : écouter le journal de combat est interdit
@@ -1239,7 +1239,7 @@ def test_orihime_loads_everywhere_and_its_diagnostic_fits_the_chat(flavor: str) 
     for name in ("raid", "diag", "voix", "lien", "interruption", "timers", "regles"):
         assert f"/ori {name}" in text or f" · {name}" in text
     closed = "fermé aux addons" in text
-    assert closed == (flavor in ("retail", "mists", "forever"))             # C_DamageMeter : journal fermé
+    assert closed == (flavor in ("retail", "forever"))         # Midnight et Forever : journal fermé (MoP ouvert)
     assert ("limité" in text) == bool(secret)                                # valeurs secrètes en combat
 
 
@@ -1583,12 +1583,141 @@ def test_classic_and_tbc_spellbook_keeps_the_highest_rank_of_each_spell(flavor: 
                                    ("Instinct de la nature", 16814, "Passif", True)])]
 
 
-@pytest.mark.parametrize("flavor", ["classic", "tbc"])
-def test_classic_and_tbc_count_damage_from_the_combat_log_even_with_the_game_meter(flavor: str) -> None:
-    """Retour d'Ov3rLoRd (04/12) : en TBC le compteur gardait le cycle sans les dégâts, en SoD rien. Leurs clients
-    récents ont aussi C_DamageMeter, vide : le journal de combat, ouvert aux addons ici, reste la source."""
+@pytest.mark.parametrize("flavor", ["classic", "tbc", "mists"])
+def test_classic_tbc_and_mists_count_damage_from_the_combat_log_even_with_the_game_meter(flavor: str) -> None:
+    """Retour d'Ov3rLoRd (04/12) : en TBC le compteur gardait le cycle sans les dégâts, en SoD rien ; sur MoP Classic,
+    aucun combat gardé. Leurs clients ont aussi C_DamageMeter, vide : le journal de combat reste la source."""
     lua, g, ns = load_addon(flavor, "C_DamageMeter = { GetAvailableCombatSessions = function() return {} end }")
     assert ns.Meter.mode == "cleu"
     assert any(f.events["COMBAT_LOG_EVENT_UNFILTERED"] for f in g.FRAMES.values())
-    assert ns.Meter.ChooseMode("retail", True) == "blizzard" and ns.Meter.ChooseMode("mists", True) == "blizzard"
+    assert ns.Meter.ChooseMode("retail", True) == "blizzard" and ns.Meter.ChooseMode("mists", True) == "cleu"
     assert ns.Meter.ChooseMode("forever", True) == "blizzard" and ns.Meter.ChooseMode("retail", False) == "cleu"
+
+
+def test_forever_game_meter_name_is_matched_to_the_player_by_guid() -> None:
+    """SavedVariables de Forever (04/12) : le compteur du jeu nommait le joueur « Inoue Fuma », les sorts lancés
+    « Inoue » : deux lignes, dont une à 0 dégât. Le GUID (ou le début du nom) les réunit."""
+    extra = """
+C_DamageMeter.GetCombatSessionFromID = function(id, kind)
+  if kind == 0 then return { durationSeconds = 5, combatSources = {
+    { name = "Lyra Fuma", classFilename = "MAGE", totalAmount = 47, sourceGUID = "Player-1-AAA" },
+    { name = "Lyra Autre", classFilename = "MAGE", totalAmount = 3 } } } end
+  return { combatSources = {} }
+end
+"""
+    lua, g, ns = load_addon("forever", extra)
+    assert ns.Meter.mode == "blizzard"
+    g.FIRE("PLAYER_REGEN_DISABLED")
+    g.FIRE("UNIT_SPELLCAST_SUCCEEDED", "player", "cast-1", 5176)
+    g.FIRE("PLAYER_REGEN_ENABLED")
+    g.RUN_TIMERS()
+    fight = g.HermesAssistantDB.meter.fights[1]
+    lyra = fight.details.Lyra
+    assert lyra.d == 50 and lyra.casts == 1 and fight.details["Lyra Fuma"] is None   # « Lyra Autre » : même début
+    assert ns.Meter.NameFor(None, "Brok-Hyjal") == "Brok"
+
+
+def test_forever_empty_realm_gets_a_readable_key() -> None:
+    """Forever rend un nom de royaume vide : l'HV était rangé sous la clé « » (04/12)."""
+    lua, g, ns = load_addon("forever", 'GetRealmName = function() return "" end')
+    assert ns.RealmName() == "Forever"
+    lua, g, ns = load_addon("retail")
+    assert ns.RealmName() == "Mirage Raceway"
+
+
+def test_turned_in_quest_keeps_its_title_when_the_game_forgets_it() -> None:
+    """Journal de MoP Classic (04/12) : « Quête rendue : Quête 30039 », le titre n'étant plus donné une fois rendue."""
+    lua, g, ns = load_addon("mists", "C_QuestLog = C_QuestLog or {} C_QuestLog.GetTitleForQuestID = function() end")
+    A = ns.A
+    A.questTitles = lua.table_from({30039: "La leçon de la fourrure sèche"})
+    assert A.TurnedInTitle(A, 30039) == "La leçon de la fourrure sèche"
+    lua.execute('GetTitleText = function() return "Titre de la fenêtre" end')
+    assert A.TurnedInTitle(A, 1) == "Titre de la fenêtre"
+    lua.execute('GetTitleText = function() return "" end')
+    assert A.TurnedInTitle(A, 2) == "Quête 2"
+
+
+def test_mists_reputations_use_the_old_api_and_open_collapsed_groups() -> None:
+    """MoP Classic : 0 réputation relevée le 04/12 (seul C_Reputation était lu). Les groupes repliés sont ouverts le
+    temps de la lecture, puis refermés."""
+    extra = """
+FACTIONS = {
+  { name = "Pandarie", header = true, collapsed = true, children = {
+      { name = "Académie Shang Xi", standing = 5, min = 0, max = 3000, value = 1200, id = 1216 } } },
+  { name = "Autres", header = true, collapsed = false, children = {
+      { name = "Hurlevent", standing = 4, min = 0, max = 3000, value = 10, id = 72 } } },
+}
+local function rows()
+  local out = {}
+  for _, h in ipairs(FACTIONS) do
+    out[#out + 1] = h
+    if not h.collapsed then for _, c in ipairs(h.children) do out[#out + 1] = c end end
+  end
+  return out
+end
+C_Reputation = nil
+GetNumFactions = function() return #rows() end
+GetFactionInfo = function(i) local r = rows()[i] if not r then return nil end
+  return r.name, "", r.standing, r.min, r.max, r.value, false, false, r.header, r.collapsed,
+    false, false, false, r.id end
+ExpandFactionHeader = function(i) rows()[i].collapsed = false end
+CollapseFactionHeader = function(i) rows()[i].collapsed = true end
+"""
+    lua, g, ns = load_addon("mists", extra)
+    out, ok = ns.A.CollectFactions(ns.A)
+    got = [(f.name, f.group, f.cur, f.max) for f in out.values()]
+    assert ok and got == [("Académie Shang Xi", "Pandarie", 1200, 3000), ("Hurlevent", "Autres", 10, 3000)]
+    assert g.FACTIONS[1].collapsed is True and g.FACTIONS[2].collapsed is False      # état du joueur rendu
+
+
+def test_currencies_inside_collapsed_groups_are_read() -> None:
+    """0 monnaie relevée le 04/12 sur les trois versions : les catégories repliées cachent leurs lignes."""
+    extra = """
+GROUPS = { { name = "Divers", open = false, items = { { name = "Écu", quantity = 7, currencyTypesID = 1 } } } }
+local function rows()
+  local out = {}
+  for _, h in ipairs(GROUPS) do
+    out[#out + 1] = { name = h.name, isHeader = true, isHeaderExpanded = h.open, group = h }
+    if h.open then for _, c in ipairs(h.items) do out[#out + 1] = c end end
+  end
+  return out
+end
+C_CurrencyInfo = {
+  GetCurrencyListSize = function() return #rows() end,
+  GetCurrencyListInfo = function(i) return rows()[i] end,
+  ExpandCurrencyList = function(i, open) rows()[i].group.open = open end,
+}
+"""
+    lua, g, ns = load_addon("retail", extra)
+    out, ok = ns.A.CollectCurrencies(ns.A)
+    assert ok and [(c.name, c.quantity, c.group) for c in out.values()] == [("Écu", 7, "Divers")]
+    assert g.GROUPS[1].open is False
+
+
+@pytest.mark.parametrize("form", ["recent", "index"])
+def test_mists_talents_are_read_as_rows_of_three_choices(form: str) -> None:
+    """MoP Classic n'a plus d'arbres (GetNumTalentTabs absent) : 6 rangées de 3 choix. Prévu sans essai en jeu."""
+    if form == "recent":
+        api = """
+GetTalentInfo = function(tier, column, group)
+  local name = "T" .. tier .. "-" .. column
+  return tier * 100 + column, name, 600000 + tier, (column == 2 and tier <= 2), true, 9000 + tier
+end"""
+    else:
+        api = """
+GetTalentInfo = function(i)
+  local tier, column = math.ceil(i / 3), (i - 1) % 3 + 1
+  return "T" .. tier .. "-" .. column, 600000 + tier, tier, column, (column == 2 and tier <= 2)
+end"""
+    extra = api + """
+GetNumTalentTabs = nil C_ClassTalents = nil
+GetActiveSpecGroup = function() return 1 end
+GetSpecialization = function() return 1 end
+GetSpecializationInfo = function() return 269, "Marche-vent", "", 608951 end
+"""
+    lua, g, ns = load_addon("mists", extra)
+    out, complete = ns.A.CollectTalents(ns.A)
+    nodes = list(out.nodes.values())
+    assert complete and len(nodes) == 18 and out.points == 2 and out.trees == "Marche-vent 2"
+    assert [(n.name, n.x, n.y, n.rank) for n in nodes[:3]] == [("T1-1", 1, 1, 0), ("T1-2", 2, 1, 1), ("T1-3", 3, 1, 0)]
+    assert out.tabs[1].name == "Marche-vent" and out.tabs[1].icon == 608951 and nodes[0].icon == 600001

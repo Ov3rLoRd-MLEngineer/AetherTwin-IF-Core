@@ -17,6 +17,7 @@ local all = NS.tryAll
 
 local function realmKey()
     local realm = (GetNormalizedRealmName and try(GetNormalizedRealmName)) or try(GetRealmName) or "?"
+    if realm == "" or realm == "?" then realm = NS.RealmName() end       -- WoW Forever : nom de royaume vide
     if C_AuctionHouse and C_AuctionHouse.ReplicateItems then return realm end   -- Retail : HV commun aux factions
     return realm .. "-" .. (try(UnitFactionGroup, "player") or "?")
 end

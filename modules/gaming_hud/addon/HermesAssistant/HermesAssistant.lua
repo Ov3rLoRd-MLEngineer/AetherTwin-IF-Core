@@ -204,7 +204,7 @@ function A:CollectCharacter()
     local d = {
         name = name,
         titleName = try(UnitPVPName, "player") or name,   -- nom + titre, comme dans la fenêtre de personnage
-        realm = try(GetRealmName) or "",
+        realm = NS.RealmName(),
         region = (GetCurrentRegionName and try(GetCurrentRegionName)) or "",   -- « EU », « US »… (API Battle.net)
         -- remises à zéro (horodatages) pour la routine de la semaine de WoW Assistant (1.10)
         weeklyReset = (C_DateAndTime and C_DateAndTime.GetSecondsUntilWeeklyReset
@@ -514,6 +514,21 @@ local function ClassicObjectives(i)
     return out
 end
 
+-- Titre d'une quête qu'on vient de rendre. MoP Classic ne le donne plus par C_QuestLog une fois la quête rendue
+-- (« Quête 30039 » dans le journal du 04/12) : on garde les titres vus dans le journal, puis la fenêtre de quête.
+function A:TurnedInTitle(questID)
+    local candidates = {
+        C_QuestLog and try(C_QuestLog.GetTitleForQuestID, questID),
+        A.questTitles and A.questTitles[questID],
+        GetTitleText and try(GetTitleText),
+    }
+    for i = 1, 3 do
+        local title = candidates[i]
+        if type(title) == "string" and title ~= "" then return title end
+    end
+    return "Quête " .. tostring(questID)
+end
+
 function A:CollectQuests()
     local out = { count = 0, max = 35, valid = false, list = {} }
     local QL = C_QuestLog or {}
@@ -558,6 +573,8 @@ function A:CollectQuests()
                 zone = info.title or ""
             elseif info.questID and not info.isHidden then
                 local id = info.questID
+                A.questTitles = A.questTitles or {}
+                if type(info.title) == "string" and info.title ~= "" then A.questTitles[id] = info.title end
                 local status = "incomplete"
                 if try(QL.IsFailed, id) or info.classicComplete == -1 then
                     status = "failed"
@@ -631,9 +648,52 @@ local function iconOf(value)
     return 0, ""
 end
 
+-- MoP Classic : plus d'arbres, 6 rangées de 3 choix (niveaux 15, 30… 90), dans la spécialisation active.
+-- Deux formes d'appel selon le client : GetTalentInfo(rangée, colonne, groupe) → talentID, nom, icône, choisi…
+-- (client récent), ou GetTalentInfo(index 1-18) → nom, icône, rangée, colonne, choisi (5.4 d'origine).
+-- Prévu sans essai en jeu (aucun personnage de niveau 15 sur MoP le 05/12).
+function A:CollectTierTalents()
+    local out = { points = 0, nodes = {}, loadout = "", hero = "", trees = "", tabs = {}, tiers = true }
+    if type(GetTalentInfo) ~= "function" then return out end
+    local group = (GetActiveSpecGroup and try(GetActiveSpecGroup)) or 1
+    local rows, cols = tonumber(MAX_TALENT_TIERS) or 6, tonumber(NUM_TALENT_COLUMNS) or 3
+    local spec = GetSpecialization and try(GetSpecialization)
+    local _, specName, _, specIcon = NS.tryAll(GetSpecializationInfo, spec or 0)
+    specName = type(specName) == "string" and specName or "Talents"
+    local function add(name, icon, tier, column, selected, spellID)
+        local fileID, iconName = iconOf(icon)
+        out.nodes[#out.nodes + 1] = {
+            id = tier * 10 + column, spellID = tonumber(spellID) or 0, name = name, tree = specName, tab = 1,
+            rank = selected and 1 or 0, maxRank = 1, x = column, y = tier, icon = fileID, iconName = iconName,
+            reqX = 0, reqY = 0,
+        }
+        if selected then out.points = out.points + 1 end
+    end
+    if type((NS.tryAll(GetTalentInfo, 1, 1, group))) == "number" then
+        for tier = 1, rows do
+            for column = 1, cols do
+                local _, name, icon, selected, _, spellID = NS.tryAll(GetTalentInfo, tier, column, group)
+                if type(name) == "string" then add(name, icon, tier, column, selected, spellID) end
+            end
+        end
+    else
+        for i = 1, rows * cols do
+            local name, icon, tier, column, selected = NS.tryAll(GetTalentInfo, i)
+            if type(name) == "string" then
+                add(name, icon, tonumber(tier) or math.ceil(i / cols), tonumber(column) or ((i - 1) % cols + 1), selected)
+            end
+        end
+    end
+    local tabIcon, tabIconName = iconOf(specIcon)
+    out.tabs[1] = { name = specName, points = out.points, icon = tabIcon, iconName = tabIconName }
+    out.trees = specName .. " " .. out.points
+    return out, #out.nodes > 0
+end
+
 function A:CollectLegacyTalents()
     local out = { points = 0, nodes = {}, loadout = "", hero = "", trees = "", tabs = {} }
     local tabs = try(GetNumTalentTabs) or 0
+    if tabs <= 0 and type(GetTalentInfo) == "function" then return self:CollectTierTalents() end
     if tabs <= 0 or type(GetTalentInfo) ~= "function" then return out end
     local spent = {}
     for tab = 1, tabs do
@@ -738,6 +798,7 @@ function A:CollectLegacySpellbook()
             end
             if type(name) == "string" and name ~= "" and kind ~= "FUTURESPELL" then
                 local entry = { id = tonumber(spellID) or 0, name = name,
+                                icon = (iconOf(try(GetSpellBookItemTexture, index, book))),
                                 rank = type(subtext) == "string" and subtext or "",
                                 passive = (try(IsPassiveSpell, index, book)) and true or false }
                 if byName[name] then
@@ -767,13 +828,15 @@ function A:CollectSpellbook()
             local first = (line.itemIndexOffset or 0) + 1
             for index = first, first + (line.numSpellBookItems or 0) - 1 do
                 local item = try(C_SpellBook.GetSpellBookItemInfo, index, bank)
+                if type(item) == "table" and not item.spellID then item.spellID = item.actionID end  -- MoP Classic ?
                 if type(item) == "table" and item.spellID and (not spellType or item.itemType == spellType) then
                     local name = item.name
                     if type(name) ~= "string" or name == "" then
                         name = try(C_SpellBook.GetSpellBookItemName, index, bank)
                     end
                     if type(name) == "string" and name ~= "" and #spells < 150 then
-                        spells[#spells + 1] = { id = item.spellID, name = name, passive = item.isPassive and true or false }
+                        spells[#spells + 1] = { id = item.spellID, name = name, icon = (iconOf(item.iconID)),
+                                                passive = item.isPassive and true or false }
                     end
                 end
             end
@@ -782,7 +845,14 @@ function A:CollectSpellbook()
             end
         end
     end
-    if #out == 0 then return self:CollectLegacySpellbook() end   -- client Classic qui expose C_SpellBook vide
+    if #out == 0 then                                              -- client Classic qui expose C_SpellBook vide
+        local legacy, ok = self:CollectLegacySpellbook()
+        -- diagnostic gardé dans le fichier : le grimoire de MoP Classic est resté vide le 04/12 sans qu'on sache où
+        DB().diag = DB().diag or {}
+        DB().diag.spellbook = string.format("C_SpellBook lignes=%d, ancienne API onglets=%d, gardés=%d",
+            lineCount, tonumber(try(GetNumSpellTabs)) or -1, ok and #legacy or 0)
+        return legacy, ok
+    end
     return out, true
 end
 
@@ -926,9 +996,39 @@ end
 ---------------------------------------------------------------------------
 -- Monnaies, réputations, verrouillages, Grande Chambre forte (collectes légères)
 ---------------------------------------------------------------------------
+-- Les catégories repliées dans la fenêtre du jeu cachent leurs lignes à la liste (0 monnaie relevée le 04/12, sur les
+-- trois versions) : on déplie tout le temps de la lecture, puis on replie ce qu'on a déplié.
+local function withExpanded(size, info, expand)
+    local opened, i = {}, 1
+    while i <= (size() or 0) and #opened < 60 do
+        local name, isHeader, isOpen = info(i)
+        if isHeader and isOpen == false and name then
+            try(expand, i, true)
+            opened[#opened + 1] = name
+        end
+        i = i + 1
+    end
+    return function()
+        for k = #opened, 1, -1 do
+            for j = 1, size() or 0 do
+                local name, isHeader = info(j)
+                if isHeader and name == opened[k] then try(expand, j, false) break end
+            end
+        end
+    end
+end
+
 function A:CollectCurrencies()
     local out = {}
     if not (C_CurrencyInfo and C_CurrencyInfo.GetCurrencyListSize) then return out end
+    local restore = function() end
+    if C_CurrencyInfo.ExpandCurrencyList then
+        restore = withExpanded(function() return try(C_CurrencyInfo.GetCurrencyListSize) end, function(i)
+            local d = try(C_CurrencyInfo.GetCurrencyListInfo, i)
+            if type(d) ~= "table" then return nil end
+            return d.name, d.isHeader, d.isHeaderExpanded
+        end, C_CurrencyInfo.ExpandCurrencyList)
+    end
     local size = try(C_CurrencyInfo.GetCurrencyListSize) or 0
     local group = ""
     for i = 1, size do
@@ -951,13 +1051,49 @@ function A:CollectCurrencies()
             end
         end
     end
+    restore()
+    return out, #out > 0
+end
+
+-- Réputations de l'ancienne API (MoP Classic : 0 réputation relevée le 04/12, seul C_Reputation était lu)
+function A:CollectLegacyFactions()
+    local out = {}
+    if not (GetNumFactions and GetFactionInfo) then return out, false end
+    local function info(i)
+        local name, _, _, _, _, _, _, _, isHeader, isCollapsed = NS.tryAll(GetFactionInfo, i)
+        return name, isHeader, not isCollapsed
+    end
+    local restore = function() end
+    if ExpandFactionHeader and CollapseFactionHeader then
+        restore = withExpanded(function() return try(GetNumFactions) end, info, function(i, open)
+            if open then ExpandFactionHeader(i) else CollapseFactionHeader(i) end
+        end)
+    end
+    local group = ""
+    for i = 1, try(GetNumFactions) or 0 do
+        local name, _, standing, barMin, barMax, barValue, atWar, _, isHeader, _, hasRep, _, _, factionID =
+            NS.tryAll(GetFactionInfo, i)
+        if name then
+            if isHeader and not hasRep then
+                group = name
+            else
+                out[#out + 1] = { id = factionID or 0, name = name, group = group, kind = "normal",
+                                  reaction = standing or 0, atWar = atWar and true or false,
+                                  cur = (barValue or 0) - (barMin or 0),
+                                  max = math.max(1, (barMax or 1) - (barMin or 0)),
+                                  label = _G["FACTION_STANDING_LABEL" .. tostring(standing or 0)] or "" }
+            end
+        end
+    end
+    restore()
     return out, #out > 0
 end
 
 function A:CollectFactions()
     local out = {}
-    if not (C_Reputation and C_Reputation.GetNumFactions) then return out end
+    if not (C_Reputation and C_Reputation.GetNumFactions) then return self:CollectLegacyFactions() end
     local count = try(C_Reputation.GetNumFactions) or 0
+    if count == 0 then return self:CollectLegacyFactions() end
     local group = ""
     for i = 1, count do
         local d = try(C_Reputation.GetFactionDataByIndex, i)
@@ -1916,8 +2052,7 @@ frame:SetScript("OnEvent", function(_, event, arg1, arg2, arg3)
         if event == "PLAYER_DEAD" then
             A:AddLog("death", "Mort")
         elseif event == "QUEST_TURNED_IN" then
-            local title = (C_QuestLog and try(C_QuestLog.GetTitleForQuestID, arg1)) or ("Quête " .. tostring(arg1))
-            local text = "Quête rendue : " .. title
+            local text = "Quête rendue : " .. A:TurnedInTitle(arg1)
             if type(arg2) == "number" and arg2 > 0 then text = text .. " (+" .. arg2 .. " XP)" end
             A:AddLog("quest", text)
         elseif event == "ACHIEVEMENT_EARNED" then
@@ -2116,6 +2251,15 @@ function NS.Flavor()
     else name = "unknown" end
     if interface >= 16000 and interface < 20000 then name = "forever" end
     return name, interface
+end
+
+-- Nom du royaume ; WoW Forever le rend vide (04/12) : on met alors le nom de la version, pour que l'HV et la liste
+-- des personnages aient une clé lisible.
+local FLAVOR_REALM = { forever = "Forever", retail = "Retail", mists = "MoP", tbc = "TBC", classic = "Classic" }
+function NS.RealmName()
+    local realm = try(GetRealmName)
+    if type(realm) == "string" and realm ~= "" then return realm end
+    return FLAVOR_REALM[(NS.Flavor())] or "?"
 end
 
 -- Appel protégé qui rend TOUTES les valeurs (try s'arrête à 8 : GetBattlefieldScore, GetAuctionItemInfo… en ont plus)

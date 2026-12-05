@@ -22,7 +22,7 @@ function D.Caps()
     c.flavor = NS.Flavor()
     c.secrets = type(issecretvalue) == "function"
     c.combatLog = type(CombatLogGetCurrentEventInfo) == "function"
-        and (C_DamageMeter == nil or c.flavor == "classic" or c.flavor == "tbc")
+        and (C_DamageMeter == nil or (c.flavor ~= "retail" and c.flavor ~= "forever"))   -- MoP compris (04/12)
     c.health = type(UnitHealth) == "function" and type(UnitHealthMax) == "function"
     c.power = type(UnitPower) == "function" and type(UnitPowerMax) == "function"
     c.cast = type(UnitCastingInfo) == "function" and event("UNIT_SPELLCAST_START")

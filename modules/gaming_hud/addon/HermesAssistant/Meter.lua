@@ -1,9 +1,9 @@
 -- Meter.lua : compteur de dégâts et de soins, sans addon tiers, avec le détail de chaque joueur.
 --
--- * Versions Classic (Era, Hardcore, TBC Anniversary, MoP Classic sans C_DamageMeter) : notre propre compteur, lu
+-- * Versions Classic (Era, Hardcore, TBC Anniversary, MoP Classic) : notre propre compteur, lu
 --   dans le journal de combat du jeu (COMBAT_LOG_EVENT_UNFILTERED), groupe et familiers compris : dégâts et soins
 --   par sort, coups critiques, ratés, parades, esquives, blocages, résistances, absorptions, sorts lancés (cycle).
--- * Versions avec C_DamageMeter (Retail 12.x « Midnight », WoW Forever, MoP Classic 5.5.4) : les addons n'ont plus
+-- * Retail 12.x « Midnight » et WoW Forever (compteur du jeu C_DamageMeter rempli) : les addons n'ont plus
 --   le droit de lire le journal de combat ; le jeu a son propre compteur. On lit ses chiffres une fois le combat fini
 --   (pendant le combat ils sont « secrets »), sort par sort quand le jeu les donne ; le cycle vient des sorts lancés
 --   par le groupe (UNIT_SPELLCAST_SUCCEEDED). Ratés / parades / esquives : non fournis par le jeu sur ces versions.
@@ -31,10 +31,11 @@ local band = bit and bit.band or bit32 and bit32.band or function(a, b)
     return r
 end
 
--- Classic (Era, SoD, Hardcore) et TBC Anniversary : leur client récent a aussi C_DamageMeter, mais il y reste vide
--- (seuls les sorts lancés remontaient : « le cycle sans les dégâts ») ; le journal de combat y est ouvert aux addons.
+-- Classic (Era, SoD, Hardcore), TBC Anniversary et MoP Classic : leur client récent a aussi C_DamageMeter, mais il y
+-- reste vide (seuls les sorts lancés remontaient : « le cycle sans les dégâts » ; sur MoP, aucun combat gardé le 04/12) ;
+-- le journal de combat y est ouvert aux addons. Seuls Retail (Midnight) et WoW Forever le ferment : compteur du jeu.
 function MT.ChooseMode(flavor, hasMeter)
-    if hasMeter and flavor ~= "classic" and flavor ~= "tbc" then return "blizzard" end
+    if hasMeter and (flavor == "retail" or flavor == "forever") then return "blizzard" end
     return "cleu"
 end
 MT.mode = MT.ChooseMode(NS.Flavor and (NS.Flavor()) or "", C_DamageMeter ~= nil)
@@ -220,6 +221,25 @@ function MT.OnSpellCast(unit, castGUID, spellID)
     entry.act[math.floor(t)] = true
 end
 
+-- Le compteur du jeu peut nommer autrement que UnitName (WoW Forever : « Inoue Fuma » pour « Inoue », 04/12) :
+-- on retrouve le joueur par son GUID, sinon par le début du nom, pour ne pas couper dégâts et sorts lancés en deux.
+local GROUP_UNITS = { "player" }
+for i = 1, 4 do GROUP_UNITS[#GROUP_UNITS + 1] = "party" .. i end
+for i = 1, 40 do GROUP_UNITS[#GROUP_UNITS + 1] = "raid" .. i end
+function MT.NameFor(guid, name)
+    if type(guid) == "string" then
+        for _, unit in ipairs(GROUP_UNITS) do
+            if plain((try(UnitGUID, unit))) == guid then
+                local n = plain((try(UnitName, unit)))
+                if type(n) == "string" and n ~= "" then return n end
+            end
+        end
+    end
+    local me = plain((try(UnitName, "player")))
+    if type(me) == "string" and me ~= "" and name:sub(1, #me + 1) == me .. " " then return me end
+    return shortName(name)
+end
+
 local function readSession(meterType)
     local DM = C_DamageMeter
     local session, sessionID
@@ -239,7 +259,7 @@ local function readSession(meterType)
     for _, src in ipairs(type(session.combatSources) == "table" and session.combatSources or {}) do
         local name, amount = plain(src.name), plain(src.totalAmount)
         if type(name) == "string" and type(amount) == "number" then
-            local row = { name = shortName(name), amount = amount, classFile = plain(src.classFilename),
+            local row = { name = MT.NameFor(plain(src.sourceGUID), name), amount = amount, classFile = plain(src.classFilename),
                           dps = plain(src.amountPerSecond), guid = plain(src.sourceGUID), spells = {} }
             -- détail par sort, quand le jeu le donne
             local detail
@@ -268,12 +288,12 @@ function MT.ReadBlizzard()
     if not dmg then return false end
     for _, row in ipairs(dmg) do
         local a = actor(seg, row.name)
-        a.damage, a.classFile = row.amount, row.classFile or a.classFile
+        a.damage, a.classFile = a.damage + row.amount, row.classFile or a.classFile   -- deux lignes du jeu, un joueur
         for id, total in pairs(row.spells) do spell(a, id).d = total end
     end
     for _, row in ipairs(heal or {}) do
         local a = actor(seg, row.name)
-        a.healing, a.classFile = row.amount, row.classFile or a.classFile
+        a.healing, a.classFile = a.healing + row.amount, row.classFile or a.classFile
         for id, total in pairs(row.spells) do spell(a, id).h = total end
     end
     for name, entry in pairs(MT.liveCasts) do
