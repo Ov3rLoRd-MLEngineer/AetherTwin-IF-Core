@@ -27,19 +27,22 @@ class CascError(Exception):
     pass
 
 
-def _blte(raw):
-    """Décode un bloc BLTE (morceaux bruts « N », zlib « Z », imbriqués « F »)."""
+def _blte(raw, encrypted_as_zeros=False):
+    """Décode un bloc BLTE (morceaux bruts « N », zlib « Z », imbriqués « F »). Un morceau chiffré « E » (contenu
+    pas encore sorti, clé inconnue) lève CascError, ou devient des zéros de la bonne taille si on le demande (tables
+    DB2 : leurs sections chiffrées sont alors ignorées, comme le fait le jeu sans la clé)."""
     if raw[:4] != b"BLTE":
         raise CascError("pas un bloc BLTE")
     header = int.from_bytes(raw[4:8], "big")
     if header == 0:
-        sizes, pos = [len(raw) - 8], 8
+        sizes, plain_sizes, pos = [len(raw) - 8], [None], 8
     else:
         count = int.from_bytes(raw[9:12], "big")
         sizes = [int.from_bytes(raw[12 + i * 24:16 + i * 24], "big") for i in range(count)]
+        plain_sizes = [int.from_bytes(raw[16 + i * 24:20 + i * 24], "big") for i in range(count)]
         pos = header
     out = bytearray()
-    for size in sizes:
+    for size, plain in zip(sizes, plain_sizes):
         chunk = raw[pos:pos + size]
         pos += size
         mode = chunk[:1]
@@ -48,9 +51,11 @@ def _blte(raw):
         elif mode == b"Z":
             out += zlib.decompress(chunk[1:])
         elif mode == b"F":
-            out += _blte(chunk[1:])
+            out += _blte(chunk[1:], encrypted_as_zeros)
         elif mode == b"E":
-            raise CascError("morceau chiffré")
+            if not (encrypted_as_zeros and plain):
+                raise CascError("morceau chiffré")
+            out += bytes(plain)
         else:
             raise CascError(f"compression {mode!r} non gérée")
     return bytes(out)
@@ -129,7 +134,7 @@ class LocalCasc:
                 size = int.from_bytes(data[i + key_len + offs_len:i + step], "little")
                 self.index[key] = (packed >> offset_bits, packed & mask, size)
 
-    def _read_ekey(self, ekey):
+    def _read_ekey(self, ekey, encrypted_as_zeros=False):
         where = self.index.get(ekey[:9])
         if not where:
             raise CascError("fichier absent du disque (pas encore téléchargé par le jeu ?)")
@@ -137,7 +142,7 @@ class LocalCasc:
         with open(os.path.join(self.data_dir, f"data.{archive:03d}"), "rb") as f:
             f.seek(offset)
             raw = f.read(size)
-        return _blte(raw[30:])
+        return _blte(raw[30:], encrypted_as_zeros)
 
     def _load_encoding(self, data):
         if data[:2] != b"EN":
@@ -204,18 +209,49 @@ class LocalCasc:
                 ids.append(fid)
             self._blocks.append((ids, keys))
 
-    def _ckey_for(self, file_id):
+    def _ckeys_for(self, file_id):
+        """Clés de contenu d'un numéro : une par variante (langues…), dans l'ordre du fichier root."""
+        out = []
         for ids, keys in self._blocks:
             i = bisect.bisect_left(ids, file_id)
             if i < len(ids) and ids[i] == file_id:
-                return keys[i * 16:i * 16 + 16]
-        raise CascError(f"fichier {file_id} absent de cette version")
+                key = keys[i * 16:i * 16 + 16]
+                if key not in out:
+                    out.append(key)
+        return out
+
+    def _ckey_for(self, file_id):
+        keys = self._ckeys_for(file_id)
+        if not keys:
+            raise CascError(f"fichier {file_id} absent de cette version")
+        return keys[0]
 
     # ------------------------------------------------------------------ usage
-    def get(self, file_id):
+    def get(self, file_id, encrypted_as_zeros=False):
+        """Octets du fichier. Plusieurs variantes (une par langue, ex. tables avec des textes) : la première
+        présente sur le disque, c'est-à-dire celle de la langue installée."""
         with self._lock:
             self._open()
-            return self._read_ekey(self._ekey_for(self._ckey_for(int(file_id))))
+            keys = self._ckeys_for(int(file_id))
+            if not keys:
+                raise CascError(f"fichier {file_id} absent de cette version")
+            error = None
+            for key in keys:
+                try:
+                    return self._read_ekey(self._ekey_for(key), encrypted_as_zeros)
+                except CascError as exc:
+                    error = exc
+            raise error
+
+    def has(self, file_id):
+        """Le fichier existe-t-il dans cette version (sans le lire) ?"""
+        with self._lock:
+            self._open()
+            try:
+                self._ckey_for(int(file_id))
+                return True
+            except CascError:
+                return False
 
 
 def blp_to_png(data):

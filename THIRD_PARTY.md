@@ -14,6 +14,7 @@ Liste tenue à jour à chaque ajout de dépendance. Licences relevées dans les 
 | pygame | 2.6.1 | LGPL-2.1 | interface de WoW Assistant / `gaming_hud` ; mode jeu de `calc_cas` |
 | sounddevice (Windows ; inclut PortAudio, licence MIT) | 0.5.6 | MIT | micro de WoW Assistant (`modules/gaming_hud/app/voice.py`) |
 | pillow | 13.0.0 | MIT-CMU | captures d'écran, presse-papier image, exports du studio pixel |
+| moderngl (avec glcontext, MIT) | 5.13.0 | MIT | rendu OpenGL hors écran du moteur 3D AetherWow3D (`modules/gaming_hud/app/aetherwow3d/render.py`) |
 
 ## Optionnelles
 
@@ -59,6 +60,9 @@ Services en ligne facultatifs (désactivés tant que l'utilisateur n'y met pas s
 | API Battle.net (Blizzard) | conditions d'utilisation des API de Blizzard (développeur gratuit) | WoW Assistant : rendus du personnage, images des montures, prix de l'Hôtel des ventes |
 | Visionneuse 3D de Wowhead (ZamModelViewer) et ses modèles (`wow.zamimg.com/modelviewer/live/`) | propriété de Wowhead / Blizzard, non redistribués : téléchargés à la demande (option désactivée par défaut), cache local non versionné, usage personnel, mention « Visionneuse 3D : Wowhead » | WoW Assistant : vue 3D facultative (personnage, essayage, montures, mascottes, créatures) |
 | Icônes du jeu lues dans l'installation de World of Warcraft du joueur (stockage CASC, format BLP) ; format documenté par la communauté sur wowdev.wiki (CASC, TACT, BLTE, Root, Encoding) | propriété de Blizzard Entertainment, non redistribuées : lues en local, en lecture seule, cache local non versionné, usage personnel ; lecteur écrit pour le projet (`casc_local.py`, aucun code tiers copié), décodage BLP par Pillow (HPND) | WoW Assistant : icônes des talents et du grimoire sans passer par Wowhead |
+| Modèles 3D, textures, animations et tables du jeu lus dans l'installation de World of Warcraft du joueur (M2, .skin, .anim, .skel, BLP, DB2) ; formats documentés par la communauté sur wowdev.wiki | propriété de Blizzard Entertainment, non redistribués : lus en local, en lecture seule, rien n'est copié dans le dépôt ; moteur écrit pour le projet (`aetherwow3d/`, aucun code tiers copié) | WoW Assistant : vue 3D locale AetherWow3D (créatures, montures, mascottes, personnages, équipement) |
+| WoWDBDefs (`github.com/wowdev/WoWDBDefs`, définitions des tables : données sous CC BY-SA 4.0, code sous BSD-3-Clause) | non redistribuées : téléchargées une fois dans le cache local (non versionné) au premier usage d'AetherWow3D | noms et types des colonnes des tables DB2 selon la version du jeu |
+| wow-listfile (`github.com/wowdev/wow-listfile`, liste communautaire « numéro de fichier ; chemin », aucune licence déclarée) | non redistribuée : téléchargée une fois dans le cache local (non versionné) | retrouver les tables (`dbfilesclient/*.db2`) dans le stockage du jeu |
 | wow-model-viewer (globales `window.WH` reprises dans `web3d/viewer.html`) | ISC | WoW Assistant : page de la vue 3D |
 | jQuery 3.7.1 (cdnjs, téléchargé à la demande, non versionné) | MIT | exigé par la visionneuse de Wowhead |
 

@@ -422,6 +422,19 @@ modules/
     app/
       addon_account.py
       addon_data.py
+      aetherwow3d/
+        __init__.py
+        anim.py
+        assets.py
+        character.py
+        creature.py
+        db2.py
+        items.py
+        listfile.py
+        m2.py
+        render.py
+        scene.py
+        view.py
       bestiary.py
       bnet.py
       casc_local.py
@@ -691,6 +704,7 @@ tests/
     test_addon_lua.py
     test_addon_modules.py
     test_aetherquest_data.py
+    test_aetherwow3d.py
     test_bestiary.py
     test_characters.py
     test_collections_media.py

@@ -1,0 +1,55 @@
+"""
+Liste communautaire « numéro de fichier ; chemin » (wow-listfile, téléchargée une fois dans le cache). Le jeu ne
+range ses fichiers que par numéro : la liste sert à retrouver les tables (dbfilesclient/*.db2) et, pour le
+diagnostic, le nom d'un modèle. Un petit index des tables est gardé à côté pour ne pas relire 150 Mo à chaque fois.
+"""
+import json
+import os
+
+URL = "https://github.com/wowdev/wow-listfile/releases/latest/download/community-listfile.csv"
+
+
+class Listfile:
+    def __init__(self, csv_path):
+        self.csv_path = csv_path
+        self.index_path = os.path.splitext(csv_path)[0] + "_tables.json"
+        self._tables = None
+        self._names = None
+
+    def _load_tables(self):
+        if self._tables is not None:
+            return
+        try:
+            if os.path.getmtime(self.index_path) >= os.path.getmtime(self.csv_path):
+                with open(self.index_path, encoding="utf-8") as f:
+                    self._tables = json.load(f)
+                return
+        except (OSError, ValueError):
+            pass
+        tables = {}
+        with open(self.csv_path, encoding="utf-8", errors="replace") as f:
+            for line in f:
+                if "dbfilesclient/" in line:
+                    fid, _, path = line.rstrip("\r\n").partition(";")
+                    if path.endswith(".db2") and fid.isdigit():
+                        tables[path.lower()] = int(fid)
+        self._tables = tables
+        with open(self.index_path + ".tmp", "w", encoding="utf-8") as f:
+            json.dump(tables, f)
+        os.replace(self.index_path + ".tmp", self.index_path)
+
+    def id_of(self, path):
+        self._load_tables()
+        return self._tables.get(path.lower())
+
+    def name_of(self, file_id):
+        """Chemin d'un numéro de fichier (lecture complète la première fois : diagnostic seulement)."""
+        if self._names is None:
+            names = {}
+            with open(self.csv_path, encoding="utf-8", errors="replace") as f:
+                for line in f:
+                    fid, _, path = line.rstrip("\r\n").partition(";")
+                    if fid.isdigit():
+                        names[int(fid)] = path
+            self._names = names
+        return self._names.get(int(file_id), "")

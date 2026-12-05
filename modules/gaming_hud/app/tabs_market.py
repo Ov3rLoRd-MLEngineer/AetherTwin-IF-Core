@@ -194,12 +194,17 @@ def bnet_settings(ui, rect):
     ui.link(link, "https://develop.battle.net/access/clients")
     y += 34
     enabled = bool(ui.settings.get("model3d.enabled", False))
-    ui.pill((x, y, 300, 28), "Vue 3D (Wowhead) : " + ("activée" if enabled else "désactivée"), enabled,
+    ui.pill((x, y, 300, 28), "Vue 3D : " + ("activée" if enabled else "désactivée"), enabled,
             lambda: ui._toggle_setting("model3d.enabled"))
+    local = ui.settings.get("model3d.engine", "aetherwow3d") == "aetherwow3d" and ui.engine3d is not None
+    ui.pill((x, y + 34, 300, 28), "Moteur : " + ("AetherWow3D (local)" if local else "Wowhead (web)"), local,
+            lambda: (ui.settings.set("model3d.engine", "wowhead" if local else "aetherwow3d"), ui.settings.save()))
     for i, line in enumerate(("Facultatif. Personnage, montures, mascottes, créatures et essayage en 3D, incrustés",
-                              "dans les aperçus (souris : tourner, molette : zoom, Ctrl+glisser : déplacer). Modèles :",
-                              "Wowhead (usage personnel) ; identifiants Battle.net requis. Par défaut : images.")):
+                              "dans les aperçus (souris : tourner, molette : zoom, Ctrl+glisser : déplacer).",
+                              "AetherWow3D : modèles lus dans le jeu installé, rendu local (OpenGL), animations.",
+                              "Wowhead : visionneuse web (usage personnel). Battle.net requis dans les deux cas.")):
         ui.text(line, "tiny", "gray", (x + 316, y + 1 + i * 15))
+    y += 34
 
 
 def _save_bnet(ui):

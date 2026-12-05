@@ -86,6 +86,8 @@ class UI:
         self.media = None                 # MediaStore (rendus Battle.net), branché par main.py
         self.bestiary = None              # Bestiary (journal de combat + addon), branché par main.py
         self.viewer3d = None              # Viewer3D (vue 3D facultative de Wowhead), branché par main.py
+        self.engine3d = None              # AetherWow3D (vue 3D locale, fichiers du jeu), branché par main.py
+        self._engine_rect = None          # cadre de la vue 3D locale sur la dernière image (souris)
         self._view3d = None               # (clé, chargeur) de ce que la vue 3D doit montrer (image en cours)
         self._embed = None                # cadre (logique) où incruster la vue 3D sur cette image
         self._can_embed = None
@@ -932,6 +934,7 @@ class UI:
         self._buttons, self._tips, self._scroll_regions = [], [], []
         self._clip = None
         self._view3d = self._embed = None
+        self._engine_rect = None
         mouse = self.mouse_pos()
 
         brand_right = self._draw_brand((24, 5))
@@ -1769,8 +1772,14 @@ class UI:
     VIEW3D_STRIP = 28        # bandeau au-dessus de la vue incrustée (aide + bouton Image / 3D)
 
     def view3d_enabled(self):
-        return bool(self.settings and self.settings.get("model3d.enabled", False) and self.viewer3d is not None
+        return bool(self.settings and self.settings.get("model3d.enabled", False)
+                    and (self.viewer3d is not None or self.engine3d_active())
                     and self.media is not None and self.media.available())
+
+    def engine3d_active(self):
+        """Vue 3D locale (AetherWow3D) choisie et utilisable ; sinon la visionneuse de Wowhead."""
+        return bool(self.engine3d is not None and self.settings
+                    and self.settings.get("model3d.engine", "aetherwow3d") == "aetherwow3d")
 
     def view3d_embeddable(self):
         if self._can_embed is None:
@@ -1789,6 +1798,9 @@ class UI:
         if not self.view3d_enabled():
             return
         box = pygame.Rect(box)
+        if self.engine3d_active():
+            self._engine_box(box, key, loader)
+            return
         self._view3d = (key, loader)
         if not self.view3d_embeddable():
             rect = (box.right - 84, box.y + 6, 78, 24)
@@ -1818,6 +1830,53 @@ class UI:
         self.pill(pill, "Image" if not flat else "3D", False,
                   lambda: self.state.update(view3d_flat=not self.state.get("view3d_flat")), font="tiny")
         self.tip(pygame.Rect(pill), {"rows": [("Image Battle.net" if not flat else "Vue 3D (Wowhead)", C["gold"], ""),
+                                              ("Bascule entre l'image fixe et la vue 3D.", C["light_gray"], "")]})
+
+    def _engine_box(self, box, key, loader):
+        """Vue 3D locale (AetherWow3D) dessinée dans la fenêtre à partir des fichiers du jeu installé : la description
+        du modèle (Battle.net, en cache) est la même que pour Wowhead, seul l'affichage change."""
+        import features
+        flat = bool(self.state.get("view3d_flat"))
+        pill = (box.right - 76, box.y + 3, 72, 22)
+        if flat:
+            self.pill(pill, "3D", False, lambda: self.state.update(view3d_flat=False), font="tiny")
+            return
+        strip = pygame.Rect(box.x, box.y, box.w, self.VIEW3D_STRIP)
+        pygame.draw.rect(self.screen, (11, 11, 14), strip, border_top_left_radius=6, border_top_right_radius=6)
+        view = pygame.Rect(box.x + 1, box.y + self.VIEW3D_STRIP, box.w - 2, box.h - self.VIEW3D_STRIP - 1)
+        pygame.draw.rect(self.screen, (16, 16, 20), view)
+        media_key = "3d:" + key
+        self.media.request(media_key, loader)
+        model = self.media.value(media_key)
+        engine = self.engine3d
+        if model:
+            engine.show(model, features.current_folder())
+            message = engine.draw(self.screen, view)
+            self._engine_rect = view
+        elif self.media.state(media_key) == "erreur":
+            message = "Vue 3D : " + self.media.error(media_key)
+        else:
+            message = "Chargement du modèle…"
+        if message:
+            self.text(self.fit(message, "small", view.w - 24), "small", "red" if engine.error else "gray",
+                      view.center, anchor="center")
+        anim = engine.animation_name() if model else ""
+        right = pill[0]
+        if anim and len(engine.animations) > 1:
+            rect = (pill[0] - 150, box.y + 3, 144, 22)
+            self.pill(rect, self.fit("Anim. : " + anim, "tiny", 136), False, engine.next_animation, font="tiny")
+            self.tip(pygame.Rect(rect), {"rows": [("Animation", C["gold"], ""),
+                                                  ("Clic : animation suivante du modèle.", C["light_gray"], "")]})
+            right = rect[0]
+        hint = ("Glisser : tourner  ·  molette : zoom  ·  Ctrl+glisser : déplacer" if right - box.x >= 420
+                else "Souris · molette · Ctrl")
+        self.text(self.fit(hint, "tiny", right - box.x - 16), "tiny", "gray", (box.x + 8, box.y + 7))
+        self.tip(pygame.Rect(box.x, box.y, right - box.x, self.VIEW3D_STRIP),
+                 {"rows": [("Vue 3D AetherWow3D (fichiers du jeu installé)", C["gold"], ""),
+                           ("Glisser : tourner · molette : zoom", C["light_gray"], ""),
+                           ("Ctrl + glisser : déplacer le modèle", C["light_gray"], "")]})
+        self.pill(pill, "Image", False, lambda: self.state.update(view3d_flat=True), font="tiny")
+        self.tip(pygame.Rect(pill), {"rows": [("Image Battle.net", C["gold"], ""),
                                               ("Bascule entre l'image fixe et la vue 3D.", C["light_gray"], "")]})
 
     def _open_view3d(self):
@@ -2089,6 +2148,9 @@ class UI:
                 self._on_resize(event.x, event.y)
             return True
         if self.cur == "app" and self._handle_tab_drag(event):
+            return True
+        if (self.cur == "app" and self.engine3d is not None and not self.modal and self._menu is None
+                and self.engine3d.handle_event(event, self._engine_rect, self.mouse_pos())):
             return True
         in_menu = (self._menu is not None and self._menu["win"] == self.cur and hasattr(event, "pos")
                    and self._menu["rect"].collidepoint(event.pos))

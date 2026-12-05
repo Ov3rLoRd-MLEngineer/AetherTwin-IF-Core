@@ -126,6 +126,10 @@ def main():
     ui.orihime = Orihime(settings, os.path.join(WoWConfig.WOW_PATH, "Logs"), speak=voice.speak)
     ui.bestiary.listeners.append(ui.orihime.timers)
     ui.viewer3d = Viewer3D(os.path.join(BASE_DIR, "cache", "zam"))   # vue 3D facultative (Paramètres > Jeu)
+    from aetherwow3d.view import EngineView, engine_available
+    if engine_available():            # vue 3D locale : fichiers du jeu installé, sans page web
+        ui.engine3d = EngineView(os.path.dirname(os.path.normpath(WoWConfig.WOW_PATH or "")),
+                                 os.path.join(BASE_DIR, "cache", "aetherwow3d"))
     hotkeys = Hotkeys()
     overlay_state = {"visible": True, "geometry": None, "checked": 0.0}
 
@@ -494,6 +498,8 @@ def main():
     hotkeys.stop()
     webhost.stop_all()
     ui.viewer3d.close()               # fenêtre 3D et serveur local
+    if ui.engine3d is not None:
+        ui.engine3d.close()
     voice.stop()
     vision.stop_watch()
     print("WoW Assistant fermé.")
