@@ -272,10 +272,10 @@ l'environnement.
 - Installation à neuf depuis l'archive de la version (`setup.ps1`), puis toute la suite de tests dans la
   copie installée (`scripts/build_release.py --verify`, 25/11/2026).
 - Installation de l'archive sur une partition Windows 11 où seuls Ollama et le jeu étaient installés, donc
-  sans Python préalable (Jérémy, 25/11/2026, sans capture).
+  sans Python préalable (Ov3rLoRd, 25/11/2026, sans capture).
 - Bout en bout réel : démon → module `gaming_hud` → données du jeu → modèle local → réponse correcte.
-- Mode Showcase avec un vrai OBS, overlay affiché dans OBS (essais de Jérémy).
-- Relais face à une vraie limite de quota (Jérémy, 25/11/2026, sans capture) : l'agent local a pris le
+- Mode Showcase avec un vrai OBS, overlay affiché dans OBS (essais de Ov3rLoRd).
+- Relais face à une vraie limite de quota (Ov3rLoRd, 25/11/2026, sans capture) : l'agent local a pris le
   relais et a demandé s'il fallait poursuivre ou attendre le retour du quota, comme le voulait la consigne.
 - Routeur : deux gros modèles chargés l'un après l'autre, un seul en mémoire à chaque instant.
 - `scantrad`, Professeur, calculatrice, outils des agents et serveurs MCP : essais réels avec `qwen3-27b`
