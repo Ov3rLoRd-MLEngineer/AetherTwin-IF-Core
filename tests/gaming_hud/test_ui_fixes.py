@@ -1123,3 +1123,29 @@ def test_wowhead_gives_the_icon_name_of_a_file_id() -> None:
     assert cache.resolvers["icon"](136096) == "spell_nature_starfall"
     assert pages == ["https://www.wowhead.com/icon=136096"]
     assert cache.resolvers["icon"]("Spell_Nature_HealingTouch") == "spell_nature_healingtouch" and len(pages) == 1
+
+
+def test_no_local_import_shadows_a_name_used_earlier() -> None:
+    """05/12 : WoW Assistant plantait au lancement (UnboundLocalError sur `threading`) : `main()` réimportait
+    `threading` tout en bas, ce qui rend le nom local à toute la fonction, alors qu'il servait plus haut."""
+    import ast
+
+    app = Path(__file__).resolve().parents[2] / "modules" / "gaming_hud" / "app"
+    problems = []
+    for path in sorted(app.rglob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        top = {(a.asname or a.name).split(".")[0] for n in tree.body if isinstance(n, (ast.Import, ast.ImportFrom))
+               for a in n.names}
+        for fn in ast.walk(tree):
+            if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                continue
+            local = {}
+            for n in ast.walk(fn):
+                if isinstance(n, (ast.Import, ast.ImportFrom)):
+                    for a in n.names:
+                        name = (a.asname or a.name).split(".")[0]
+                        if name in top:
+                            local.setdefault(name, n.lineno)
+            problems += [f"{path.name}:{n.lineno} {n.id}" for n in ast.walk(fn)
+                         if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load) and n.lineno < local.get(n.id, 0)]
+    assert problems == []
