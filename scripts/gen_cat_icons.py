@@ -2,7 +2,7 @@
 
     .venv\\Scripts\\python.exe scripts\\gen_cat_icons.py
 
-Deux visages de chat façon manga, inspirés des photos des chats de Jérémy (Inoue et Fuma) : formes simples
+Deux visages de chat façon manga, inspirés des photos des chats d'Ov3rLoRd (Inoue et Fuma) : formes simples
 (ellipses, polygones), rien n'est repris d'une image existante. Écrit des TGA 32 bits non compressés :
 
 - `modules/gaming_hud/addon/Orihime/Media/icon.tga` et `AetherQuest/Media/icon.tga` (64×64) : le visage dans

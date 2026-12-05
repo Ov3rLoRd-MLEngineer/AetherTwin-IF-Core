@@ -1539,7 +1539,7 @@ end
 
 @pytest.mark.parametrize("flavor", ["classic", "tbc"])
 def test_classic_and_tbc_talents_come_from_the_three_trees(flavor: str) -> None:
-    """Retour de Jérémy (04/12) : en SoD et en TBC, l'arbre de talents n'était pas récupéré (seul C_Traits était lu)."""
+    """Retour d'Ov3rLoRd (04/12) : en SoD et en TBC, l'arbre de talents n'était pas récupéré (seul C_Traits lu)."""
     lua, g, ns = load_addon(flavor, LEGACY_TALENTS)
     out, complete = ns.A.CollectTalents(ns.A)
     assert complete
@@ -1585,7 +1585,7 @@ def test_classic_and_tbc_spellbook_keeps_the_highest_rank_of_each_spell(flavor: 
 
 @pytest.mark.parametrize("flavor", ["classic", "tbc"])
 def test_classic_and_tbc_count_damage_from_the_combat_log_even_with_the_game_meter(flavor: str) -> None:
-    """Retour de Jérémy (04/12) : en TBC le compteur gardait le cycle sans les dégâts, en SoD rien. Leurs clients
+    """Retour d'Ov3rLoRd (04/12) : en TBC le compteur gardait le cycle sans les dégâts, en SoD rien. Leurs clients
     récents ont aussi C_DamageMeter, vide : le journal de combat, ouvert aux addons ici, reste la source."""
     lua, g, ns = load_addon(flavor, "C_DamageMeter = { GetAvailableCombatSessions = function() return {} end }")
     assert ns.Meter.mode == "cleu"

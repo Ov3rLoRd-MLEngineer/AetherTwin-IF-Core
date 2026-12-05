@@ -1,13 +1,13 @@
 # Notes sur le laboratoire Ov3rLoRd
 
-AetherTwin ne part pas de rien. Il s'appuie sur des mois de travail de Jérémy dans un laboratoire de
+AetherTwin ne part pas de rien. Il s'appuie sur des mois de travail d'Ov3rLoRd dans un laboratoire de
 recherche personnel, **Ov3rLoRd**. Ce document dit ce qu'on en sait, et d'où on le sait.
 
 Règle de lecture :
 
 - **vérifié** : contrôlé dans un dépôt public ou sur ce poste, avec la date ;
-- **déclaré** : dit par Jérémy, pas contrôlé par l'agent qui a écrit ce document ;
-- `[À COMPLÉTER PAR JÉRÉMY : …]` : il manque l'information. Rien n'a été inventé pour combler le trou.
+- **déclaré** : dit par Ov3rLoRd, pas contrôlé par l'agent qui a écrit ce document ;
+- `[À COMPLÉTER PAR Ov3rLoRd : …]` : il manque l'information. Rien n'a été inventé pour combler le trou.
 
 ## 1. Les traces publiques
 
@@ -29,12 +29,12 @@ Son historique n'a pas été scanné.
 - **Pivot (déclaré)** : vers un RPG en 2D / 2,5D, avec des dialogues de PNJ tenus par un modèle local
   (machine à états de comportement, plus une couche de conversation avec garde-fous et base de données).
 - **Dates (déclaré, 25/11)** : le laboratoire commence fin juin 2026 ; le pivot vers le RPG date de fin août
-  2026. Peu après, la santé de ses chats oblige Jérémy à tout mettre en pause. C'est de là que viennent les
+  2026. Peu après, la santé de ses chats oblige Ov3rLoRd à tout mettre en pause. C'est de là que viennent les
   mini-jeux du Hub et son jeu-hommage, AetherTwin I&F Hommage, dédié à Inoue et Fuma.
 
 ## 3. Un échec assumé, et ce qu'il apprend
 
-Constat de Jérémy (**déclaré**) : en 2026, une production d'anime autonome, sans jugement artistique
+Constat d'Ov3rLoRd (**déclaré**) : en 2026, une production d'anime autonome, sans jugement artistique
 humain, n'est pas viable. Les échecs relevés :
 
 - une hétérochromie (yeux de deux couleurs) ratée quatre fois de suite ;
@@ -51,7 +51,7 @@ chaque zone détectée se corrige à la main avant la réincrustation.
   images de style anime. Poids sous Apache 2.0 (Hugging Face), code d'inférence sous MIT (GitHub).
   **Vérifié** : les poids se téléchargent depuis Hugging Face (`setup.ps1 -Weights`) et tournent dans
   AetherTwin. HandSegNet a donné un masque en 0,17 s sur la RTX 5080 une fois chargé, avec 2,8 Go de VRAM.
-- Ils n'ont vu que des images SDXL à l'entraînement (précision de Jérémy). Sur de vraies pages de manga,
+- Ils n'ont vu que des images SDXL à l'entraînement (précision d'Ov3rLoRd). Sur de vraies pages de manga,
   ils sortent de leur domaine : deux masques sur cinq ont débordé lors de l'essai du 17/11.
 - FootSegNet : val_IoU de 0,9277, arrondi à 0,928 sur sa page (**déclaré**, non recalculé ici).
 - Le pipeline d'entraînement reste privé. Seules l'inférence et la conversion sont publiées (**déclaré**).
@@ -61,7 +61,7 @@ chaque zone détectée se corrige à la main avant la réincrustation.
   IoU 0,888 avec la boîte exacte (0,722 avec une boîte trouvée automatiquement), 320 images annotées à la main
   dont 32 pour la validation ; FootSegNet, IoU 0,928, 300 images dont 30 pour la validation. Seul le décodeur de
   masque de SAM ViT-B est entraîné (≈ 4 M de paramètres sur 93,7 M). Le matériel et la durée d'entraînement sont
-  dans les archives privées de Jérémy, **non consultées** pour ce dossier.
+  dans les archives privées d'Ov3rLoRd, **non consultées** pour ce dossier.
 
 ## 5. L'infrastructure d'exécution
 
@@ -70,18 +70,18 @@ Tout ce paragraphe est **déclaré**, sauf mention contraire.
 - Orchestration « Hermes » : un registre (`REGISTRE.md`), des dossiers OUTBOX et INBOX.
 - Claude Code comme exécuteur autonome.
 - Aider avec `qwen3-coder:30b-a3b-q4_K_M` sur une RTX 5060 Ti, avec `num_ctx=32768` obligatoire.
-  Aider n'est plus installé sur ce poste (**vérifié** le 16/11) : l'agent local de Jérémy est aujourd'hui
+  Aider n'est plus installé sur ce poste (**vérifié** le 16/11) : l'agent local d'Ov3rLoRd est aujourd'hui
   Claude Code branché sur Ollama par un routeur local, OmniRoute.
 - Un routeur de modèles avec repli sur Ollama (`llm_router.py`, `config/llm_endpoints.json`). AetherTwin
   reprend l'idée dans `core/llm_router.py`, réécrit et testé ici.
 - Une recherche documentaire hybride (BM25 + sémantique) sur 682 fragments.
 - Un essai de fine-tuning QLoRA (« ov3rlord-coder »).
-- Le détail de cet essai (modèle de base, données, durée) est dans les archives privées de Jérémy, **non
+- Le détail de cet essai (modèle de base, données, durée) est dans les archives privées d'Ov3rLoRd, **non
   consultées** pour ce dossier.
 
 ## 6. Les leçons techniques
 
-Ces leçons sont **déclarées** par Jérémy. Plusieurs ont été retrouvées en construisant AetherTwin ; c'est
+Ces leçons sont **déclarées** par Ov3rLoRd. Plusieurs ont été retrouvées en construisant AetherTwin ; c'est
 indiqué.
 
 1. **Le fine-tuning transmet le style, pas les faits.** Le modèle affiné inventait des chemins et des
@@ -108,9 +108,9 @@ Les faits ci-dessus pointent tous vers la mémoire : le contexte qui ne s'alloue
 remplit presque une carte de 16 Go (leçon 3), la RAM qui sature (leçon 5). Le détail, avec les mesures
 d'AetherTwin, est dans [`docs/HARDWARE_FIT.md`](../docs/HARDWARE_FIT.md).
 
-## 8. Questionnaire pour Jérémy
+## 8. Questionnaire pour Ov3rLoRd
 
-**Répondu par Jérémy le 25/11/2026** ; les réponses sont reportées plus haut. Les essais d'anime n'ont pas été
+**Répondu par Ov3rLoRd le 25/11/2026** ; les réponses sont reportées plus haut. Les essais d'anime n'ont pas été
 concluants : aucune démonstration publique n'en est citée.
 
 1. En quelle année (et quel mois) le laboratoire Ov3rLoRd a-t-il commencé ?

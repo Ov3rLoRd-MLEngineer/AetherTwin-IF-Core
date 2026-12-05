@@ -9,7 +9,7 @@ Règles appliquées (voir CLAUDE.md, « Règles VRAM strictes ») :
 Inoue tient une comptabilité des attributions ; elle ne charge ni ne décharge rien elle-même.
 La place libre tient compte aussi de la VRAM **réellement mesurée** : ce que la comptabilité ignore (un jeu, le
 navigateur, le contexte CUDA d'un module, un modèle d'embedding) réduit d'autant ce qu'elle accorde. Sans cette
-règle, le Hub de Jérémy a atteint 29,8 Go mesurés pour un budget de 28,7 Go (22/11).
+règle, le Hub d'Ov3rLoRd a atteint 29,8 Go mesurés pour un budget de 28,7 Go (22/11).
 
 Deux garde-fous s'ajoutent le 27/11 :
   - **par carte** (`single_card=True`) : un module PyTorch ou ONNX ne se répartit pas sur deux cartes. Il lui faut

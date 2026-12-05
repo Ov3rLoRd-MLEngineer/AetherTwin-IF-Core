@@ -49,7 +49,7 @@ WINDOWS_TARGETS: dict[str, tuple[str, str]] = {
 # Outils ASUS / CPUID, dans leurs dossiers d'installation par défaut.
 PF = os.environ.get("ProgramFiles", r"C:\Program Files")
 PF86 = os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")
-# Pages officielles de téléchargement (vérifiées le 25/11/2026 ; GPU Tweak III : page donnée par Jérémy ; le
+# Pages officielles de téléchargement (vérifiées le 25/11/2026 ; GPU Tweak III : page donnée par Ov3rLoRd ; le
 # moniteur et GPU-Z ASUS sont livrés avec GPU Tweak III).
 GPU_TWEAK = "https://www.asus.com/campaign/GPU-Tweak-III/nafr-ar/index.php"
 TOOLS: dict[str, dict[str, Any]] = {

@@ -26,7 +26,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 MODELS_DIR = REPO_ROOT / "models" / "mangastudio"
 HF = "https://huggingface.co/Ov3rLoRd-MLEngineer"
 
-# Fiches des modèles de Jérémy (d'après les fiches Hugging Face et les dépôts GitHub, lues le 25/11/2026).
+# Fiches des modèles d'Ov3rLoRd (d'après les fiches Hugging Face et les dépôts GitHub, lues le 25/11/2026).
 SEGNET = {
     "hand": {
         "nom": "HandSegNet", "sujet": "mains",

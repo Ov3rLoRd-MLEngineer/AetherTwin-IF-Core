@@ -15,10 +15,10 @@ Les phrases sont courtes. Rien n'est implicite.
 
 - J0 à J9 faits. Le projet est soumis au concours : tag et Release `v0.1.0-concours` sur `395c74b`, dépôt
   public, CI verte sur `main` sous Windows **et** Ubuntu (depuis le 28/11). **Ne touche jamais** au tag ni à la branche `concours`.
-- Tous les tests de Jérémy sont validés (25/11), dont le **relais réel** : en fin de quota, l'agent local a pris
+- Tous les tests d'Ov3rLoRd sont validés (25/11), dont le **relais réel** : en fin de quota, l'agent local a pris
   le relais et a demandé s'il fallait poursuivre ou attendre.
 - Revue « comme un juge » le 26/11 : `docs/REVUE_JURY.md` (74/100, plan d'amélioration en § 6, réponses de
-  Jérémy en § 8). Le travail continue sur `main` jusqu'à la fin du compteur Gleam.
+  Ov3rLoRd en § 8). Le travail continue sur `main` jusqu'à la fin du compteur Gleam.
 - 27/11, après la revue :
   - Inoue raisonne **par carte** pour les modules PyTorch ou ONNX (`single_card`) et contrôle la **RAM**
     (`ram_gb`) ; les commandes GPU des modules passent par Inoue (`gpu_commands` du manifeste) ;
@@ -29,7 +29,7 @@ Les phrases sont courtes. Rien n'est implicite.
 - Ollama 0.40.18 a planté au chargement de `qwen3-27b` le 27/11, même sur cartes vides. Si un chargement
   échoue en 500, redémarre Ollama avant de soupçonner le code.
 - HandSegNet/FootSegNet n'ont vu que des images SDXL : les ratés sur des pages de manga sont hors domaine.
-- Modules annexes (`pixel_studio`, `circuit_lab`, `artcraft`) : en pause, sauf demande de Jérémy.
+- Modules annexes (`pixel_studio`, `circuit_lab`, `artcraft`) : en pause, sauf demande d'Ov3rLoRd.
 - 28/11 : Ubuntu 26.04 installée sous WSL sur le poste. Elle sert aux agents par le module `linux_wsl` (MCP
   `aethertwin_linux`, branché chez Hermes et dans Claude Code local) et à essayer la CI Ubuntu en local.
   Appelle WSL avec `wsl.exe -d Ubuntu --exec …` : avec `--`, le shell de la distribution relit la ligne.
@@ -48,7 +48,7 @@ Les phrases sont courtes. Rien n'est implicite.
 7. `modules/gaming_hud/` est le premier module réel. Son dossier `app/` est le code d'origine de
    WoW Assistant (imports à plat, ne pas reformater). Le dossier `_import/` n'existe plus.
 8. Les tests passent : 268 tests, plus 2 tests réels sur GPU ignorés par défaut. WoW Assistant v9 a reçu des correctifs le 17/11 (`tests/wow_assistant_v9/`).
-   Les mêmes fichiers sont dans `D:\Hermes-Agent\wow_assistant_v9`, la copie que Jérémy utilise.
+   Les mêmes fichiers sont dans `D:\Hermes-Agent\wow_assistant_v9`, la copie qu'Ov3rLoRd utilise.
 9. Le poste a 2 GPU visibles : RTX 5080 16 Go et RTX 5060 Ti 16 Go. Les modèles restent en Q4_K_M.
 10. J4 (overlay OBS), J5 (`genesis_lab`, `core/knowledge/`) et J6 (`modules/scantrad/`) sont faits (17/11).
     Lanceur double-clic : `Lancer AetherTwin.bat` (raccourci « AetherTwin » sur le bureau), tableau de bord
@@ -90,11 +90,11 @@ N'utilise jamais `python` seul. Le `python` du PATH est une autre version (3.10)
 | `mangastudio` | onglet Studio image, Hand & Foot SegNet (poids dans `models/mangastudio/`, torch cu128 dans `.venv`) | fait, testé en réel (HandSegNet) |
 | `if_game` | onglet AetherTwin I&F Hommage | fait, testé en réel |
 
-## Recette locale validée par Jérémy (Ollama + Aider)
+## Recette locale validée par Ov3rLoRd (Ollama + Aider)
 
-Cette recette vient du laboratoire Ov3rLoRd. Elle est **déclarée** par Jérémy. Elle n'a pas été
+Cette recette vient du laboratoire Ov3rLoRd. Elle est **déclarée** par Ov3rLoRd. Elle n'a pas été
 rejouée dans ce dépôt. **Aider n'est plus installé sur ce poste** : l'agent local par défaut du relais
-est Claude Code branché sur Ollama via OmniRoute (voir « Réponses de Jérémy »). La recette Aider reste
+est Claude Code branché sur Ollama via OmniRoute (voir « Réponses d'Ov3rLoRd »). La recette Aider reste
 valable si Aider est réinstallé (`--local-agent aider`).
 
 1. Lance Ollama avec un fichier `.bat`. Le `.bat` définit `GGML_CUDA_NO_PINNED=1` avant `ollama serve`.
@@ -122,7 +122,7 @@ et passe `AGENT_HANDOFF.md`, `PROJECT_STATUS.md`, `ARCHITECTURE_MAP.md` en lectu
 
 1. Aucune clé API, aucun mot de passe, aucun chemin personnel dans le dépôt.
 2. N'écris jamais « fonctionne » pour ce que tu n'as pas exécuté. Utilise les statuts de `PROJECT_STATUS.md`.
-3. N'invente aucun chiffre, aucun résultat, aucune date. Écris `[À COMPLÉTER PAR JÉRÉMY : …]`.
+3. N'invente aucun chiffre, aucun résultat, aucune date. Écris `[À COMPLÉTER PAR Ov3rLoRd : …]`.
 4. Écris une entrée dans `logs/CHANGELOG_DEV.md` à chaque modification de code.
 5. Ne reformate pas `modules/gaming_hud/app/` : c'est le code d'origine de WoW Assistant (imports à plat).
 6. Réseau : `127.0.0.1` seulement.
@@ -185,7 +185,7 @@ tableau de bord (pas de `ui.py`). `if_game` est l'onglet **Éther** (vue RPG 16 
 
 Chaîne détection (OpenCV) → OCR (`qwen2.5vl:7b` via le Hub) → effacement (inpainting OpenCV) → traduction
 (modèle par défaut, glossaire par série) → réincrustation (Pillow). Page de test générée :
-`tests/data/scantrad/`. Mesures et limites : `modules/scantrad/README.md`. Depuis : vraies pages de Jérémy,
+`tests/data/scantrad/`. Mesures et limites : `modules/scantrad/README.md`. Depuis : vraies pages d'Ov3rLoRd,
 mode manuel, lecture par colonnes, mesure de la détection sur les pages manuelles (`--evaluate`).
 
 ### J5 — **fait le 17/11/2026**
@@ -207,7 +207,7 @@ DuckDuckGo et conditions d'utilisation) avant de l'ajouter.
 ### J4 — Mode Showcase OBS (P0/P1) — **fait le 17/11/2026**
 
 Fichiers : `modules/gaming_hud/obs_server.py`, `modules/gaming_hud/web/`, `assets/logo_if_core*.svg`,
-`tests/gaming_hud/test_obs_hud.py`. Reste : l'essai dans OBS réel, par Jérémy. Tableau d'origine :
+`tests/gaming_hud/test_obs_hud.py`. Reste : l'essai dans OBS réel, par Ov3rLoRd. Tableau d'origine :
 
 | # | Tâche | Fichiers | Terminé quand |
 |---|---|---|---|
@@ -260,7 +260,7 @@ sont dans `tests/gaming_hud/`.
 | Overlay | C'est une 2ᵉ fenêtre SDL (`pygame._sdl2.video.Window`). Les événements sont routés par `event.window` |
 | WoW n'écrit les SavedVariables qu'au `/reload`, à la déconnexion ou via `/ha save` | Ne pas attendre de temps réel |
 
-## Réponses de Jérémy (16/11/2026)
+## Réponses d'Ov3rLoRd (16/11/2026)
 
 | Sujet | Réponse | Vérifié ? |
 |---|---|---|
@@ -286,7 +286,7 @@ claude -p --model "ollama/qwen3-27b:latest"
 
 `ANTHROPIC_AUTH_TOKEN=ollama` est une valeur factice, pas un secret : le routeur local ne demande pas de clé.
 
-## Décisions de Jérémy (16/11/2026, soir)
+## Décisions d'Ov3rLoRd (16/11/2026, soir)
 
 1. **Quantification : on reste en Q4_K_M** tant que la machine n'a que 32 Go de VRAM. Le Q8 est trop lourd.
 2. **Contexte local : 32 768 jetons.** C'est la limite logique pour ce matériel.

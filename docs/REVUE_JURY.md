@@ -177,7 +177,7 @@ Taille et tests par module (lignes de Python, fichiers et tests) :
      - README l.255 : « testé en simulation seulement » ;
      - voix off de la vidéo : « Ce relais est testé en simulation ».
    - Ce qui dit « validé en réel » : l.338-339, « Relais réel, fenêtre courte… bascule sur l'agent local, puis
-     retour » et « Relever le message exact… », tous deux « ✅ validé (Jérémy, 25/11) ».
+     retour » et « Relever le message exact… », tous deux « ✅ validé (Ov3rLoRd, 25/11) ».
    - **Tranché le 26/11 (§ 8) :** la bascule a eu lieu en réel le 25/11. Le README l.30-31 est donc exact ; ce
      sont les mentions « simulation » qui étaient en retard (corrigées sur `main` le 26/11).
 2. **`AGENT_HANDOFF.md` est périmé** (« mis à jour le 22/11 », 404 tests). Or il est censé être le premier fichier
@@ -214,7 +214,7 @@ Taille et tests par module (lignes de Python, fichiers et tests) :
 - les clés Anthropic, GitHub (`ghp_`, `github_pat_`), AWS, Hugging Face, Slack et Google ;
 - les clés privées PEM ;
 - les mots de passe en clair ;
-- l'adresse e-mail de Jérémy.
+- l'adresse e-mail d'Ov3rLoRd.
 
 **Un chemin personnel** (`C:\Users\<nom Windows>\AppData\Local\hermes\config.yaml`) apparaît dans **l'historique**
 d'un document, mais plus dans `HEAD`.
@@ -287,7 +287,7 @@ local, **plante seule** sur ce poste :
   était vide ;
 - à 32 k : `llama-server` qui se ferme.
 - La variante `30b-a3b-q4_K_M` marche, elle.
-- À vérifier par Jérémy : la mise à jour d'Ollama, ou un réglage `num_gpu` ou de répartition (§ 7).
+- À vérifier par Ov3rLoRd : la mise à jour d'Ollama, ou un réglage `num_gpu` ou de répartition (§ 7).
 
 Le script est en annexe A. Il peut être versé dans `scripts/` et cité dans la vidéo ou dans le README.
 
@@ -392,7 +392,7 @@ Cette conclusion repose sur des extraits de résultats : « partiellement vérif
 
 | # | Document | Dit | Réalité vérifiée |
 |---|---|---|---|
-| 1 | README l.30-31 | un agent local « reprend » quand le quota tombe | exact : bascule réelle le 25/11 (Jérémy, § 8) |
+| 1 | README l.30-31 | un agent local « reprend » quand le quota tombe | exact : bascule réelle le 25/11 (Ov3rLoRd, § 8) |
 | 2 | `PROJECT_STATUS.md` l.19, 55-59 ; README l.255 ; voix off | relais « en simulation » ; message de quota « pas observé » | l.338-339 du même fichier : relais réel et message relevé, « validés le 25/11 » |
 | 3 | README l.242 / `PROJECT_STATUS.md` l.14 / `AGENT_HANDOFF.md` l.17, 36 | 1 102 + 5 / 1 118 / 404 / 268 tests | 1 126 (1 122 réussis + 4 sautés) |
 | 4 | `AGENT_HANDOFF.md` | « mis à jour le 22/11 » | trois jours de travail manquent (OBS MCP, Release, vidéo, CI) |
@@ -465,7 +465,7 @@ Cette conclusion repose sur des extraits de résultats : « partiellement vérif
 Les garder, mais les sortir du tableau principal du README, sous un titre « Démonstrations annexes d'agents
 outillés ».
 
-## 7. Questions pour Jérémy
+## 7. Questions pour Ov3rLoRd
 
 1. **Relais :** confirmes-tu la formulation exacte, à savoir « relais réel côté Claude Code ; bascule vers
    l'agent local écrite mais volontairement non activée » ?
@@ -481,7 +481,7 @@ outillés ».
 
 ---
 
-## 8. Réponses de Jérémy (26/11/2026) et suites données
+## 8. Réponses d'Ov3rLoRd (26/11/2026) et suites données
 
 Ces réponses sont des témoignages, sans capture ni journal versés au dépôt.
 
@@ -507,7 +507,7 @@ Ces réponses sont des témoignages, sans capture ni journal versés au dépôt.
 | Action du § 6 | État |
 |---|---|
 | Script de contention dans le dépôt, résultats dans `HARDWARE_FIT.md` | fait (`scripts/contention_demo.py`) ; refait le 28/11 avec un occupant actif : Ollama seul tombe à 1,6 et 6,8 tok/s, le Hub met en file en 0,12 s |
-| Visite en 5 minutes en haut du README | faite (sans lien vidéo ni chiffres de contention, à la demande de Jérémy) |
+| Visite en 5 minutes en haut du README | faite (sans lien vidéo ni chiffres de contention, à la demande d'Ov3rLoRd) |
 | Relais aligné, nombre de tests, `AGENT_HANDOFF.md` | faits |
 | CI rouge du tag expliquée | faite dans le README |
 | Accroche précisée (Battle.net, Wowhead) | faite |
@@ -518,8 +518,8 @@ Ces réponses sont des témoignages, sans capture ni journal versés au dépôt.
 | Affectation **par carte** dans Inoue | faite (`single_card`), plus un budget de **RAM** |
 | Variante `qwen3-coder:30b-a3b-64k` | tranchée le 28/11 (Ollama 0.40.19) : elle charge en 14,8 s, contexte 65 536, 21,9 Go tout en VRAM sur les deux cartes, 133,5 tok/s |
 | Suite de tests résistante à la saturation de RAM | sans objet : les tests lourds sont déjà opt-in ; la saturation venait de deux suites lancées en parallèle |
-| Portage Ubuntu de la CI | fait le 28/11 : Ubuntu installée sous WSL à la demande de Jérémy, 11 échecs trouvés puis corrigés (dont deux vrais défauts sous Linux : le bus ne voyait pas les déconnexions, `system_info` demandait un attribut propre à Windows) ; `ubuntu-latest` ajouté à la CI |
-| Installation tracée sur Windows 11 | témoignage de Jérémy versé au README, sans capture |
+| Portage Ubuntu de la CI | fait le 28/11 : Ubuntu installée sous WSL à la demande d'Ov3rLoRd, 11 échecs trouvés puis corrigés (dont deux vrais défauts sous Linux : le bus ne voyait pas les déconnexions, `system_info` demandait un attribut propre à Windows) ; `ubuntu-latest` ajouté à la CI |
+| Installation tracée sur Windows 11 | témoignage d'Ov3rLoRd versé au README, sans capture |
 
 ## Annexe A — script de contention (lancé le 26/11/2026, hors du dépôt)
 

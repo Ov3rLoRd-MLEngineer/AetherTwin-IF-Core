@@ -91,13 +91,13 @@ réconciliées. La durée reste donc un paramètre : `--window-minutes` (défaut
 
 ---
 
-## 2026-11-16 (soir) — réponses de Jérémy, agent local Claude Code via OmniRoute
+## 2026-11-16 (soir) — réponses d'Ov3rLoRd, agent local Claude Code via OmniRoute
 
 - **Agent :** Cloud
 - **Fichiers :** `scripts/relay_orchestrator.py`, `tests/test_relay_orchestrator.py`,
   `config/hardware_profiles.yaml`, `config/local.example.yaml`, `AGENT_HANDOFF.md`,
   `PROJECT_STATUS.md`, `README.md`.
-- **Raison :** Jérémy a précisé son installation réelle. Aider n'est pas installé ; son agent local est
+- **Raison :** Ov3rLoRd a précisé son installation réelle. Aider n'est pas installé ; son agent local est
   Claude Code lancé avec `--model ollama/<modèle>` à travers OmniRoute (port 20128).
 - **Tests :** `pytest` → 46 réussis ; `ruff check .` propre.
 
@@ -164,7 +164,7 @@ réconciliées. La durée reste donc un paramètre : `--window-minutes` (défaut
 - **Tests :** `pytest tests/core` → 64 réussis, rejoués 3 fois sans échec ; `ruff check .` propre.
 - **Exécution réelle :** `python -m core.daemon` → API sur 127.0.0.1:5750 ; `/health` : Windows 10,
   `pynvml`, total 31,85 Go, budget 28,66 Go ; `/gpu` : les 2 cartes ; `/events` : `hub.started`.
-- **Décisions de Jérémy :** rester en Q4_K_M tant qu'il n'y a que 32 Go ; contexte local limité à
+- **Décisions d'Ov3rLoRd :** rester en Q4_K_M tant qu'il n'y a que 32 Go ; contexte local limité à
   32 768 ; pas de push GitHub pour l'instant, travail en local.
 - **Décisions techniques :** bus en `multiprocessing.connection` avec clé aléatoire par lancement et
   messages JSON (jamais `pickle`) ; un module par processus via `core.module_runner` ; `/ask` rend 503
@@ -176,7 +176,7 @@ réconciliées. La durée reste donc un paramètre : `--window-minutes` (défaut
 
 ---
 
-## 2026-11-17 — correctifs de WoW Assistant v9 (demande de Jérémy, avant J3)
+## 2026-11-17 — correctifs de WoW Assistant v9 (demande d'Ov3rLoRd, avant J3)
 
 - **Agent :** Cloud
 - **Fichiers :** `_import/wow_assistant_v9/` : `ui.py`, `webhost.py`, `clipboard.py` (nouveau), `README.md` ;
@@ -185,7 +185,7 @@ réconciliées. La durée reste donc un paramètre : `--window-minutes` (défaut
   Copie des fichiers corrigés (plus `main.py` et `widgets_builtin.py`) dans
   `D:\Hermes-Agent\wow_assistant_v9`, avec sauvegarde des originaux dans
   `_sauvegarde_avant_correctifs_2026-11-17/`.
-- **Constat préalable :** la copie d'usage de Jérémy (`D:\Hermes-Agent`, 16/11 20 h 01) était plus ancienne
+- **Constat préalable :** la copie d'usage d'Ov3rLoRd (`D:\Hermes-Agent`, 16/11 20 h 01) était plus ancienne
   que `_import/` (16/11 20 h 49). `_import/` contenait déjà la barre d'outils élargie et les textes d'aide
   replacés ; une partie des défauts signalés venait donc de la version utilisée.
 - **Tests :** `pytest` → 132 réussis (dont 22 nouveaux, headless) ; `ruff check .` propre.
@@ -227,9 +227,9 @@ réconciliées. La durée reste donc un paramètre : `--window-minutes` (défaut
 - **Agent :** Cloud
 - **Fichiers :** `_import/wow_assistant_v9/` : `ui.py`, `README.md`, `Lancer WoW Assistant.bat` (nouveau) ;
   `tests/wow_assistant_v9/test_ui_fixes.py`. Mêmes fichiers copiés dans `D:\Hermes-Agent\wow_assistant_v9`.
-  Hors dépôt : `Lancer OmniRoute.bat` créé sur le bureau de Jérémy (force `OMNIROUTE_SERVER_HOST=127.0.0.1`).
+  Hors dépôt : `Lancer OmniRoute.bat` créé sur le bureau d'Ov3rLoRd (force `OMNIROUTE_SERVER_HOST=127.0.0.1`).
 - **Tests :** `pytest` → 134 réussis ; `ruff check .` propre.
-- **Retour de Jérémy (test réel) :** frappe au clavier dans Open WebUI : OK ; Open WebUI conserve la
+- **Retour d'Ov3rLoRd (test réel) :** frappe au clavier dans Open WebUI : OK ; Open WebUI conserve la
   connexion entre deux lancements ; YouTube s'affiche mais la connexion au compte est refusée (attendu :
   Google bloque les fenêtres web intégrées) ; fermeture de l'appli : OK.
 - **Python 3.11 :** l'appli ne tournait qu'en 3.10 parce que `pywebview` n'était installé que là.
@@ -239,17 +239,17 @@ réconciliées. La durée reste donc un paramètre : `--window-minutes` (défaut
 
 ### Décisions
 
-1. **Clé API : saisie dans l'interface conservée** (choix de Jérémy : plus simple pour un utilisateur).
+1. **Clé API : saisie dans l'interface conservée** (choix d'Ov3rLoRd : plus simple pour un utilisateur).
    Ajout d'un bouton « × » qui efface la clé du champ et de `settings.json` immédiatement.
-2. **Trois GPU sur une seule machine** (choix de Jérémy) : pas de serveur Ollama séparé pour l'instant.
+2. **Trois GPU sur une seule machine** (choix d'Ov3rLoRd) : pas de serveur Ollama séparé pour l'instant.
    L'adresse d'Ollama reste configurable.
-3. **Modèles 3D : abandonnés pour l'instant** (accord de Jérémy).
+3. **Modèles 3D : abandonnés pour l'instant** (accord d'Ov3rLoRd).
 
 ### À signaler
 
 - La variable utilisateur `OLLAMA_NUM_CTX=65536` n'apparaît pas dans la configuration lue par Ollama
   (le journal liste `OLLAMA_CONTEXT_LENGTH:0` et calcule `default_num_ctx=32768`). Elle semble sans effet.
-- OmniRoute signale `STORAGE_ENCRYPTION_KEY` non définie alors qu'une base existe : à traiter par Jérémy.
+- OmniRoute signale `STORAGE_ENCRYPTION_KEY` non définie alors qu'une base existe : à traiter par Ov3rLoRd.
 
 ---
 
@@ -259,7 +259,7 @@ réconciliées. La durée reste donc un paramètre : `--window-minutes` (défaut
 - **Fichiers :** `_import/wow_assistant_v9/` : `ui.py`, `voice.py`, `settings.py`, `README.md` ;
   `tests/wow_assistant_v9/` (3 tests ajoutés). Mêmes fichiers copiés dans `D:\Hermes-Agent\wow_assistant_v9`.
 - **Tests :** `pytest` → 137 réussis ; `ruff check .` propre.
-- **Défauts vus sur une capture de Jérémy :**
+- **Défauts vus sur une capture d'Ov3rLoRd :**
   1. Avec le moteur faster-whisper, le champ « modèle » était partagé avec l'API et valait `whisper-1`,
      que faster-whisper refuse. Nouveau réglage `voice.stt.fw_model` (défaut `small`), choisi par boutons.
   2. Le message d'état en bas de la fenêtre chevauchait la mention de droite : il est maintenant abrégé.
@@ -269,12 +269,12 @@ réconciliées. La durée reste donc un paramètre : `--window-minutes` (défaut
 
 - L'avertissement vient de `bin/omniroute.mjs` : si `STORAGE_ENCRYPTION_KEY` est vide **et** qu'une base
   existe, OmniRoute refuse de créer une clé, par prudence. Il ne vérifie pas si la base est chiffrée.
-- La base de Jérémy ne contient **aucun** identifiant chiffré (0 valeur au format `enc:v1:`) : 5 connexions
+- La base d'Ov3rLoRd ne contient **aucun** identifiant chiffré (0 valeur au format `enc:v1:`) : 5 connexions
   de fournisseurs, dont 2 avec jetons et clés **en clair**. Aucune clé n'a donc été perdue.
 - D'après `src/lib/db/encryption.ts` : sans clé, stockage en clair ; avec une clé, les valeurs en clair
   restent lisibles et les nouvelles écritures sont chiffrées.
 - Rien n'a été modifié chez OmniRoute. La décision (laisser tel quel, ou activer le chiffrement en créant
-  `.env` dans le dossier `.omniroute`) revient à Jérémy.
+  `.env` dans le dossier `.omniroute`) revient à Ov3rLoRd.
 
 ---
 
@@ -283,10 +283,10 @@ réconciliées. La durée reste donc un paramètre : `--window-minutes` (défaut
 - **Agent :** Cloud
 - **Fichiers :** `_import/wow_assistant_v9/voice.py`, `webwidget.py` ; un test ajouté. Copiés dans
   `D:\Hermes-Agent\wow_assistant_v9`.
-- **Cause :** le `pip` nu de Jérémy appartient à Python 3.10 ; l'appli tourne en 3.11 depuis le lanceur.
+- **Cause :** le `pip` nu d'Ov3rLoRd appartient à Python 3.10 ; l'appli tourne en 3.11 depuis le lanceur.
   `pip install faster-whisper` l'avait donc installé dans le mauvais Python.
 - **Fait :** `py -3.11 -m pip install faster-whisper` (1.2.1 ; CTranslate2 voit 2 périphériques CUDA).
-  L'installation avait monté `certifi`, que le paquet `hermes-agent` de Jérémy fixe à 2026.5.20 :
+  L'installation avait monté `certifi`, que le paquet `hermes-agent` d'Ov3rLoRd fixe à 2026.5.20 :
   version remise, `pip check` ne signale plus ce conflit. Les autres avertissements de `pip check`
   (aiohttp, annotated-doc, botocore) existaient avant et n'ont pas été touchés.
 - **Messages d'erreur :** ils donnent maintenant la commande exacte pour le Python qui fait tourner
@@ -298,22 +298,22 @@ réconciliées. La durée reste donc un paramètre : `--window-minutes` (défaut
 
 `storage.sqlite` n'est plus dans le dossier `.omniroute` : il est dans la corbeille de Windows, et une
 copie est dans `storage.sqlite.rar`. Les fichiers `-wal` (4 Mo) et `-shm` sont restés. Un `.env` vide a
-été créé. OmniRoute est arrêté. Rien n'a été touché : la suite dépend de ce que Jérémy voulait faire.
+été créé. OmniRoute est arrêté. Rien n'a été touché : la suite dépend de ce qu'Ov3rLoRd voulait faire.
 
 ---
 
-## 2026-11-17 — OmniRoute : chiffrement activé (hors dépôt, à la demande de Jérémy)
+## 2026-11-17 — OmniRoute : chiffrement activé (hors dépôt, à la demande d'Ov3rLoRd)
 
 - **Agent :** Cloud. Aucun fichier du dépôt n'est concerné, hors ce journal.
-- Jérémy a restauré `storage.sqlite` depuis la corbeille. Relue en lecture seule : mêmes 5 connexions
+- Ov3rLoRd a restauré `storage.sqlite` depuis la corbeille. Relue en lecture seule : mêmes 5 connexions
   qu'avant, toujours en clair. OmniRoute arrêté (port 20128 libre, aucun processus).
 - Sauvegarde de `storage.sqlite`, `-wal`, `-shm` et `.env` dans
   `sauvegarde_avant_chiffrement_2026-11-17_023453` (dossier `.omniroute`).
 - Clé aléatoire de 32 octets écrite dans `.env` (`STORAGE_ENCRYPTION_KEY`), jamais affichée ni consignée.
 - **Non vérifié :** le redémarrage d'OmniRoute avec cette clé, et le fait que les fournisseurs répondent
-  toujours. À faire par Jérémy.
+  toujours. À faire par Ov3rLoRd.
 - **Retour arrière :** OmniRoute arrêté, remettre les quatre fichiers de la sauvegarde à leur place.
-- **Retour de Jérémy :** OmniRoute redémarre, la clé est chargée, la topologie des fournisseurs est correcte
+- **Retour d'Ov3rLoRd :** OmniRoute redémarre, la clé est chargée, la topologie des fournisseurs est correcte
   (un fournisseur, « Gemini Web (Free) », est en erreur : non investigué).
 
 ---
@@ -350,7 +350,7 @@ copie est dans `storage.sqlite.rar`. Les fichiers `-wal` (4 Mo) et `-shm` sont r
 
 1. **Imports à plat conservés dans `app/`.** Convertir 30 fichiers en imports de paquet aurait été un
    remaniement risqué, sans bénéfice à 8 jours de la clôture, et aurait cassé la copie autonome de
-   Jérémy. Le dossier est ajouté au chemin d'import par `ensure_app_path()`, uniquement dans le processus
+   Ov3rLoRd. Le dossier est ajouté au chemin d'import par `ensure_app_path()`, uniquement dans le processus
    qui en a besoin. Conséquence assumée : `app/` est exclu du lint et de la liste des signatures.
 2. **`modules/gaming_hud.py` n'existe pas** : Python ne permet pas un fichier et un paquet de même nom.
    Le « point d'entrée mince » demandé est `modules/gaming_hud/__init__.py` + `__main__.py`.
@@ -466,7 +466,7 @@ copie est dans `storage.sqlite.rar`. Les fichiers `-wal` (4 Mo) et `-shm` sont r
 - **Fichiers :** `Lancer AetherTwin.bat`, `core/web/{dashboard.html,dashboard.css,dashboard.js,logo.svg}`,
   `core/api.py`, `core/daemon.py`, `config/local.example.yaml`, `tests/core/test_dashboard.py`,
   `tests/core/test_daemon.py`, `PROJECT_STATUS.md`. Hors dépôt : raccourci `AetherTwin.lnk` sur le bureau.
-- **Raison :** Jérémy lançait `python -m core.daemon` depuis `.venv\Scripts` et `modules\gaming_hud\app` :
+- **Raison :** Ov3rLoRd lançait `python -m core.daemon` depuis `.venv\Scripts` et `modules\gaming_hud\app` :
   `ModuleNotFoundError`, car `-m` exige la racine du projet. Le lanceur se place lui-même à la racine et
   utilise le Python du `.venv` ; il crée `config/local.yaml` depuis l'exemple s'il manque.
 - **Ajouts :** page `/` (GPU, modules avec Lancer/Arrêter, assistant, Professeur, liens), CSP stricte, fichiers
@@ -520,7 +520,7 @@ copie est dans `storage.sqlite.rar`. Les fichiers `-wal` (4 Mo) et `-shm` sont r
 ## 2026-11-17 — scantrad sur une vraie page : détection par le texte
 
 - **Agent :** Cloud
-- **Constat de Jérémy (test 13) :** sur une vraie page, peu de bulles prises et texte d'origine non effacé.
+- **Constat d'Ov3rLoRd (test 13) :** sur une vraie page, peu de bulles prises et texte d'origine non effacé.
 - **Cause :** l'heuristique cherchait des bulles **fermées** sur fond **blanc** ; sur un scan, le papier est gris
   (95e centile à 221), les bulles sont ouvertes et le texte est vertical : une seule bulle trouvée, et deux
   faux positifs (jambe, cheveux) sur lesquels la traduction a été posée.
@@ -531,13 +531,13 @@ copie est dans `storage.sqlite.rar`. Les fichiers `-wal` (4 Mo) et `-shm` sont r
   seulement (masque élargi d'un demi-caractère pour la ponctuation), zone d'écriture = plage claire de la
   bulle, ponctuation française insécable. Une tentative d'élargir les boîtes elles-mêmes a fusionné des
   bulles voisines et effacé du dessin : annulée, seul le masque d'effacement est élargi.
-- **Tests :** ruff propre ; pytest vert. **Réel** (page de Jérémy, non versionnée) : 4 bulles traduites,
+- **Tests :** ruff propre ; pytest vert. **Réel** (page d'Ov3rLoRd, non versionnée) : 4 bulles traduites,
   7 faux positifs écartés, dessin intact ; ratés : texte manuscrit et texte rogné au bord.
 
 ## 2026-11-17 — Hub tout-en-un dans le navigateur (onglets)
 
 - **Agent :** Cloud
-- **Demande de Jérémy :** tout faire depuis le navigateur, en onglets, et lancer WoW Assistant depuis le Hub.
+- **Demande d'Ov3rLoRd :** tout faire depuis le navigateur, en onglets, et lancer WoW Assistant depuis le Hub.
 - **Fichiers :** `core/web/dashboard.{html,css,js}`, `core/api.py`, `core/daemon.py`, `core/module_api.py`
   (champ `app` du manifeste), `modules/gaming_hud/manifest.json`, `Lancer AetherTwin.bat` (plus de menu),
   `tests/core/{test_dashboard,test_module_api,sleeper}.py`, `tests/scantrad/test_scantrad_module.py`, suivi.
@@ -563,10 +563,10 @@ copie est dans `storage.sqlite.rar`. Les fichiers `-wal` (4 Mo) et `-shm` sont r
   et de service d'images partagés avec scantrad), `core/web/dashboard.*` (onglet Studio), `.gitignore`
   (`/models/`), `tests/mangastudio/`, `tests/core/test_dashboard.py`.
   Aussi : `modules/genesis_lab/tutor.py` (le Professeur ne félicite plus une réponse fausse, constat du test 12).
-- **Fiches des modèles lues** (Hugging Face et GitHub de Jérémy) : SAM ViT-B, décodeur de masque affiné,
+- **Fiches des modèles lues** (Hugging Face et GitHub d'Ov3rLoRd) : SAM ViT-B, décodeur de masque affiné,
   une boîte par appel, masque binaire, Apache 2.0 (le GitHub de HandSegNet affiche MIT dans sa barre latérale :
-  à vérifier par Jérémy). Aucun nœud ComfyUI n'existait dans ces dépôts.
-- **Installé dans `.venv`** (à la demande de Jérémy : « tout récupérer ») : torch 2.11.0+cu128,
+  à vérifier par Ov3rLoRd). Aucun nœud ComfyUI n'existait dans ces dépôts.
+- **Installé dans `.venv`** (à la demande d'Ov3rLoRd : « tout récupérer ») : torch 2.11.0+cu128,
   torchvision 0.26.0+cu128, segment-anything 1.0, safetensors 0.8.0 ; numpy et pillow inchangés.
   **Téléchargé** dans `models/mangastudio/` (ignoré par Git) : `handsegnet_vit_b_best.safetensors` et
   `footsegnet_vit_b_best.safetensors`, 374 979 240 octets chacun.
@@ -595,7 +595,7 @@ copie est dans `storage.sqlite.rar`. Les fichiers `-wal` (4 Mo) et `-shm` sont r
 - **Agent :** Cloud
 - **Installation vierge :** clone du dépôt dans un dossier temporaire, `scripts\setup.ps1` (75 s), puis toute la
   suite : tout passe sauf la carte d'architecture, qui listait des fichiers **ignorés par Git** présents
-  seulement sur le poste de Jérémy (`settings.json`, `history.json`, `activity.json` de WoW Assistant,
+  seulement sur le poste d'Ov3rLoRd (`settings.json`, `history.json`, `activity.json` de WoW Assistant,
   `config/local.yaml`). Correction : `scripts/gen_architecture_map.py` filtre par `git check-ignore -z`
   (une première version sans `-z` recevait des chemins entre guillemets et ne filtrait rien).
 - **Licence HandSegNet/FootSegNet :** poids sous Apache 2.0 (Hugging Face), code d'inférence des dépôts
@@ -624,7 +624,7 @@ copie est dans `storage.sqlite.rar`. Les fichiers `-wal` (4 Mo) et `-shm` sont r
   `requirements-gpu.txt`, tests.
 - **Diffusion mot à mot :** même réservation VRAM et même verrou que `chat` ; la génération tourne dans un fil
   dédié qui remplit une file (le verrou est pris et rendu par le même fil). **Réel** (Hub d'essai sur le port
-  5751 pour ne pas toucher celui de Jérémy) : premier mot à 16,0 s (chargement de `qwen3-27b` compris), fin à
+  5751 pour ne pas toucher celui d'Ov3rLoRd) : premier mot à 16,0 s (chargement de `qwen3-27b` compris), fin à
   18,4 s, environ 30 morceaux par seconde.
 - **Jeu :** clic réel sur le portail « est » dans la scène : nouveau lieu inventé par le modèle et affiché.
 - **Accents de `setup.ps1` :** PowerShell 5.1 lit un `.ps1` sans BOM en ANSI (« SystÃ¨me » dans le journal de
@@ -653,7 +653,7 @@ copie est dans `storage.sqlite.rar`. Les fichiers `-wal` (4 Mo) et `-shm` sont r
   élargies de 12 %. **Réel** : 5 boîtes en 2,6 s, 5 masques HandSegNet en 10,5 s modèle compris ; deux
   masques débordent sur un manteau et une cape.
 - **Tests :** ruff propre ; pytest : 369 réussis, 4 réels ignorés par défaut. Budget VRAM vérifié sur le Hub
-  de Jérémy. **Non vérifié** par Jérémy : correction des traductions, détection automatique.
+  d'Ov3rLoRd. **Non vérifié** par Ov3rLoRd : correction des traductions, détection automatique.
 
 ## 2026-11-17 — J8 (5) : conversation, fermeture douce, journal du Hub, son du jeu
 
@@ -706,10 +706,10 @@ copie est dans `storage.sqlite.rar`. Les fichiers `-wal` (4 Mo) et `-shm` sont r
   séparation (hors sujet jusqu'à 0,64), non retenus.
 - **Réel :** « un parsec vaut environ 3,26 années-lumière [1] » avec la page Parsec en source ; question sur les
   crêpes : aucune source jointe, réponse de culture générale.
-- **Domaine :** HandSegNet/FootSegNet entraînés uniquement sur des images SDXL (précision de Jérémy) : noté.
+- **Domaine :** HandSegNet/FootSegNet entraînés uniquement sur des images SDXL (précision d'Ov3rLoRd) : noté.
 - **Tests :** ruff propre ; pytest vert.
 
-## 2026-11-22 16h55 — Retours de Jérémy sur les tests 15 à 19
+## 2026-11-22 16h55 — Retours d'Ov3rLoRd sur les tests 15 à 19
 
 - **Agent :** Cloud
 - **Fichiers :** `PROJECT_STATUS.md`, `logs/CHANGELOG_DEV.md`
@@ -721,7 +721,7 @@ copie est dans `storage.sqlite.rar`. Les fichiers `-wal` (4 Mo) et `-shm` sont r
 - **Constat sur sa capture de l'Accueil :** VRAM mesurée 29,83 Go pour un budget de 28,66 Go : Inoue compte les
   réservations déclarées mais ne refuse rien sur la base de la mesure réelle.
 - **Tests :** aucun code modifié.
-## 2026-11-22 soir — Scantrad : mode manuel (demande de Jérémy, test 17)
+## 2026-11-22 soir — Scantrad : mode manuel (demande d'Ov3rLoRd, test 17)
 
 - **Agent :** Cloud
 - **Fichiers :** `modules/scantrad/manual.py` (nouveau), `modules/scantrad/module.py`, `modules/scantrad/hub_stages.py`,
@@ -733,7 +733,7 @@ copie est dans `storage.sqlite.rar`. Les fichiers `-wal` (4 Mo) et `-shm` sont r
   La correction ligne à ligne existante marche aussi sur ces pages.
 - **API :** `POST /scantrad/upload`, `POST /scantrad/manual/{suggest,read,translate,erase,compose}`,
   `POST /scantrad/manual/cleaned?image=` (page gommée, PNG). Noms de fichiers contrôlés comme avant.
-- **Essai réel :** sur la page de Jérémy, Hub lancé sur 5750 (le sien était arrêté). Premier essai : le bloc
+- **Essai réel :** sur la page d'Ov3rLoRd, Hub lancé sur 5750 (le sien était arrêté). Premier essai : le bloc
   horizontal de 3 lignes lu « AUCUN » → consigne `MANUAL_OCR_PROMPT` sans cette échappatoire (la zone est posée
   par l'utilisateur, il y a du texte) : 2 zones lues. Fantôme gris après effacement → l'encre et son halo clair
   sont recouverts de la couleur du papier sur une bulle blanche (inpainting gardé sur trame).
@@ -742,7 +742,7 @@ copie est dans `storage.sqlite.rar`. Les fichiers `-wal` (4 Mo) et `-shm` sont r
 
 - **Agent :** Cloud
 - **Fichiers :** `core/guardians/inoue.py`, `core/web/dashboard.{html,js}`, `tests/core/test_guardians.py`
-- **Pourquoi :** capture de l'Accueil de Jérémy : 29,83 Go mesurés pour 28,66 Go de budget (RTX 5060 Ti à 99 %).
+- **Pourquoi :** capture de l'Accueil d'Ov3rLoRd : 29,83 Go mesurés pour 28,66 Go de budget (RTX 5060 Ti à 99 %).
   Inoue ne comptait que les réservations ; le reste (embedding appelé hors routeur, contexte CUDA de
   `mangastudio`, navigateur, jeux) lui échappait.
 - **Quoi :** place libre = budget − max(réservé, mesuré). État : `unaccounted_gb`, `over_budget`. L'Accueil
@@ -750,7 +750,7 @@ copie est dans `storage.sqlite.rar`. Les fichiers `-wal` (4 Mo) et `-shm` sont r
 - **Réel :** Hub relancé ; à vide 1,9 Go mesurés (bureau) ; `qwen3-27b` chargé par `/ask` : 18,0 Go réservés,
   19,0 mesurés, 9,6 Go libres annoncés.
 - **Tests :** 1 nouveau ; suite verte.
-## 2026-11-22 soir — Jeu : vue RPG 16 bits, chats, minicarte, sons par lieu (carte blanche de Jérémy)
+## 2026-11-22 soir — Jeu : vue RPG 16 bits, chats, minicarte, sons par lieu (carte blanche d'Ov3rLoRd)
 
 - **Agent :** Cloud
 - **Fichiers :** `core/web/ether_scene.js` (réécrit), `core/web/dashboard.{html,js}`, `modules/if_game/world.py`,
@@ -761,14 +761,14 @@ copie est dans `storage.sqlite.rar`. Les fichiers `-wal` (4 Mo) et `-shm` sont r
 - **Moteur :** chaque lieu a une case `[x, y, niveau]` ; un chemin vers une case déjà connue y mène (dans les
   deux sens) au lieu d'en recréer une ; un nouveau lieu se raccorde à ses voisins. `view()` donne `map`, `pos`
   et `bag` (sac regroupé : « Une plume de nuage » = « plume de nuage »). Anciennes sauvegardes : positions
-  déduites des chemins (sur la partie de Jérémy : 50 lieux, 2 chemins historiques non alignés, sans perte).
+  déduites des chemins (sur la partie d'Ov3rLoRd : 50 lieux, 2 chemins historiques non alignés, sans perte).
 - **Rendu :** vue de dessus 320×180 ×3, tuiles 16 px, 11 décors choisis par le premier mot-clé du nom
   (« Jardin des Larmes de Lune » est un jardin), jour / crépuscule / nuit, lumières (réverbères, cristaux,
   queue d'Inoue selon son énergie), eau animée, particules, bannière du lieu, fenêtre de dialogue, étiquettes
   des sorties, minicarte (M). Fuma : flèches / ZQSD ou clic ; Inoue suit ; Espace lit une stèle ou parle à Inoue.
 - **Son :** 11 ambiances (accords, timbre, motif, bruits) + carillon ; volume (curseur, retenu localement).
 - **Vérifié :** dans le navigateur, 7 décors, déplacement au clavier et à la souris, passage nord vers un lieu
-  inventé par `qwen3-27b`, son activé sur 7 ambiances sans erreur (pas écouté). La partie de Jérémy a été
+  inventé par `qwen3-27b`, son activé sur 7 ambiances sans erreur (pas écouté). La partie d'Ov3rLoRd a été
   sauvegardée avant l'essai et restaurée à l'identique (empreinte vérifiée).
 - **Tests :** 3 nouveaux (grille, conversion des sauvegardes, carte et sac) ; suite verte.
 ## 2026-11-22 nuit — Retours des tests 20 à 23 : Inoue à distance, colonnes lues une à une, zones étroites
@@ -779,7 +779,7 @@ copie est dans `storage.sqlite.rar`. Les fichiers `-wal` (4 Mo) et `-shm` sont r
 - **Jeu (test 21) :** Inoue collait à Fuma, impossible de lui faire face pour lui parler. Elle suit désormais
   avec deux pas de retard, sa case arrête Fuma (il s'arrête devant elle), et Espace lui parle si elle est devant
   ou juste à côté (Fuma se tourne vers elle). Les déplacements à la souris la contournent. Vérifié dans le
-  navigateur : réplique d'Inoue obtenue par Espace. Partie de Jérémy sauvegardée puis restaurée (empreinte).
+  navigateur : réplique d'Inoue obtenue par Espace. Partie d'Ov3rLoRd sauvegardée puis restaurée (empreinte).
 - **Scantrad, mode manuel (test 20, sur sa capture) :**
   - bulle de 4 colonnes courtes lue dans le désordre : le sens du texte est mesuré sur l'encre (largeur des
     espaces entre colonnes / entre lignes) ; un texte vertical est découpé en colonnes, lues une par une de
@@ -797,10 +797,10 @@ copie est dans `storage.sqlite.rar`. Les fichiers `-wal` (4 Mo) et `-shm` sont r
 - **Enregistrer :** « Enregistrer cette page traduite », « Enregistrer tout le chapitre » (automatique) et
   « Enregistrer l'image » (manuel) : téléchargement du navigateur sous `<nom d'origine>_fr.png`. Non cliqués
   dans un vrai navigateur.
-- **Apprentissage par les pages manuelles (question de Jérémy) :** chaque page réincrustée en manuel garde
+- **Apprentissage par les pages manuelles (question d'Ov3rLoRd) :** chaque page réincrustée en manuel garde
   `mode: manuel`, la page source et la série dans son `_travail.json` ; `python -m modules.scantrad --evaluate`
   mesure la détection automatique (bulles retrouvées, fausses détections, ordre). Les deux pages manuelles de
-  Jérémy ont été marquées. Premier constat sur sa double page OPM : 8/8 bulles retrouvées, ordre 4/7.
+  Ov3rLoRd ont été marquées. Premier constat sur sa double page OPM : 8/8 bulles retrouvées, ordre 4/7.
 - **Corrections guidées par cette mesure :** double page lue page de droite d'abord ; rangées par recouvrement
   réel (au lieu de bandes fixes) ; fusion de blocs bornée (deux bulles reliées par des onomatopées étaient
   fusionnées : texte posé sur le visage de Saitama dans sa capture) → ordre 7/7. Une borne de largeur pour le
@@ -827,7 +827,7 @@ copie est dans `storage.sqlite.rar`. Les fichiers `-wal` (4 Mo) et `-shm` sont r
 - **Tests :** 419 (415 verts, 4 réels ignorés) ; ruff propre.
 ## 2026-11-22 nuit (4) — LaMa, outil Reconstruire, import .txt, voix installée, fournisseurs des serveurs IA
 
-- **Agent :** Cloud (accords de Jérémy : installer la voix, télécharger LaMa, l'inscrire dans requirements.txt)
+- **Agent :** Cloud (accords d'Ov3rLoRd : installer la voix, télécharger LaMa, l'inscrire dans requirements.txt)
 - **LaMa :** `Carve/LaMa-ONNX` (`lama_fp32.onnx`, Apache 2.0, 198 Mo, `models/scantrad/`, aussi par
   `setup.ps1 -Weights`), `onnxruntime==1.32.0` dans `requirements.txt`, sur le processeur. `modules/scantrad/lama.py`
   découpe chaque zone avec du contexte, reconstruit en 512, ne recolle que les pixels masqués. Comparé sur la page
@@ -836,7 +836,7 @@ copie est dans `storage.sqlite.rar`. Les fichiers `-wal` (4 Mo) et `-shm` sont r
   annexes « effacer » (traits épais seulement) et le nouvel outil **Reconstruire** (peindre en rouge, « Redessiner »).
   Réel : « ザ » retirée de la page OPM2 dans le navigateur.
 - **Import .txt :** format de l'export ; automatique : pages du même nom, réincrustées ; manuel : zones de même
-  numéro. Réel : le fichier de Jérémy importé dans le mode manuel (3 / 3).
+  numéro. Réel : le fichier d'Ov3rLoRd importé dans le mode manuel (3 / 3).
 - **Voix :** faster-whisper 1.2.1 installé ; réel : message anglais synthétisé (voix Windows) retranscrit mot pour
   mot, 17 s au premier appel (téléchargement du modèle `small`), 3 s ensuite.
 - **WoW Assistant :** fournisseur de chaque serveur (deviné par le port, un clic pour changer), affiché sur les
@@ -850,15 +850,15 @@ copie est dans `storage.sqlite.rar`. Les fichiers `-wal` (4 Mo) et `-shm` sont r
 - **Zoom :** molette sur l'image du mode manuel, de la page entière à la taille réelle (pas au-delà), point visé
   gardé sous la souris, vue qui défile. Vérifié dans le navigateur : 898 → 1601 px et retour ; une zone tracée
   en vue zoomée tombe au bon pixel. Premier ajustement recalculé à l'image suivante (onglet pas encore à sa taille).
-- **Traduction :** test 33 de Jérémy (« ジェルミ » → « Jermi », « よろしくお願いします » → « Merci de votre
+- **Traduction :** test 33 d'Ov3rLoRd (« ジェルミ » → « Jermi », « よろしくお願いします » → « Merci de votre
   bienveillance »). Consigne ajoutée (formules toutes faites par leur équivalent français, noms étrangers dans leur
-  graphie d'origine), mesurée avec `qwen3-27b` sur 4 phrases : « Gelmi » → « Jérémy », « いただきます » « Je vous
+  graphie d'origine), mesurée avec `qwen3-27b` sur 4 phrases : « Gelmi » → « Ov3rLoRd », « いただきます » « Je vous
   remercie » → « Bon appétit ». Aussi dans la consigne de Scantrad (plus : onomatopées par un équivalent court).
 - **Glossaire :** texte d'explication et exemple dans le champ « Ton ».
 - **Tests :** suite verte.
 ## 2026-11-22 nuit (6) — WoW Assistant : Hôtel des ventes, addons existants, rendus officiels, Mythique+
 
-- **Agent :** Cloud (champ libre donné par Jérémy)
+- **Agent :** Cloud (champ libre donné par Ov3rLoRd)
 - **Fichiers :** `modules/gaming_hud/app/` : `bnet.py`, `media.py`, `addon_data.py`, `tabs_market.py` (nouveaux),
   `ui.py`, `tabs.py`, `tabs_collections.py`, `tabs_data.py`, `game_connection.py`, `gamedata.py`,
   `character.py`, `main.py`, `README.md` ; addon `HermesAssistant` 1.7 ; tests `tests/gaming_hud/test_market.py`,
@@ -873,7 +873,7 @@ copie est dans `storage.sqlite.rar`. Les fichiers `-wal` (4 Mo) et `-shm` sont r
   l'application TSM), Auctionator (scans, avec historique). Valeur des sacs et des banques, recherche, courbe,
   conseil de vente par Hermes.
 - **Addons existants :** lecteurs dédiés TSM et Auctionator (formats déduits de leurs fichiers, lecteurs tolérants,
-  **non vérifiés sur de vraies données** : Jérémy n'a que HermesAssistant et ElitePlayerFrame) ; explorateur
+  **non vérifiés sur de vraies données** : Ov3rLoRd n'a que HermesAssistant et ElitePlayerFrame) ; explorateur
   générique des SavedVariables de n'importe quel addon, vérifié en réel sur ses deux addons.
 - **Fonction oubliée :** Mythique+ (cote, clé, donjons, semaine) exporté par l'addon 1.7 et affiché dans l'onglet
   Instances ; la région du compte aussi (règle Battle.net). L'addon est maintenant **compilé à chaque lancement de
@@ -882,12 +882,12 @@ copie est dans `storage.sqlite.rar`. Les fichiers `-wal` (4 Mo) et `-shm` sont r
   première liste d'hôtes.
 - **Tests :** 13 nouveaux ; suite verte ; ruff propre.
 ## 23/11/2026 : WoW Assistant, plantage au démarrage
-- `main.py` appelait `WoWConfig.BASE_DIR` (variable du module `config`, pas de la classe) : AttributeError au lancement, signalé par Jérémy après copie dans Hermes-Agent. Corrigé (import de `BASE_DIR`). FAIT-TESTÉ : lancement réel 12 s sans erreur.
+- `main.py` appelait `WoWConfig.BASE_DIR` (variable du module `config`, pas de la classe) : AttributeError au lancement, signalé par Ov3rLoRd après copie dans Hermes-Agent. Corrigé (import de `BASE_DIR`). FAIT-TESTÉ : lancement réel 12 s sans erreur.
 - Nouveau test `tests/gaming_hud/test_config_refs.py` : tout `WoWConfig.X` utilisé existe (échoue sans le correctif).
 
 
 ## 23/11/2026 : WoW Assistant, banque du personnage et aperçus des Collections
-- Tests 36 à 39 : **OK (Jérémy)**. Il choisit de s'en tenir aux images de l'API Battle.net (pas d'extraction des
+- Tests 36 à 39 : **OK (Ov3rLoRd)**. Il choisit de s'en tenir aux images de l'API Battle.net (pas d'extraction des
   fichiers du jeu).
 - **Banque du personnage** (oubliée) : addon 1.8, `ScanCharacterBank` (onglets de banque 11.2+ par
   `C_Bank.FetchPurchasedBankTabData(Enum.BankType.Character)`, sinon ancienne banque `-1` + sacs de banque +
@@ -895,23 +895,23 @@ copie est dans `storage.sqlite.rar`. Les fichiers `-wal` (4 Mo) et `-shm` sont r
   bouton « Banque du personnage » ; Hôtel des ventes : comptée dans « Valeur des banques ». FAIT-TESTÉ sur un faux
   jeu (lupa, les deux variantes) ; **pas encore en jeu**.
 - **Collections** : l'aperçu prend toute la hauteur que le texte laisse (fini le grand vide sous la description).
-  Ce que l'API Battle.net propose, vérifié avec les identifiants de Jérémy : mascottes → créature → affichage →
+  Ce que l'API Battle.net propose, vérifié avec les identifiants d'Ov3rLoRd : mascottes → créature → affichage →
   image 600×600 (comme les montures) ; jouets, héritage, apparences → **seulement l'icône 56 px** (aucun rendu
   d'objet ; le média d'apparence répond 404) ; ensembles → liste des apparences, donc des pièces. D'où : image
   pour les mascottes, grande icône pour les objets (avec la mention), icônes des pièces pour les ensembles.
 - **Rendu du personnage recadré** : les marges transparentes du rendu 1600×1200 sont retirées
-  (`media.trim_transparent`) ; sur le vrai rendu de Jérémy le personnage passe de 82 à 289 px de haut dans le cadre.
+  (`media.trim_transparent`) ; sur le vrai rendu d'Ov3rLoRd le personnage passe de 82 à 289 px de haut dans le cadre.
 - Texte des sources : un code d'icône coupé par la limite de longueur (`|TINTERFACE\ICONS\…` sans `|t`) est retiré.
 - Message 404 de Battle.net : la mention « personnage jamais vu » ne s'affiche plus que pour un personnage.
 - **Tests :** 8 nouveaux (`test_collections_media.py`, `test_addon_lua.py`) ; suite verte ; ruff propre.
 
 ## 23/11/2026 : identifiants Battle.net perdus au redémarrage
-- Tests 40 à 42 : OK (Jérémy), sauf les identifiants Battle.net qui ne survivaient pas à la fermeture.
+- Tests 40 à 42 : OK (Ov3rLoRd), sauf les identifiants Battle.net qui ne survivaient pas à la fermeture.
 - Cause : `Settings` ne gardait au chargement que les clés des valeurs par défaut ; `bnet` n'y était pas. Corrigé (valeurs par défaut + clés inconnues gardées). FAIT-TESTÉ (enregistrer, relire, réenregistrer).
-- Identifiants déplacés dans Paramètres généraux > Jeu (demande de Jérémy) ; l'onglet Hôtel des ventes garde l'état et un bouton « Régler ».
+- Identifiants déplacés dans Paramètres généraux > Jeu (demande d'Ov3rLoRd) ; l'onglet Hôtel des ventes garde l'état et un bouton « Régler ».
 
 ## 23/11/2026 : WoW Assistant, onglet Bestiaire
-- Demande de Jérémy : créatures rencontrées et tuées, aptitudes, nombre de fois tuées, PV / mana, niveau, lieu,
+- Demande d'Ov3rLoRd : créatures rencontrées et tuées, aptitudes, nombre de fois tuées, PV / mana, niveau, lieu,
   objets obtenus et or moyen, note, image, Wowhead, Hermes.
 - Deux sources (aucune ne suffit seule) :
   - **journal de combat** (`Logs/WoWCombatLog*.txt`, `/ha combatlog on`), lu par l'appli toutes les 5 s dans un
@@ -925,12 +925,12 @@ copie est dans `storage.sqlite.rar`. Les fichiers `-wal` (4 Mo) et `-shm` sont r
 - `bestiary.json` (ignoré par Git) garde les fiches, les positions de lecture et les notes.
 - Image : API Battle.net (`/data/wow/creature/{id}` → affichage → image).
 - Barre d'onglets : marges et police réduites automatiquement pour que les 12 onglets tiennent.
-- **Non vérifié** : pas de fichier de journal de combat chez Jérémy ; format Midnight du journal à confirmer (test 44).
+- **Non vérifié** : pas de fichier de journal de combat chez Ov3rLoRd ; format Midnight du journal à confirmer (test 44).
 - **Tests :** 9 nouveaux (`test_bestiary.py`) ; suite verte ; ruff propre.
 
 ## 23/11/2026 : WoW Assistant, vue 3D incrustée, Essayage, confirmation de fermeture
 - **Agent :** Cloud
-- Tests 43 et 44 : OK (Jérémy). Demandes : la vue 3D (déjà vue en fenêtre à part) **incrustée** dans la fenêtre
+- Tests 43 et 44 : OK (Ov3rLoRd). Demandes : la vue 3D (déjà vue en fenêtre à part) **incrustée** dans la fenêtre
   de l'appli, partout où c'est possible ; confirmation avant de quitter.
 - **Vue 3D** (`model3d.py`, `web3d/viewer.html`, `webhost.py --embedded`) : visionneuse de Wowhead (ZamModelViewer)
   relayée par un serveur local 127.0.0.1 (seuls `modelviewer/live/…` et jQuery de cdnjs ; cache disque) ; la page
@@ -945,17 +945,17 @@ copie est dans `storage.sqlite.rar`. Les fichiers `-wal` (4 Mo) et `-shm` sont r
   (`bnet.set_pieces` donne maintenant `slotType` et `display`) ; mise en page calculée sur la hauteur du cadre.
 - **Quitter** : `UI.request_quit` (croix, Alt+F4, Échap) → modale « Quitter WoW Assistant ? » ; « Non » rend la
   modale précédente ; une 2e demande d'affilée quitte.
-- Vrai journal de combat de Jérémy relu : version 22, build 12.1.5, `ADVANCED_LOG_ENABLED,0` ; `PARTY_KILL` puis
+- Vrai journal de combat d'Ov3rLoRd relu : version 22, build 12.1.5, `ADVANCED_LOG_ENABLED,0` ; `PARTY_KILL` puis
   `UNIT_DIED` au format attendu ; nouvel événement `SWING_DAMAGE_LANDED` (sans effet sur le bestiaire).
 - **Tests :** 6 nouveaux (`test_model3d.py`), 2 (`test_collections_media.py` : essayage), 1 (`test_ui_fixes.py` :
   confirmation) ; tests de fermeture adaptés ; suite verte ; ruff propre. Bout en bout dans de vraies fenêtres
   (Python 3.11 + pywebview) : vue incrustée sur l'onglet Personnage, masquée sous la confirmation et sur un autre
   onglet.
-- **Non vérifié chez Jérémy** : tests 45 à 48.
+- **Non vérifié chez Ov3rLoRd** : tests 45 à 48.
 
 ## 23/11/2026 : fermeture qui partait seule, identifiants perdus dans la copie Hermes
 - **Agent :** Cloud
-- Tests 45 à 48 : OK (Jérémy), sauf deux défauts.
+- Tests 45 à 48 : OK (Ov3rLoRd), sauf deux défauts.
 - **Fermeture** : reproduit avec un vrai `WM_CLOSE` (l'appli se fermait en 0,1 s) : un clic sur la croix envoie
   WINDOWCLOSE puis QUIT ; la 2e demande d'affilée valait « Oui ». Une demande pendant que la question est posée est
   maintenant ignorée ; seuls « Oui » et Entrée quittent. Revérifié : ouverte 6 s après la croix, Échap = Non.
@@ -970,7 +970,7 @@ copie est dans `storage.sqlite.rar`. Les fichiers `-wal` (4 Mo) et `-shm` sont r
 
 ## 23/11/2026 : Hermes Agent intégré à WoW Assistant (coach de jeu)
 - **Agent :** Cloud
-- Demande de Jérémy : Hermes Agent (application de bureau, passerelle 0.23.2) comme coach, dans l'appli et l'overlay.
+- Demande d'Ov3rLoRd : Hermes Agent (application de bureau, passerelle 0.23.2) comme coach, dans l'appli et l'overlay.
 - **Étude** du Hermes installé (lecture seule) : CLI `hermes -z` (réponse seule, autorisations sautées), outils
   limitables (`-t`), skills, serveurs MCP (`hermes mcp add`, question interactive), API de la passerelle
   (`/api/sessions/{id}/chat/stream` en SSE : texte, outils, demandes d'autorisation ; `/v1/runs/{id}/approval`),
@@ -988,13 +988,13 @@ copie est dans `storage.sqlite.rar`. Les fichiers `-wal` (4 Mo) et `-shm` sont r
   d'autorisation, Stop, Markdown rendu lisible), widget Assistant revu, **nouveau widget Coach Hermes**.
 - **Tests :** `test_hermes.py` (20 tests : MCP, état, flux API, autorisation, CLI, mise en place, conversation,
   rendu sans texte coupé, captures) ; un défaut trouvé et corrigé (réglages vides pris pour absents) ; suite verte.
-- **Non vérifié en vrai** : l'API (clé à créer par Jérémy, bouton) ; tests 51 à 55 à faire.
+- **Non vérifié en vrai** : l'API (clé à créer par Ov3rLoRd, bouton) ; tests 51 à 55 à faire.
 
 ## 23/11/2026 : Hermes, suite : fichiers, liens, erreurs expliquées
 - **Agent :** Cloud
-- Tests 49 et 50 : OK (Jérémy).
+- Tests 49 et 50 : OK (Ov3rLoRd).
 - Le vrai Hermes échouait à chaque question : modèle servi avec 32 000 jetons de contexte, Hermes en exige 64 000
-  (journal `errors.log`). Jérémy a réglé 65 536. L'appli lit maintenant ce journal et explique l'erreur en français ;
+  (journal `errors.log`). Ov3rLoRd a réglé 65 536. L'appli lit maintenant ce journal et explique l'erreur en français ;
   l'onglet affiche le contexte du modèle.
 - **Liens** : `web_extract` de Hermes lit une vraie page Wowhead sans clé (vérifié) ; le skill wow-coach (1.2.0) lui
   demande de lire les liens donnés.
@@ -1006,7 +1006,7 @@ copie est dans `storage.sqlite.rar`. Les fichiers `-wal` (4 Mo) et `-shm` sont r
 
 ## 23/11/2026 : Hermes, réflexion « high » refusée par Qwen 3.5
 - **Agent :** Cloud
-- Retours de Jérémy (tests 51 à 56) : toutes les questions échouaient, Ollama répondait 500 : « Unexpected reasoning
+- Retours d'Ov3rLoRd (tests 51 à 56) : toutes les questions échouaient, Ollama répondait 500 : « Unexpected reasoning
   effort high. Supported types are xhigh (default), medium, and low » (modèle de conversation de `qwen3-27b`). Hermes
   a `agent.reasoning_effort: high` et réessaie 3 fois par appel : d'où les 5 min 20 du test précédent (pas le
   modèle : 28 jetons/s en direct).
@@ -1018,7 +1018,7 @@ copie est dans `storage.sqlite.rar`. Les fichiers `-wal` (4 Mo) et `-shm` sont r
 
 ## 23/11/2026 : réglages de l'assistant perdus en recopiant l'appli
 - **Agent :** Cloud
-- Retour de Jérémy : serveurs enregistrés à ressaisir. Cause : recopier le dossier de l'appli écrase son
+- Retour d'Ov3rLoRd : serveurs enregistrés à ressaisir. Cause : recopier le dossier de l'appli écrase son
   `settings.json`. Le mode, les serveurs, le modèle, la clé et les réglages Hermes sont maintenant aussi dans le profil
   Windows (`%APPDATA%\WoWAssistant\shared.json`, hors dépôt) ; le dernier enregistré l'emporte. Profil amorcé avec
   les réglages de sa copie Hermes.
@@ -1053,7 +1053,7 @@ copie est dans `storage.sqlite.rar`. Les fichiers `-wal` (4 Mo) et `-shm` sont r
 - **Agent :** Cloud
 - **Fichiers :** `coach_knowledge.py` (nouveau), `hermes_mcp.py`, `widgets_builtin.py`, `tabs_hermes.py`,
   `chatview.py`, `hermes_bridge.py`, `hermes_skill/wow-coach/SKILL.md` (1.4.0), tests.
-- **Raison :** demande de Jérémy : que Hermes se constitue une base juste, sur le modèle de Scantrad (le travail
+- **Raison :** demande d'Ov3rLoRd : que Hermes se constitue une base juste, sur le modèle de Scantrad (le travail
   manuel fait foi).
 - Statuts : **joueur** (correction, priorité absolue, jamais périmée), **sourcé** (lien http obligatoire, à
   revérifier après 45 jours), **rejeté** (gardé pour ne pas être réenregistré). Un fait en ligne ne remplace jamais
@@ -1066,7 +1066,7 @@ copie est dans `storage.sqlite.rar`. Les fichiers `-wal` (4 Mo) et `-shm` sont r
 
 ## 23/11/2026 : test 57, bouton « Faire vérifier »
 - **Agent :** Cloud
-- Test 57 de Jérémy : après la relance de la passerelle, Hermes a bien les 12 outils et cherche dans la base
+- Test 57 d'Ov3rLoRd : après la relance de la passerelle, Hermes a bien les 12 outils et cherche dans la base
   (`wow_knowledge_search` dans ses journaux), mais n'enregistre rien : sa réponse n'a pas fait de recherche web, et
   aucune correction n'est partie (aucun message reçu par Hermes). « Corriger » vérifié par un clic simulé : la
   correction est bien enregistrée.
@@ -1081,7 +1081,7 @@ copie est dans `storage.sqlite.rar`. Les fichiers `-wal` (4 Mo) et `-shm` sont r
   `_classic_`... ; variante retail / forever / classic). Chaque fait enregistré porte le patch (12.1.5) ; un fait
   vérifié en ligne est à revérifier dès que le patch change (les correctifs du même patch ne comptent pas) ou après
   45 jours ; les corrections du joueur ne périment jamais. `wow_status` donne la version du jeu.
-- Vérifié sur le vrai fichier de Jérémy : 12.1.5.70961, produit `wow`.
+- Vérifié sur le vrai fichier d'Ov3rLoRd : 12.1.5.70961, produit `wow`.
 - **Tests :** 2 nouveaux ; suite verte.
 
 ## 23/11/2026 : feuille de route, étape 2 : routine de la semaine
@@ -1115,7 +1115,7 @@ outine.json` ; le serveur MCP ne fait que le lire.
 - **Fichiers :** `simc.py` (nouveau), `ui.py` (boutons du cadre d'équipement, onglet Personnage), `main.py`, tests.
 - Profil SimulationCraft construit depuis l'addon : `itemString` décodé (enchantement, gemmes, bonus, contexte,
   niveau d'obtention = modificateur 9 → `drop_level`), spécialisation par son identifiant (103 = farouche) ou son nom
-  français, race, royaume, métiers, code de talents. Vérifié sur le vrai instantané de Jérémy (16 emplacements).
+  français, race, royaume, métiers, code de talents. Vérifié sur le vrai instantané d'Ov3rLoRd (16 emplacements).
 - Résultat Raidbots : le format de `data.json` / `data.csv` n'est documenté nulle part et le site répond 403 aux
   lectures automatiques : pas d'import fragile. Le texte du rapport est collé (presse-papiers, sur clic), gardé dans
   la base de connaissances (statut joueur, lien du rapport) et analysé par Hermes.
@@ -1180,7 +1180,7 @@ outine.json` ; le serveur MCP ne fait que le lire.
   `config/local.example.yaml` (section `strata`), `config/hardware_profiles.yaml` (ce qui tient avec 32 Go de RAM),
   WoW Assistant `llm.py` / `ui.py` / `i18n_en.json` (fournisseur Strata, bouton « Ajouter Strata »), README
   (installation optionnelle), `tests/core/test_strata.py` (nouveau), `tests/gaming_hud/test_ui_fixes.py`.
-- **Raison :** demande de Jérémy (note préparée avec Gemini) : un moteur pour les gros modèles MoE à côté d'Ollama.
+- **Raison :** demande d'Ov3rLoRd (note préparée avec Gemini) : un moteur pour les gros modèles MoE à côté d'Ollama.
 - **Choix :**
   - Strata ne remplace pas Ollama ; désactivé par défaut ; arrêté ou absent = repli sur Ollama, sans erreur.
   - Modèles nommés `strata/<id>` : le Hub, ses clients (WoW Assistant via le Hub) et `/v1/models` les voient.
@@ -1191,7 +1191,7 @@ outine.json` ; le serveur MCP ne fait que le lire.
   - Clé éventuelle : lue dans la variable d'environnement nommée par `strata.key_env`, jamais écrite.
 - **Vérifié dans la doc de Strata (docs/MODELS.md), contre la note de départ :** Qwen3.8-Flash-Next garde ses
   experts en RAM (34 Go pour Q2_0, 50 Go pour IQ3_S, plus ~10 Go pour le système) : il ne tient pas avec 32 Go
-  sans lire les experts sur le SSD. Choix de Jérémy : Qwen3.6-35B-A3B UD-Q4_K_XL (22,9 Go).
+  sans lire les experts sur le SSD. Choix d'Ov3rLoRd : Qwen3.6-35B-A3B UD-Q4_K_XL (22,9 Go).
 - **Installation (hors dépôt) :** script officiel lu avant exécution, `STRATA_DATA_DIR=D:\Strata`,
   `STRATA_NO_PATH=1` (PATH inchangé) ; somme SHA-256 et signature de la publication vérifiées par le script.
 - **Tests :** 10 nouveaux (faux serveur OpenAI sur 127.0.0.1 : modèles, réponse entière et diffusée, déchargement
@@ -1199,7 +1199,7 @@ outine.json` ; le serveur MCP ne fait que le lire.
 - **Essai réel :** 36 à 48 jetons/s par le routeur ; le moteur qwen36 n'utilise qu'une carte : préréglage passé sur
   la RTX 5060 Ti (la 5080 reste au jeu). Strata prend 21 à 24 Go de RAM : trois tests scantrad ont manqué de mémoire
   pendant qu'il tournait (verts après l'arrêt). Démarrage et arrêt par le Hub vérifiés ; Strata laissé arrêté.
-- **Conclusion (retour de Jérémy) :** manques de mémoire jusque dans le navigateur pendant l'essai. Strata demande
+- **Conclusion (retour d'Ov3rLoRd) :** manques de mémoire jusque dans le navigateur pendant l'essai. Strata demande
   64 Go de DDR4 pour tourner pleinement ; une 3e carte ne réduit pas la RAM demandée. Noté dans
   `config/hardware_profiles.yaml`, `PROJECT_STATUS.md` et le README.
 
@@ -1213,7 +1213,7 @@ outine.json` ; le serveur MCP ne fait que le lire.
   `config/local.example.yaml` (section `genesis_lab` complétée, sans chemin personnel) ;
   `tests/genesis_lab/test_professeur.py` (nouveau), `tests/core/test_dashboard.py`,
   `tests/core/test_knowledge_service.py`.
-- **Raison :** demande de Jérémy : un vrai enseignant de l'Éducation nationale (programme annuel par niveau et par
+- **Raison :** demande d'Ov3rLoRd : un vrai enseignant de l'Éducation nationale (programme annuel par niveau et par
   matière, cours et exercices adaptés, schémas, simulations, Claude Code local, outils existants).
 - **Choix :**
   - « Le code calcule, le modèle explique » est gardé : le modèle remplit des gabarits JSON vérifiés (cours,
@@ -1249,7 +1249,7 @@ outine.json` ; le serveur MCP ne fait que le lire.
   `mcp_server.py`, `module.py`, `demos.py`, `manifest.json`, `README.md`), `tests/calc_cas/` (nouveau),
   `core/web/calc_cas.js` et `calc_cas.css` (nouveaux), `core/web/dashboard.html` (un onglet, un panneau, deux
   liens), `requirements.txt` (sympy épinglé), `THIRD_PARTY.md`, `PROJECT_STATUS.md`, `ARCHITECTURE_MAP.md`.
-- **Raison :** demande de Jérémy : calculatrice haut de gamme avec CAS, module du Hub, outil exact pour les agents.
+- **Raison :** demande d'Ov3rLoRd : calculatrice haut de gamme avec CAS, module du Hub, outil exact pour les agents.
 - **Tests :** 211 tests `tests/calc_cas` verts ; ruff propre sur le module. Suite complète : 787 verts, 5 ignorés (152 s) ; le test de la carte, rouge sur `main`, repasse au vert après régénération.
   Avant le travail, `main` avait déjà 1 test rouge (`test_architecture_map_is_up_to_date`, carte non régénérée)
   et 1 erreur ruff (`tests/gaming_hud/test_profit.py`, imports non triés) : préexistants, non touchés.
@@ -1272,7 +1272,7 @@ outine.json` ; le serveur MCP ne fait que le lire.
 
 ### Suite du 23/11 — fenêtre de bureau et programmes
 
-- **Demande de Jérémy :** fenêtre lancée par le Hub, inspirée d'une calculatrice graphique de poche (sans copie),
+- **Demande d'Ov3rLoRd :** fenêtre lancée par le Hub, inspirée d'une calculatrice graphique de poche (sans copie),
   redimensionnable avec une interface qui s'équilibre ; mode programmation en bac à sable ; logo AetherTwin.
 - **Fichiers :** `modules/calc_cas/sandbox.py`, `app.py` (nouveaux), `manifest.json` (champ `app`), `engine.py`
   (degrés, `→`), `worker.py` (opérations `program`, `settings`, `table`), `graph.py` (`table`), `module.py`,
@@ -1283,7 +1283,7 @@ outine.json` ; le serveur MCP ne fait que le lire.
 - **Décisions :** Edge `--app` plutôt que pywebview (non installé) ; objet de tâche Windows « tuer à la fermeture »
   pour que l'arrêt depuis le Hub ferme aussi la fenêtre ; Python restreint vérifié par l'arbre syntaxique, dans un
   processus borné en temps et en mémoire ; `input()` par rejeu avec graine fixe.
-- **Puis :** onglet du tableau de bord renommé « Outils » (demande de Jérémy) ; application **Géométrie** dans la
+- **Puis :** onglet du tableau de bord renommé « Outils » (demande d'Ov3rLoRd) ; application **Géométrie** dans la
   fenêtre (`core/web/calc_geo.js`, construction recalculée dans la page) et mesures exactes côté moteur
   (`modules/calc_cas/geometry.py`, commande `geometry`, `tests/calc_cas/test_geometry.py`). Choix : géométrie
   calculée dans la page pour un déplacement fluide, le moteur n'intervient que pour les valeurs exactes.
@@ -1293,7 +1293,7 @@ outine.json` ; le serveur MCP ne fait que le lire.
 - **Agent :** Cloud
 - **Fichiers :** `modules/genesis_lab/sims.py`, `module.py`, `sources.py`, `core/web/professeur.js`,
   `core/web/dashboard.html`, `tests/genesis_lab/test_professeur.py`, `PROJECT_STATUS.md`.
-- **Raison :** Jérémy : « il a juste besoin de deux ou trois retours » pour la simulation de la Lune ;
+- **Raison :** Ov3rLoRd : « il a juste besoin de deux ou trois retours » pour la simulation de la Lune ;
   « corrige le réglage de Hermes ».
 - **Choix :**
   - `review` : le modèle du Professeur lit le code et liste au plus 5 erreurs (science d'abord) ; le texte
@@ -1326,7 +1326,7 @@ outine.json` ; le serveur MCP ne fait que le lire.
   `core/web/dashboard.html`, `core/web/dev.*`, `core/web/terminal.*`, `core/web/xterm*` (+ licences),
   `scripts/relay_orchestrator.py`, `config/local.example.yaml`, `requirements.txt`, `THIRD_PARTY.md`,
   `tests/dev_launcher/`, `PROJECT_STATUS.md`, `README.md`.
-- **Raison :** Jérémy : onglets « Développement » puis « Outils » ; son lanceur Claude Code Local en premier module,
+- **Raison :** Ov3rLoRd : onglets « Développement » puis « Outils » ; son lanceur Claude Code Local en premier module,
   amélioré ; lancement dans Windows Terminal ou dans le Hub ; MCP entre Claude Code local et Hermes dans les deux
   sens, quel que soit le canal de Hermes ; vérifier que le relais fonctionne (accusé de réception seulement, aucun
   travail sur le dépôt du concours).
@@ -1361,7 +1361,7 @@ outine.json` ; le serveur MCP ne fait que le lire.
   `core/hardware/system_info.py`, `core/hardware/asus_fan_probe.ps1`, `core/web/dashboard.{html,js,css}`,
   `core/web/system.{js,css}`, `core/web/dev.js`, `modules/dev_launcher/{catalog,launch,tasks,module,bridge_mcp}.py`,
   manifestes `scantrad`, `mangastudio`, `if_game` (`command_timeout_s`), tests.
-- **Raison :** demandes de Jérémy du 24/11 (garde-fous sur tout le Hub, Inoue inspiré de « sys_guardian », Accueil comme
+- **Raison :** demandes d'Ov3rLoRd du 24/11 (garde-fous sur tout le Hub, Inoue inspiré de « sys_guardian », Accueil comme
   le Gestionnaire des tâches et Paramètres › À propos, rendu d'Armoury Crate, outils ASUS, sous-onglets, trois ajouts
   du lanceur).
 - **Décisions :**
@@ -1375,7 +1375,7 @@ outine.json` ; le serveur MCP ne fait que le lire.
   - Sous-onglets génériques (`data-subtabs` / `data-sub`) ; la calculatrice n'a reçu que des attributs `data-sub`.
 - **Tests :** suite complète : 909 tests, 905 verts, 4 réels sur GPU ignorés par défaut, aucun échec (plus le test du relais ajouté pendant la suite, vert à part) ; ruff propre sur mes fichiers (reste un tri d'imports dans tests/gaming_hud/test_profit.py, pas de moi). Nouveaux : `tests/core/test_system_info.py` (8), sous-onglets et fichiers servis, modules
   coincés (refus rapide puis redémarrage), variante 64 k, mode « confirmer », historique par origine.
-- **Essais réels :** Hub d'essai sur le port 5760 (celui de Jérémy laissé en marche) : tous les sous-onglets affichés avec
+- **Essais réels :** Hub d'essai sur le port 5760 (celui d'Ov3rLoRd laissé en marche) : tous les sous-onglets affichés avec
   les vraies valeurs ; variante 64 k : bouton masqué pour `devstral:24b` (variante déjà présente) ; historique : 5 tâches,
   origines Hermes / Hub.
   - Relais : le vrai message de quota du 23/11 à 21 h 25, retrouvé dans les journaux de Claude Code (« You've hit your
@@ -1390,7 +1390,7 @@ outine.json` ; le serveur MCP ne fait que le lire.
   `core/web/dashboard.html`, `core/web/calc_cas.*`, `core/web/calc_app.*`, `core/web/calc_geo.js`,
   `modules/dev_launcher/hermes_link.py`, `tests/calc_cas/`, `tests/dev_launcher/`, `tests/gaming_hud/test_profit.py`,
   `requirements.txt`, `THIRD_PARTY.md`, `PROJECT_STATUS.md`.
-- **Raison :** demandes de Jérémy (24/11) : onglet Outils = la calculatrice seule (les modèles passent par le MCP) ;
+- **Raison :** demandes d'Ov3rLoRd (24/11) : onglet Outils = la calculatrice seule (les modèles passent par le MCP) ;
   résultats en vraies formules (`sympy.latex()` + matplotlib, repli `sympy.pretty`) ; import/export des programmes ;
   jeux Python ; lanceur d'émulateurs externes prévu large en puissance ; reste de la liste précédente (ruff, Hermes,
   transformations et lieux, valeurs exactes des points construits).
@@ -1428,7 +1428,7 @@ outine.json` ; le serveur MCP ne fait que le lire.
 
 ## 2026-11-24 — Studio pixel art (`pixel_studio`), branche `feature/pixel-studio`
 
-Proposé à Jérémy avec d'autres outils « aussi poussés que la calculatrice » ; il a retenu le studio pixel (jeu façon
+Proposé à Ov3rLoRd avec d'autres outils « aussi poussés que la calculatrice » ; il a retenu le studio pixel (jeu façon
 RPG 16 bits avec Fuma et Inoue).
 
 - **Module** `modules/pixel_studio/` : format `.aether-pixel` (JSON, un PNG base64 par case calque × image),
@@ -1453,7 +1453,7 @@ RPG 16 bits avec Fuma et Inoue).
 
 ## 2026-11-24 — Voix locale et studio audio (`voice`), branche `feature/voice`
 
-Demandé par Jérémy :
+Demandé par Ov3rLoRd :
 - un « synthé et séquenceur audio » avec un modulateur vocal en direct ;
 - des réponses parlées et le micro dans WoW Assistant, le Hub et ses outils IA ;
 - des voix modifiables, la sienne comprise ;
@@ -1500,7 +1500,7 @@ Il a autorisé les téléchargements nécessaires.
 - **Trouvé à l'essai et corrigé :**
   - la commande « stop » arrêtait le module : la voix se coupe maintenant avec `silence` ;
   - « Æther » mal prononcé : table de prononciation ;
-  - volume trop fort, signalé par Jérémy : volume égalisé à −23 dB, crêtes à 0,7, et réglette de volume dans la
+  - volume trop fort, signalé par Ov3rLoRd : volume égalisé à −23 dB, crêtes à 0,7, et réglette de volume dans la
     page.
 - **Tests :**
   - `tests/voice/` (12) ;
@@ -1512,12 +1512,12 @@ Il a autorisé les téléchargements nécessaires.
   - serveur `aethertwin_voice` déclaré (sauvegarde `.bak` horodatée du `config.yaml`) ;
   - `hermes mcp test` → 5 outils ;
   - « dis … avec le profil narrateur » → `voice_profiles` puis `voice_speak` (5,45 s d'audio), entendu et validé
-    par Jérémy.
+    par Ov3rLoRd.
 
 ## 2026-11-24 — Guides dans l'interface, test de routine stabilisé
 
 - **Agent :** Cloud
-- **Demande de Jérémy :** mettre les liens des guides dans l'interface quand c'est possible.
+- **Demande d'Ov3rLoRd :** mettre les liens des guides dans l'interface quand c'est possible.
 - **Fichiers :**
   - `core/api.py` : `guide_catalog()`, `GET /guides`, `GET /guides/{id}` ;
   - `core/web/guide.html|css|js` : page « Guides » (Markdown rendu sans `innerHTML`, sommaire, recherche,
@@ -1537,7 +1537,7 @@ Il a autorisé les téléchargements nécessaires.
 ## 2026-11-24 — Conversion de voix (kNN-VC) avec consentement, NVIDIA Broadcast
 
 - **Agent :** Cloud
-- **Demande de Jérémy :** suite prévue après le premier passage voix ; il a installé NVIDIA Broadcast (écho des
+- **Demande d'Ov3rLoRd :** suite prévue après le premier passage voix ; il a installé NVIDIA Broadcast (écho des
   enceintes, voix autour) et autorise à s'en servir.
 - **Choix du moteur :** kNN-VC (MIT), sans entraînement, une voix = des enregistrements. Écartés : RVC (entraînement
   par voix, lourd), OpenVoice (dépendances figées), Seed-VC (GPL, pas dans le processus). PyTorch 2.11 (CUDA 12.8)
@@ -1573,12 +1573,12 @@ Il a autorisé les téléchargements nécessaires.
   - processeur : 12 à 16 s de chargement, puis 1,6 s pour 5 s de parole ; carte graphique : 0,05 s ;
   - Hub de test : création refusée sans attestation, autre phrase refusée, consentement et prises acceptés, `vc_convert`
     et `/v1/audio/speech` avec « Timbre ».
-- **En cours :** essai avec la vraie voix de Jérémy et NVIDIA Broadcast.
+- **En cours :** essai avec la vraie voix d'Ov3rLoRd et NVIDIA Broadcast.
 
 ## 2026-11-24 — atelier circuits : console 8 bits à monter, téléviseur, programmation
 
 - **Agent :** Cloud
-- **Demande de Jérémy :** monter virtuellement les composants d'une console 8 bits, la lancer sur un téléviseur
+- **Demande d'Ov3rLoRd :** monter virtuellement les composants d'une console 8 bits, la lancer sur un téléviseur
   ouvrable façon tube cathodique, et écrire des jeux en ROM pour la machine montée.
 - **Fichiers :**
   - `core/web/nes_cpu.js` : processeur 6502 (instructions officielles et non officielles courantes) et désassembleur ;
@@ -1601,10 +1601,10 @@ Il a autorisé les téléchargements nécessaires.
 - **En cours :** voie DMC, mappeurs au-delà de 0, banc logique, microcontrôleurs ; fenêtre « Grand écran » à essayer
   dans la fenêtre Edge du Hub.
 
-## 2026-11-24 — simulations du Professeur : retours de Jérémy, pause commune
+## 2026-11-24 — simulations du Professeur : retours d'Ov3rLoRd, pause commune
 
 - **Agent :** Cloud
-- **Demande de Jérémy :** essai du Hub « comme quelqu'un qui ne le connaît pas » ; puis « ajouter la pause dans tous
+- **Demande d'Ov3rLoRd :** essai du Hub « comme quelqu'un qui ne le connaît pas » ; puis « ajouter la pause dans tous
   les simulateurs ».
 - **Fichiers :**
   - `modules/genesis_lab/sims/fluides.html` : refaite en deux parties, vagues (eau peu profonde, vue liquide ou
@@ -1627,7 +1627,7 @@ Il a autorisé les téléchargements nécessaires.
 ## 2026-11-24 — voix (100 prises), ArtCraft (intégration externe), labo de chimie, explorateur de données
 
 - **Agent :** Cloud
-- **Demande de Jérémy :** plus de prises et de textes pour la voix ; « Labo de chimie » et « Explorateur de données »
+- **Demande d'Ov3rLoRd :** plus de prises et de textes pour la voix ; « Labo de chimie » et « Explorateur de données »
   avec des fonctionnalités étoffées (équations dans le tableau, résultats en simulation) ; un onglet Outils pour
   installer et brancher en MCP la suite libre ArtCraft, présentée comme une intégration externe.
 - **Fichiers :**
@@ -1646,7 +1646,7 @@ Il a autorisé les téléchargements nécessaires.
   - ArtCraft : rien n'est fourni avec AetherTwin ; téléchargement à la demande depuis `github.com/storytold`, empreinte
     obligatoire ; nom et logos ArtCraft = marques de leurs auteurs (hors licence libre), icônes gardées sur le PC
     seulement ; mention « intégration externe, non affiliée à Adobe ni Microsoft » dans l'onglet et le guide.
-    Le règlement du concours n'a pas pu être vérifié ici : à confirmer par Jérémy.
+    Le règlement du concours n'a pas pu être vérifié ici : à confirmer par Ov3rLoRd.
   - Le tableur calcule en Python (même moteur pour la fenêtre et pour les agents), sans `eval`.
 - **Trouvé à l'essai et corrigé :**
   - icônes ArtCraft manquantes : le Hub refuse deux commandes simultanées au même module (409) → commandes en file ;
@@ -1659,7 +1659,7 @@ Il a autorisé les téléchargements nécessaires.
 ## 2026-11-24 — bac à sable Python pour les agents, vagues sur une plage, plein écran du téléviseur
 
 - **Agent :** Cloud
-- **Demande de Jérémy :** les agents locaux doivent avoir accès au bac à sable de code ; particules des vagues figées
+- **Demande d'Ov3rLoRd :** les agents locaux doivent avoir accès au bac à sable de code ; particules des vagues figées
   et mal réparties, une vraie plage en pente qui amplifie la vague ; F11 éteint le téléviseur de l'atelier.
 - **Fichiers :** `modules/calc_cas/agent.py`, `mcp_server.py`, `module.py`, `sandbox.py`, `worker.py`, `render.py`
   (`python_run`, `lire_csv()`, `DONNEES`, `drawings_png`) ; `modules/genesis_lab/sims/fluides.html` ;
@@ -1667,12 +1667,12 @@ Il a autorisé les téléchargements nécessaires.
 - **Cause trouvée :** les particules suivaient l'écoulement et dérivaient (dérive de Stokes) jusqu'au bord droit où
   elles restaient bloquées : elles oscillent maintenant autour de leur position de repos. Le téléviseur en plein
   écran recouvre l'atelier, que le navigateur met en veille : plus d'images, l'écran s'éteignait.
-- **En cours :** plein écran F11 à confirmer sur le PC de Jérémy.
+- **En cours :** plein écran F11 à confirmer sur le PC d'Ov3rLoRd.
 
 ## 2026-11-24 — veilleur de quota : passation interactive vers Claude Code local
 
 - **Agent :** Cloud
-- **Demande de Jérémy :** un vrai test de passation en fin de quota : l'agent local confirme prendre le relais et
+- **Demande d'Ov3rLoRd :** un vrai test de passation en fin de quota : l'agent local confirme prendre le relais et
   demande s'il faut continuer ou attendre.
 - **Fichiers :** `modules/dev_launcher/quota_watch.py` (nouveau), `modules/dev_launcher/launch.py`
   (`batch_script(..., prompt=)` : premier message), `tests/dev_launcher/test_quota_watch.py` ; lignes Claude Code du
@@ -1685,7 +1685,7 @@ Il a autorisé les téléchargements nécessaires.
 ## 2026-11-24 — atelier circuits : établi console 16 bits
 
 - **Agent :** Cloud
-- **Demande de Jérémy :** ajouter à l'atelier circuits un établi de console 16 bits. Règle de nommage : jamais le nom
+- **Demande d'Ov3rLoRd :** ajouter à l'atelier circuits un établi de console 16 bits. Règle de nommage : jamais le nom
   commercial d'une console (marques protégées), mais origine + couleur + nombre de bits + date de sortie.
 - **Fichiers :** `core/web/c16_cpu.js` (65C816), `c16_ppu.js` (vidéo), `c16_apu.js` (SPC700 + DSP),
   `c16_machine.js` (carte, bus, DMA/HDMA, cartouches, pièces), `asm65816.js` (assembleur) ; `circuit_app.js`,
@@ -1700,7 +1700,7 @@ Il a autorisé les téléchargements nécessaires.
 ## 2026-11-24 — Hub : charte des studios, fenêtre à part, icône AetherTwin
 
 - **Agent :** Cloud
-- **Demande de Jérémy :** harmoniser tout le Hub avec la charte du studio audio, lancer le Hub dans sa propre fenêtre
+- **Demande d'Ov3rLoRd :** harmoniser tout le Hub avec la charte du studio audio, lancer le Hub dans sa propre fenêtre
   plutôt que dans un onglet, avec l'icône d'AetherTwin. WoW Assistant garde sa charte (style du jeu).
 - **Fichiers :** `core/web/dashboard.css` (palette et composants des studios), `dashboard.html` (barre de marque,
   bouton de thème), `dashboard.js` (thème), `dev.css` ; `core/app_window.py` (fenêtre d'application, identité
@@ -1716,7 +1716,7 @@ Il a autorisé les téléchargements nécessaires.
 ## 2026-11-25 — atelier circuits : banc logique et microcontrôleurs
 
 - **Agent :** Cloud
-- **Demande de Jérémy :** remplacer l'onglet « Banc logique et microcontrôleurs : en cours » par les deux établis
+- **Demande d'Ov3rLoRd :** remplacer l'onglet « Banc logique et microcontrôleurs : en cours » par les deux établis
   annoncés ; garder les onglets de l'atelier sur une ligne dans le Hub ; mettre à jour le sous-titre du Hub.
 - **Fichiers :** `core/web/logic_sim.js` (simulateur), `logic_app.js` (éditeur, chronogramme) ; `mcu_asm.js`
   (assembleurs AVR et Thumb), `mcu_avr.js` (cœur AVR), `mcu_rp2040.js` (cœur RP2040), `mcu_board.js` (cartes, écran
@@ -1733,14 +1733,14 @@ Il a autorisé les téléchargements nécessaires.
 ## 2026-11-25 — J9 : dossier de candidature et archive installable
 
 - **Agent :** Cloud
-- **Demande de Jérémy :** préparer les documents de candidature et une version déployable sur une installation
+- **Demande d'Ov3rLoRd :** préparer les documents de candidature et une version déployable sur une installation
   neuve, à refaire facilement après chaque ajout.
 - **Fichiers :** `README.md` (version finale), `docs/HARDWARE_FIT.md`, `docs/DEMO_SCRIPT.md`,
   `docs/CANDIDATURE.md`, `docs/RELEASE.md`, `research/overlord_notes.md`, `scripts/build_release.py`,
   `tests/test_build_release.py`, `scripts/gen_architecture_map.py`, `tests/test_architecture_map.py`,
   `modules/voice/convert.py`, `tests/voice/test_convert.py`, `PROJECT_STATUS.md`, `ARCHITECTURE_MAP.md`.
 - **Documents :** écrits uniquement d'après les mesures et statuts déjà consignés ; ce qui manque porte un
-  marqueur `[À COMPLÉTER PAR JÉRÉMY : …]` (adresse du dépôt, vidéo, questionnaire Ov3rLoRd).
+  marqueur `[À COMPLÉTER PAR Ov3rLoRd : …]` (adresse du dépôt, vidéo, questionnaire Ov3rLoRd).
 - **Archive :** `scripts/build_release.py` fait un `git archive` du commit, refuse secrets, chemins personnels,
   prompt privé, `config/local.yaml` et poids de modèles, ajoute `RELEASE.txt` et l'empreinte SHA-256.
   `--verify` installe l'archive à neuf **hors du dépôt** (`%TEMP%\AetherTwin-verify`) avec `setup.ps1`, puis
@@ -1755,12 +1755,12 @@ Il a autorisé les téléchargements nécessaires.
      propre `.git` ; son test de fraîcheur est sauté dans une copie sans Git.
 - **Tests :** `ruff check .` propre ; `pytest` (venv de développement) : 1 102 réussis, 5 sautés ; copie
   installée à neuf : voir la ligne de l'archive dans `PROJECT_STATUS.md`.
-- **Décisions :** aucune branche `concours`, aucun tag, aucun push : gestes de Jérémy (`docs/CANDIDATURE.md` §6).
+- **Décisions :** aucune branche `concours`, aucun tag, aucun push : gestes d'Ov3rLoRd (`docs/CANDIDATURE.md` §6).
 
 ## 2026-11-25 — J9 : boîte d'erreur .NET à la fermeture des widgets web
 
 - **Agent :** Cloud
-- **Demande de Jérémy :** plusieurs boîtes « Microsoft .NET Framework — CoreWebView2Controller members cannot be
+- **Demande d'Ov3rLoRd :** plusieurs boîtes « Microsoft .NET Framework — CoreWebView2Controller members cannot be
   accessed after the WebView2 control is disposed » depuis la veille ; corriger.
 - **Cause :** le processus `webhost.py` (pywebview, WebView2) détruisait sa fenêtre alors qu'elle était encore
   rattachée à la fenêtre de l'appli (vue 3D incrustée). Un déplacement ou redimensionnement pendant la fermeture
@@ -1776,10 +1776,10 @@ Il a autorisé les téléchargements nécessaires.
   reproduit : la course exacte de la fermeture pendant un déplacement (aléatoire). `ruff check .` propre ;
   `pytest` complet vert (code de sortie 0).
 
-## 2026-11-25 — J9 : retours de Jérémy après une installation neuve
+## 2026-11-25 — J9 : retours d'Ov3rLoRd après une installation neuve
 
 - **Agent :** Cloud
-- **Demande de Jérémy :** après avoir installé l'archive sur une autre partition Windows (« pour AetherTwin tout
+- **Demande d'Ov3rLoRd :** après avoir installé l'archive sur une autre partition Windows (« pour AetherTwin tout
   est ok »), une série d'ajustements avant le dépôt de la candidature.
 - **Fichiers :** `scripts/setup.ps1`, `Installer AetherTwin.bat`, `core/setup_jobs.py` (nouveau), `core/api.py`,
   `core/hardware/system_info.py`, `core/web/dashboard.html`, `dashboard.js`, `dashboard.css`, `system.js`,
@@ -1798,7 +1798,7 @@ Il a autorisé les téléchargements nécessaires.
      installables depuis la page (liste fermée de tâches côté Hub : `/setup/dependencies`, `/setup/run`) ;
      outil de masque en trois étapes, réglé sur le modèle du sous-onglet.
   4. Outils ASUS : lien de la page officielle de chaque outil (« Télécharger » s'il manque). GPU Tweak III (et
-     son moniteur, GPU-Z ASUS) : page ASUS donnée par Jérémy ; GPU-Z : site qui refuse les robots, adresse non
+     son moniteur, GPU-Z ASUS) : page ASUS donnée par Ov3rLoRd ; GPU-Z : site qui refuse les robots, adresse non
      vérifiée par la page elle-même.
   5. Développement : sous-onglet « Dépendances » (Python, Git, Ollama, Claude Code, Windows Terminal, Hermes Agent,
      OmniRoute, faster-whisper) ; le violet de Claude Code devient l'orange du Hub.
@@ -1814,10 +1814,10 @@ Il a autorisé les téléchargements nécessaires.
 ## 2026-11-25 — J9 : essais réels des ajouts du jour sur une installation neuve
 
 - **Agent :** Cloud
-- **Demande de Jérémy :** finir les deux essais restants (fenêtre des raccourcis ; poids et PyTorch depuis la page).
+- **Demande d'Ov3rLoRd :** finir les deux essais restants (fenêtre des raccourcis ; poids et PyTorch depuis la page).
 - **Fichiers :** `scripts/setup.ps1` (`-Desktop` pour les essais, chemin du raccourci WoW corrigé),
   `tests/test_repo_hygiene.py` (aucun caractère de contrôle dans les scripts et pages),
-  `core/hardware/system_info.py` (lien de GPU Tweak III donné par Jérémy), `PROJECT_STATUS.md`.
+  `core/hardware/system_info.py` (lien de GPU Tweak III donné par Ov3rLoRd), `PROJECT_STATUS.md`.
 - **Essai 1, fenêtre des raccourcis :** archive installée à neuf, `setup.ps1 -Ask -Desktop <dossier d'essai>`, la
   vraie fenêtre de Windows reçoit « Oui » au clavier. Premier essai : seul « AetherTwin » créé, `setup.ps1` en
   erreur (`ArgumentException` sur `TargetPath`) : le chemin `…\gaming_hud\app\…` contenait un caractère BEL
@@ -1833,7 +1833,7 @@ Il a autorisé les téléchargements nécessaires.
 ## 2026-11-25 — J9 : retours du soir, MCP pour OBS, intro de la vidéo
 
 - **Agent :** Cloud
-- **Demandes de Jérémy :** supprimer les anciennes archives ; ouvrir le Hub sur Accueil › Vue d'ensemble au
+- **Demandes d'Ov3rLoRd :** supprimer les anciennes archives ; ouvrir le Hub sur Accueil › Vue d'ensemble au
   redémarrage ; noter la seconde RTX 5060 Ti (achetée), l'apport d'une carte de 32 Go pour l'image et la vidéo
   (ComfyUI) et le reste de la plateforme (carte mère, processeur, 64 à 128 Go de RAM) ; un MCP pour OBS ; une
   vidéo du logo (partie 1 de la vidéo) à mettre en ligne.
@@ -1850,7 +1850,7 @@ Il a autorisé les téléchargements nécessaires.
 ## 2026-11-25 — J9 : textes du formulaire Gleam
 
 - **Agent :** Cloud
-- **Demande de Jérémy :** les champs à remplir du formulaire du concours (capture de la page Gleam).
+- **Demande d'Ov3rLoRd :** les champs à remplir du formulaire du concours (capture de la page Gleam).
 - **Fichiers :** `docs/CANDIDATURE.md` (§1 bis : un texte par champ, limites de mots comptées ; catégorie High-End),
   `CLAUDE.md` (nom de la catégorie).
 - **Constats sur la page :** catégories AI Entry, Developer, High-End ; en High-End, dépôt GitHub et démo
@@ -1858,10 +1858,10 @@ Il a autorisé les téléchargements nécessaires.
   23 h 59 CET ; le compte à rebours du formulaire va jusqu'au 06/12/2026 à 23 h 59 CET.
 - **Tests :** test d'hygiène vert (documents seulement).
 
-## 2026-11-25 — J9 : réponses de Jérémy, OBS réel, préparation du gel
+## 2026-11-25 — J9 : réponses d'Ov3rLoRd, OBS réel, préparation du gel
 
 - **Agent :** Cloud
-- **Demande de Jérémy :** remplir les documents avec ses réponses, noter que le projet a pu évoluer si la date de
+- **Demande d'Ov3rLoRd :** remplir les documents avec ses réponses, noter que le projet a pu évoluer si la date de
   clôture était erronée, activer le serveur WebSocket d'OBS, puis créer le dépôt, pousser, publier la Release, et
   finir par la vidéo. Feu vert donné pour le push et la Release.
 - **Fichiers :** `research/overlord_notes.md` (dates, chiffres publiés des modèles, archives non consultées),
@@ -1874,7 +1874,7 @@ Il a autorisé les téléchargements nécessaires.
 ## 2026-11-25 — J9 : vidéo de présentation
 
 - **Agent :** Cloud
-- **Demande de Jérémy :** finir par la vidéo : tournage OBS sur l'écran libre, montage avec les outils ArtCraft,
+- **Demande d'Ov3rLoRd :** finir par la vidéo : tournage OBS sur l'écran libre, montage avec les outils ArtCraft,
   voix off par IA (il enregistrera la sienne pour comparer). Musique libre ou aucune ; publication non répertoriée.
 - **Fait :** 10 plans enregistrés par OBS via le MCP `aethertwin-obs` (le plan Scantrad refait avec une vraie
   traduction de la page de test) ; voix Piper ; montage EffectCraft (cadrages zoomés, sous-titres, bandeau sur la
@@ -1886,7 +1886,7 @@ Il a autorisé les téléchargements nécessaires.
 
 - Revue jury réalisée, rapport dans `docs/REVUE_JURY.md`, aucune modification du code.
 
-- Réponses de Jérémy versées dans `docs/REVUE_JURY.md` (§ 8) : relais réel le 25/11 (README et `PROJECT_STATUS.md` alignés), modules annexes (`pixel_studio`, `circuit_lab`, `artcraft`) sortis du tableau principal du README. Aucune modification du code.
+- Réponses d'Ov3rLoRd versées dans `docs/REVUE_JURY.md` (§ 8) : relais réel le 25/11 (README et `PROJECT_STATUS.md` alignés), modules annexes (`pixel_studio`, `circuit_lab`, `artcraft`) sortis du tableau principal du README. Aucune modification du code.
 
 ## 2026-11-27 — Suites de la revue jury : Inoue par carte et RAM, Accueil « État de charge »
 
@@ -1958,18 +1958,18 @@ Il a autorisé les téléchargements nécessaires.
   bouton « Brancher sur Hermes »). Utilisateur normal, jamais root, durée bornée côté Linux, journal de chaque
   action. Arguments passés par `wsl.exe --exec` : sans lui, `$1` arrivait vide (développé par le shell de la
   distribution). 17 tests, dont les scripts bash essayés pour de vrai sous Linux.
-- Claude Code local reçoit aussi `aethertwin_linux` (28/11, demandé par Jérémy) : le lanceur de l'onglet
+- Claude Code local reçoit aussi `aethertwin_linux` (28/11, demandé par Ov3rLoRd) : le lanceur de l'onglet
   Développement l'ajoute à sa configuration MCP quand WSL est là. Essai réel : qwen3-coder 30b lance une
   commande dans Ubuntu par le MCP et répond juste (18 s).
 - Inoue par carte, essai réel (29/11) : HandSegNet (PyTorch) lancé par un Hub de test pendant qu'un autre
   programme occupe les cartes. Carte 1 occupée → carte 0 choisie ; deux cartes pleines → en file, puis accordé
   quand la place revient. `core/scheduler.py` retiré (aucun module ne s'en servait ; la file d'Inoue fait ce
-  travail), décision de Jérémy. Ses tests partent avec lui, ceux du bus restent (`tests/core/test_bus.py`).
+  travail), décision d'Ov3rLoRd. Ses tests partent avec lui, ceux du bus restent (`tests/core/test_bus.py`).
 - Fenêtres et interface générée (29/11) : le Hub voit les fenêtres ouvertes (Win32 direct) et active les modules
   par leurs déclencheurs `windows` (WoW Assistant : « World of Warcraft ») ; les modules décrivent leur interface
   (`widget_schema` : textes, jauges, listes, boutons), validée par `core/widget_schema.py` et affichée sur
   l'Accueil (« Modules actifs »). Essai réel : fenêtre ouverte → module actif et carte en 3 s, fermée → arrêt.
-- Addon HermesAssistant 2.0 (29/11, demande de Jérémy : nos propres outils en jeu à la place des addons tiers,
+- Addon HermesAssistant 2.0 (29/11, demande d'Ov3rLoRd : nos propres outils en jeu à la place des addons tiers,
   toutes versions sauf « Retail seul ») : `Theme.lua` (style premium : Morpheus doré, liseré et coins dorés),
   `Minimap.lua` (logo AetherTwin déplaçable autour de la minicarte, menu), `Notebook.lua` (carnet des rencontres :
   livre en vieux papier, clic droit sur les portraits, alertes groupe / champ de bataille, infobulles),
@@ -1977,7 +1977,7 @@ Il a autorisé les téléchargements nécessaires.
   `Meter.lua` (compteur : journal de combat sur Classic, `C_DamageMeter` lu après le combat là où le journal est
   interdit). Socle : espace de noms partagé, version du jeu détectée, `.toc` pour 11509 / 20506 / 50504 / 120105 /
   16001, seconde variable `HermesAssistantDB` (compte). Textures dessinées par `scripts/gen_addon_media.py` (le
-  livre : première version gardée, Jérémy a préféré son rendu aux essais « photo »). Appli : `addon_account.py`
+  livre : première version gardée, Ov3rLoRd a préféré son rendu aux essais « photo »). Appli : `addon_account.py`
   (carnet gardé hors de l'instantané partagé), source de prix « Hermes (addon) » dans `Market`, 4 outils MCP
   (`wow_players`, `wow_auction_prices`, `wow_waypoints`, `wow_damage_meter`). Questie : jamais copié, lu en jeu
   s'il est installé. Corrigé en route : `try` ne rend que 8 valeurs (l'identifiant d'objet de l'HV est la 17e,
@@ -1991,7 +1991,7 @@ Il a autorisé les téléchargements nécessaires.
   `Guides.lua`, `AuctionPanel.lua` nouveaux, `Waypoint.lua`, `Auction.lua`, `HermesAssistant.lua`, `.toc`,
   textures `divider` et `ribbon`), `scripts/gen_addon_media.py`, `tests/gaming_hud/test_addon_modules.py`,
   `modules/gaming_hud/addon/README.md`, `PROJECT_STATUS.md`.
-- **Raison :** demande de Jérémy : carnet présenté comme un livre (sommaire Factions / Races / Classes, liste
+- **Raison :** demande d'Ov3rLoRd : carnet présenté comme un livre (sommaire Factions / Races / Classes, liste
   alphabétique paginée, double page du joueur, recherche rapide ; navigation par les deux coins de page seulement,
   « Chercher » retiré à sa demande) ; notre propre assistant de quêtes (sans code ni données de Questie), GPS lié
   par défaut ; base des parcours optimisés (gratuits, à écrire plus tard) ; même démarche pour l'hôtel des ventes.
@@ -2009,7 +2009,7 @@ Il a autorisé les téléchargements nécessaires.
 - **Fichiers :** `Meter.lua` (réécrit), `MeterDetail.lua` (nouveau), `Theme.lua` (boutons, `T.Resizable`),
   `Notebook.lua`, `Guides.lua`, `AuctionPanel.lua`, `.toc`, `app/addon_account.py`, `app/hermes_mcp.py`, tests,
   `addon/README.md`, `PROJECT_STATUS.md`.
-- **Raison :** retours de Jérémy en jeu : boutons du compteur plus visibles, un second clic ne doit rien basculer,
+- **Raison :** retours d'Ov3rLoRd en jeu : boutons du compteur plus visibles, un second clic ne doit rien basculer,
   « Réinitialiser » au lieu de « Zéro », fenêtres redimensionnables (Ctrl + clic sur un bord), analyse complète par
   joueur (camembert, sorts triés avec utilisations / ratés / parés / esquivés, rapport, cycle en partition avec les
   icônes, export) et sauvegarde permanente en mode Raid.
@@ -2026,7 +2026,7 @@ Il a autorisé les téléchargements nécessaires.
 - **Fichiers :** `Notebook.lua`, `Theme.lua` (`T.Button` arrondi en trois morceaux, `T.CloseButton` rond avec
   contour), `Meter.lua` (boutons répartis), `AuctionPanel.lua`, `MeterDetail.lua`, `scripts/gen_addon_media.py`
   (`btn`, `btnedge`, `round`, `ring`, `cross`), tests, `addon/README.md`, `PROJECT_STATUS.md`.
-- **Raison :** retours de Jérémy en jeu : flèche et pied-de-mouche affichés en carrés, croix de fermeture au contour
+- **Raison :** retours d'Ov3rLoRd en jeu : flèche et pied-de-mouche affichés en carrés, croix de fermeture au contour
   de la couleur de la fenêtre, trois chapitres ouverts qui filtrent la page de droite, interlignes de la fiche, deux
   présentations du blason, « Suivant » et page de fin, boutons du compteur répartis et arrondis.
 - **Décisions :** caractères hors Latin-1 retirés des textes affichés (→, ¶, ★, −) ; « Précédent » / « Suivant »
@@ -2049,7 +2049,7 @@ Il a autorisé les téléchargements nécessaires.
     `tabs_collections.py` et `wowhead.py` (effets et texte d'ambiance des jouets et objets d'héritage), `bnet.py`
     (portrait), `theme.py`, `webwidget.py` (Open WebUI sur 127.0.0.1:8080), `hermes_bridge.py`, `hermes_mcp.py`,
     skill `wow-coach`, `requirements.txt` (pywebview, Windows).
-- **Raison :** retours de Jérémy du 29/11 : erreur Lua, cuirs, métal, barre d'outils, Open WebUI, texte de Hermes,
+- **Raison :** retours d'Ov3rLoRd du 29/11 : erreur Lua, cuirs, métal, barre d'outils, Open WebUI, texte de Hermes,
   Hermes qui cherchait le carnet dans le bestiaire, codes de pièces bruts, jouets, réputations, HV, Équipement et
   Personnage.
 - **Décisions :**
@@ -2079,7 +2079,7 @@ Il a autorisé les téléchargements nécessaires.
 - **Agent :** Cloud
 - **Fichiers :** `wowhead.py` (`IconCache.set_locale`, paramètre `locale` des infobulles, un fichier de noms par langue,
   `resolvers` par type), `bnet.py` (`pet_icon_name`), `tabs_collections.py`, `ui.py`, tests.
-- **Raison :** retour de Jérémy : le codex des mascottes n'affichait aucune icône, et un objet de transmoglyphe cliqué
+- **Raison :** retour d'Ov3rLoRd : le codex des mascottes n'affichait aucune icône, et un objet de transmoglyphe cliqué
   montrait son nom anglais.
 - **Constats :**
   - Le codex n'a jamais dessiné d'icône, seulement la pastille de la famille.
@@ -2094,7 +2094,7 @@ Il a autorisé les téléchargements nécessaires.
 - **Agent :** Cloud
 - **Fichiers :** `wowhead.py` (file des icônes : le plus récent d'abord), `config.py` (`ICON_RETRY_SECONDS` 600 → 120),
   `ui.py`, `Notebook.lua`, tests, `PROJECT_STATUS.md`.
-- **Raison :** retours de Jérémy :
+- **Raison :** retours d'Ov3rLoRd :
   - monnaies sans icône alors que Wowhead en a ;
   - boutons « Mode overlay » / « Actualiser » / « Paramètres généraux » à garder sur tous les onglets ;
   - carnet : « Chapitres » en bouton texte avant la flèche, flèche suivante de la page 2 au bord droit.
@@ -2104,7 +2104,7 @@ Il a autorisé les téléchargements nécessaires.
 - **Décisions :**
   - La file sert d'abord ce qui est à l'écran : un objet redemandé passe en tête.
   - Le fil de téléchargement démarre et s'arrête sous le même verrou.
-  - PROJECT_STATUS : ordre et validations de Jérémy gardés. Seule correction : une colonne en trop sur la ligne 76.
+  - PROJECT_STATUS : ordre et validations d'Ov3rLoRd gardés. Seule correction : une colonne en trop sur la ligne 76.
 - **Tests :** ruff propre ; Windows : 1248 réussis, 8 ignorés ; Ubuntu (WSL) : 1238 réussis, 18 ignorés. Essai : ligne 86.
 
 ## 2026-11-29 21:30 — Vue 3D du personnage dans l'overlay
@@ -2117,7 +2117,7 @@ Il a autorisé les téléchargements nécessaires.
   - `widgets_builtin.py` : `equipment_3d`, bascule Image / 3D, erreur et « Réessayer ».
   - `main.py` : la fenêtre `perso3d` est masquée quand le widget ne la demande pas.
   - Tests.
-- **Raison :** demande de Jérémy : la vue 3D du personnage dans l'overlay, comme dans l'appli.
+- **Raison :** demande d'Ov3rLoRd : la vue 3D du personnage dans l'overlay, comme dans l'appli.
 - **Décisions :**
   - L'overlay est une fenêtre à couleur-clé, où une vue web incrustée n'est pas fiable. La vue 3D y passe donc par le
     même mécanisme que les widgets web : processus isolé, fenêtre posée sur la zone transparente du widget Équipement,
@@ -2132,7 +2132,7 @@ Il a autorisé les téléchargements nécessaires.
 
 - **Agent :** Cloud
 - **Fichiers :** `ui.py` (`_tip_clear_of_3d`), `widgets_builtin.py`, tests, `PROJECT_STATUS.md`.
-- **Raison :** retour de Jérémy : les infobulles des objets étaient cachées par la vue 3D, dans l'overlay comme dans
+- **Raison :** retour d'Ov3rLoRd : les infobulles des objets étaient cachées par la vue 3D, dans l'overlay comme dans
   l'appli.
 - **Cause :** la vue 3D est une vraie fenêtre posée au-dessus. Tout ce que pygame dessine dessous, infobulles
   comprises, reste caché.
@@ -2150,7 +2150,7 @@ Il a autorisé les téléchargements nécessaires.
   - `scripts/aetherquest_data.py` ;
   - `.gitignore`, `THIRD_PARTY.md`, `modules/gaming_hud/addon/README.md`, `PROJECT_STATUS.md` ;
   - tests : `tests/gaming_hud/test_addon_modules.py` et `tests/gaming_hud/test_aetherquest_data.py`.
-- **Raison :** demande de Jérémy : coder « l'addon type Questie » sous le nom Aether Quest, avec des parcours de montée
+- **Raison :** demande d'Ov3rLoRd : coder « l'addon type Questie » sous le nom Aether Quest, avec des parcours de montée
   de niveau optimisés. Données : la base apprise, plus un script local. Toutes les versions, avec l'optimisation
   propre à Retail.
 - **Décisions :**
@@ -2164,14 +2164,14 @@ Il a autorisé les téléchargements nécessaires.
   - Planificateur au plus proche voisin pondéré (rendre d'abord, pénalité de niveau, journal plein = finir). Sur Retail,
     il s'appuie en plus sur `C_QuestLine` et `C_QuestLog.GetNextWaypoint`.
   - Aucune donnée GPL dans le dépôt : `AetherQuest_Data/` est ignoré par git (testé), et les vidages des tests sont
-    fictifs. Aucun vrai vidage n'a été téléchargé : il faut d'abord l'accord de Jérémy.
+    fictifs. Aucun vrai vidage n'a été téléchargé : il faut d'abord l'accord d'Ov3rLoRd.
 - **Tests :** ruff propre ; Windows : 1263 réussis, 8 ignorés ; Ubuntu (WSL) : 1253 réussis, 18 ignorés. Essais en jeu : lignes 89 à 91.
 
 ## 2026-11-29 23:55 — Aether Quest : premier paquet réel (Classic), objets à rapporter
 
 - **Agent :** Cloud
 - **Fichiers :** `scripts/aetherquest_data.py`, `tests/gaming_hud/test_aetherquest_data.py`.
-- **Raison :** accord de Jérémy pour télécharger `ClassicDB_1_12_1_z2815.sql.gz` (cMaNGOS classic-db, GPL-3.0, 12,96 Mo,
+- **Raison :** accord d'Ov3rLoRd pour télécharger `ClassicDB_1_12_1_z2815.sql.gz` (cMaNGOS classic-db, GPL-3.0, 12,96 Mo,
   73 Mo décompressé), rangé hors du dépôt.
 - **Corrections trouvées sur la vraie base :**
   - commentaires des colonnes (virgules, parenthèses) neutralisés avant de lire un CREATE TABLE ;
@@ -2189,7 +2189,7 @@ Il a autorisé les téléchargements nécessaires.
 - **Agent :** Cloud
 - **Fichiers :** `scripts/aetherquest_data.py`, `tests/gaming_hud/test_aetherquest_data.py`, `THIRD_PARTY.md`,
   `modules/gaming_hud/addon/README.md`, `PROJECT_STATUS.md`.
-- **Raison :** demande de Jérémy : générer Forever, TBC puis MoP Classic. Forever était déjà servi par le paquet
+- **Raison :** demande d'Ov3rLoRd : générer Forever, TBC puis MoP Classic. Forever était déjà servi par le paquet
   Classic. Téléchargements acceptés, rangés hors du dépôt : `tbc-world-db.zip` (cMaNGOS tbc-db « latest » du
   29/11/2026, GPL-3.0, 65,2 Mo) et `SFDB_full_548_24.001_2024_09_04_Release.zip` (SkyFire 5.4.8 R24.001, GPL-3.0,
   27,3 Mo ; seul le .sql est lu, les .exe de l'archive ne sont pas lancés).
@@ -2210,7 +2210,7 @@ Il a autorisé les téléchargements nécessaires.
 - **Fichiers :** `modules/gaming_hud/addon/AetherQuest/Data.lua`, `Quests.lua`, `scripts/aetherquest_data.py`,
   `tests/gaming_hud/test_addon_modules.py`, `tests/gaming_hud/test_aetherquest_data.py`, `THIRD_PARTY.md`,
   `modules/gaming_hud/addon/README.md`.
-- **Raison :** demandes de Jérémy : bloquer dès maintenant toute donnée de paquet GPL dans la base apprise (en vue
+- **Raison :** demandes d'Ov3rLoRd : bloquer dès maintenant toute donnée de paquet GPL dans la base apprise (en vue
   d'une base communautaire) et citer le travail des autres.
 - **Étanchéité :** chaque table d'un paquet est marquée au chargement (`QD.Mark`, clés faibles) ; `QD.FromPack`
   reconnaît aussi `pack = true` et l'héritage par métatable (fiche fusionnée). `Q.Clean` retire tout cela de
@@ -2233,7 +2233,7 @@ Il a autorisé les téléchargements nécessaires.
   `tabs.py`, `hermes_mcp.py`, `hermes_bridge.py`, `tests/gaming_hud/test_addon_modules.py`,
   `tests/gaming_hud/test_orihime.py` (nouveau), `tests/gaming_hud/test_hermes.py`, README de l'addon,
   `THIRD_PARTY.md`, `PROJECT_STATUS.md`.
-- **Raison :** plan Orihime validé par Jérémy (8 étapes, toutes demandées d'un coup) : messages des addons mieux
+- **Raison :** plan Orihime validé par Ov3rLoRd (8 étapes, toutes demandées d'un coup) : messages des addons mieux
   structurés, alertes façon DBM / WeakAuras, voix (Piper, voix féminine, la même pour Hermes et Orihime), lien vers
   Hermes par les journaux du jeu, `/ori raid` (Hermes se tait en combat), Retail compris, timers de boss appris.
 - **Messages :** `Chat.lua` (en-tête par addon, niveaux, lignes ≤ 90 caractères, registre des commandes, tableau de
@@ -2252,7 +2252,7 @@ Il a autorisé les téléchargements nécessaires.
   (outils MCP `wow_orihime` et `wow_orihime_propose`) ; addon `Orihime_Regles` écrit dans chaque version installée ;
   packs de voix en MP3 (la PyAV fournie n'a que l'encodeur Vorbis expérimental ; LAME est là), répliques
   enregistrées rangées par Whisper ; bouton « Voix d'Orihime pour Hermes ». Nouvel onglet ajouté **à la fin** de
-  l'ordre enregistré (l'ordre de Jérémy est gardé).
+  l'ordre enregistré (l'ordre d'Ov3rLoRd est gardé).
 - **Tests :** ruff propre ; Windows 1303 tests, 0 échec, 8 ignorés ; Ubuntu (WSL) 1284 réussis, 19 ignorés.
 - **Vérifié en vrai :** Piper `fr_FR-siwis-medium` → MP3 44,1 kHz relu par PyAV (« Interromps ! », 0,9 s).
 - **Pas encore vérifié :** tout le reste en jeu (lignes 92 à 96) ; en particulier quel canal arrive dans
@@ -2313,7 +2313,7 @@ Il a autorisé les téléchargements nécessaires.
   `modules/scantrad/dico_check.py` et `raw_clean.py` (nouveaux), `core/api.py` (`POST /scantrad/raw`),
   `core/daemon.py` (variable `AETHERTWIN_HUB_PORT`), `core/web/dashboard.{html,js,css}`, tests
   `tests/dict_lab/test_dict.py`, `tests/scantrad/test_raw_and_check.py`, READMEs, `THIRD_PARTY.md`.
-- **Raison :** idées acceptées par Jérémy après le premier dictionnaire (JLPT/HSK, accent tonal, furigana, cartes,
+- **Raison :** idées acceptées par Ov3rLoRd après le premier dictionnaire (JLPT/HSK, accent tonal, furigana, cartes,
   Scantrad + dictionnaire), traduction proposée quand un mot manque, et question sur le traitement des raws.
 - **Décisions :**
   - la traduction automatique n'est **pas** un outil des agents : seulement un bouton de la page, toujours marquée
@@ -2335,7 +2335,7 @@ Il a autorisé les téléchargements nécessaires.
 - **Fichiers :** `modules/dict_lab/speech.py` (nouveau), `modules/dict_lab/module.py` (commandes `voix`, `parler`),
   `core/web/dict_app.js`, `modules/dev_launcher/hermes_rules.py` (nouveau), `modules/dev_launcher/hermes_link.py`,
   tests `tests/dict_lab/test_dict.py`, `tests/dev_launcher/test_dev_launcher.py`, `modules/dict_lab/README.md`.
-- **Raison :** demande de Jérémy : bouton Son avec de vraies voix Windows, outils `dict_*` appelés par un modèle local
+- **Raison :** demande d'Ov3rLoRd : bouton Son avec de vraies voix Windows, outils `dict_*` appelés par un modèle local
   via Hermes, puis « que ce genre de consigne soit en prompt maître […] pour les autres outils, comme wow assistant ».
 - **Constats (essais réels) :** Edge sans fenêtre et le navigateur intégré ne voient **aucune** voix par
   `speechSynthesis` ; le PC n'a que des voix françaises et anglaises (OneCore Hortense, Julie, Paul). La CSP du Hub
@@ -2377,14 +2377,14 @@ Il a autorisé les téléchargements nécessaires.
   tourne avec le `.venv` du dépôt ; `sounddevice` n'était déclaré que dans `modules/gaming_hud/app/requirements.txt`,
   que `setup.ps1` n'installe pas. Les autres dépendances de l'appli (pygame, Pillow, pywebview) étaient présentes.
 - **Correction :** `sounddevice==0.5.6` (MIT, PortAudio inclus) ajouté au `requirements.txt` racine (Windows) et
-  installé dans le `.venv` avec l'accord de Jérémy. Essai réel : micro par défaut vu (Yeti), flux 16 kHz ouvert
+  installé dans le `.venv` avec l'accord d'Ov3rLoRd. Essai réel : micro par défaut vu (Yeti), flux 16 kHz ouvert
   avec les réglages de l'appli, blocs reçus.
 - **Tests :** voir le commit (ruff, Windows, WSL).
 
 ## 2026-12-03 — Addons : fenêtres et icônes de minicarte pour Aether Quest et Orihime
 
 - **Agent :** Cloud
-- **Demande de Jérémy :** comme Hermes Assistant, une icône autour de la minicarte et une interface avec les
+- **Demande d'Ov3rLoRd :** comme Hermes Assistant, une icône autour de la minicarte et une interface avec les
   menus pour Aether Quest et Orihime ; logos dessinés d'après ses chats, style un peu manga : Fuma (tigré)
   pour Aether Quest, Inoue (calico) pour Orihime.
 - **Fichiers :** `scripts/gen_cat_icons.py` (nouveau), `AetherQuest/UI.lua` et `Orihime/UI.lua` (nouveaux),
@@ -2398,7 +2398,7 @@ Il a autorisé les téléchargements nécessaires.
   `Guides.Start/Step/Stop/RecStart/RecStop`, `/ori on|off|raid|lien|alertes|seuil|test|voix|diag|timers|regles`) :
   rien de neuf côté données. Nouvelles commandes `/aq fenetre`, `/aq icone`, `/ori fenetre`, `/ori icone`.
 - **Essai :** tests lupa sur les 5 versions (boutons créés, fenêtres pilotées, menu, TGA). Addons copiés dans
-  les 5 versions du jeu (`F:`). **Non essayé dans le jeu lancé** (essai 97 à faire par Jérémy).
+  les 5 versions du jeu (`F:`). **Non essayé dans le jeu lancé** (essai 97 à faire par Ov3rLoRd).
 - **Tests :** voir le commit (ruff, Windows, WSL).
 
 ## 2026-12-03 — WoW Assistant : la voix n'arrivait jamais à Hermes
@@ -2421,7 +2421,7 @@ Il a autorisé les téléchargements nécessaires.
 - **Agent :** Cloud
 - **Fichiers :** `modules/gaming_hud/app/widgets_builtin.py`, `voice.py`, `i18n_en.json`,
   `tests/gaming_hud/test_ui_fixes.py`.
-- **Demande de Jérémy :** activer la réponse vocale depuis la fenêtre de discussion, sous Stop / Effacer.
+- **Demande d'Ov3rLoRd :** activer la réponse vocale depuis la fenêtre de discussion, sous Stop / Effacer.
   Bouton « [x] Réponse vocale » (même réglage que Paramètres > Voix) ; pendant la lecture il devient
   « Couper la voix » ; libellé court « Voix » dans un overlay étroit.
 - **Constat sur sa capture :** « Sous-titres réalisés par l'Amara.org » envoyé à Hermes : phrase inventée par
@@ -2435,7 +2435,7 @@ Il a autorisé les téléchargements nécessaires.
 
 - **Agent :** Cloud
 - **Fichiers :** `modules/gaming_hud/app/main.py`, `hermes_bridge.py`, `tests/gaming_hud/test_ui_fixes.py`.
-- **Constat (captures de Jérémy) :** overlay fermé, une phrase dite ouvrait la fenêtre d'envoi « classique » ;
+- **Constat (captures d'Ov3rLoRd) :** overlay fermé, une phrase dite ouvrait la fenêtre d'envoi « classique » ;
   la réponse finissait sur « Échec de Hermes » sans détail. Journal de Hermes (`logs/errors.log`, 20:27) :
   `llama-server returned invalid tool call arguments for "web_search": unexpected end of JSON input` (erreur
   500 du serveur du modèle, qwen3-27b). Plus tôt : `No LLM provider configured for task=vision` (image jointe).
@@ -2443,14 +2443,14 @@ Il a autorisé les téléchargements nécessaires.
   onglet Hermes, la fenêtre d'envoi au repos est fermée) ; si Hermes répond encore, la phrase attend dans le
   champ. Échec sans message → dernière erreur du journal de Hermes depuis le début de la question, expliquée
   (appel d'outil mal formé, vision non configurée). Essai de `last_logged_error` sur le vrai journal : OK.
-- **Non fait :** configurer la vision de Hermes (choix de Jérémy).
+- **Non fait :** configurer la vision de Hermes (choix d'Ov3rLoRd).
 - **Tests :** voir le commit (ruff, Windows, WSL).
 
-## 2026-12-03 — Essais en jeu des addons : Retail validé par Jérémy
+## 2026-12-03 — Essais en jeu des addons : Retail validé par Ov3rLoRd
 
 - **Agent :** Cloud
 - **Fichiers :** `PROJECT_STATUS.md`, `logs/CHANGELOG_DEV.md`.
-- **Retour de Jérémy :** « ça fonctionne correctement, combat, log, suivi quête, gps etc... sur midnight ».
+- **Retour d'Ov3rLoRd :** « ça fonctionne correctement, combat, log, suivi quête, gps etc... sur midnight ».
   Essais 89 à 97 notés OK en Retail 12.1.7 ; Classic Era, TBC Anniversary, MoP Classic et Forever restent à essayer.
 - **À côté :** vision de Hermes branchée sur `qwen2.5vl:7b` (Ollama) dans `%LOCALAPPDATA%/hermes/config.yaml`
   (`auxiliary.vision`, sauvegarde `.bak`), hors dépôt ; essai direct du modèle OK, pas encore à travers Hermes.
@@ -2474,7 +2474,7 @@ Il a autorisé les téléchargements nécessaires.
 - **Agent :** Cloud
 - **Fichiers :** `modules/gaming_hud/addon/Orihime/Alerts.lua`, `tests/gaming_hud/test_addon_modules.py`,
   `logs/CHANGELOG_DEV.md`.
-- **Raison :** retour de Jérémy sur Forever : les monstres qu'il tue déclenchaient « Allié mort ».
+- **Raison :** retour d'Ov3rLoRd sur Forever : les monstres qu'il tue déclenchaient « Allié mort ».
   `UNIT_HEALTH` arrive aussi pour `target`, `nameplateN`, `focus`, `boss1`... et `CheckDeath` acceptait toute unité.
 - **Fait :** `CheckDeath` ne regarde plus que `partyN` et `raidN` (hors joueur et familiers) ; nouvel essai qui
   échoue sans la correction. Fichier recopié dans les 5 dossiers de jeu (copies identiques au dépôt avant).
@@ -2524,7 +2524,7 @@ Il a autorisé les téléchargements nécessaires.
 - **Agent :** Cloud
 - **Fichiers :** `modules/gaming_hud/app/vision.py`, `widgets_builtin.py`, `ui.py`, `i18n_en.json`,
   `tests/gaming_hud/test_ui_fixes.py`, `logs/CHANGELOG_DEV.md`.
-- **Raison :** demande de Jérémy : pour documenter WoW Assistant en jeu, Impr. écran ne doit pas être proposée à Hermes à
+- **Raison :** demande d'Ov3rLoRd : pour documenter WoW Assistant en jeu, Impr. écran ne doit pas être proposée à Hermes à
   chaque fois (l'image du presse-papier contient en plus tout le bureau).
 - **Fait :** dans le chat de l'overlay, à gauche de « Réponse vocale », bouton « Laisser Impr. écran au jeu » ; une fois
   cliqué, il devient « Joindre capture du jeu » : la dernière image du dossier Screenshots de WoW (version réglée ou
@@ -2538,7 +2538,7 @@ Il a autorisé les téléchargements nécessaires.
 - **Agent :** Cloud
 - **Fichiers :** `modules/gaming_hud/app/voice.py`, `main.py`, `ui.py`, `settings.py`, `scripts/stt_bench.py`,
   `tests/gaming_hud/test_dictation.py`, `tests/gaming_hud/test_ui_fixes.py`, `THIRD_PARTY.md`, `logs/CHANGELOG_DEV.md`.
-- **Raison :** demande de Jérémy : la dictée de WoW Assistant fait des fautes (« me la listez ») ; objectif 97 à 99 % de
+- **Raison :** demande d'Ov3rLoRd : la dictée de WoW Assistant fait des fautes (« me la listez ») ; objectif 97 à 99 % de
   mots justes sur une voix claire, calcul sur la carte graphique.
 - **Fait :** modèle `large-v3-turbo` proposé (« turbo ») ; faster-whisper passe sur la carte graphique (bibliothèques
   NVIDIA installées par pip, dossiers ajoutés au chargement des DLL), float16, repli sur le processeur. Whisper reçoit une
@@ -2560,7 +2560,7 @@ Il a autorisé les téléchargements nécessaires.
   `game_connection.py`, `hermes_mcp.py`, `modules/gaming_hud/addon/HermesAssistant/HermesAssistant.lua`, `Meter.lua`,
   `modules/gaming_hud/addon/Orihime/Diag.lua`, `tests/gaming_hud/test_ui_fixes.py`, `test_addon_modules.py`,
   `logs/CHANGELOG_DEV.md`.
-- **Raison :** retours de Jérémy en jeu : le bouton « Laisser Impr. écran au jeu » devenait « Joindre capture du jeu »
+- **Raison :** retours d'Ov3rLoRd en jeu : le bouton « Laisser Impr. écran au jeu » devenait « Joindre capture du jeu »
   sans retour possible ; en Season of Discovery et en TBC l'arbre de talents n'arrivait pas ; le compteur ne marchait
   pas en SoD et ne gardait en TBC que le cycle, sans les dégâts.
 - **Fait :**
@@ -2575,14 +2575,14 @@ Il a autorisé les téléchargements nécessaires.
   - Les sauvegardes de l'addon de TBC et de SoD n'avaient aucun combat gardé (dégâts à 0), ce qui va avec cette cause.
   - Addons recopiés dans les 5 versions du jeu.
 - **Tests :** ruff OK, `tests/gaming_hud` OK (5 essais ajoutés, rendus vérifiés). En jeu : à refaire (/reload en SoD
-  et TBC, un combat, onglet Talents). Le double message à la capture n'est pas encore compris (voir avec Jérémy).
+  et TBC, un combat, onglet Talents). Le double message à la capture n'est pas encore compris (voir avec Ov3rLoRd).
 
 ## 2026-12-04 — Bouton « Personnages » : recharger un personnage déjà vu, jeu fermé
 
 - **Agent :** Cloud
 - **Fichiers :** `modules/gaming_hud/app/game_connection.py`, `snapcache.py`, `main.py`, `ui.py`, `config.py`,
   `tests/gaming_hud/test_characters.py`, `logs/CHANGELOG_DEV.md`.
-- **Raison :** demande de Jérémy : choisir un personnage déjà scanné et l'afficher quand le jeu n'est pas lancé.
+- **Raison :** demande d'Ov3rLoRd : choisir un personnage déjà scanné et l'afficher quand le jeu n'est pas lancé.
 - **Fait :** l'addon ne garde que le dernier personnage joué de chaque version du jeu ; l'appli les mémorise désormais
   tous dans `cache/characters/` (un fichier par personnage et par version ; une copie plus ancienne ne remplace
   jamais une plus récente). Au lancement, les sauvegardes des 5 versions sont lues (0,4 s sur le poste), puis chaque

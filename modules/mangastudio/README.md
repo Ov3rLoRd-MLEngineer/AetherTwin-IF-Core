@@ -1,6 +1,6 @@
 # mangastudio — studio de retouche anime
 
-Intègre les modèles de Jérémy **HandSegNet** et **FootSegNet** (SAM ViT-B de Meta, décodeur de masque
+Intègre les modèles d'Ov3rLoRd **HandSegNet** et **FootSegNet** (SAM ViT-B de Meta, décodeur de masque
 affiné sur des images d'anime ; Apache 2.0). Chacun prend une boîte autour d'**une** main ou d'**un** pied et
 rend un masque binaire, base d'une retouche locale (régénérer seulement la main ratée).
 
@@ -46,7 +46,7 @@ HandSegNet et FootSegNet ont été entraînés **uniquement sur des images gén�
 anime en couleur). Sur une page de manga en noir et blanc, tramée ou photographiée, ils sortent de leur
 domaine : les débordements constatés le 17/11/2026 (masques qui prennent un manteau ou une cape) viennent
 probablement de là, et non d'un défaut du branchement. Pour juger leur qualité, les essayer sur des images
-SDXL, leur domaine. (Précision de Jérémy, 17/11/2026.)
+SDXL, leur domaine. (Précision d'Ov3rLoRd, 17/11/2026.)
 
 ## Limites connues (d'après les fiches des modèles)
 

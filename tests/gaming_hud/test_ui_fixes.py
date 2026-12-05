@@ -444,7 +444,7 @@ def test_toolbar_shows_every_button_entirely(app) -> None:
 
 def test_several_ai_servers_can_be_saved_toggled_and_queried(app, monkeypatch) -> None:
     """Plusieurs serveurs IA : liste enregistrée, actif / inactif, modèles de chaque serveur actif ; choisir un
-    modèle sélectionne aussi son serveur (demande de Jérémy, 22/11)."""
+    modèle sélectionne aussi son serveur (demande d'Ov3rLoRd, 22/11)."""
     import llm
     import ui as ui_mod
 
@@ -982,7 +982,7 @@ def test_silent_hermes_failure_is_explained_from_its_error_log(tmp_path) -> None
 
 
 def test_print_screen_can_be_left_to_the_game_and_its_capture_joined(app, tmp_path, monkeypatch) -> None:
-    """Demande de Jérémy (04/12) : pour documenter, Impr. écran doit rester au jeu ; le bouton devient alors
+    """Demande d'Ov3rLoRd (04/12) : pour documenter, Impr. écran doit rester au jeu ; le bouton devient alors
     « Joindre capture du jeu » (image du dossier Screenshots de WoW, sans le reste du bureau)."""
     import widgets_builtin as wb
     from PIL import Image

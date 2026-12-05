@@ -109,8 +109,8 @@ Données échangées :
 |---|---|---|---|
 | `logs/relay_state.json` | orchestrateur (écriture atomique) | orchestrateur au redémarrage | phase, T0, heure de retour, commit de base |
 | `logs/relay.lock` | orchestrateur | autre instance | un seul orchestrateur actif |
-| `logs/relay.log` | orchestrateur | Jérémy | journal horodaté |
-| `logs/relay_mission.md` | Jérémy (facultatif) | agent cloud | prompt de mission |
+| `logs/relay.log` | orchestrateur | Ov3rLoRd | journal horodaté |
+| `logs/relay_mission.md` | Ov3rLoRd (facultatif) | agent cloud | prompt de mission |
 | `logs/relay_tasks.md` | agent cloud | agent local | liste de tâches courante |
 | `AGENT_HANDOFF.md`, `PROJECT_STATUS.md`, `ARCHITECTURE_MAP.md` | les deux agents | agent local (`--read`) | passation |
 | `logs/CHANGELOG_DEV.md` | les deux agents | agent cloud à la reprise | ce qui a été fait |
@@ -371,6 +371,7 @@ modules/
         Guides.lua
         Media/
           icon.tga
+          icon_donnees.tga
           portrait.tga
         Planner.lua
         Quests.lua
@@ -410,6 +411,7 @@ modules/
         Diag.lua
         Media/
           icon.tga
+          icon_voix.tga
           portrait.tga
         Orihime.toc
         Rules.lua
@@ -609,6 +611,7 @@ scripts/
   gen_cat_icons.py
   relay_orchestrator.py
   setup.ps1
+  stt_bench.py
 config/
   allowlist.yaml
   hardware_profiles.yaml
@@ -688,9 +691,11 @@ tests/
     test_addon_modules.py
     test_aetherquest_data.py
     test_bestiary.py
+    test_characters.py
     test_collections_media.py
     test_combat_report.py
     test_config_refs.py
+    test_dictation.py
     test_forever.py
     test_gameversion.py
     test_hermes.py
@@ -2353,7 +2358,7 @@ Module du Hub : segmentation main/pied à la demande (retouche locale).
 
 ### `modules/mangastudio/segment.py`
 
-Segmentation des mains et des pieds : HandSegNet et FootSegNet (modèles de Jérémy, Apache 2.0).
+Segmentation des mains et des pieds : HandSegNet et FootSegNet (modèles d'Ov3rLoRd, Apache 2.0).
 
 - **`class Segmentation`**
 - `def missing_dependencies() -> list[str]`
@@ -2941,8 +2946,11 @@ Logos d'Orihime (Inoue, chatte calico) et d'Aether Quest (Fuma, chat tigré gris
 - `def mirror(points)`
 - `def head_mask(cat: Cat) -> Image.Image`
 - `def draw_cat(cat: Cat) -> Image.Image`
-- `def ring_icon(face: Image.Image, cat: Cat) -> Image.Image` — Visage dans un disque coloré et l'anneau doré de Hermes Assistant (64×64).
+- `def ring_icon(face: Image.Image, cat: Cat, size_out: int=64) -> Image.Image` — Visage dans un disque coloré et l'anneau doré de Hermes Assistant (64×64).
 - `def write(img: Image.Image, path: Path) -> None`
+- `def badge_book(img: Image.Image) -> None` — Petit livre ouvert : les données locales d'Aether Quest.
+- `def badge_note(img: Image.Image) -> None` — Double croche : les paquets de voix d'Orihime.
+- `def variant_icon(face: Image.Image, cat: Cat, backdrop, badge) -> Image.Image` — Même visage dans l'anneau doré, autre fond et une pastille : icône d'un paquet lié (64×64).
 - `def build() -> dict[str, dict[str, Image.Image]]`
 - `def main() -> None`
 
@@ -3029,4 +3037,18 @@ Relais Cloud <-> Local : continuer à développer pendant les coupures de quota.
 - `def setup_logging(log_path: Path) -> None`
 - `def read_optional(path: Path) -> str`
 - `def main(argv: Sequence[str] | None=None) -> int`
+
+### `scripts/stt_bench.py`
+
+Banc de la dictée de WoW Assistant : taux d'erreur par mot (WER) de plusieurs réglages de Whisper.
+
+- `def normalize(text: str) -> list[str]`
+- `def wer(reference: str, hypothesis: str) -> tuple[int, int]` — (erreurs, mots de référence) : distance d'édition sur les mots.
+- `def synth_set(folder: Path) -> list[tuple[Path, str]]`
+- `def dir_set(folder: Path) -> list[tuple[Path, str]]`
+- `def record_set(folder: Path) -> None`
+- **`class FakeSettings(dict)`**
+  - `def get(self, key, default=None)`
+- `def run(samples, model, device, prompt, correct=False)`
+- `def main(argv=None) -> int`
 <!-- AUTO:END -->

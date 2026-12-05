@@ -1,4 +1,4 @@
--- UI.lua : fenêtre et bouton de minicarte d'Aether Quest (visage de Fuma, le chat tigré de Jérémy).
+-- UI.lua : fenêtre et bouton de minicarte d'Aether Quest (visage de Fuma, le chat tigré d'Ov3rLoRd).
 -- Tout ce que la fenêtre fait passe par les commandes existantes (/aq suivant, plan, quetes, parcours) :
 -- rien de nouveau côté données, seulement des boutons à la place des lignes à taper.
 --   /aq fenetre   ouvre ou ferme la fenêtre        /aq icone   cache ou remontre le bouton de la minicarte

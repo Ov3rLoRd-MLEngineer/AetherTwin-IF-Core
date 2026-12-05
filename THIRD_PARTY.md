@@ -147,7 +147,7 @@ Chaque réponse du dictionnaire cite sa source.
 - Textures (`modules/gaming_hud/addon/HermesAssistant/Media/`) : dessinées par `scripts/gen_addon_media.py`, à partir
   du logo du projet ; aucune image du jeu ni d'un autre addon.
 - Visages de chats d'Aether Quest et d'Orihime (`AetherQuest/Media/`, `Orihime/Media/`) : dessinés par
-  `scripts/gen_cat_icons.py` avec des formes simples, d'après les chats de Jérémy ; aucune image reprise.
+  `scripts/gen_cat_icons.py` avec des formes simples, d'après les chats d'Ov3rLoRd ; aucune image reprise.
 - Polices : celles du client du jeu (Morpheus, police standard), désignées par leur chemin dans le jeu, jamais copiées.
 - Questie : jamais copié (licence « tous droits réservés dans le doute ») ; lu pendant la partie s'il est installé.
 - RestedXP : jamais lu ni copié (produit payant, licence fermée), ni ses parcours ni sa base.

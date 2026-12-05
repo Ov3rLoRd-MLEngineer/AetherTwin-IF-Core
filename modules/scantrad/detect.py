@@ -212,7 +212,7 @@ def merge_same_bubble(blocks: list[Bubble], char: float = 0.0, paper_id: np.ndar
                     x1 = max(a.box[0] + a.box[2], b.box[0] + b.box[2])
                     y1 = max(a.box[1] + a.box[3], b.box[1] + b.box[3])
                     # une bulle ne dépasse pas ~20 caractères de long ni ~12 de large : au-delà, la fusion a
-                    # enchaîné deux bulles par des onomatopées du dessin (double page de Jérémy, 22/11)
+                    # enchaîné deux bulles par des onomatopées du dessin (double page d'Ov3rLoRd, 22/11)
                     if char and (max(x1 - x0, y1 - y0) > 20 * char or min(x1 - x0, y1 - y0) > 12 * char):
                         continue
                     box = (x0, y0, x1 - x0, y1 - y0)
@@ -271,7 +271,7 @@ def sort_reading(bubbles: list[Bubble], page_height: int, page_width: int, right
     """Ordre de lecture : première page puis seconde (double page) ; dans une page, rangées de haut en bas, et
     dans une rangée de droite à gauche (manga) ou de gauche à droite (manhwa, manhua, comic). Une rangée réunit
     les bulles qui se recouvrent au moins à moitié en hauteur : des bandes fixes coupaient deux bulles côte à
-    côte (mesuré sur la page de Jérémy). `spread` : double page imposée (True), page simple (False), ou devinée
+    côte (mesuré sur la page d'Ov3rLoRd). `spread` : double page imposée (True), page simple (False), ou devinée
     à la forme de l'image (None : plus large que haute)."""
     double = page_width > 1.25 * page_height if spread is None else spread
 
@@ -307,7 +307,7 @@ def sort_reading(bubbles: list[Bubble], page_height: int, page_width: int, right
 def reading_key(box: tuple[int, int, int, int], page_height: int, page_width: int = 0) -> tuple[int, int, int]:
     """Ordre de lecture du manga : de haut en bas par bandes, et de droite à gauche dans une bande. Une double
     page (plus large que haute) se lit page de droite d'abord, puis page de gauche : mesuré sur la double page
-    de Jérémy en mode manuel, l'ordre automatique n'y était juste que pour 4 paires de bulles sur 7."""
+    d'Ov3rLoRd en mode manuel, l'ordre automatique n'y était juste que pour 4 paires de bulles sur 7."""
     x, y, w, h = box
     side = 0
     if page_width > 1.25 * page_height:

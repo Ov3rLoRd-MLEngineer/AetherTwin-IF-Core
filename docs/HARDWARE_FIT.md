@@ -16,12 +16,12 @@ VRAM bloque, et ce qu'une seule carte de 32 Go changerait. Tout chiffre vient d'
 | Serveur de modèles | Ollama 0.40.16, cache KV `q8_0`, flash attention, `keep_alive` 5 min | journal d'Ollama |
 
 La RTX 5060 Ti en service est une ASUS Dual. Une troisième carte, une seconde RTX 5060 Ti 16 Go (ASUS Prime),
-est déjà achetée mais **pas encore montée** : elle est dans sa boîte (déclaré par Jérémy, 25/11). Le profil
+est déjà achetée mais **pas encore montée** : elle est dans sa boîte (déclaré par Ov3rLoRd, 25/11). Le profil
 `tri_gpu_48gb_nvidia` existe dans `config/hardware_profiles.yaml` mais il est marqué **déclaré** : il
 n'a jamais été observé. Tout ce qui suit concerne les **deux** cartes réellement branchées.
 
 Aucun modèle Q8_0 n'est installé. Les trois Qwen (27B, 30B, 35B) sont en Q4_K_M : c'est la décision de
-Jérémy tant que la VRAM totale est de 32 Go.
+Ov3rLoRd tant que la VRAM totale est de 32 Go.
 
 ## 2. Ce qui tourne aujourd'hui, et les mesures
 
@@ -33,7 +33,7 @@ Jérémy tant que la VRAM totale est de 32 Go.
 | Réponse mot à mot de l'assistant (`qwen3-27b`) | — | premier mot à 16 s chargement compris, environ 30 morceaux par seconde ensuite | essai réel, J8 |
 | HandSegNet (masque de main, `mangastudio`) | ViT-B | 2,8 Go de VRAM ; 0,17 s par masque une fois chargé (21,8 s au premier appel) | essai réel sur la RTX 5080, J7 |
 | Strata, moteur secondaire « mélange d'experts » : Qwen3.6-35B-A3B UD-Q4_K_XL | contexte 64 K, RTX 5060 Ti seule | 36 à 48 jetons par seconde ; **21 à 24 Go de RAM** pris | 23/11, essai réel |
-| Budget d'Inoue (gardienne de la VRAM) | marge de 10 % | 6,39 Go réservés sur 28,66 Go utilisables | 22/11, Hub de Jérémy |
+| Budget d'Inoue (gardienne de la VRAM) | marge de 10 % | 6,39 Go réservés sur 28,66 Go utilisables | 22/11, Hub d'Ov3rLoRd |
 
 Débit mesuré le 26/11 (Ollama 0.40.18, `num_ctx` 32 768, cache KV q8_0, flash attention, réponse courte) :
 
@@ -90,7 +90,7 @@ Le calcul n'est pas ce qui limite le projet. La mémoire des cartes, si.
    grande pour comparer.
 2. **Le contexte est fixé, pas laissé au défaut.** Ces modèles annoncent un contexte maximal de
    262 144 jetons. Laissé tel quel, ce contexte fait échouer l'allocation au chargement (constat déclaré
-   par Jérémy au laboratoire Ov3rLoRd, voir `research/overlord_notes.md`). Le routeur fixe donc
+   par Ov3rLoRd au laboratoire Ov3rLoRd, voir `research/overlord_notes.md`). Le routeur fixe donc
    `num_ctx` à 32 768 pour chaque requête.
 3. **Un seul gros modèle à la fois.** Le routeur (`core/llm_router.py`) décharge le gros modèle précédent
    avant d'en charger un autre. Mesuré le 17/11 : après déchargement, 0 Mio sur la RTX 5060 Ti. Inoue
@@ -128,7 +128,7 @@ sur une carte de 32 Go : le projet n'en a jamais eu.
   langage en couches et les poser sur plusieurs cartes. Un modèle de diffusion (image ou vidéo, par exemple
   dans ComfyUI) ne se découpe pas ainsi : le modèle, ses encodeurs et son décodeur doivent tenir ensemble sur
   **une** carte. Avec des cartes de 16 Go, empiler les cartes ne donne donc pas plus de place à ces modèles ;
-  une carte de 32 Go, si. Jérémy s'est beaucoup servi de ComfyUI et compte y revenir (déclaré, 25/11). Le
+  une carte de 32 Go, si. Ov3rLoRd s'est beaucoup servi de ComfyUI et compte y revenir (déclaré, 25/11). Le
   dépôt n'a pas encore de module de génération d'image ou de vidéo : c'est un besoin de l'auteur, pas une
   mesure du projet.
 

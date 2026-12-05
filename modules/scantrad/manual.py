@@ -139,7 +139,7 @@ def split_columns(crop: np.ndarray) -> list[tuple[int, int, int, int]]:
 def widen_area(page: np.ndarray, box: tuple[int, int, int, int], bright: int = 200) -> tuple[int, int, int, int]:
     """Zone d'écriture d'une zone étroite (une colonne japonaise) : élargie sur les côtés tant que le papier reste
     clair sur toute la hauteur de la zone. Le français, horizontal, a besoin de largeur : sinon il est écrit
-    minuscule (« Je suis Vaccine Man. », essai de Jérémy du 22/11)."""
+    minuscule (« Je suis Vaccine Man. », essai d'Ov3rLoRd du 22/11)."""
     x, y, w, h = box
     if w >= 0.8 * h:
         return box

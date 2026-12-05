@@ -5,7 +5,7 @@ description = "AetherTwin (I&F Core) — Hub d'agents locaux évolutif, 100 % ex
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "Apache-2.0" }
-authors = [{ name = "Jérémy (Onibaku Gumi)" }]
+authors = [{ name = "Ov3rLoRd (Onibaku Gumi)" }]
 dependencies = [
     "PyYAML>=6.0",
 ]

@@ -1,4 +1,4 @@
-"""Personnages déjà vus (demande de Jérémy, 04/12) : choisir un personnage déjà scanné et l'afficher quand le jeu est
+"""Personnages déjà vus (demande d'Ov3rLoRd, 04/12) : choisir un personnage déjà scanné et l'afficher quand le jeu est
 fermé. L'addon ne garde que le dernier personnage de chaque version du jeu ; l'appli les mémorise tous."""
 from __future__ import annotations
 

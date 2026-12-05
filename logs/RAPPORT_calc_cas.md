@@ -8,7 +8,7 @@ supprimés.
 ## Ce qui a changé et qui te concerne directement
 
 1. **Onglet « Outils » du tableau de bord** (`core/web/dashboard.html`, `calc_cas.js`, `calc_cas.css`) : décision de
-   Jérémy (24/11), l'onglet montre **la calculatrice elle-même** (la fenêtre `/static/calc_app.html` dans une
+   Ov3rLoRd (24/11), l'onglet montre **la calculatrice elle-même** (la fenêtre `/static/calc_app.html` dans une
    `iframe` centrée), le bouton « Ouvrir la calculatrice » et une ligne d'état Hermes. Les anciens panneaux
    (saisie, graphes, tableur, agent) sont retirés : les modèles passent par le MCP.
    - **Conflit avec tes sous-onglets** : j'ai gardé `data-subtabs` sur le panneau et une seule section
@@ -61,7 +61,7 @@ supprimés.
   215 s.
 - Nouveaux fichiers de tests : `tests/calc_cas/test_render.py`, `test_games.py`, `test_emulators.py` ; ajouts dans
   `test_geometry.py`, `test_module.py`, `test_app.py`, `tests/dev_launcher/test_dev_launcher.py`.
-- Essais réels (Hub de test sur le port 5760, celui de Jérémy sur 5750 non touché) : onglet Outils (cadre,
+- Essais réels (Hub de test sur le port 5760, celui d'Ov3rLoRd sur 5750 non touché) : onglet Outils (cadre,
   « Hermes : branché ») ; Calculs en image (intégrale, matrice inverse, solutions ; morceaux → texte ; écran sombre) ;
   géométrie (lieu → `2x² − 2x + 2y² − 6y + 3 = 0`, rotation, point sur objet glissé) ; Pong ouvert dans sa fenêtre
   puis arrêté ; dialogue des émulateurs (ROM homebrew factice listée) ; import / export.
@@ -71,13 +71,13 @@ supprimés.
 ## Émulateur : lancement réel (24/11, après le premier rapport)
 
 - mGBA 0.10.5 (GPL, archive portable officielle) et µCity (jeu Game Boy Color libre, GPL-3) téléchargés hors du
-  dépôt avec l'accord de Jérémy ; `emulator_launch {emulator: mgba, rom: homebrew/ucity.gbc}` → fenêtre
+  dépôt avec l'accord d'Ov3rLoRd ; `emulator_launch {emulator: mgba, rom: homebrew/ucity.gbc}` → fenêtre
   « mGBA - MICROCITY (60 fps) », puis fermée. Rien de téléchargé n'est dans le dépôt. Plus rien n'est en cours
   sur `calc_cas`.
 
 ## Studio pixel art `pixel_studio` (24/11, commit `ad61b2e`, fusionné dans `main`)
 
-Proposé à Jérémy avec d'autres outils ; il a retenu le studio pixel (jeu façon RPG 16 bits). Branche
+Proposé à Ov3rLoRd avec d'autres outils ; il a retenu le studio pixel (jeu façon RPG 16 bits). Branche
 `feature/pixel-studio` et worktree `D:\AetherTwin\AetherTwin-pixel` supprimés après la fusion.
 
 1. **Nouveau module** `modules/pixel_studio/` (README détaillé) : projets `.aether-pixel` dans
@@ -97,7 +97,7 @@ Proposé à Jérémy avec d'autres outils ; il a retenu le studio pixel (jeu fa�
 
 ## Voix locale et studio audio `voice` (24/11, fusionné dans `main`)
 
-Demandé par Jérémy. Il veut :
+Demandé par Ov3rLoRd. Il veut :
 - un synthé et séquenceur avec un modulateur vocal en direct ;
 - des réponses parlées et le micro dans le Hub, WoW Assistant et ses outils IA, avec des voix modifiables ;
 - MCP ;

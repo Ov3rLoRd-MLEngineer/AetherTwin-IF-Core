@@ -8,7 +8,7 @@ Les textes sont prêts à copier.
 | Champ | Valeur |
 |---|---|
 | Nom du projet | AetherTwin (I&F Core) |
-| Auteur | Jérémy (Onibaku Gumi), développeur ML autodidacte — compte GitHub `Ov3rLoRd-MLEngineer` |
+| Auteur | Ov3rLoRd (Onibaku Gumi), développeur ML autodidacte — compte GitHub `Ov3rLoRd-MLEngineer` |
 | Catégorie | High-End (projet finalisé ou en cours de finalisation) |
 | Dépôt | <https://github.com/Ov3rLoRd-MLEngineer/AetherTwin-IF-Core> |
 | État évalué | tag `v0.1.0-concours`, branche `concours` |
@@ -20,7 +20,7 @@ Les textes sont prêts à copier.
 
 Formulaire : https://gleam.io/SMomy/asus-agent-computer-challenge. Textes prêts à copier, limites de mots
 respectées (comptées). Les champs personnels (nom, e-mail, téléphone, date de naissance) sont à remplir par
-Jérémy et ne sont **jamais** écrits dans le dépôt.
+Ov3rLoRd et ne sont **jamais** écrits dans le dépôt.
 
 Dates : le règlement dit clôture le **25/11 à 23 h 59 CET** (avec une coquille « 2027 ») ; le compte à rebours
 du formulaire Gleam va jusqu'au **06/12/2026 à 23 h 59 CET**. Par prudence, déposer le 25/11.
@@ -126,9 +126,9 @@ principal en montre la version la plus récente, et `PROJECT_STATUS.md` ce qui a
 | `AGENT_HANDOFF.md`, `logs/CHANGELOG_DEV.md` | passation entre agents, journal de développement |
 | `THIRD_PARTY.md`, `LICENSE`, `NOTICE` | licences |
 
-## 6. Le gel (à faire par Jérémy, dans cet ordre)
+## 6. Le gel (à faire par Ov3rLoRd, dans cet ordre)
 
-Rien de ceci n'a été fait automatiquement : le push et le tag restent des décisions de Jérémy.
+Rien de ceci n'a été fait automatiquement : le push et le tag restent des décisions d'Ov3rLoRd.
 
 1. Relire le README, `docs/HARDWARE_FIT.md` et `research/overlord_notes.md` ; remplir les marqueurs.
 2. Refaire l'archive et la vérifier :

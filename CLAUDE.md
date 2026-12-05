@@ -1,6 +1,6 @@
 # CLAUDE.md — AetherTwin (I&F Core)
 
-Hub d'agents locaux, 100 % exécuté en local, développé en solo par Jérémy pour le
+Hub d'agents locaux, 100 % exécuté en local, développé en solo par Ov3rLoRd pour le
 concours ASUS Agent Computer Challenge (catégorie High-End).
 **Clôture : 25 novembre 2026.** Plan et priorités : `PROJECT_STATUS.md`.
 
@@ -12,7 +12,7 @@ concours ASUS Agent Computer Challenge (catégorie High-End).
 
 ## Langue
 
-- Documentation, messages à Jérémy, chaînes d'interface : **français**.
+- Documentation, messages à Ov3rLoRd, chaînes d'interface : **français**.
 - Code, noms de fonctions, commentaires techniques : anglais accepté.
 
 ## Environnement
@@ -33,7 +33,7 @@ concours ASUS Agent Computer Challenge (catégorie High-End).
 - `modules/gaming_hud/app/` est le **code d'origine de WoW Assistant** (imports à plat, hors
   lint). Ne le modifie que pour un correctif ou un branchement demandé ; garde-le lançable seul.
   Reporte alors les mêmes fichiers dans `D:\Hermes-Agent\wow_assistant_v9` (copie d'usage de
-  Jérémy) et ajoute un test dans `tests/gaming_hud/`. Tout code nouveau va dans
+  Ov3rLoRd) et ajoute un test dans `tests/gaming_hud/`. Tout code nouveau va dans
   `modules/gaming_hud/` (adaptateurs, module du Hub), jamais dans `app/`.
 
 ## Structure du dépôt
@@ -98,9 +98,9 @@ Chaque fonctionnalité a un statut explicite dans `PROJECT_STATUS.md` :
 
 - N'écris jamais « fonctionne » pour ce qui n'a pas été exécuté.
 - Ce qui ne peut pas être testé ici (GPU réels, jeu réel, OBS réel) reçoit un
-  script de test que Jérémy lance lui-même, listé dans `PROJECT_STATUS.md`.
+  script de test qu'Ov3rLoRd lance lui-même, listé dans `PROJECT_STATUS.md`.
 - N'invente aucun résultat, métrique, commit ou date. Marqueur à utiliser :
-  `[À COMPLÉTER PAR JÉRÉMY : …]`.
+  `[À COMPLÉTER PAR Ov3rLoRd : …]`.
 - Orthographe imposée : « Ov3rLoRd ».
 
 ## Procédure de commit
@@ -114,7 +114,7 @@ Chaque fonctionnalité a un statut explicite dans `PROJECT_STATUS.md` :
 
 ## Les 3 fichiers de suivi (obligatoires à chaque étape significative)
 
-- `PROJECT_STATUS.md` — statut de chaque brique, reste à faire, tests à faire par Jérémy.
+- `PROJECT_STATUS.md` — statut de chaque brique, reste à faire, tests à faire par Ov3rLoRd.
 - `ARCHITECTURE_MAP.md` — arborescence, signatures publiques (auto), flux (manuel).
 - `logs/CHANGELOG_DEV.md` — date/heure, agent (Cloud / Local), fichiers, raison,
   résultat des tests, décisions. **Modifier le code sans écrire ici est une faute.**

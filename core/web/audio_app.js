@@ -90,7 +90,7 @@
   const NEUTRAL = Object.fromEntries(FX.map((f) => [f.key, 0]));
   const fmt = (f, v) => (f.unit === "" ? `${Math.round(v * 100)} %` : `${v > 0 ? "+" : ""}${v} ${f.unit}`);
 
-  // Valeur réglable au clavier (retour de Jérémy, 25/11) : la case montre la valeur comme le curseur l'affiche ;
+  // Valeur réglable au clavier (retour d'Ov3rLoRd, 25/11) : la case montre la valeur comme le curseur l'affiche ;
   // on peut y taper un nombre (Entrée ou sortie de la case pour appliquer, Échap pour annuler), avec ou sans unité.
   // Sans unité, le nombre est lu dans l'unité affichée (ms, s, k, %) ; il est ensuite ramené dans les bornes du curseur.
   function valueBox(input, show) {

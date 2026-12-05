@@ -154,7 +154,7 @@ Polices : celles livrées avec le jeu (Morpheus pour les titres, standard sinon)
 copiées.
 
 Les visages de chats d'Aether Quest (Fuma, tigré) et d'Orihime (Inoue, calico) sont dessinés par
-`scripts/gen_cat_icons.py` (Pillow, formes simples façon manga, d'après des photos des chats de Jérémy qui ne
+`scripts/gen_cat_icons.py` (Pillow, formes simples façon manga, d'après des photos des chats d'Ov3rLoRd qui ne
 sont pas dans le dépôt) : `Media/icon.tga` (64 px, anneau doré) et `Media/portrait.tga` (128 px). Ils gardent
 leurs couleurs : seul le logo de Hermes suit le métal du thème. Chaque addon pose son bouton avec
 `NS.Minimap.AddButton` (Hermes) ; clic gauche : sa fenêtre, clic droit : son menu, glisser : le déplacer.

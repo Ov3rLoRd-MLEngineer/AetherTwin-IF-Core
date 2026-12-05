@@ -143,7 +143,7 @@ def test_stopped_strata_falls_back_to_ollama(ollama: FakeOllama) -> None:
     answer = router.chat(USER, model="strata/qwen36-moe")
     assert answer["content"] == "réponse de gros-a:27b" and answer["fallback_from"] == "strata/qwen36-moe"
     assert "injoignable" in answer["fallback_reason"]
-    assert "".join(router.chat_stream(USER, model="strata/qwen36-moe")) == "Bonjour Jérémy"
+    assert "".join(router.chat_stream(USER, model="strata/qwen36-moe")) == "Bonjour Ov3rLoRd"
     strict = make_router(ollama, closed_port(), fallback_to_ollama=False)
     with pytest.raises(LlmError, match="injoignable"):
         strict.chat(USER, model="strata/qwen36-moe")

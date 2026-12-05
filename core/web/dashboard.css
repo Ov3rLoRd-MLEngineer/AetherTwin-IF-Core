@@ -173,7 +173,7 @@ button.small { padding: 2px 8px; min-width: 0; }
 .bubble-edit td.nowrap { white-space: nowrap; width: 7em; }
 #man-rows .bubble-edit td:nth-child(3) { width: 35%; }
 #man-result img { max-width: 100%; border: 1px solid var(--line); border-radius: 6px; }
-/* Interface plus aérée (demande de Jérémy, 22/11) : plus d'espace entre les blocs, les rangées de boutons et
+/* Interface plus aérée (demande d'Ov3rLoRd, 22/11) : plus d'espace entre les blocs, les rangées de boutons et
    autour des canevas ; les tableaux de traduction gardent leur densité. */
 main { padding: 24px 20px; }
 .panel { gap: 22px; }

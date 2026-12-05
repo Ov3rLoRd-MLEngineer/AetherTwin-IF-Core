@@ -266,7 +266,7 @@ def test_cli_no_llm_and_glossary(tmp_path: Path, monkeypatch, capsys) -> None:
 
 
 def test_reading_order_of_a_double_page() -> None:
-    """Page de droite d'abord, rangées de haut en bas, de droite à gauche (double page de Jérémy, simplifiée)."""
+    """Page de droite d'abord, rangées de haut en bas, de droite à gauche (double page d'Ov3rLoRd, simplifiée)."""
     import numpy as np
 
     from modules.scantrad.detect import sort_reading

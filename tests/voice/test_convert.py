@@ -58,14 +58,14 @@ def test_bank_requires_spoken_consent_then_read_prompts(tmp_path: Path, monkeypa
     monkeypatch.setattr(convert, "READY_SECONDS", 2.5)  # une prise de 3 s suffit ici
     bank = convert.VoiceBank(tmp_path / "bank")
     with pytest.raises(ValueError, match="attestation"):
-        bank.create("ma_voix", "Ma voix", "Jérémy", attest=False)
+        bank.create("ma_voix", "Ma voix", "Ov3rLoRd", attest=False)
     with pytest.raises(ValueError, match="prénom"):
         bank.create("ma_voix", "Ma voix", "  ", attest=True)
     for bad in ("../x", "A", "a/b", ""):
         with pytest.raises(ValueError):
-            bank.create(bad, "x", "Jérémy", attest=True)
-    voice = bank.create("ma_voix", "Ma voix", "Jérémy", attest=True)
-    assert "Jérémy" in voice["consent_text"] and not voice["consented"]
+            bank.create(bad, "x", "Ov3rLoRd", attest=True)
+    voice = bank.create("ma_voix", "Ma voix", "Ov3rLoRd", attest=True)
+    assert "Ov3rLoRd" in voice["consent_text"] and not voice["consented"]
     assert bank.next_prompt("ma_voix")["consent"] is True
     with pytest.raises(ValueError, match="pas prête"):
         bank.takes("ma_voix")
@@ -127,7 +127,7 @@ def test_module_commands_and_conversion_in_synthesis(tmp_path: Path, monkeypatch
     s = module.service
     status = module.run("vc_status", {})
     assert status["voices"] == [] and status["prompts"] == len(convert.PROMPTS) and not status["installed"]
-    voice = module.run("vc_create", {"id": "ma_voix", "label": "Ma voix", "name": "Jérémy", "attest": True})
+    voice = module.run("vc_create", {"id": "ma_voix", "label": "Ma voix", "name": "Ov3rLoRd", "attest": True})
     monkeypatch.setattr(s, "transcribe", lambda audio, language="fr": {"text": voice["consent_text"]})
     audio = base64.b64encode(speech()).decode("ascii")
     assert module.run("vc_take", {"voice": "ma_voix", "prompt": -1, "audio": audio})["take"] == 0

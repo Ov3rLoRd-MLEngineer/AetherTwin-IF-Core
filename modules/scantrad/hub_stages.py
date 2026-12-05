@@ -29,7 +29,7 @@ Chat = Callable[[list[dict[str, Any]], dict[str, Any]], str]
 # - Mode manuel : la zone a été posée à la main, il y a du texte ; sans l'échappatoire « AUCUN », que le modèle
 #   choisissait à tort pour un bloc horizontal de trois lignes (essai réel du 22/11).
 # - Sens connu (mesuré sur l'encre, voir `manual.is_vertical`) : laissé au choix, le modèle lisait une bulle de
-#   4 colonnes ligne par ligne, d'où un texte dans le désordre (essai de Jérémy du 22/11).
+#   4 colonnes ligne par ligne, d'où un texte dans le désordre (essai d'Ov3rLoRd du 22/11).
 OCR_PROMPT = ocr_prompt(LANGUAGES["ja"], "auto")
 MANUAL_OCR_PROMPT = ocr_prompt(LANGUAGES["ja"], "manual")
 MANUAL_OCR_VERTICAL = ocr_prompt(LANGUAGES["ja"], "vertical")
@@ -124,7 +124,7 @@ def make_vision_ocr(chat: Chat, model: str = "qwen2.5vl:7b", num_ctx: int = 4096
 def read_by_columns(column_ocr: Callable[..., str], page: np.ndarray, box: tuple[int, int, int, int]) -> str:
     """Texte vertical de `box` lu colonne par colonne, de droite à gauche, puis recollé ("" si aucune colonne).
     Le modèle de vision mélange l'ordre des colonnes courtes d'une même bulle ; lues une par une, elles sont
-    justes (page de Jérémy, 22/11 : 6 zones sur 6)."""
+    justes (page d'Ov3rLoRd, 22/11 : 6 zones sur 6)."""
     from modules.scantrad.manual import bubbles_from_boxes, split_columns
 
     x, y, w, h = box

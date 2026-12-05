@@ -1,4 +1,4 @@
-"""Segmentation des mains et des pieds : HandSegNet et FootSegNet (modèles de Jérémy, Apache 2.0).
+"""Segmentation des mains et des pieds : HandSegNet et FootSegNet (modèles d'Ov3rLoRd, Apache 2.0).
 
 Les deux modèles sont des SAM ViT-B (Meta) dont seul le décodeur de masque a été affiné sur des images
 d'anime. Ils prennent **une boîte** (x1, y1, x2, y2) autour d'**une** main ou d'**un** pied et rendent un

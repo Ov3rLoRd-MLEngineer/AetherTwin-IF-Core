@@ -1,5 +1,5 @@
 /* Onglet Développement (module dev_launcher) : tout ce qui touche à Claude Code prend l'orange du Hub
-   (celui de « I&F CORE · HUB » dans l'en-tête, --second), décision de Jérémy du 25/11. */
+   (celui de « I&F CORE · HUB » dans l'en-tête, --second), décision d'Ov3rLoRd du 25/11. */
 .dev { --dev: var(--second); --dev-soft: rgba(242, 165, 65, .13); --dev-ink: #241503; }
 :root[data-theme="light"] .dev { --dev-soft: #fff2df; --dev-ink: #ffffff; }
 .dev h2 { display: flex; align-items: center; gap: 8px; margin: 0; }

@@ -1,7 +1,7 @@
 ## Interface: 11509, 20506, 50504, 120107, 120105, 120100, 120007, 16001
 ## Title: Orihime
 ## Notes: Alertes de combat, packs de voix et lien vers Hermes (WoW Assistant) ; seulement ce que l'API du jeu permet
-## Author: Jérémy
+## Author: Ov3rLoRd
 ## Version: 0.1.0
 ## IconTexture: Interface\AddOns\Orihime\Media\icon
 ## AddonCompartmentFunc: Orihime_OnCompartmentClick

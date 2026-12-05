@@ -1,5 +1,5 @@
 """Veilleur de quota : quand Claude (app de bureau ou Claude Code) atteint sa limite d'usage, Claude Code local prend
-le relais dans une fenêtre Windows Terminal, le confirme et demande à Jérémy s'il veut continuer ou attendre.
+le relais dans une fenêtre Windows Terminal, le confirme et demande à Ov3rLoRd s'il veut continuer ou attendre.
 
 Le relais complet (`scripts/relay_orchestrator.py`) ne voit que l'agent cloud qu'il lance lui-même. Ce veilleur,
 lui, lit les transcriptions que Claude Code écrit pour **toutes** ses sessions (`~/.claude/projects/*/*.jsonl`,
@@ -10,7 +10,7 @@ app de bureau comprise) et y repère le message de limite, par exemple :
 
 Seules les lignes écrites **après** le démarrage du veilleur comptent. À la première limite :
 1. il écrit la passation (`data/dev_launcher/relais/passation.md`) : heure de retour de Claude, dernière demande
-   de Jérémy, état du dépôt ;
+   d'Ov3rLoRd, état du dépôt ;
 2. il ouvre Claude Code local (modèle Ollama servi avec ≥ 64 k de contexte), en mode « demander avant chaque
    action », avec pour premier message : lire la passation et la suivre ;
 3. il s'arrête (une seule passation par lancement).
@@ -169,7 +169,7 @@ def handoff_text(info: dict[str, str], request: str, model: str, git_log: str, g
         "Réponds en français, sans lancer d'outil, en deux parties :",
         f"1. une ligne qui commence exactement par « RELAIS PRIS » : tu es Claude Code local ({model}) et tu prends "
         f"le relais de Claude, dont le quota revient à {reset} ;",
-        "2. demande à Jérémy s'il veut que tu **continues** (et sur quoi) ou s'il préfère **attendre** le retour de "
+        "2. demande à Ov3rLoRd s'il veut que tu **continues** (et sur quoi) ou s'il préfère **attendre** le retour de "
         "Claude.",
         "",
         "Puis **attends sa réponse** : ne modifie rien, ne lance aucune commande avant qu'il ait répondu.",
@@ -178,14 +178,14 @@ def handoff_text(info: dict[str, str], request: str, model: str, git_log: str, g
         "",
         "- Projet : AetherTwin, dans ce dossier. Lis d'abord `CLAUDE.md`, puis la section « Où on en est » de",
         "  `AGENT_HANDOFF.md` et les lignes « EN COURS » de `PROJECT_STATUS.md`.",
-        "- Réponds toujours en français. Ne pousse jamais (`git push` interdit). Ne touche pas au Hub de Jérémy",
+        "- Réponds toujours en français. Ne pousse jamais (`git push` interdit). Ne touche pas au Hub d'Ov3rLoRd",
         "  (port 5750). Ne modifie pas les documents finaux gelés (README final, HARDWARE_FIT, DEMO_SCRIPT,",
         "  overlord_notes).",
         "- Travaille par petites étapes, lance les tests concernés (`.venv\\Scripts\\python.exe -m pytest …`), et",
         "  commite ton travail avec un message qui commence par `wip(local):` pour que Claude le relise à son retour.",
         "- Ce qui n'est pas fini s'écrit « en cours », jamais « reporté ».",
         "",
-        "## Dernière demande de Jérémy dans la session de Claude",
+        "## Dernière demande d'Ov3rLoRd dans la session de Claude",
         "",
         "```text",
         request or "(introuvable)",

@@ -100,7 +100,7 @@ automatique sur toutes ces pages : part des bulles retrouvées, fausses détecti
 .venv\Scripts\python.exe -m modules.scantrad --evaluate
 ```
 
-Premier usage (22/11, double page de Jérémy) : 8 bulles sur 8 retrouvées, mais l'ordre n'était juste que
+Premier usage (22/11, double page d'Ov3rLoRd) : 8 bulles sur 8 retrouvées, mais l'ordre n'était juste que
 pour 4 paires sur 7 ; la mesure a guidé trois corrections (double page, rangées, fusion bornée) → 7 sur 7.
 Avec quelques dizaines de pages, ces mesures permettront de régler les seuils de la détection, puis
 d'entraîner un détecteur.
@@ -121,7 +121,7 @@ OCR exact sur les 5 bulles. Résultat : `docs/captures/scantrad_page_test_fr.png
 
 ## Essai sur une vraie page (17/11/2026)
 
-Page de magazine photographiée, 443 × 451 px (fournie par Jérémy, **non versionnée**) : 11 blocs détectés,
+Page de magazine photographiée, 443 × 451 px (fournie par Ov3rLoRd, **non versionnée**) : 11 blocs détectés,
 7 écartés par l'OCR (dessin, pétales), 4 bulles traduites dans la bulle, japonais effacé, dessin intact.
 Environ 6 à 26 s selon que les modèles étaient déjà chargés. Ratés : « 私い!? » (écriture manuscrite) et
 « 本当に » (rogné au bord de l'image) ; une lecture approximative (ちゃんと lu ちやと) qui fausse un peu la

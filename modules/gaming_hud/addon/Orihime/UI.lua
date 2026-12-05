@@ -1,4 +1,4 @@
--- UI.lua : fenêtre et bouton de minicarte d'Orihime (visage d'Inoue, la chatte calico de Jérémy).
+-- UI.lua : fenêtre et bouton de minicarte d'Orihime (visage d'Inoue, la chatte calico d'Ov3rLoRd).
 -- Chaque bouton appelle une commande /ori existante : la fenêtre ne fait rien que le chat ne sache déjà faire.
 --   /ori fenetre   ouvre ou ferme la fenêtre        /ori icone   cache ou remontre le bouton de la minicarte
 local _, O = ...
