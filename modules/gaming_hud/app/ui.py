@@ -1044,19 +1044,29 @@ class UI:
             cache[key] = surf
         return cache[key]
 
+    def visible_tabs(self):
+        """Onglets affichés, dans l'ordre choisi : ceux qui n'existent pas dans la version du jeu suivie (hauts
+        faits, collections sur Classic Era / TBC) sont cachés."""
+        return [i for i in self.tab_order if features.tab_available(self.TABS[i])]
+
     def _draw_tab_bar(self, ctx):
         x, y = 24, self.BOTTOM + 8
+        shown = self.visible_tabs()
+        if self.active_tab not in shown and shown:
+            self._switch_tab(shown[0])
+        titles = {i: features.tab_title(self.TABS[i]) for i in shown}
         # les onglets tiennent sur la largeur : marges réduites, puis police plus petite si besoin
-        available = self.W - 48 - 5 * (len(self.TABS) - 1)
+        available = self.W - 48 - 5 * (len(shown) - 1)
         font, pad, min_w = "small", 26, 92
         for font, pad, min_w in (("small", 26, 92), ("small", 16, 70), ("small", 10, 56), ("tiny", 10, 48),
                                  ("mini", 8, 40)):
-            if sum(max(min_w, self.title_width(n, font) + pad) for n in self.TABS) <= available:
+            if sum(max(min_w, self.title_width(titles[i], font) + pad) for i in shown) <= available:
                 break
-        widths = self.tab_widths([self.title_width(n, font) + pad for n in self.TABS], min_w, available)
+        widths = dict(zip(shown, self.tab_widths([self.title_width(titles[i], font) + pad for i in shown], min_w,
+                                                 available)))
         self._tab_rects = []
-        for index in self.tab_order:
-            name = self.TABS[index]
+        for index in shown:
+            name = titles[index]
             width = widths[index]
             name = self.title_fit(name, font, width - 8)
             active = index == self.active_tab
@@ -1508,9 +1518,16 @@ class UI:
         return others[place].x - 3 if place < len(others) else others[-1].right + 3
 
     def move_tab(self, tab, place):
-        """Range l'onglet `tab` à la place `place` de l'ordre affiché, et l'enregistre."""
+        """Range l'onglet `tab` à la place `place` de l'ordre affiché (onglets cachés de la version non comptés),
+        et l'enregistre."""
         order = [t for t in self.tab_order if t != tab]
-        order.insert(max(0, min(place, len(order))), tab)
+        shown = [t for t in self.visible_tabs() if t != tab]
+        if 0 <= place < len(shown):
+            order.insert(order.index(shown[place]), tab)
+        elif shown:
+            order.insert(order.index(shown[-1]) + 1, tab)
+        else:
+            order.insert(max(0, min(place, len(order))), tab)
         self.tab_order = order
         if self.settings:
             self.settings.set("ui.tab_order", order)
@@ -2127,10 +2144,11 @@ class UI:
                 return False
             if self.mode == "overlay":
                 return True
-            if pygame.K_1 <= event.key <= pygame.K_9 and event.key - pygame.K_1 < len(self.TABS):
-                self._switch_tab(self.tab_order[event.key - pygame.K_1])
-            elif event.key == pygame.K_0 and len(self.TABS) >= 10:
-                self._switch_tab(self.tab_order[9])
+            shown = self.visible_tabs()
+            if pygame.K_1 <= event.key <= pygame.K_9 and event.key - pygame.K_1 < len(shown):
+                self._switch_tab(shown[event.key - pygame.K_1])
+            elif event.key == pygame.K_0 and len(shown) >= 10:
+                self._switch_tab(shown[9])
 
         elif event.type == pygame.MOUSEWHEEL:
             pos = self.mouse_pos()

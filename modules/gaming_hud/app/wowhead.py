@@ -4,7 +4,8 @@ Liens Wowhead et icônes d'objets pour WoW Assistant
 - Lien : fabriqué automatiquement depuis le lien d'objet du jeu ("item:ID:enchant:gemmes...:bonus...").
   Exemple : item:256996::::::::80:::::1:13663  ->  https://www.wowhead.com/fr/item=256996?bonus=13663&lvl=80
 - Surcharge : wowhead_links.json (par identifiant d'objet ou par emplacement) pour forcer un lien.
-- Icônes : nom de l'icône lu sur Wowhead, image téléchargée une fois puis gardée dans cache/icons.
+- Icônes : quand le jeu donne un numéro de fichier d'icône (talents, grimoire), image lue dans les fichiers du jeu
+  installé (casc_local.py) ; sinon nom de l'icône lu sur Wowhead, image téléchargée une fois. Gardées dans cache/icons.
   Tout se fait dans un fil d'arrière-plan : en cas d'échec réseau, l'interface garde un repère coloré.
 """
 import json
@@ -222,7 +223,7 @@ class IconCache:
                         os.remove(path)   # fichier corrompu : il sera retéléchargé
                     except OSError:
                         pass
-        if self.enabled and ident:
+        if ident and (self.enabled or (kind == "icon" and self._game() is not None)):
             self._enqueue(kind, ident)
         return None
 
@@ -335,7 +336,42 @@ class IconCache:
             raise ValueError("nom d'icône introuvable")
         return match.group(1).lower(), ""
 
+    def _game(self):
+        """Lecteur des icônes du jeu installé (créé au premier besoin), ou None (jeu introuvable, option coupée)."""
+        if getattr(self, "game_icons", None) is None:
+            self.game_icons = False
+            root = os.path.dirname(os.path.normpath(WoWConfig.WOW_PATH or ""))
+            if getattr(WoWConfig, "GAME_ICONS", True) and os.path.isfile(os.path.join(root, ".build.info")):
+                from casc_local import GameIcons
+                self.game_icons = GameIcons(root, os.path.join(os.path.dirname(self.cache_dir), "icons_jeu"))
+        return self.game_icons or None
+
+    def _from_game(self, ident):
+        """Icône d'un numéro de fichier lue dans les fichiers du jeu : rien à télécharger. True si trouvée."""
+        game = self._game()
+        if game is None:
+            return False
+        import features
+        png = game.png_path(ident, features.current_folder())
+        if not png:
+            return False
+        name = f"jeu_{int(ident)}"
+        path = os.path.join(self.cache_dir, name + ".jpg")
+        if not os.path.isfile(path):
+            from PIL import Image
+            with Image.open(png) as image:
+                image.convert("RGB").save(path + ".tmp", "JPEG", quality=95)
+            os.replace(path + ".tmp", path)
+        self._names[self._key("icon", ident)] = name
+        self._save_json(self.names_file, self._names)
+        return True
+
     def _download(self, kind, ident):
+        if kind == "icon" and str(ident).strip().isdigit():
+            if self._from_game(str(ident).strip()):
+                return
+            if not self.enabled:                       # demandée pour le jeu seulement : pas de réseau
+                raise ValueError("icône absente des fichiers du jeu (icônes en ligne coupées)")
         key = self._key(kind, ident)
         name, display = self._names.get(key), ""
         if not name or (kind == "item" and key not in self._display):   # nom à lire dans la langue de l'appli

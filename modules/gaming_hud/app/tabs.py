@@ -170,7 +170,9 @@ def draw_talents(ui, ctx, rect):
         cell = pygame.Rect(area.x + (i % cols) * cell_w, ry, cell_w - 6, 42)
         if _hover(cell):
             pygame.draw.rect(ui.screen, C["row_hover"], cell, border_radius=4)
-        ui.icon("spell", spell.get("id"), (cell.x + 4, cell.y + 3, 36, 36),
+        # icône lue dans les fichiers du jeu quand l'addon donne son numéro de fichier, sinon par le sort (Wowhead)
+        kind_icon, ident = ("icon", spell["icon"]) if spell.get("icon") else ("spell", spell.get("id"))
+        ui.icon(kind_icon, ident, (cell.x + 4, cell.y + 3, 36, 36),
                 border=C["frame"] if spell.get("passive") else C["light_gray"], fallback=spell["name"])
         ui.text(ui.fit(spell["name"], "small", cell.w - 56), "small", "text", (cell.x + 48, cell.y + 5))
         kind = "Passif" if spell.get("passive") else "Actif"

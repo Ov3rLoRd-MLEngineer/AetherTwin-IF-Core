@@ -59,3 +59,26 @@ def test_hermes_is_told_the_flavor(tmp_path) -> None:
     quests = json.loads(hermes_mcp.call_tool(Game(), "wow_quests", {})["content"][0]["text"])
     assert "Questie 12.9.0" in quests["questie"]
     assert quests["liste"][0]["questie"] == {"à_rendre_à": "Marshal Dughan", "niveau_requis": 5}
+
+
+def test_displayed_character_version_drives_tabs(app, monkeypatch) -> None:
+    """Demande d'Ov3rLoRd (05/12) : l'appli suit la version lancée et n'active que ce qui y sert (logis : Retail
+    seulement ; ni hauts faits ni collections sur Classic Era / TBC ; « Instances » sans Chambre hors Retail)."""
+    import features
+    monkeypatch.setitem(features._current, "folder", "_anniversary_")
+    assert features.flavor() == "tbc" and features.label() == "TBC Anniversary"
+    assert not features.has("housing") and not features.tab_available("Hauts Faits")
+    hidden = {app.TABS.index("Hauts Faits"), app.TABS.index("Collections du bataillon")}
+    app.active_tab = app.TABS.index("Hauts Faits")
+    app.draw(app.test_ctx)
+    shown = [tab for _rect, tab in app._tab_rects]
+    assert not hidden & set(shown) and app.active_tab == shown[0]
+    assert features.tab_title("Instances et Chambre") == "Instances"
+    app.move_tab(shown[0], 1)                                  # déplacer un onglet ignore les onglets cachés
+    assert app.visible_tabs()[1] == shown[0]
+
+    monkeypatch.setitem(features._current, "folder", "_classic_")
+    assert features.flavor() == "mists" and features.tab_available("Hauts Faits")
+    assert features.tab_title("Collections du bataillon") == "Collections" and "MoP Classic" in features.coach_note()
+    monkeypatch.setitem(features._current, "folder", "_retail_")
+    assert features.has("housing") and features.tab_title("Instances et Chambre") == "Instances et Chambre"

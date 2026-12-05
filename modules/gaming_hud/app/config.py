@@ -44,8 +44,10 @@ class WoWConfig:
     # Hermes peut éditer wowhead_links.json (voir wowhead.py).
     LINKS_FILE = os.path.join(BASE_DIR, "wowhead_links.json")
     WOWHEAD_BASE = "https://www.wowhead.com/fr"
-    # Les icônes ne sont pas dans les fichiers du jeu : elles sont téléchargées une seule fois
-    # (nom de l'icône via Wowhead, image via zamimg) puis gardées dans le cache local.
+    # Icônes : d'abord lues dans les fichiers du jeu installé quand le jeu donne leur numéro de fichier (talents,
+    # grimoire : casc_local.py, sans réseau) ; sinon téléchargées une seule fois (nom via Wowhead, image via
+    # zamimg). Toutes sont gardées dans le cache local.
+    GAME_ICONS = True
     ONLINE_ICONS = True
     WOWHEAD_TOOLTIP_URL = "https://nether.wowhead.com/tooltip/item/{id}?dataEnv=1"
     WOWHEAD_PAGE_URL = "https://www.wowhead.com/item={id}"

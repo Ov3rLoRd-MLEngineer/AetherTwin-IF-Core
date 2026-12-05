@@ -424,6 +424,7 @@ modules/
       addon_data.py
       bestiary.py
       bnet.py
+      casc_local.py
       character.py
       chatview.py
       clipboard.py
@@ -697,6 +698,7 @@ tests/
     test_config_refs.py
     test_dictation.py
     test_forever.py
+    test_game_icons.py
     test_gameversion.py
     test_hermes.py
     test_i18n.py

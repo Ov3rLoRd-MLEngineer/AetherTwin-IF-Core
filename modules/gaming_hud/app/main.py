@@ -19,6 +19,7 @@ from gamedata import GameData, make_context
 from game_connection import GameConnection
 from ui import UI
 import overlay as ov
+import features
 import tabs
 from bestiary import Bestiary
 from combat_report import ReportBuilder
@@ -300,6 +301,8 @@ def main():
 
     def apply_snapshot(snapshot, from_cache=False):
         """Répartit les données du jeu entre les différents modules."""
+        # version du personnage affiché (MoP, TBC, Forever...) : l'appli n'affiche que ce qui y existe
+        features.set_current(snapshot.get("gameVersion") or connection.game_version_folder())
         character.update_from_dict(snapshot.get("character"))
         character.load_equipment(snapshot.get("equipment"))
         character.load_played(snapshot.get("played"))
@@ -329,6 +332,7 @@ def main():
         if not connection.refresh(force=force):
             return False
         merged = SnapshotCache.merge(connection.snapshot, cached)
+        merged["gameVersion"] = connection.game_version_folder()
         connection.snapshot = merged
         apply_snapshot(merged)
         cache.save(merged)
