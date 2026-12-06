@@ -121,6 +121,7 @@ def equipment_3d(ui, c, model):
     if (getattr(ui, "cur", "app") == "overlay" and ui.view3d_enabled() and ui.engine3d_active() and c.name
             and not ui.state.get("eq3d_flat")):          # vue locale AetherWow3D, dessinée dans l'overlay
         ui._engine_box(pygame.Rect(model), f"char:{c.realm}:{c.name}", lambda: ui.character_3d(c))
+        ui.barber_hint(c, model)
         return True
     if (getattr(ui, "cur", "app") != "overlay" or manager is None or host is None or not ui.view3d_enabled()
             or ui.viewer3d is None or not c.name or ui.state.get("eq3d_flat")):

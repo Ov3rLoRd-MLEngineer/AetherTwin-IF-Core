@@ -1788,6 +1788,7 @@ class UI:
         if c.name:                                           # Forever : pas de royaume
             self.view3d_box((model_x, top, model_w, model_h), f"char:{c.realm}:{c.name}",
                             lambda: self.character_3d(c))
+            self.barber_hint(c, (model_x, top, model_w, model_h))
 
         bottom_y = top + 8 * self.PITCH + 4
         weapons = EQUIPMENT_LAYOUT["bottom"]
@@ -1947,25 +1948,47 @@ class UI:
             self.notify(f"Vue 3D impossible : {e}")
 
     def character_3d(self, c):
-        """Retail : apparence Battle.net (personnalisation et transmogrification comprises). Autres versions (ou
-        Battle.net muet) : race, sexe et objets de l'export de l'addon, apparences lues dans les tables du jeu."""
+        """Toutes versions : race, sexe, objets (transmogrification comprise sur Retail) et personnalisation retenue
+        par l'addon au barbier, lus dans les fichiers du jeu : aucune clé Battle.net. Retail sans personnalisation
+        connue : Battle.net seulement si une clé est déjà réglée (sinon apparence par défaut de la race)."""
         import features
         import model3d
         folder = features.current_folder()
+        options = c.customization_options() if hasattr(c, "customization_options") else []
         bnet_error = None
-        if folder == "_retail_" and c.realm and self.media is not None and self.media.available():
+        if (folder == "_retail_" and not options and c.realm and self.media is not None and self.media.available()
+                and (self.engine3d is None or self.settings is None or self.settings.get("bnet.client_id"))):
             try:
                 return model3d.character_model(self.media.bnet, c.realm, c.name)
             except Exception as exc:
                 bnet_error = exc
         if self.engine3d is None:
-            raise bnet_error or ValueError("personnage hors Retail : vue 3D locale (AetherWow3D) indisponible")
+            raise bnet_error or ValueError("vue 3D locale (AetherWow3D) indisponible")
         from aetherwow3d.snapshot import describe
         from aetherwow3d.view import community_data_ready, fetch_community_data
         if not community_data_ready(self.engine3d.cache_dir):
             fetch_community_data(self.engine3d.cache_dir)
-        equipment = {slot: {"id": item.get("id")} for slot, item in c.equipment.items()}
-        return describe(self.engine3d.assets(folder), c.race_file, c.sex, equipment)
+        equipment = {slot: {"id": item.get("id"), "appearance": item.get("appearance"),
+                            "hiddenVisual": item.get("hiddenVisual")} for slot, item in c.equipment.items()}
+        return describe(self.engine3d.assets(folder), c.race_file, c.sex, equipment, options=options)
+
+    BARBER_HINT = ("Le jeu ne transmet la personnalisation qu'au barbier. L'addon la retiendra dès ta prochaine "
+                   "visite chez un barbier.")
+
+    def barber_hint(self, c, box):
+        """Retail sans personnalisation connue : une ligne discrète en bas du cadre 3D (disparaît une fois réglé)."""
+        import features
+        if (features.current_folder() != "_retail_" or c.customization_options() or not self.engine3d_active()
+                or not self.view3d_enabled() or self.state.get("view3d_flat")):
+            return
+        box = pygame.Rect(box)
+        lines = self.wrap(self.BARBER_HINT, "tiny", box.w - 24)[:2]
+        top = box.bottom - 8 - 15 * len(lines)
+        shade = pygame.Surface((box.w - 4, 15 * len(lines) + 10), pygame.SRCALPHA)
+        shade.fill((0, 0, 0, 150))
+        self.screen.blit(shade, (box.x + 2, top - 5))
+        for i, line in enumerate(lines):
+            self.text(line, "tiny", "orange", (box.centerx, top + i * 15), anchor="midtop", raw=True)
 
     # ------------------------------------------------------------------ modèles hors personnage (jeu d'abord)
     def _creature_cache(self):

@@ -58,6 +58,7 @@ class Character:
         self.race_file = ""
         self.faction = ""
         self.sex = 0
+        self.customization = {}  # Retail : {options: [{optionId, choiceId}], raceFile, sex} (barbier)
         self.spec = ""
         self.ilvl = 0
         self.xp = 0
@@ -113,6 +114,7 @@ class Character:
             "haste": data.get("haste", self.haste),
             "mastery": data.get("mastery", self.mastery),
             "versatility": data.get("versatility", self.versatility),
+            "customization": data.get("customization", self.customization) or {},
         }
         stats = data.get("stats")
         if isinstance(stats, dict) and stats:
@@ -126,6 +128,15 @@ class Character:
                 setattr(self, attr, value)
                 changed = True
         return changed
+
+    def customization_options(self):
+        """Personnalisation retenue par l'addon (barbier) si elle vaut pour la race et le sexe actuels, sinon []."""
+        custom = self.customization if isinstance(self.customization, dict) else {}
+        if custom.get("raceFile") and custom["raceFile"] != self.race_file:
+            return []
+        if custom.get("sex") and custom["sex"] != self.sex:
+            return []
+        return [o for o in custom.get("options") or [] if isinstance(o, dict)]
 
     def load_equipment(self, items):
         """Charge les objets équipés. True si quelque chose a changé."""

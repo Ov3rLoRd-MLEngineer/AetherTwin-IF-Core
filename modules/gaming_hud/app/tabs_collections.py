@@ -660,14 +660,23 @@ def _tm_apply(ui, info):
 
 
 def _tm_3d_loader(ui, c, tried):
-    """Le personnage (Battle.net) avec les pièces essayées."""
+    """Le personnage (vue locale : fichiers du jeu) avec les pièces essayées ; apparences lues dans les tables du jeu,
+    Battle.net seulement sans vue locale."""
     pieces = sorted((slot, t["item"], t.get("display")) for slot, t in tried.items())
 
     def load():
-        base = ui.character_3d(c)                  # Battle.net (Retail), sinon l'export de l'addon
+        import features
+        base = ui.character_3d(c)
         displays = []
-        for _slot, item, display in pieces:
-            found = model3d.appearance_display(ui.media.bnet, item)
+        local = ui.engine3d_active()
+        for slot, item, display in pieces:
+            if local:
+                from aetherwow3d import snapshot
+                assets = ui.engine3d.assets(features.current_folder())
+                found = (snapshot.view_slot(assets, slot, item), snapshot.display_id(assets, item))
+                found = found if found[0] and found[1] else None
+            else:
+                found = model3d.appearance_display(ui.media.bnet, item)
             if found:
                 displays.append((found[0], int(display) if display else found[1]))
         return dict(model3d.try_on(base, displays), caption="Essayage")
@@ -728,6 +737,12 @@ def _tm_detail(ui, ctx, rect, info):
         ui.media_view(model, key, "Votre personnage", (46, 46, 56), "person")
         loader_key, loader = _tm_3d_loader(ui, c, tried)
         ui.view3d_box(model, loader_key, loader)
+        ui.barber_hint(c, model)
+    elif c.name and ui.engine3d_active() and ui.view3d_enabled():     # vue locale : aucune clé Battle.net
+        ui.model_placeholder(model, "Votre personnage", (46, 46, 56), "person")
+        loader_key, loader = _tm_3d_loader(ui, c, tried)
+        ui.view3d_box(model, loader_key, loader)
+        ui.barber_hint(c, model)
     else:
         ui.model_placeholder(model, "Votre personnage", (46, 46, 56), "person",
                              note="image : API Battle.net (Paramètres > Jeu)")

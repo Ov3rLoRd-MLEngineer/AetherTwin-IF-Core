@@ -224,6 +224,7 @@ function A:CollectCharacter()
         zone = try(GetZoneText) or "",
         subzone = try(GetSubZoneText) or "",
         specialization = A:GetSpecName(),
+        customization = DB().customization,   -- retenue au dernier passage chez le barbier (Retail)
         ilvl = 0,
         stats = {},
         updated = time(),
@@ -362,6 +363,24 @@ function A:GetTooltipLines(slot)
     return lines
 end
 
+-- Apparence affichée d'un emplacement (Retail) : transmogrification appliquée, sinon l'objet lui-même.
+local function transmogOf(slot)
+    if not (C_Transmog and C_Transmog.GetSlotVisualInfo and TransmogUtil and TransmogUtil.GetTransmogLocation
+            and Enum and Enum.TransmogType and Enum.TransmogModification) then return nil end
+    local loc = try(TransmogUtil.GetTransmogLocation, slot, Enum.TransmogType.Appearance,
+                    Enum.TransmogModification.Main)
+    if not loc then return nil end
+    local r = { NS.tryAll(C_Transmog.GetSlotVisualInfo, loc) }
+    local base, applied, hidden
+    if type(r[1]) == "table" then
+        base, applied, hidden = r[1].baseSourceID, r[1].appliedSourceID, r[1].isHideVisual
+    else                                    -- ancienne forme : base, visuel, appliqué, visuel, …, masqué (8e)
+        base, applied, hidden = r[1], r[3], r[8]
+    end
+    local source = ((tonumber(applied) or 0) > 0) and applied or base
+    return tonumber(source) or 0, hidden and true or false
+end
+
 function A:CollectEquipment(force)
     local out = {}
     A.tooltipCache = A.tooltipCache or {}
@@ -389,7 +408,10 @@ function A:CollectEquipment(force)
                 if not ilvl then ilvl = (try(GetDetailedItemLevelInfo, link)) end
 
                 local cur, max = try(GetInventoryItemDurability, slot)
+                local appearance, hiddenVisual = transmogOf(slot)
                 out[#out + 1] = {
+                    appearance = appearance,     -- apparence affichée (transmogrification) : vue 3D locale
+                    hiddenVisual = hiddenVisual,
                     slot = slot,
                     id = itemID,
                     name = link:match("%[(.-)%]") or "",
@@ -676,6 +698,142 @@ end
 -- Deux formes d'appel selon le client : GetTalentInfo(rangée, colonne, groupe) → talentID, nom, icône, choisi…
 -- (client récent), ou GetTalentInfo(index 1-18) → nom, icône, rangée, colonne, choisi (5.4 d'origine).
 -- Prévu sans essai en jeu (aucun personnage de niveau 15 sur MoP le 05/12).
+---------------------------------------------------------------------------
+-- Apparence (Retail) : transmogrification par emplacement, personnalisation lue chez le barbier.
+-- Le jeu ne donne la personnalisation (visage, coiffure…) qu'au barbier : on la retient à chaque passage.
+---------------------------------------------------------------------------
+function A:ReadCustomization()
+    if not (C_BarberShop and C_BarberShop.GetAvailableCustomizations) then return nil end
+    local cats = try(C_BarberShop.GetAvailableCustomizations)
+    if type(cats) ~= "table" or #cats == 0 then return nil end
+    local out = {}
+    for _, cat in ipairs(cats) do
+        for _, opt in ipairs(type(cat) == "table" and type(cat.options) == "table" and cat.options or {}) do
+            local choice = type(opt.choices) == "table" and opt.choices[opt.currentChoiceIndex or 0]
+            if opt.id and type(choice) == "table" and choice.id then
+                out[#out + 1] = { optionId = opt.id, choiceId = choice.id }
+            end
+        end
+    end
+    if #out == 0 then return nil end
+    local _, raceFile = try(UnitRace, "player")
+    return { options = out, raceFile = raceFile or "", sex = try(UnitSex, "player") or 0, updated = time() }
+end
+
+function A:StoreCustomization()
+    local found = self:ReadCustomization()
+    if found then DB().customization = found end
+    return found ~= nil
+end
+
+---------------------------------------------------------------------------
+-- Arbre de talents moderne (Retail) : tous les nœuds visibles, avec position, liens, choix et héros
+---------------------------------------------------------------------------
+function A:CollectTraitTree(configID, treeIDs)
+    local tree = { nodes = {}, heroID = 0, subs = {} }
+    local heroID = C_ClassTalents.GetActiveHeroTalentSpec and try(C_ClassTalents.GetActiveHeroTalentSpec)
+    tree.heroID = tonumber(heroID) or 0
+    local spellName = (C_Spell and C_Spell.GetSpellName) or GetSpellInfo
+    local spellIcon = (C_Spell and C_Spell.GetSpellTexture) or GetSpellTexture
+    local seenSubs = {}
+    for _, treeID in ipairs(treeIDs) do
+        local nodeIDs = try(C_Traits.GetTreeNodes, treeID)
+        for _, nodeID in ipairs(type(nodeIDs) == "table" and nodeIDs or {}) do
+            if #tree.nodes >= 400 then break end
+            local node = try(C_Traits.GetNodeInfo, configID, nodeID)
+            if type(node) == "table" and node.isVisible and node.posX then
+                local entries = {}
+                for _, entryID in ipairs(type(node.entryIDs) == "table" and node.entryIDs or {}) do
+                    local entry = try(C_Traits.GetEntryInfo, configID, entryID)
+                    local def = type(entry) == "table" and entry.definitionID
+                                and try(C_Traits.GetDefinitionInfo, entry.definitionID)
+                    local spellID = type(def) == "table" and (def.overriddenSpellID or def.spellID) or 0
+                    local icon = type(def) == "table" and def.overrideIcon
+                    if not icon and spellID > 0 then icon = try(spellIcon, spellID) end
+                    local fileID, iconName = iconOf(icon)
+                    entries[#entries + 1] = {
+                        id = entryID, spellID = spellID, icon = fileID, iconName = iconName,
+                        name = (type(def) == "table" and def.overrideName) or (spellID > 0 and try(spellName, spellID)) or "",
+                        max = type(entry) == "table" and entry.maxRanks or 1,
+                    }
+                end
+                local edges = {}
+                for _, e in ipairs(type(node.visibleEdges) == "table" and node.visibleEdges or {}) do
+                    if e.targetNode then edges[#edges + 1] = e.targetNode end
+                end
+                local sub = tonumber(node.subTreeID) or 0
+                if sub > 0 and not seenSubs[sub] and C_Traits.GetSubTreeInfo then
+                    seenSubs[sub] = true
+                    local info = try(C_Traits.GetSubTreeInfo, configID, sub)
+                    if type(info) == "table" then
+                        tree.subs[#tree.subs + 1] = { id = sub, name = info.name or "", active = info.isActive and true or false }
+                    end
+                end
+                tree.nodes[#tree.nodes + 1] = {
+                    id = nodeID, x = node.posX or 0, y = node.posY or 0, type = node.type or 0,
+                    rank = node.currentRank or node.ranksPurchased or 0, max = node.maxRanks or 1,
+                    active = node.activeEntry and node.activeEntry.entryID or 0,
+                    entries = entries, edges = edges, sub = sub,
+                    free = ((node.ranksIncreased or 0) > 0) or nil,
+                }
+            end
+        end
+    end
+    return tree
+end
+
+---------------------------------------------------------------------------
+-- Glyphes (MoP) et runes (Season of Discovery)
+---------------------------------------------------------------------------
+function A:CollectGlyphs()
+    local out = {}
+    local n = (type(GetNumGlyphSockets) == "function" and try(GetNumGlyphSockets)) or 0
+    local spellName = (C_Spell and C_Spell.GetSpellName) or GetSpellInfo
+    for i = 1, n do
+        local enabled, glyphType, _, spellID, icon = NS.tryAll(GetGlyphSocketInfo, i)
+        if enabled ~= nil then
+            local fileID, iconName = iconOf(icon)
+            spellID = tonumber(spellID) or 0
+            out[#out + 1] = { socket = i, enabled = enabled and true or false, type = tonumber(glyphType) or 0,
+                              spellID = spellID, name = spellID > 0 and (try(spellName, spellID) or "") or "",
+                              icon = fileID, iconName = iconName }
+        end
+    end
+    return out
+end
+
+function A:CollectRunes()
+    if not (C_Engraving and C_Engraving.GetRuneCategories and C_Engraving.GetRunesForCategory) then return nil end
+    if C_Engraving.IsEngravingEnabled and not try(C_Engraving.IsEngravingEnabled) then return nil end
+    pcall(C_Engraving.RefreshRunesList)
+    local cats = try(C_Engraving.GetRuneCategories, false, false)
+    if type(cats) ~= "table" or #cats == 0 then return nil end
+    local out = {}
+    for _, cat in ipairs(cats) do
+        local owned = {}
+        for _, r in ipairs(try(C_Engraving.GetRunesForCategory, cat, true) or {}) do
+            if type(r) == "table" and r.skillLineAbilityID then owned[r.skillLineAbilityID] = true end
+        end
+        local engraved = C_Engraving.GetRuneForEquipmentSlot and try(C_Engraving.GetRuneForEquipmentSlot, cat)
+        local engravedID = type(engraved) == "table" and engraved.skillLineAbilityID or 0
+        local slot = { slot = cat, runes = {} }
+        for _, r in ipairs(try(C_Engraving.GetRunesForCategory, cat, false) or {}) do
+            if type(r) == "table" then
+                local fileID, iconName = iconOf(r.iconTexture)
+                local spells = r.learnedAbilitySpellIDs
+                slot.runes[#slot.runes + 1] = {
+                    id = r.skillLineAbilityID or 0, name = r.name or "", icon = fileID, iconName = iconName,
+                    spellID = type(spells) == "table" and (spells[1] or 0) or 0, level = r.level or 0,
+                    known = owned[r.skillLineAbilityID] and true or false,
+                    engraved = (r.skillLineAbilityID == engravedID and engravedID ~= 0) or false,
+                }
+            end
+        end
+        out[#out + 1] = slot
+    end
+    return out
+end
+
 function A:CollectTierTalents()
     local out = { points = 0, nodes = {}, loadout = "", hero = "", trees = "", tabs = {}, tiers = true }
     if type(GetTalentInfo) ~= "function" then return out end
@@ -711,6 +869,7 @@ function A:CollectTierTalents()
     local tabIcon, tabIconName = iconOf(specIcon)
     out.tabs[1] = { name = specName, points = out.points, icon = tabIcon, iconName = tabIconName }
     out.trees = specName .. " " .. out.points
+    out.glyphs = A:CollectGlyphs()
     return out, #out.nodes > 0
 end
 
@@ -752,6 +911,7 @@ function A:CollectLegacyTalents()
         if a.y ~= b.y then return a.y < b.y end
         return a.x < b.x
     end)
+    out.runes = A:CollectRunes()                -- Season of Discovery seulement (nil ailleurs)
     -- arbres lus (même à 0 point, sous le niveau 10) : la collecte est complète
     return out, true
 end
@@ -792,6 +952,9 @@ function A:CollectTalents()
         if a.y ~= b.y then return a.y < b.y end
         return a.x < b.x
     end)
+
+    local okTree, tree = pcall(A.CollectTraitTree, A, configID, config.treeIDs)
+    if okTree and type(tree) == "table" then out.tree = tree end
 
     local loadout = try(C_Traits.GenerateImportString, configID)
     if type(loadout) == "string" then out.loadout = loadout end
@@ -1750,6 +1913,10 @@ local EVENT_DIRTY = {
     MAJOR_FACTION_RENOWN_LEVEL_CHANGED = { "factions" },
     UPDATE_INSTANCE_INFO = { "lockouts" },
     WEEKLY_REWARDS_UPDATE = { "vault" },
+    RUNE_UPDATED = { "talents" },               -- Season of Discovery : rune gravée ou apprise
+    GLYPH_ADDED = { "talents" },                -- MoP : glyphes
+    GLYPH_REMOVED = { "talents" },
+    GLYPH_UPDATED = { "talents" },
 }
 
 function A:RefreshLazy()
@@ -2066,6 +2233,8 @@ local optionalEvents = {
     "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "GUILDBANKFRAME_OPENED", "GUILDBANKBAGSLOTS_CHANGED",
     "CHALLENGE_MODE_COMPLETED", "CHALLENGE_MODE_MAPS_UPDATE",
     "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT", "NAME_PLATE_UNIT_ADDED", "LOOT_OPENED",
+    "BARBER_SHOP_OPEN", "BARBER_SHOP_APPEARANCE_APPLIED", "RUNE_UPDATED", "GLYPH_ADDED", "GLYPH_REMOVED",
+    "GLYPH_UPDATED", "TRANSMOGRIFY_SUCCESS",
 }
 for _, ev in ipairs(optionalEvents) do
     pcall(frame.RegisterEvent, frame, ev)
@@ -2088,6 +2257,7 @@ frame:SetScript("OnEvent", function(_, event, arg1, arg2, arg3)
     elseif event == "PLAYER_ENTERING_WORLD" then
         C_Timer.After(2, function()
             A.worldReady = true
+            pcall(A.StoreCustomization, A)          -- au cas où le client la donne hors du barbier
             A:Snapshot()
             pcall(RequestRaidInfo)
         end)
@@ -2103,6 +2273,9 @@ frame:SetScript("OnEvent", function(_, event, arg1, arg2, arg3)
         C_Timer.After(45, function()
             if A.worldReady and not InCombatLockdown() and not IsInInstance() and A:ScansStale() then A:StartScans() end
         end)
+    elseif event == "BARBER_SHOP_OPEN" or event == "BARBER_SHOP_APPEARANCE_APPLIED" then
+        -- seul moment où le jeu donne la personnalisation : retenue pour la vue 3D de l'appli
+        C_Timer.After(0.5, function() if A:StoreCustomization() then A:ScheduleSnapshot() end end)
     elseif event == "TRADE_SKILL_LIST_UPDATE" or event == "TRADE_SKILL_SHOW" or event == "TRADE_SKILL_UPDATE" then
         A:ScheduleRecipeScan()
     elseif event == "CRAFT_SHOW" or event == "CRAFT_UPDATE" then

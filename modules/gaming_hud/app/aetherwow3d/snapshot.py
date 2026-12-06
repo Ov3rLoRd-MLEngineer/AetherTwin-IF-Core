@@ -3,8 +3,9 @@ Description 3D d'un personnage à partir de l'export de l'addon (race, sexe, obj
 
 Battle.net ne connaît que les personnages de Retail : pour Classic, TBC, MoP ou Forever, la race est retrouvée par son
 nom de fichier (ChrRaces.ClientFileString), et l'apparence de chaque objet par les tables de la version du personnage
-(ItemModifiedAppearance -> ItemAppearance -> ItemDisplayInfo). La personnalisation (visage, coiffure…) n'est pas dans
-l'export : celle par défaut de la race est utilisée.
+(ItemModifiedAppearance -> ItemAppearance -> ItemDisplayInfo), ou l'apparence transmogrifiée exportée (Retail).
+La personnalisation (visage, coiffure…) n'est donnée par le jeu qu'au barbier : l'addon la retient à chaque passage ;
+sans elle, celle par défaut de la race est utilisée.
 """
 
 # emplacement d'équipement (addon) -> emplacement de la vue 3D (type d'inventaire du jeu) ; absent : non affiché
@@ -38,6 +39,13 @@ def display_id(assets, item_id):
     return 0
 
 
+def appearance_display(assets, modified_appearance_id):
+    """Apparence choisie (transmogrification : ItemModifiedAppearance) -> ItemDisplayInfo, ou 0."""
+    mod = assets.table("ItemModifiedAppearance").row(int(modified_appearance_id)) or {}
+    row = assets.table("ItemAppearance").row(mod.get("ItemAppearanceID", 0)) or {}
+    return int(row.get("ItemDisplayInfoID") or 0)
+
+
 def view_slot(assets, sheet_slot, item_id):
     slot = SHEET_TO_VIEW.get(int(sheet_slot))
     if slot is None:
@@ -51,9 +59,11 @@ def view_slot(assets, sheet_slot, item_id):
     return slot
 
 
-def describe(assets, race_file, sex, equipment, caption=""):
+def describe(assets, race_file, sex, equipment, caption="", options=None):
     """Description « character » (même format que model3d.character_model) ; ValueError si la race est inconnue.
-    `equipment` : {emplacement: {"id": …}} ou [{"slot": …, "id": …}] ; `sex` : 2 homme, 3 femme (comme le jeu)."""
+    `equipment` : {emplacement: {"id": …, "appearance": …, "hiddenVisual": …}} ou [{"slot": …, "id": …}] ;
+    `appearance` : apparence transmogrifiée (Retail), prioritaire ; `hiddenVisual` : emplacement masqué.
+    `sex` : 2 homme, 3 femme (comme le jeu) ; `options` : personnalisation [{optionId, choiceId}] (barbier)."""
     race = race_id(assets, race_file)
     if not race:
         raise ValueError(f"race « {race_file or '?'} » introuvable dans les fichiers de cette version")
@@ -68,10 +78,18 @@ def describe(assets, race_file, sex, equipment, caption=""):
             slot = view_slot(assets, sheet_slot, item_id) if item_id else None
         except (TypeError, ValueError):
             continue
-        if slot is None:
+        if slot is None or (item or {}).get("hiddenVisual"):
             continue
-        display = display_id(assets, item_id)
+        display = 0
+        if (item or {}).get("appearance"):
+            try:
+                display = appearance_display(assets, item["appearance"])
+            except (TypeError, ValueError):
+                display = 0
+        display = display or display_id(assets, item_id)
         if display:
             items.append([slot, display])
-    return {"kind": "character", "race": race, "gender": 1 if int(sex or 0) == 3 else 0, "options": [],
+    opts = [{"optionId": int(o["optionId"]), "choiceId": int(o["choiceId"])} for o in options or []
+            if o.get("optionId") and o.get("choiceId")]
+    return {"kind": "character", "race": race, "gender": 1 if int(sex or 0) == 3 else 0, "options": opts,
             "items": items, "caption": caption}

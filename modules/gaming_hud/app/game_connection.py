@@ -203,7 +203,22 @@ def _normalize_talents(raw):
         "trees": raw.get("trees", "") if isinstance(raw.get("trees"), str) else "",   # Classic / TBC : 3 arbres
         "nodes": _dict_list(raw.get("nodes")),
         "tabs": _dict_list(raw.get("tabs")),                 # Classic / TBC : nom, points et icône de chaque arbre
+        "tree": _normalize_trait_tree(raw.get("tree")),      # Retail : arbre complet (nœuds, liens, héros)
+        "glyphs": _dict_list(raw.get("glyphs")),             # MoP : glyphes majeurs (1) et mineurs (2)
+        "runes": [dict(_as_dict(s), runes=_dict_list(_as_dict(s).get("runes")))   # Season of Discovery
+                  for s in _as_list(raw.get("runes"))],
     }
+
+
+def _normalize_trait_tree(raw):
+    raw = _as_dict(raw)
+    nodes = []
+    for node in _as_list(raw.get("nodes")):
+        node = _as_dict(node)
+        if node.get("id"):
+            nodes.append(dict(node, entries=_dict_list(node.get("entries")),
+                              edges=[e for e in _as_list(node.get("edges")) if isinstance(e, int)]))
+    return {"nodes": nodes, "heroID": raw.get("heroID", 0) or 0, "subs": _dict_list(raw.get("subs"))}
 
 
 def _normalize_spellbook(raw):
@@ -445,6 +460,9 @@ def build_snapshot(parsed, mtime):
         "mastery": char.get("mastery", 0),
         "versatility": char.get("versatility", 0),
         "updated": char.get("updated", 0),
+        # Retail : personnalisation (visage, coiffure…) retenue par l'addon au passage chez le barbier
+        "customization": dict(_as_dict(char.get("customization")),
+                              options=_dict_list(_as_dict(char.get("customization")).get("options"))),
     }
     snapshot = {
         "character": data,

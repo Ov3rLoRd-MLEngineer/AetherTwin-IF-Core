@@ -3,8 +3,8 @@ Onglet « Talents et grimoire » : trois sous-onglets.
 
 - Talents : les arbres du personnage tels que dans le jeu, lus dans les fichiers installés (fond de chaque arbre,
   icônes, rangs, flèches des prérequis, textes des sorts). Classic Era / TBC / Forever : 3 arbres à rangs ;
-  MoP : spécialisations et 6 rangées de 3 talents ; Retail : liste exportée + calculateur en ligne (arbres modernes
-  pas encore dessinés).
+  MoP : spécialisations, 6 rangées de 3 talents et glyphes ; Retail : arbre de classe, sous-arbre de héros et arbre
+  de spécialisation tels qu'exportés par l'addon (positions du jeu) ; Season of Discovery : runes gravées.
 - Grimoire : les sorts du personnage dans un livre ouvert (pages de parchemin, signets des écoles, pages tournées).
 - Simulateur : les mêmes arbres, toutes les classes de la version, à remplir au clic (gauche +1, droit -1) avec les
   règles du jeu (5 points par rangée, prérequis, total selon le niveau).
@@ -159,7 +159,7 @@ def _icon_surface(ui, file_id, size, gray=False):
 
 
 # ============================================================================================ dessin commun
-def _talent_icon(ui, rect, file_id, name, rank, max_rank, state, hovered):
+def _talent_icon(ui, rect, file_id, name, rank, max_rank, state, hovered, badge=True):
     """Icône d'un talent : `state` 'taken' (pris), 'open' (disponible), 'locked' (bloqué)."""
     rect = pygame.Rect(rect)
     if state == "taken":
@@ -183,7 +183,7 @@ def _talent_icon(ui, rect, file_id, name, rank, max_rank, state, hovered):
     pygame.draw.rect(ui.screen, color, rect, 2, border_radius=5)
     if hovered:
         pygame.draw.rect(ui.screen, (255, 255, 255), rect.inflate(2, 2), 1, border_radius=6)
-    if state != "locked" or rank:
+    if badge and (state != "locked" or rank):
         label = f"{rank}/{max_rank}"
         font = "tiny"
         tw = ui.width(label, font) + 8
@@ -304,8 +304,9 @@ def _talent_tip(game, t, rank, blockers, interactive):
 
 
 # ============================================================================================ MoP (rangées)
-def draw_tiers(ui, rect, game, choices, level, *, current_spec="", interactive=False, on_pick=None):
-    """MoP : colonne des spécialisations, puis 6 rangées de 3 talents (niveaux 15 à 90)."""
+def draw_tiers(ui, rect, game, choices, level, *, current_spec="", interactive=False, on_pick=None, glyphs=None):
+    """MoP : colonne des spécialisations (et glyphes du personnage dessous), puis 6 rangées de 3 talents (niveaux
+    15 à 90)."""
     x, y, w, h = rect
     spec_w = 250
     _panel(ui, (x, y, spec_w, h))
@@ -325,6 +326,8 @@ def draw_tiers(ui, rect, game, choices, level, *, current_spec="", interactive=F
                 (card.x + 62, card.y + 9))
         ui.text(ROLES.get(spec.get("role"), ""), "tiny", "light_gray", (card.x + 62, card.y + 34))
         cy += 66
+    if glyphs:
+        draw_glyphs(ui, pygame.Rect(x + 10, cy + 6, spec_w - 20, y + h - cy - 16), glyphs)
     gx = x + spec_w + 18
     gw = w - spec_w - 18
     _panel(ui, (gx, y, gw, h))
@@ -378,6 +381,244 @@ def _tier_tip(game, talent, need, unlocked, interactive):
     return tip
 
 
+GLYPH_KINDS = ((1, "Glyphes majeurs"), (2, "Glyphes mineurs"))
+
+
+def draw_glyphs(ui, rect, glyphs):
+    """MoP : glyphes majeurs et mineurs du personnage (export de l'addon)."""
+    rect = pygame.Rect(rect)
+    groups = [(label, [g for g in glyphs if g.get("type") == kind]) for kind, label in GLYPH_KINDS]
+    groups = [(label, items) for label, items in groups if items]
+    lines = sum(len(items) + 1 for _, items in groups)
+    if not lines or rect.h < 60:
+        return
+    row = int(max(20, min(34, rect.h / lines)))
+    size = row - 6
+    yy = rect.y
+    mouse = ui.mouse_pos()
+    for label, items in groups:
+        ui.text(label, "small", "gold", (rect.x + 2, yy + 2))
+        yy += row
+        for g in items:
+            line = pygame.Rect(rect.x, yy, rect.w, row - 2)
+            name = g.get("name") or ("Emplacement libre" if g.get("enabled") else "Emplacement verrouillé")
+            filled = bool(g.get("spellID"))
+            box = pygame.Rect(line.x + 4, line.y + 2, size, size)
+            if filled:
+                _talent_icon(ui, box, g.get("icon"), name, 1, 1, "taken", line.collidepoint(mouse), badge=False)
+            else:
+                pygame.draw.rect(ui.screen, (10, 10, 12), box, border_radius=size // 2)
+                pygame.draw.rect(ui.screen, (90, 86, 74) if g.get("enabled") else LOCKED, box, 1,
+                                 border_radius=size // 2)
+            ui.text(ui.fit(name, "small", line.w - size - 18), "small",
+                    "text" if filled else "gray", (box.right + 8, line.centery - 9))
+            yy += row
+
+
+RUNE_SLOTS = {1: "Tête", 5: "Torse", 6: "Taille", 7: "Jambes", 8: "Pieds", 9: "Poignets", 10: "Mains",
+              11: "Doigt", 12: "Doigt", 15: "Dos"}
+
+
+def draw_runes(ui, rect, slots):
+    """Season of Discovery : une case par emplacement gravable (rune gravée, runes connues sur le total)."""
+    rect = pygame.Rect(rect)
+    _panel(ui, rect, 6)
+    ui.screen.blit(paper.vertical_shade(rect.w, rect.h, 255, 255, (18, 17, 20)), rect.topleft)
+    ui.text("Runes", "medium", "gold", (rect.x + 14, rect.y + 8))
+    ui.text("gravées", "tiny", "light_gray", (rect.x + 14, rect.y + 36))
+    x0 = rect.x + 100
+    cell = min(150, (rect.w - 110) // max(1, len(slots)))
+    size = min(44, rect.h - 24)
+    mouse = ui.mouse_pos()
+    for i, slot in enumerate(slots):
+        area = pygame.Rect(x0 + i * cell, rect.y + 6, cell - 8, rect.h - 12)
+        runes = slot.get("runes") or []
+        engraved = next((r for r in runes if r.get("engraved")), None)
+        known = sum(1 for r in runes if r.get("known"))
+        box = pygame.Rect(area.x, area.y + (area.h - size) // 2, size, size)
+        if engraved:
+            _talent_icon(ui, box, engraved.get("icon"), engraved.get("name"), 1, 1, "taken",
+                         area.collidepoint(mouse), badge=False)
+        else:
+            pygame.draw.rect(ui.screen, (10, 10, 12), box, border_radius=6)
+            pygame.draw.rect(ui.screen, LOCKED, box, 1, border_radius=6)
+        label = RUNE_SLOTS.get(slot.get("slot"), f"Emplacement {slot.get('slot')}")
+        ui.text(ui.fit(label, "small", area.w - size - 10), "small", "text", (box.right + 8, area.y + 6))
+        ui.text(f"{known}/{len(runes)}", "tiny", "green" if known else "gray", (box.right + 8, area.y + 30))
+        ui.tip(area, lambda slot=slot, label=label: _rune_tip(slot, label))
+
+
+def _rune_tip(slot, label):
+    rows = [(label, C["gold"], "Runes")]
+    for r in slot.get("runes") or []:
+        state = "gravée" if r.get("engraved") else "connue" if r.get("known") else "à trouver"
+        color = GOLD if r.get("engraved") else (255, 255, 255) if r.get("known") else C["gray"]
+        rows.append((r.get("name") or "?", color, state))
+    return {"rows": rows}
+
+
+# ============================================================================================ Retail (C_Traits)
+TRAIT_CHOICE, TRAIT_SUBTREE = 2, 3
+
+
+def _retail_game(ui):
+    """Tables du jeu Retail pour le texte des sorts (infobulles), lues en arrière-plan ; None sinon."""
+    store = ui.__dict__.setdefault("_talent_game", {})
+    key = ("_retail_", "*traits*")
+    if key in store:
+        return store[key] or None
+    engine = getattr(ui, "engine3d", None)
+    store[key] = False
+    if engine is None:
+        return None
+
+    def run():
+        try:
+            assets = engine.assets("_retail_")
+            for table in ("SpellEffect", "SpellAuraOptions", "SpellMisc"):
+                assets.rows_by(table, "SpellID")
+            assets.table("Spell")
+            store[key] = {"assets": assets, "fallback": None, "texts": {}}
+        except Exception:
+            store[key] = False
+    threading.Thread(target=run, daemon=True, name="talents-retail").start()
+    return None
+
+
+def split_trait_tree(tree):
+    """Nœuds de l'arbre Retail en trois parties : classe, héros (sous-arbre actif), spécialisation. Classe et
+    spécialisation sont séparées par le plus grand écart horizontal (deux blocs distincts dans le jeu)."""
+    subs = tree.get("subs") or []
+    hero = tree.get("heroID") or next((s.get("id") for s in subs if s.get("active")), 0)
+    nodes = [n for n in tree.get("nodes") or [] if n.get("type") != TRAIT_SUBTREE and n.get("entries")]
+    hero_nodes = [n for n in nodes if n.get("sub") and n.get("sub") == hero]
+    main = [n for n in nodes if not n.get("sub")]
+    xs = sorted({n.get("x", 0) for n in main})
+    cut = None
+    if len(xs) > 2:
+        gaps = [(b - a, a) for a, b in zip(xs, xs[1:])]
+        widest, at = max(gaps)
+        steps = sorted(g for g, _ in gaps)
+        if widest > 1.5 * steps[len(steps) // 2]:
+            cut = at
+    class_nodes = [n for n in main if cut is None or n.get("x", 0) <= cut]
+    spec_nodes = [n for n in main if cut is not None and n.get("x", 0) > cut]
+    hero_name = next((s.get("name") for s in subs if s.get("id") == hero), "")
+    return class_nodes, hero_nodes, spec_nodes, hero_name
+
+
+def trait_points(nodes):
+    """Points dépensés dans une partie (les rangs offerts par le jeu ne comptent pas)."""
+    return sum(int(n.get("rank") or 0) for n in nodes if not n.get("free"))
+
+
+def _trait_entry(node):
+    entries = node.get("entries") or []
+    return next((e for e in entries if e.get("id") == node.get("active")), None) or (entries[0] if entries else {})
+
+
+def draw_trait_part(ui, panel, title, nodes, game):
+    """Une partie de l'arbre Retail : positions du jeu ramenées au cadre, liens, nœuds (choix : octogone)."""
+    panel = pygame.Rect(panel)
+    _panel(ui, panel)
+    ui.screen.blit(paper.vertical_shade(panel.w, panel.h, 255, 255, (16, 15, 19)), panel.topleft)
+    ui.screen.blit(paper.vertical_shade(panel.w, 54, 230, 0), panel.topleft)
+    points = trait_points(nodes)
+    ui.title(ui.fit(title, "medium", panel.w - 70), "medium", (panel.x + 14, panel.y + 12))
+    ui.text(str(points), "large", "gold" if points else "light_gray", (panel.right - 14, panel.y + 9),
+            anchor="topright", shadow=True)
+    if not nodes:
+        ui.text("—", "medium", "gray", panel.center, anchor="center")
+        return {}
+    top, pad = 56, 26
+    xs = [n.get("x", 0) for n in nodes]
+    ys = [n.get("y", 0) for n in nodes]
+    dx, dy = max(xs) - min(xs) or 1, max(ys) - min(ys) or 1
+    inner_w, inner_h = panel.w - 2 * pad, panel.h - top - 2 * pad
+    scale = min(inner_w / dx, inner_h / dy)
+    pts = sorted({round(v) for v in xs + ys})
+    steps = [b - a for a, b in zip(pts, pts[1:]) if b - a > 0] or [600]
+    step = sorted(steps)[len(steps) // 2] * scale
+    size = int(max(20, min(42, step * 0.66)))
+    ox = panel.x + pad + (inner_w - dx * scale) / 2
+    oy = panel.y + top + pad + (inner_h - dy * scale) / 2
+    cells = {}
+    ranks = {n["id"]: int(n.get("rank") or 0) for n in nodes}
+    for n in nodes:
+        cx = ox + (n.get("x", 0) - min(xs)) * scale
+        cy = oy + (n.get("y", 0) - min(ys)) * scale
+        cells[n["id"]] = pygame.Rect(int(cx - size / 2), int(cy - size / 2), size, size)
+    for n in nodes:                                     # liens d'abord, sous les nœuds
+        for target in n.get("edges") or []:
+            if target not in cells:
+                continue
+            a, b = cells[n["id"]], cells[target]
+            on = ranks[n["id"]] > 0 and ranks[target] > 0
+            for width, col in ((6, (0, 0, 0)), (2, ARROW_ON if on else ARROW_OFF)):
+                pygame.draw.line(ui.screen, col, a.center, b.center, width)
+    mouse = ui.mouse_pos()
+    for n in nodes:
+        cell = cells[n["id"]]
+        entry = _trait_entry(n)
+        rank, top_rank = ranks[n["id"]], int(n.get("max") or 1)
+        _talent_icon(ui, cell, entry.get("icon"), entry.get("name"), rank, top_rank,
+                     "taken" if rank else "locked", cell.collidepoint(mouse))
+        if n.get("type") == TRAIT_CHOICE:               # nœud à choix : liseré octogonal
+            r, k = cell.inflate(8, 8), 7
+            octo = [(r.x + k, r.y), (r.right - k, r.y), (r.right, r.y + k), (r.right, r.bottom - k),
+                    (r.right - k, r.bottom), (r.x + k, r.bottom), (r.x, r.bottom - k), (r.x, r.y + k)]
+            pygame.draw.polygon(ui.screen, GOLD if rank else (150, 120, 70), octo, 2)
+        ui.tip(cell.inflate(6, 6), lambda n=n: _trait_tip(game, n))
+    return cells
+
+
+def _trait_tip(game, node):
+    rank, top_rank = int(node.get("rank") or 0), int(node.get("max") or 1)
+    entries = node.get("entries") or []
+    choice = node.get("type") == TRAIT_CHOICE and len(entries) > 1
+    rows = [("Nœud à choix", C["label"], f"Rang {rank}/{top_rank}")] if choice else []
+    for e in entries if choice else [_trait_entry(node)]:
+        chosen = bool(rank) and e.get("id") == node.get("active")
+        rows.append((e.get("name") or "Talent", C["gold"] if chosen or not choice else C["light_gray"],
+                     ("choisi" if chosen else "") if choice else f"Rang {rank}/{top_rank}"))
+        desc = _spell_desc(game, e["spellID"]) if game and e.get("spellID") else ""
+        if desc:
+            rows.append((desc, (255, 255, 255), ""))
+    if node.get("free"):
+        rows.append(("Rang offert par le jeu", C["green"], ""))
+    return {"rows": rows, "border": GOLD if rank >= top_rank else GREEN if rank else None}
+
+
+def draw_trait_tree(ui, ctx, rect):
+    """Retail : arbre de classe, sous-arbre de héros actif et arbre de spécialisation (export de l'addon)."""
+    c, t = ctx.character, ctx.data.talents
+    game = _retail_game(ui)
+    class_nodes, hero_nodes, spec_nodes, hero_name = split_trait_tree(t["tree"])
+    x, y, w, h = rect
+    foot = 44
+    area = pygame.Rect(x, y, w, h - foot - 8)
+    gap = 14
+    hero_w = int(area.w * 0.2) if hero_nodes else 0
+    side = (area.w - hero_w - gap * (2 if hero_nodes else 1)) // 2
+    draw_trait_part(ui, (area.x, area.y, side, area.h),
+                    CLASS_NAMES.get(c.class_file.upper(), c.class_name or "Classe"), class_nodes, game)
+    hx = area.x + side + gap
+    if hero_nodes:
+        draw_trait_part(ui, (hx, area.y, hero_w, area.h), hero_name or "Héros", hero_nodes, game)
+        hx += hero_w + gap
+    draw_trait_part(ui, (hx, area.y, area.right - hx, area.h), c.spec or "Spécialisation", spec_nodes, game)
+    bar = pygame.Rect(x, y + h - foot, w, foot)
+    _panel(ui, bar, 6)
+    ui.screen.blit(paper.vertical_shade(bar.w, bar.h, 255, 255, (18, 17, 20)), bar.topleft)
+    parts = [f"Classe : {trait_points(class_nodes)}", f"Spécialisation : {trait_points(spec_nodes)}"]
+    if hero_nodes:
+        parts.append(f"Héros : {trait_points(hero_nodes)}")
+    ui.text("Points dépensés  ·  " + "  ·  ".join(parts), "small", "text", (bar.x + 14, bar.y + 13))
+    if t.get("loadout"):
+        ui.pill((bar.right - 232, bar.y + 7, 222, 30), "Calculateur en ligne", False,
+                lambda u=talent_calc_url(t["loadout"]): ui._open_url(u))
+
+
 # ============================================================================================ onglet
 def draw_talents_tab(ui, ctx, rect):
     x, y, w, h = rect
@@ -414,6 +655,9 @@ def draw_character_talents(ui, ctx, rect):
     c, data = ctx.character, ctx.data
     folder = _folder()
     t = data.talents
+    if (t.get("tree") or {}).get("nodes"):              # Retail : arbre moderne exporté par l'addon
+        draw_trait_tree(ui, ctx, rect)
+        return
     game = game_data(ui, folder, c.class_file)
     if game is None:
         _message(ui, rect, ["Lecture des arbres de talents dans les fichiers du jeu…"])
@@ -424,6 +668,11 @@ def draw_character_talents(ui, ctx, rect):
     x, y, w, h = rect
     foot = 44
     area = pygame.Rect(x, y, w, h - foot - 8)
+    runes = [s for s in t.get("runes") or [] if s.get("runes")]
+    if runes and game["style"] == "trees":              # Season of Discovery : bande des runes sous les arbres
+        band = 78
+        area.h -= band + 10
+        draw_runes(ui, pygame.Rect(x, area.bottom + 10, w, band), runes)
     if game["style"] == "trees":
         trees = game["trees"]
         ranks = td.ranks_from_export(trees, t.get("nodes"))
@@ -445,7 +694,7 @@ def draw_character_talents(ui, ctx, rect):
                     "orange", (x + 6, y + h - foot - 4), anchor="bottomleft")
     else:
         choices = td.mop_choices_from_export(t.get("nodes"))
-        draw_tiers(ui, area, game, choices, c.level, current_spec=c.spec or "")
+        draw_tiers(ui, area, game, choices, c.level, current_spec=c.spec or "", glyphs=t.get("glyphs"))
         _footer(ui, (x, y + h - foot, w, foot), len(choices), sum(1 for lv in td.MOP_LEVELS if c.level >= lv),
                 "", ctx, mop=choices)
 
