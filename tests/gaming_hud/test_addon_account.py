@@ -76,7 +76,7 @@ def test_our_scans_are_a_market_source(tmp_path: Path) -> None:
     assert market.hermes[2589]["price"] == 100 and market.hermes_names[19019] == "Lame-tonnerre"
     assert market.estimate(2589) == (100, "Hermes")
     assert market.history(2589) == [(DAY - 1, 120), (DAY, 100)]
-    assert ("Hermes (addon)", 2, NOW - 1800) in market.sources()
+    assert market.sources()[0] == ("Hermes (scan en jeu)", 2, NOW - 1800)      # méthode principale
     other = Market(str(wow_folder(tmp_path / "b")), "Archimonde").reload()
     assert other.hermes[2589]["price"] == 999                          # le royaume du personnage d'abord
 

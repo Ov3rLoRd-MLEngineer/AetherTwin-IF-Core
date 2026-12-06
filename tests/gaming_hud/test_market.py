@@ -84,8 +84,11 @@ def test_market_combines_sources_and_values_bags(tmp_path: Path) -> None:
     assert market.estimate(424242) == (None, None)
     total, rows = market.value_of([{"id": 2589, "quantity": 10}, {"id": 2770, "count": 3}, {"id": 1}])
     assert total == 5200 + 450 and rows[0][1:] == (520, 5200, "Battle.net") and rows[-1][1] is None
-    assert [name for name, *_ in market.sources()] == ["Battle.net (HdV officiel)", "TradeSkillMaster",
-                                                    "Hermes (addon)", "Auctionator"]
+    assert [name for name, *_ in market.sources()] == ["Hermes (scan en jeu)", "Battle.net (option)",
+                                                    "TradeSkillMaster", "Auctionator"]
+    # scan en jeu (méthode principale) plus récent que Battle.net : il passe devant
+    market.hermes, market.hermes_time = {2589: {"price": 480, "quantity": 9}}, market.bnet_time + 60
+    assert market.estimate(2589) == (480, "Hermes")
 
 
 def test_market_summary_ignores_outliers() -> None:

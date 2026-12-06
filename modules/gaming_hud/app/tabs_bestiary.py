@@ -126,7 +126,7 @@ def _detail(ui, rect, e, bestiary):
     ui.frame(rect, "Fiche")
     box = (x + 16, y + 46, 300, 300)
     key = f"npc:{e['id']}"
-    if ui.media is not None and ui.media.available():
+    if ui.bnet_images():                           # sans moteur 3D local seulement
         ui.media.request(key, lambda cid=e["id"]: ui.media.bnet.creature_image(cid))
         ui.media_view(box, key, "Image de la créature", (50, 40, 40), "object")
         ui.view3d_box(box, key, lambda cid=e["id"], n=e["name"]: ui.creature_3d(cid, n))

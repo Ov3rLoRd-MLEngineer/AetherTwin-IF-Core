@@ -140,6 +140,26 @@ end
 ---------------------------------------------------------------------------
 local function ahFrame() return AuctionHouseFrame or AuctionFrame end
 
+-- Scan automatique à l'ouverture de l'hôtel des ventes (si le dernier date de plus de 15 min) : réglage du compte.
+local AUTO_DELAY = 15 * 60
+function AH.AutoEnabled() return NS.AccountDB().settings.auctionAuto and true or false end
+
+function AH.SetAuto(on)
+    NS.AccountDB().settings.auctionAuto = on and true or false
+    if AH.autoButton then
+        AH.autoButton:SetLabel(on and "Auto : oui" or "Auto : non")
+        AH.autoButton:SetSelected(on)
+    end
+    NS.Log(on and "Hôtel des ventes : scan automatique à l'ouverture (toutes les 15 min au plus)."
+               or "Hôtel des ventes : scan automatique coupé.")
+end
+
+local function autoScan()
+    if not AH.AutoEnabled() or AH.scanning then return end
+    local s = AH.Store()
+    if not s.scanned or (time() - s.scanned) >= AUTO_DELAY then AH.Scan() end
+end
+
 local function attach()
     local parent = ahFrame()
     if not parent then return end
@@ -154,17 +174,31 @@ local function attach()
         icon:SetTexture(NS.media .. "icon.tga")
         icon:SetSize(16, 16)
         icon:SetPoint("LEFT", b, "LEFT", 6, 0)
+        local auto = T.Button(parent, "Auto : non", 90, function() AH.SetAuto(not AH.AutoEnabled()) end)
+        auto:SetPoint("RIGHT", b, "LEFT", -6, 0)
+        auto:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:AddLine(NS.Translate("Scan automatique"), 1, 0.82, 0)
+            GameTooltip:AddLine(NS.Translate("Scanne dès l'ouverture de l'hôtel des ventes si le dernier scan a plus de 15 min. Aucune clé API : WoW Assistant lit ces prix après /ha save."), 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        auto:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        AH.autoButton = auto
         b.status = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-        b.status:SetPoint("RIGHT", b, "LEFT", -8, 0)
+        b.status:SetPoint("RIGHT", auto, "LEFT", -8, 0)
         b.status:SetJustifyH("RIGHT")
         AH.button = b
     end
+    AH.autoButton:SetLabel(AH.AutoEnabled() and "Auto : oui" or "Auto : non")
+    AH.autoButton:SetSelected(AH.AutoEnabled())
+    AH.autoButton:Show()
     -- en bas à droite, sur la ligne des onglets « Acheter / Vente »
     AH.button:ClearAllPoints()
     AH.button:SetPoint("TOPRIGHT", parent, "BOTTOMRIGHT", -6, -4)
     AH.button:Show()
     local s = AH.Store()
     setStatus(s.scanned and string.format("%d objets — %s", s.count or 0, T.Ago(s.scanned)) or "Jamais scanné")
+    C_Timer.After(1, autoScan)
 end
 
 function AH.Summary()
@@ -213,7 +247,10 @@ local function hookTooltips()
 end
 
 NS.commands.hv = function(arg)
-    if (arg or ""):lower() == "scan" then AH.Scan() else AH.Summary() end
+    arg = (arg or ""):lower()
+    if arg == "scan" then AH.Scan()
+    elseif arg == "auto" then AH.SetAuto(not AH.AutoEnabled())
+    else AH.Summary() end
 end
 
 local ev = CreateFrame("Frame")
@@ -228,6 +265,7 @@ ev:SetScript("OnEvent", function(_, event)
         C_Timer.After(0.2, attach)
     elseif event == "AUCTION_HOUSE_CLOSED" then
         if AH.button then AH.button:Hide() end
+        if AH.autoButton then AH.autoButton:Hide() end
     elseif event == "REPLICATE_ITEM_LIST_UPDATE" and AH.scanning and AH.mode == "replicate" then
         AH.mode = "processing"
         local total = try(C_AuctionHouse.GetNumReplicateItems) or 0

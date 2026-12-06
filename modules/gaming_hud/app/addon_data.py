@@ -224,9 +224,9 @@ def auctionator_prices(wow_path, realm=""):
 class Market:
     """Prix d'un objet selon toutes les sources disponibles, et une estimation unique pour les totaux.
 
-    Ordre de confiance pour l'estimation : Battle.net (instantané officiel de l'heure), TSM (valeur de marché
-    calculée sur plusieurs jours), Hermes (scans de l'addon HermesAssistant, sans addon tiers), Auctionator (dernier
-    prix vu par ses scans)."""
+    Ordre de confiance pour l'estimation : Hermes (scan en jeu de l'addon HermesAssistant, méthode principale, sans
+    clé API) ou Battle.net (option : instantané officiel, sans être connecté) — le plus récent des deux d'abord —,
+    puis TSM (valeur de marché sur plusieurs jours) et Auctionator (dernier prix vu par ses scans)."""
 
     def __init__(self, wow_path="", realm=""):
         self.wow_path, self.realm = wow_path, realm
@@ -249,24 +249,29 @@ class Market:
 
     def sources(self):
         """État de chaque source pour l'affichage : [(nom, nombre d'objets, date de la donnée ou None)]."""
-        return [("Battle.net (HdV officiel)", len(self.bnet), self.bnet_time),
+        return [("Hermes (scan en jeu)", len(self.hermes), self.hermes_time),
+                ("Battle.net (option)", len(self.bnet), self.bnet_time),
                 ("TradeSkillMaster", len(self.tsm), self.tsm_time),
-                ("Hermes (addon)", len(self.hermes), self.hermes_time),
                 ("Auctionator", len(self.auctionator), self.auctionator_time)]
 
     def details(self, item_id):
         out = {}
+        live = []
+        if item_id in self.hermes:
+            h = self.hermes[item_id]
+            live.append((self.hermes_time or 0, "Hermes", {"prix": h["price"], "en vente": h["quantity"]}))
         if item_id in self.bnet:
             b = self.bnet[item_id]
-            out["Battle.net"] = {"prix": b["market"], "minimum": b["min"], "en vente": b["quantity"]}
+            live.append((self.bnet_time or 0, "Battle.net",
+                         {"prix": b["market"], "minimum": b["min"], "en vente": b["quantity"]}))
+        live.sort(key=lambda e: (-e[0], e[1] != "Hermes"))     # le plus récent ; à égalité, le scan en jeu
+        for _when, name, info in live:
+            out[name] = info
         if item_id in self.tsm:
             t = self.tsm[item_id]
             value = t.get("marketValueRecent") or t.get("regionMarketValue") or t.get("minBuyout")
             if value:
                 out["TSM"] = {"prix": value, **{k: v for k, v in t.items() if k != "marketValueRecent"}}
-        if item_id in self.hermes:
-            h = self.hermes[item_id]
-            out["Hermes"] = {"prix": h["price"], "en vente": h["quantity"]}
         if item_id in self.auctionator:
             out["Auctionator"] = {"prix": self.auctionator[item_id]["price"]}
         return out

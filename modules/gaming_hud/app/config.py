@@ -186,6 +186,18 @@ class WoWConfig:
         return None
 
 
+# Bac à sable (WowDevSandbox, outil de développement d'AetherTwin) : le jeu simulé et l'état de l'appli (historique,
+# personnages vus, dernier instantané) dans le dossier du bac à sable ; rien n'est écrit dans tes fichiers habituels.
+SANDBOX_DIR = os.environ.get("WOW_ASSISTANT_SANDBOX", "")
+if SANDBOX_DIR:
+    _state = os.path.join(SANDBOX_DIR, "app_state")
+    os.makedirs(_state, exist_ok=True)
+    WoWConfig.HISTORY_FILE = os.path.join(_state, "history.json")
+    WoWConfig.ACTIVITY_FILE = os.path.join(_state, "activity.json")
+    WoWConfig.SNAPSHOT_CACHE_FILE = os.path.join(_state, "last_snapshot.json")
+    WoWConfig.CHARACTERS_DIR = os.path.join(_state, "characters")
+    WoWConfig.RECIPES_FILE = os.path.join(_state, "recipes.json")
+
 WoWConfig.WOW_PATH = WoWConfig.find_wow_path()
 WoWConfig.SAVED_VARIABLES_PATH = os.path.join(WoWConfig.WOW_PATH, "WTF", "Account")
 WoWConfig.ADDON_TEXTURES_DIR = os.path.join(

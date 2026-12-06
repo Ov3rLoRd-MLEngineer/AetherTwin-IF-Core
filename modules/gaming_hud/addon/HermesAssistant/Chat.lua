@@ -301,8 +301,8 @@ R({ name = "note", args = "[nom]", group = "Carnet",
     summary = "ajoute la cible (ou un nom) au carnet des rencontres" })
 R({ name = "carnet", args = "[auto groupe|bg on|off] [cuir <n°>] [blason]", group = "Carnet",
     summary = "ouvre le carnet ; réglages d'enregistrement et d'apparence" })
-R({ name = "hv", args = "[scan|achats|panneau]", group = "Hôtel des ventes",
-    summary = "prix de l'hôtel des ventes, liste d'achats, panneau" })
+R({ name = "hv", args = "[scan|auto|achats|panneau]", group = "Hôtel des ventes",
+    summary = "prix de l'hôtel des ventes (scan en jeu, sans clé API), scan automatique, liste d'achats, panneau" })
 R({ name = "theme", args = "[or|bronze|argent]", group = "Apparence", summary = "métal des cadres et titres" })
 R({ name = "icon", group = "Apparence", summary = "montre ou cache l'icône de la minicarte" })
 R({ name = "silence", group = "Apparence",

@@ -69,7 +69,8 @@ class UI:
             self.screen = pygame.display.set_mode((self.W, self.H), pygame.RESIZABLE, 32)   # 32 bits : surfaces alpha
         except pygame.error:
             self.screen = pygame.display.set_mode((self.W, self.H), 0, 32)
-        pygame.display.set_caption("WoW Assistant")
+        pygame.display.set_caption("WoW Assistant" + (" — bac à sable" if os.environ.get("WOW_ASSISTANT_SANDBOX")
+                                                      else ""))
         self._app_window = None
         try:
             self.app_sdl_window()             # ancré tout de suite : voir `app_sdl_window`
@@ -1807,7 +1808,7 @@ class UI:
 
     def _draw_model_placeholder(self, rect, c):
         tint = tuple(int(v * 0.16) + 18 for v in c.class_color)
-        if c.name and c.realm and self.media is not None and self.media.available():
+        if c.name and c.realm and self.bnet_images():
             key = f"char:{c.realm}:{c.name}"
             self.media.request(key, lambda: self.media.bnet.character_render(c.realm, c.name))
             if self.media_view(rect, key, "Rendu officiel du personnage", tint, "person"):
@@ -1823,6 +1824,10 @@ class UI:
         if self.engine3d_active():                           # vue locale : Battle.net seulement pour Retail
             return True
         return self.viewer3d is not None and self.media.available()
+
+    def bnet_images(self):
+        """Images Battle.net (rendus fixes) : seulement sans moteur 3D local, qui les remplace partout."""
+        return self.media is not None and self.media.available() and not self.engine3d_active()
 
     def engine3d_active(self):
         """Vue 3D locale (AetherWow3D) choisie et utilisable ; sinon la visionneuse de Wowhead."""
@@ -1895,11 +1900,7 @@ class UI:
         """Vue 3D locale (AetherWow3D) dessinée dans la fenêtre à partir des fichiers du jeu installé : la description
         du modèle (Battle.net, en cache) est la même que pour Wowhead, seul l'affichage change."""
         import features
-        flat = bool(self.state.get("view3d_flat"))
-        pill = (box.right - 76, box.y + 3, 72, 22)
-        if flat:
-            self.pill(pill, "3D", False, lambda: self.state.update(view3d_flat=False), font="tiny")
-            return
+        pill = (box.right, box.y + 3, 0, 22)           # plus de bascule « Image » : le moteur local remplace les images
         strip = pygame.Rect(box.x, box.y, box.w, self.VIEW3D_STRIP)
         pygame.draw.rect(self.screen, (11, 11, 14), strip, border_top_left_radius=6, border_top_right_radius=6)
         view = pygame.Rect(box.x + 1, box.y + self.VIEW3D_STRIP, box.w - 2, box.h - self.VIEW3D_STRIP - 1)
@@ -1937,9 +1938,6 @@ class UI:
                  {"rows": [("Vue 3D AetherWow3D (fichiers du jeu installé)", C["gold"], ""),
                            ("Glisser : tourner · molette : zoom", C["light_gray"], ""),
                            ("Ctrl + glisser : déplacer le modèle", C["light_gray"], "")]})
-        self.pill(pill, "Image", False, lambda: self.state.update(view3d_flat=True), font="tiny")
-        self.tip(pygame.Rect(pill), {"rows": [("Image Battle.net", C["gold"], ""),
-                                              ("Bascule entre l'image fixe et la vue 3D.", C["light_gray"], "")]})
 
     def _open_view3d(self):
         try:
@@ -1949,21 +1947,17 @@ class UI:
 
     def character_3d(self, c):
         """Toutes versions : race, sexe, objets (transmogrification comprise sur Retail) et personnalisation retenue
-        par l'addon au barbier, lus dans les fichiers du jeu : aucune clé Battle.net. Retail sans personnalisation
-        connue : Battle.net seulement si une clé est déjà réglée (sinon apparence par défaut de la race)."""
+        par l'addon au barbier, lus dans les fichiers du jeu par le moteur local : jamais Battle.net quand il est là
+        (sans personnalisation connue : celle par défaut de la race). Sans moteur local (visionneuse Wowhead) :
+        description Battle.net (Retail)."""
         import features
         import model3d
         folder = features.current_folder()
         options = c.customization_options() if hasattr(c, "customization_options") else []
-        bnet_error = None
-        if (folder == "_retail_" and not options and c.realm and self.media is not None and self.media.available()
-                and (self.engine3d is None or self.settings is None or self.settings.get("bnet.client_id"))):
-            try:
-                return model3d.character_model(self.media.bnet, c.realm, c.name)
-            except Exception as exc:
-                bnet_error = exc
         if self.engine3d is None:
-            raise bnet_error or ValueError("vue 3D locale (AetherWow3D) indisponible")
+            if folder == "_retail_" and c.realm and self.media is not None and self.media.available():
+                return model3d.character_model(self.media.bnet, c.realm, c.name)
+            raise ValueError("vue 3D locale (AetherWow3D) indisponible")
         from aetherwow3d.snapshot import describe
         from aetherwow3d.view import community_data_ready, fetch_community_data
         if not community_data_ready(self.engine3d.cache_dir):
@@ -1979,7 +1973,7 @@ class UI:
         """Retail sans personnalisation connue : une ligne discrète en bas du cadre 3D (disparaît une fois réglé)."""
         import features
         if (features.current_folder() != "_retail_" or c.customization_options() or not self.engine3d_active()
-                or not self.view3d_enabled() or self.state.get("view3d_flat")):
+                or not self.view3d_enabled()):
             return
         box = pygame.Rect(box)
         lines = self.wrap(self.BARBER_HINT, "tiny", box.w - 24)[:2]
@@ -2009,9 +2003,9 @@ class UI:
         display = cache.display_id(features.current_folder(), npc_id) if cache and npc_id else 0
         if display:
             return model3d.display_model(display, caption)
-        if self._bnet_ready():
+        if self.engine3d is None and self._bnet_ready():          # visionneuse Wowhead seulement
             return model3d.creature_model(self.media.bnet, npc_id, caption)
-        raise ValueError("créature pas encore affichée par le jeu (cache du jeu) et Battle.net indisponible")
+        raise ValueError("créature pas encore vue en jeu : son modèle s'affichera après l'avoir croisée")
 
     def mount_3d(self, mount_id, caption=""):
         import features
@@ -2023,8 +2017,9 @@ class UI:
                                 if r.get("CreatureDisplayInfoID")), 0)
                 if display:
                     return model3d.display_model(display, caption)
-            except Exception:                              # table absente de cette version : Battle.net
+            except Exception:                              # table absente de cette version
                 pass
+            raise ValueError("monture absente des fichiers de cette version du jeu")
         return model3d.mount_model(self.media.bnet, mount_id, caption)
 
     def pet_3d(self, species_id, creature_id=0, caption=""):
@@ -2040,8 +2035,10 @@ class UI:
             try:
                 return self.creature_3d(creature_id, caption)
             except Exception:
-                if not self._bnet_ready():
+                if self.engine3d is not None or not self._bnet_ready():
                     raise
+        if self.engine3d is not None:
+            raise ValueError("mascotte absente des fichiers de cette version du jeu")
         return model3d.pet_model(self.media.bnet, species_id, creature_id, caption)
 
     def _sync_view3d(self):

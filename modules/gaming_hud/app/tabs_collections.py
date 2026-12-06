@@ -157,9 +157,11 @@ def _detail(ui, rect, caption, tint, shape, title, title_color, lines, url, llm_
     if icon:              # une icône n'a pas besoin de toute la hauteur : place au texte (effets, ambiance)
         box = (box[0], box[1], box[2], min(box[3], 150))
         _icon_preview(ui, box, icon[0], icon[1], fallback=title)
-    elif media and ui.media is not None and ui.media.available():
+    elif media and ui.bnet_images():               # sans moteur 3D local seulement
         ui.media.request(*media)
         ui.media_view(box, media[0], caption, tint, shape)
+    elif view3d and ui.engine3d_active():
+        ui.model_placeholder(box, caption, tint, shape, note="")
     else:
         ui.model_placeholder(box, caption, tint, shape, note=NEEDS_BNET if media else "à venir")
     if view3d:
@@ -731,7 +733,7 @@ def _tm_detail(ui, ctx, rect, info):
         _tm_slot(ui, (wx, wy, size, size), slot, label, tried, c.equipment.get(slot))
 
     # le personnage : rendu Battle.net (fixe) ; l'essayage se voit dans la vue 3D
-    if c.name and c.realm and ui.media is not None and ui.media.available():
+    if c.name and c.realm and ui.bnet_images():
         key = f"char:{c.realm}:{c.name}"
         ui.media.request(key, lambda: ui.media.bnet.character_render(c.realm, c.name))
         ui.media_view(model, key, "Votre personnage", (46, 46, 56), "person")

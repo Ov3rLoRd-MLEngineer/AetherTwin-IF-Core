@@ -118,8 +118,8 @@ def equipment_3d(ui, c, model):
     """Vue 3D du personnage dans l'overlay : la zone du modèle devient transparente et la fenêtre 3D (processus
     isolé, comme les widgets web) s'y place. Rend True si la vue 3D occupe la zone (rien d'autre à dessiner)."""
     manager, host = getattr(ui, "manager", None), getattr(ui, "webhost", None)
-    if (getattr(ui, "cur", "app") == "overlay" and ui.view3d_enabled() and ui.engine3d_active() and c.name
-            and not ui.state.get("eq3d_flat")):          # vue locale AetherWow3D, dessinée dans l'overlay
+    if (getattr(ui, "cur", "app") == "overlay" and ui.view3d_enabled() and ui.engine3d_active()
+            and c.name):                                  # vue locale AetherWow3D, dessinée dans l'overlay
         ui._engine_box(pygame.Rect(model), f"char:{c.realm}:{c.name}", lambda: ui.character_3d(c))
         ui.barber_hint(c, model)
         return True
@@ -154,7 +154,7 @@ def draw_equipment(ui, ctx, rect):
         view = pygame.Rect(mx, my + 70, mw, mh - 70)            # sous le niveau d'objet et les stats
         if equipment_3d(ui, c, view):
             pygame.draw.rect(ui.screen, (8, 8, 11), (mx, my, mw, 70), border_radius=4)
-        elif c.name and c.realm and ui.media is not None and ui.media.available():
+        elif c.name and c.realm and ui.bnet_images():
             key = f"char:{c.realm}:{c.name}"          # le personnage en pied, au centre comme dans le jeu
             ui.media.request(key, lambda: ui.media.bnet.character_render(c.realm, c.name))
             ui.media_view(model, key, "Votre personnage", tint, "person")
@@ -165,7 +165,8 @@ def draw_equipment(ui, ctx, rect):
         ui.text("niveau d'objet", "tiny", "gray", (cx, my + 36), anchor="midtop")
         stats = f"Crit {c.crit:g}%  ·  Hâte {c.haste:g}%  ·  Maît. {c.mastery:g}%"
         ui.text(ui.fit(stats, "tiny", mw - 8), "tiny", "light_gray", (cx, my + 54), anchor="midtop")
-        if getattr(ui, "cur", "app") == "overlay" and ui.view3d_enabled() and c.name and c.realm:
+        if (getattr(ui, "cur", "app") == "overlay" and ui.view3d_enabled() and c.name and c.realm
+                and not ui.engine3d_active()):           # visionneuse Wowhead : bascule image / 3D
             flat = bool(ui.state.get("eq3d_flat"))       # bascule Image Battle.net / vue 3D
             pill = (mx + mw - 54, my + 4, 50, 20)
             ui.pill(pill, "3D" if flat else "Image", False,

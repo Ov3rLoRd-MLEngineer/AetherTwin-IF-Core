@@ -41,7 +41,11 @@ from media import MediaStore
 
 
 def resolve_game_path(settings):
-    """Détermine le dossier _retail_ : réglage enregistré > variable WOW_RETAIL_PATH > détection automatique."""
+    """Détermine le dossier _retail_ : bac à sable (WOW_ASSISTANT_GAME_PATH, jamais enregistré) > réglage enregistré >
+    variable WOW_RETAIL_PATH > détection automatique."""
+    forced = WoWConfig.set_path(os.environ.get("WOW_ASSISTANT_GAME_PATH", ""))
+    if forced:
+        return forced
     saved = WoWConfig.set_path(settings.get("game.path", ""))
     if saved:
         return saved

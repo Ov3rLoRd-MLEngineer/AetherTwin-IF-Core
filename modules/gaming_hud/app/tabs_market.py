@@ -64,7 +64,7 @@ def _reload(ui, with_bnet=True):
         notes = []
         try:
             market.reload()
-            if with_bnet and media is not None and media.available():
+            if with_bnet and bnet_enabled(ui) and media is not None and media.available():
                 prices = dict(media.bnet.commodities())
                 if market.realm:
                     prices.update(media.bnet.realm_auctions(market.realm))
@@ -146,16 +146,39 @@ def _bnet_configured(ui):
     return bool(ui.settings and ui.settings.get("bnet.client_id") and ui.settings.get("bnet.client_secret"))
 
 
+def bnet_enabled(ui):
+    """Scan de l'HdV par l'API Battle.net : option (activée d'office si une clé était déjà réglée)."""
+    if ui.settings is None:
+        return False
+    return bool(ui.settings.get("market.bnet", _bnet_configured(ui)))
+
+
+def _toggle_bnet(ui):
+    ui.settings.set("market.bnet", not bnet_enabled(ui))
+    ui.settings.save()
+
+
 def _bnet_status(ui, rect):
     """État de l'API dans l'onglet ; les identifiants se règlent dans Paramètres généraux > Jeu."""
     x, y, w, h = rect
     if h < 80 or ui.settings is None:
         return
     pygame.draw.line(ui.screen, C["header_border"], (x, y), (x + w, y), 1)
-    ui.text("API Battle.net (facultative)", "small", "gold", (x, y + 8))
+    ui.text("Scan en jeu (méthode principale)", "small", "gold", (x, y + 8))
+    ty = y + 30
+    for line in ui.wrap("Hôtel des ventes ouvert : « Scanner (Hermes) » ou « Auto : oui », puis /ha save. "
+                        "Aucune clé API.", "tiny", w)[:3]:
+        ui.text(line, "tiny", "light_gray", (x, ty))
+        ty += 16
+    if h < ty - y + 100:
+        return
+    ty += 8
+    ui.text("API Battle.net (option)", "small", "gold", (x, ty))
     ok = _bnet_configured(ui)
-    ui.text("Identifiants enregistrés" if ok else "Aucun identifiant", "tiny", "green" if ok else "gray", (x, y + 30))
-    ui.pill((x, y + 50, w, 28), "Régler (Paramètres > Jeu)", False, lambda: ui.open_settings("game"))
+    on = bnet_enabled(ui)
+    ui.text("Identifiants enregistrés" if ok else "Aucun identifiant", "tiny", "green" if ok else "gray", (x, ty + 22))
+    ui.pill((x, ty + 42, w // 2 - 4, 28), "Activée" if on else "Désactivée", on, lambda: _toggle_bnet(ui))
+    ui.pill((x + w // 2 + 4, ty + 42, w // 2 - 4, 28), "Régler la clé", False, lambda: ui.open_settings("game"))
 
 
 def bnet_settings(ui, rect):
