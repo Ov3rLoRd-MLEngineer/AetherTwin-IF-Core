@@ -1657,7 +1657,7 @@ class UI:
         if inv is not None and inv.bags:                      # barre des sacs + sac ouvert, comme en jeu
             slots = max((b["slots"] for b in inv.bags), default=16)
             win = 34 + ((slots + 3) // 4) * 46 - 4 + 38
-            inv_rows = (156 + win + 12, 156 + win + 12)
+            inv_rows = (136 + win + 12, 136 + win + 12)
         middle = self.split_column(body, [(62 + 26 * 3 + 12, 62 + 26 * quests + 12), inv_rows], gap)
         return [300] + left, middle
 
@@ -1803,15 +1803,17 @@ class UI:
         used = inv.slots_used if inv.slots_used is not None else inv.get_total_items()
         percent = 100 * used / total if total else 0
         self.bar((x + 16, y + 46, w - 32, 14), percent, C["red"] if percent >= 95 else C["green"], (28, 46, 32))
-        self.text(f"{used}/{total} emplacements  ·  {inv.free_slots()} libres", "small", "light_gray", (x + 16, y + 66))
+        if not inv.bags:
+            self.text(f"{used}/{total} emplacements  ·  {inv.free_slots()} libres", "small", "light_gray",
+                      (x + 16, y + 66))
         if inv.bags:                                          # barre des sacs (clic : ouvrir) et le sac ouvert
             import tabs
             opened = self.state.get("dash_bag", 0)
             if not any(b["bag"] == opened for b in inv.bags):
                 opened = inv.bags[0]["bag"]
-            bx = x + 16
+            bx = x + (w - (len(inv.bags) * 54 - 10)) // 2         # barre centrée sous la jauge
             for bag in inv.bags:
-                cell = pygame.Rect(bx, y + 96, 44, 44)
+                cell = pygame.Rect(bx, y + 74, 44, 44)
                 sel = bag["bag"] == opened
                 if sel:
                     pygame.draw.rect(self.screen, C["gold"], cell.inflate(6, 6), 2, border_radius=6)
@@ -1825,7 +1827,7 @@ class UI:
                 bx += 54
             bag = next(b for b in inv.bags if b["bag"] == opened)
             win_w = 24 + 4 * tabs._BAG_SLOT + 3 * tabs._BAG_GAP
-            tabs._bag_window(self, bag, (x + (w - win_w) // 2, y + 154), tabs._BAG_SLOT, lambda item: True)
+            tabs._bag_window(self, bag, (x + (w - win_w) // 2, y + 134), tabs._BAG_SLOT, lambda item: True)
             return
         py = y + 96
         recipes = 34 if craft is not None and craft.recipes else 0
