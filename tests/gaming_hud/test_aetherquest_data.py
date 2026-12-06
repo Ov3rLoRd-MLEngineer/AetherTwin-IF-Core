@@ -259,6 +259,8 @@ def test_generated_addon_loads_in_the_game_and_feeds_aether_quest(cmangos: Path,
 
 
 def test_generated_data_never_goes_into_the_repository() -> None:
+    if not (ROOT / ".git").exists():
+        pytest.skip("copie installée depuis l'archive : pas de dépôt Git")
     ignored = subprocess.run(["git", "check-ignore", "-q", "modules/gaming_hud/addon/AetherQuest_Data/classic.lua"],
                              cwd=ROOT, capture_output=True)
     assert ignored.returncode == 0
