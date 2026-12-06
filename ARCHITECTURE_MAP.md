@@ -733,6 +733,7 @@ tests/
     test_retail_local.py
     test_routine.py
     test_settings_bnet.py
+    test_settings_layout.py
     test_simc.py
     test_talents.py
     test_ui_fixes.py

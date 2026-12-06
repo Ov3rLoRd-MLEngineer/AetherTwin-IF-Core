@@ -99,8 +99,8 @@ def draw_market(ui, ctx, rect):
     ui.frame(left, "Hôtel des ventes")
     py = y + 46
     for i, (key, label) in enumerate(VIEWS):
-        ui.pill((x + 16, py + i * 34, 308, 28), label, view == key, lambda k=key: ui.state.update(market_view=k))
-    py += len(VIEWS) * 34 + 14
+        ui.pill((x + 16, py + i * 40, 308, 30), label, view == key, lambda k=key: ui.state.update(market_view=k))
+    py += len(VIEWS) * 40 + 16
 
     ui.text("Sources de prix", "small", "label", (x + 16, py))
     py += 24
@@ -194,40 +194,42 @@ def bnet_settings(ui, rect):
     ok = _bnet_configured(ui)
     ui.text("Identifiants enregistrés" if ok else "Aucun identifiant enregistré", "small",
             "green" if ok else "gray", (x + w, y + 6), anchor="topright")
-    y += 32
-    ui.text("Images du personnage, des montures, des mascottes et des créatures ; prix de l'Hôtel des ventes.",
-            "small", "gray", (x, y))
-    y += 30
+    y += 40
+    for line in ("Prix de l'Hôtel des ventes sans être en jeu (le scan en jeu reste la méthode principale) ;",
+                 "apparence Retail seulement si la vue 3D locale (AetherWow3D) n'est pas disponible."):
+        ui.text(line, "small", "gray", (x, y))
+        y += 24
+    y += 14
     ui.text("Client ID", "small", "label", (x, y + 6))
     ui.input_box((x + 150, y, w - 150, 30), "bn_id", "Client ID")
-    y += 38
+    y += 46
     ui.text("Client secret", "small", "label", (x, y + 6))
     ui.input_box((x + 150, y, w - 150 - 40, 30), "bn_secret", "Client secret", mask=True)
     ui.pill((x + w - 34, y, 34, 30), "×", False, lambda: _clear_bnet(ui))
-    y += 40
+    y += 48
     ui.text("Région", "small", "label", (x, y + 5))
     for i, code in enumerate(REGIONS):
         ui.pill((x + 150 + i * 56, y, 50, 28), code.upper(), region == code,
                 lambda c=code: (ui.settings.set("bnet.region", c), ui.settings.save()))
     ui.pill((x + w - 170, y, 170, 28), "Enregistrer", True, lambda: _save_bnet(ui))
-    y += 38
+    y += 46
     link = pygame.Rect(x, y, 420, 18)
     ui.text("Créer des identifiants (gratuit) : develop.battle.net", "tiny",
             "light_gray" if not hover(link) else "gold", (x, y))
     ui.link(link, "https://develop.battle.net/access/clients")
-    y += 34
+    y += 44
     enabled = bool(ui.settings.get("model3d.enabled", False))
     ui.pill((x, y, 300, 28), "Vue 3D : " + ("activée" if enabled else "désactivée"), enabled,
             lambda: ui._toggle_setting("model3d.enabled"))
     local = ui.settings.get("model3d.engine", "aetherwow3d") == "aetherwow3d" and ui.engine3d is not None
-    ui.pill((x, y + 34, 300, 28), "Moteur : " + ("AetherWow3D (local)" if local else "Wowhead (web)"), local,
+    ui.pill((x, y + 44, 300, 28), "Moteur : " + ("AetherWow3D (local)" if local else "Wowhead (web)"), local,
             lambda: (ui.settings.set("model3d.engine", "wowhead" if local else "aetherwow3d"), ui.settings.save()))
     for i, line in enumerate(("Facultatif. Personnage, montures, mascottes, créatures et essayage en 3D, incrustés",
                               "dans les aperçus (souris : tourner, molette : zoom, Ctrl+glisser : déplacer).",
                               "AetherWow3D : modèles lus dans le jeu installé, rendu local (OpenGL), animations.",
-                              "Wowhead : visionneuse web (usage personnel). Battle.net requis dans les deux cas.")):
-        ui.text(line, "tiny", "gray", (x + 316, y + 1 + i * 15))
-    y += 34
+                              "Wowhead : visionneuse web (usage personnel), identifiants Battle.net requis.")):
+        ui.text(line, "tiny", "gray", (x + 316, y + 1 + i * 18))
+    y += 84
 
 
 def _save_bnet(ui):

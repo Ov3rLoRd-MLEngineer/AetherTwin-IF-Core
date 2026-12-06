@@ -89,7 +89,7 @@ def _draw_left(ui, chat, rect):
             ui.settings.save()
             state["hermes_note"] = (True, "Hermes répond maintenant dans l'appli et dans l'overlay.")
         ui.pill((x + 16, py, w - 32, 30), "Utiliser Hermes comme assistant", True, use_hermes)
-        py += 38
+        py += 42
 
     ui.text("Connexion :", "tiny", "gray", (x + 16, py + 6))
     px = x + 96
@@ -119,7 +119,7 @@ def _draw_left(ui, chat, rect):
     ui.tip(tip_rect, {"rows": [("Auto : l'API si elle tourne, sinon la CLI.", C["light_gray"], ""),
                                ("API : réponse au fil de l'eau, images, autorisations dans l'appli.", C["gray"], ""),
                                ("CLI : sans réglage, ≈ 20 s par question, outils sans danger seulement.", C["gray"], "")]})
-    py += 70
+    py += 74
 
     ui.text("Mise en place (un clic, sauvegarde automatique) :", "tiny", "gray", (x + 16, py))
     py += 20
@@ -152,7 +152,7 @@ def _draw_left(ui, chat, rect):
         r = pygame.Rect(x + 16, py, w - 32, 30)
         ui.pill(r, label, highlight and found and not busy, (fn if found and not busy else (lambda: None)))
         ui.tip(r, {"rows": [(tip, C["light_gray"], "")]})
-        py += 36
+        py += 40
 
     note = state.get("hermes_note")
     if note:
@@ -176,13 +176,14 @@ def _draw_help(ui, rect, st):
     x, y, w, h = rect
     pygame.draw.line(ui.screen, C["frame"], (x, y - 8), (x + w, y - 8), 1)
     py = y
-    for para in HELP:
-        for line in ui.wrap(para, "tiny", w):
-            if py + 16 > y + h:
-                return
+    for para in HELP:                   # paragraphes entiers seulement : jamais une phrase coupée en bas du cadre
+        lines = ui.wrap(para, "tiny", w)
+        if py + 16 * len(lines) > y + h:
+            return
+        for line in lines:
             ui.text(line, "tiny", "gray", (x, py))
             py += 16
-        py += 4
+        py += 6
 
 
 def knowledge(ui):

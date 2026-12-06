@@ -42,10 +42,13 @@ class UI:
 
     W, H = 1620, 860
     MIN_W, MIN_H = 1440, 820          # en dessous, la fiche d'équipement (taille fixe) serait coupée
-    BOTTOM_MARGIN = 84                # hauteur réservée à la barre d'onglets
+    BOTTOM_MARGIN = 52                # hauteur réservée à la barre d'onglets (34 px + marges, sans ligne vide)
     TABS = TAB_NAMES
     FONT_SCALE = 1.0   # à ajuster si la police du jeu paraît trop petite / grande
-    TOP, BOTTOM = 62, 776
+    TOP, BOTTOM = 96, 776             # en-tête sur deux lignes : titre et boutons, puis micro / version / synchro
+    HEADER_ROW2 = 56
+    BRAND_LOGO = 60                   # logo de l'en-tête (px), titre à sa hauteur                  # haut de la deuxième ligne de l'en-tête
+    HEADER_LINE = 88                  # filet sous l'en-tête
     SLOT, PITCH = 54, 64
 
     def __init__(self, links=None, icons=None, settings=None, llm=None):
@@ -763,7 +766,8 @@ class UI:
         if unusable:
             color = C["orange"]
         width = max(210, min(self.W - 40, self.width(text, "tiny") + 90))
-        rect = (pygame.Rect(300, 12, width, 28) if self.mode == "app" else pygame.Rect(20, self.H - 44, width, 28))
+        rect = (pygame.Rect(getattr(self, "_row2_left", 24), self.HEADER_ROW2, width, 28) if self.mode == "app"
+                else pygame.Rect(20, self.H - 44, width, 28))
         pygame.draw.rect(self.screen, (16, 16, 20), rect, border_radius=14)
         pygame.draw.rect(self.screen, color, rect, 1, border_radius=14)
         pygame.draw.circle(self.screen, color, (rect.x + 14, rect.centery), 5)
@@ -771,6 +775,7 @@ class UI:
         meter = pygame.Rect(rect.right - 54, rect.centery - 4, 44, 8)
         pygame.draw.rect(self.screen, (40, 40, 46), meter, border_radius=3)
         pygame.draw.rect(self.screen, color, (meter.x, meter.y, int(meter.w * min(1.0, voice.level * 2)), meter.h), border_radius=3)
+        return rect if self.mode == "app" else None
 
     # ================================================================== fenêtres : application + overlay
     OVERLAY_TITLE = "WoW Assistant - overlay"
@@ -982,12 +987,14 @@ class UI:
         self._engine_rect = None
         mouse = self.mouse_pos()
 
-        brand_right = self._draw_brand((24, 5))
-        flavor = features.flavor()
-        if flavor != "retail":
-            brand_right = self.text(features.label(), "medium", "label", (brand_right + 16, 22)).right
-        self._brand_right = brand_right                   # l'état de la synchro s'arrête avant le titre
-        pygame.draw.line(self.screen, C["header_border"], (24, 50), (self.W - 24, 50), 1)
+        # logo et titre sur la hauteur des deux lignes, à gauche ; boutons en haut à droite
+        self._brand_right = self._draw_brand((24, (self.HEADER_LINE - self.BRAND_LOGO) // 2))
+        # 2e ligne, à droite du titre : version suivie, micro, état de la synchro
+        row2 = self._brand_right + 28
+        if features.flavor() != "retail":
+            row2 = self.text(features.label(), "medium", "label", (row2, self.HEADER_ROW2 + 2)).right + 16
+        self._row2_left = row2
+        pygame.draw.line(self.screen, C["header_border"], (24, self.HEADER_LINE), (self.W - 24, self.HEADER_LINE), 1)
 
         self._scrollbars = []
         rect = pygame.Rect(20, self.TOP, self.W - 40, self.BOTTOM - self.TOP)
@@ -997,7 +1004,8 @@ class UI:
             tabs.DRAWERS[self.active_tab](self, ctx, rect)
         self._draw_tab_bar(ctx)
         self._draw_toasts()
-        self._draw_voice_chip()
+        chip = self._draw_voice_chip()
+        self._draw_status_row(ctx, chip.right + 16 if chip else self._row2_left)
         self._sync_view3d()
 
         if self.modal:
@@ -1134,22 +1142,27 @@ class UI:
             if marker is not None:
                 pygame.draw.rect(self.screen, C["gold"], (marker - 2, y - 6, 4, 42), border_radius=2)
 
-        # en-tête : boutons Overlay / Actualiser / Paramètres sur tous les onglets, état de la synchro à leur gauche
-        right_edge = self._draw_header_buttons()
-        ry = 8
-        for i, line in enumerate(getattr(ctx, "status_lines", None) or []):
-            room = right_edge - getattr(self, "_brand_right", 340) - 24
-            if room < 60:
-                break
+        # en-tête : boutons Overlay / Actualiser / Paramètres sur tous les onglets (1re ligne)
+        self._draw_header_buttons()
+
+    def _draw_status_row(self, ctx, left):
+        """2e ligne de l'en-tête : état de la synchro (et message d'actualisation) aligné à droite, après le micro."""
+        right_edge = self.W - 24
+        room = right_edge - left
+        if room < 60:
+            return
+        lines = list(getattr(ctx, "status_lines", None) or [])
+        note, until = self.refresh_note
+        if note and time.time() < until:
+            lines.append(note)
+        ry = self.HEADER_ROW2 + 4
+        for i, line in enumerate(lines[:2]):              # deux lignes au plus, sous le titre
             shown = self.fit(line, "small", room)
-            where = self.text(shown, "small", "gray" if i == 0 else "orange", (right_edge, ry), anchor="topright")
+            color = "green" if line == note else ("gray" if i == 0 else "orange")
+            where = self.text(shown, "small", color, (right_edge, ry), anchor="topright")
             if shown != self._glyphs(i18n.tr(line)):      # raccourcie : le texte entier au survol
                 self.tip(where, {"rows": [(line, C["light_gray"], "")]})
-            ry += 20
-        note, until = self.refresh_note
-        room = right_edge - getattr(self, "_brand_right", 340) - 24
-        if note and time.time() < until and room >= 60:
-            self.text(self.fit(note, "small", room), "small", "green", (right_edge, ry), anchor="topright")
+            ry += 14
 
     def _draw_header_buttons(self):
         """Overlay + Actualiser + Paramètres généraux, en haut à droite de chaque onglet. Retourne le bord gauche utilisé."""
@@ -1164,7 +1177,7 @@ class UI:
         self.tip(refresh_rect, {"rows": [("Relit le fichier de l'addon tout de suite.", C["light_gray"], ""),
                                           ("WoW n'écrit ses données qu'au /reload ou /ha save.", C["gray"], "")]})
         self.tip(overlay_rect, {"rows": [("Fenêtre transparente au premier plan avec des widgets déplaçables.", C["light_gray"], ""),
-                                          ("Raccourcis globaux (Windows) : voir Paramètres généraux > Overlay.", C["gray"], "")]})
+                                          ("Raccourcis globaux (Windows) : voir Paramètres généraux > Interface.", C["gray"], "")]})
         if "characters" not in self.actions:
             return overlay_rect.x - 16
         chars_rect = pygame.Rect(overlay_rect.x - 8 - 130, 10, 130, 34)
@@ -1325,12 +1338,12 @@ class UI:
         path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "core", "web", "logo-256.png")
         if os.path.isfile(path):
             try:
-                logo = pygame.transform.smoothscale(pygame.image.load(path).convert_alpha(), (40, 40))
+                logo = pygame.transform.smoothscale(pygame.image.load(path).convert_alpha(), (self.BRAND_LOGO, self.BRAND_LOGO))
             except pygame.error:
                 logo = None
-        light = self._brand_font(("segoeuil.ttf", "segoeuisl.ttf", "segoeui.ttf"), 30)
-        bold = self._brand_font(("segoeuib.ttf", "seguisb.ttf"), 30, bold=True)
-        serif = self._brand_font(("palab.ttf", "constanb.ttf", "georgiab.ttf", "cambriab.ttf"), 36, bold=True)
+        light = self._brand_font(("segoeuil.ttf", "segoeuisl.ttf", "segoeui.ttf"), 40)
+        bold = self._brand_font(("segoeuib.ttf", "seguisb.ttf"), 40, bold=True)
+        serif = self._brand_font(("palab.ttf", "constanb.ttf", "georgiab.ttf", "cambriab.ttf"), 48, bold=True)
         accent = list(zip((0.0, 0.55, 1.0), self.BRAND_ACCENT))
         space = light.render(" ", True, (0, 0, 0)).get_width()
         parts = [                                     # (surface, ascent, espace après) : alignées sur une même ligne de base
@@ -1506,8 +1519,8 @@ class UI:
         x, y = pos
         if b["logo"] is not None:
             self.screen.blit(b["logo"], (x, y))
-            x += b["logo"].get_width() + 10
-        baseline = y + 20 + 11                        # ligne de base commune, centrée sur le logo
+            x += b["logo"].get_width() + 12
+        baseline = y + self.BRAND_LOGO // 2 + 15      # ligne de base commune, centrée sur le logo
         for surf, ascent, after in b["parts"]:
             self.screen.blit(surf, (x, baseline - ascent))
             x += surf.get_width() + after
@@ -2323,6 +2336,9 @@ class UI:
             self._keys_down.discard(event.key)
             return True
 
+        if getattr(self, "_hk_capture", None) and self._hotkey_capture_event(event):
+            return True
+
         if event.type == pygame.DROPFILE and self.chat is not None:   # fichier glissé sur la fenêtre : joint à Hermes
             ok, text = self.chat.attach_file(event.file)
             self.notify(text, 6)
@@ -2794,7 +2810,7 @@ class UI:
         self.frame(rect, "Paramètres généraux")
         x, y = rect.x + 24, rect.y + 48
         px = x
-        for key, label in (("game", "Jeu"), ("llm", "Assistant IA"), ("overlay", "Overlay"), ("widgets", "Widgets"),
+        for key, label in (("game", "Jeu"), ("llm", "Assistant IA"), ("overlay", "Interface"), ("widgets", "Widgets"),
                            ("focus", "Mode Focus"), ("voice", "Voix"), ("vision", "Vision"), ("web", "Web")):
             self.pill((px, y, 108, 30), label, m["page"] == key, lambda k=key: m.update(page=k))
             px += 113
@@ -2838,12 +2854,115 @@ class UI:
     def _field(self, x, y, label, key, placeholder, label_w, field_w, mask=False):
         self.text(label, "small", "label", (x, y + 8))
         self.input_box((x + label_w, y, field_w, 34), key, placeholder, mask=mask)
-        return y + 48
+        return y + 52
+
+    # ------------------------------------------------------------------ raccourcis : capture par appui
+    def _hotkey_field(self, x, y, label, key, default, label_w=230):
+        """Raccourci choisi en appuyant sur la touche (ou le bouton de souris) : rien à écrire à la main."""
+        self.text(label, "small", "label", (x, y + 8))
+        rect = pygame.Rect(x + label_w, y, 300, 34)
+        waiting = getattr(self, "_hk_capture", None) == key
+        value = self.inputs.get(key, "")
+        shown = "Appuie sur une touche… (Échap : annuler)" if waiting else (value or f"aucun  (défaut {default})")
+        self.pill(rect, shown, waiting, lambda: self._start_hotkey_capture(key), font="small" if not waiting else "tiny")
+        self.tip(rect, {"rows": [("Clique, puis appuie sur la touche voulue, avec Ctrl / Alt / Maj au besoin.", C["light_gray"], ""),
+                                 ("Toutes les touches (Arrêt défil, Pause, pavé numérique…) et les boutons", C["gray"], ""),
+                                 ("de souris du milieu, 4 et 5 sont acceptés.", C["gray"], "")]})
+        clear = pygame.Rect(rect.right + 8, y, 38, 34)
+        self.pill(clear, "×", bool(value), lambda: self.inputs.__setitem__(key, ""))
+        self.tip(clear, {"rows": [("Retirer ce raccourci", C["light_gray"], "")]})
+        return y + 52
+
+    def _start_hotkey_capture(self, key):
+        self.focus = None
+        self._hk_capture = key
+
+    # touches de pygame -> noms compris par hotkeys.parse_hotkey et voice.ptt_keys
+    _HK_NAMES = {"scroll lock": "ScrollLock", "pause": "Pause", "break": "Pause", "print screen": "PrintScreen",
+                 "insert": "Insert", "delete": "Delete", "home": "Home", "end": "End", "page up": "PageUp",
+                 "page down": "PageDown", "space": "Space", "tab": "Tab", "return": "Enter", "enter": "Enter",
+                 "backspace": "Backspace", "caps lock": "CapsLock", "up": "Up", "down": "Down", "left": "Left",
+                 "right": "Right", "[+]": "NumPlus", "[-]": "NumMinus", "[*]": "NumMul", "[/]": "NumDiv",
+                 "[.]": "NumDel", "keypad +": "NumPlus", "keypad -": "NumMinus", "keypad *": "NumMul",
+                 "keypad /": "NumDiv", "keypad .": "NumDel"}
+    _HK_MODIFIERS = {"left ctrl", "right ctrl", "left shift", "right shift", "left alt", "right alt", "left meta",
+                     "right meta", "left gui", "right gui", "alt gr", "mode"}
+
+    def hotkey_name(self, key, mod):
+        """Nom d'un raccourci (« Ctrl+Alt+H », « ScrollLock », « Num5 ») ; None pour une touche de modification seule."""
+        name = pygame.key.name(key).lower()
+        if name in self._HK_MODIFIERS or not name:
+            return None
+        if name.startswith("keypad ") and name[7:].isdigit():
+            base = "Num" + name[7:]
+        elif name.startswith("[") and name.endswith("]") and name[1:-1].isdigit():
+            base = "Num" + name[1:-1]
+        elif name in self._HK_NAMES:
+            base = self._HK_NAMES[name]
+        elif name.startswith("f") and name[1:].isdigit():
+            base = name.upper()
+        elif len(name) == 1 and name.isalnum():
+            base = name.upper()
+        else:
+            return None
+        parts = [label for flag, label in ((pygame.KMOD_CTRL, "Ctrl"), (pygame.KMOD_ALT, "Alt"), (pygame.KMOD_SHIFT, "Shift"))
+                 if mod & flag]
+        return "+".join(parts + [base])
+
+    def _hotkey_capture_event(self, event):
+        """Pendant la capture d'un raccourci : la touche ou le bouton de souris appuyé devient le raccourci."""
+        key = self._hk_capture
+        if event.type == pygame.KEYDOWN:
+            if event.key == pygame.K_ESCAPE:
+                self._hk_capture = None
+                return True
+            name = self.hotkey_name(event.key, event.mod)
+            if name:
+                self.inputs[key] = name
+                self._hk_capture = None
+            elif pygame.key.name(event.key).lower() not in self._HK_MODIFIERS:
+                self.notify("Touche non prise en charge : choisis-en une autre")
+            return True
+        if event.type == pygame.MOUSEBUTTONDOWN:
+            mouse = {2: "Mouse3", 6: "Mouse4", 7: "Mouse5", 8: "Mouse4", 9: "Mouse5"}.get(event.button)
+            if mouse:
+                parts = [label for flag, label in ((pygame.KMOD_CTRL, "Ctrl"), (pygame.KMOD_ALT, "Alt"),
+                                                   (pygame.KMOD_SHIFT, "Shift")) if pygame.key.get_mods() & flag]
+                self.inputs[key] = "+".join(parts + [mouse])
+                self._hk_capture = None
+                return True
+            if event.button in (1, 3):              # clic ailleurs : fin de la capture, le clic suit son cours
+                self._hk_capture = None
+            return False
+        return False
 
     def _toggle_row(self, x, y, label, path, width=520):
         value = bool(self.settings.get(path, False))
         self.pill((x, y, width, 32), f"{label} : " + ("oui" if value else "non"), value, lambda p=path: self._toggle_setting(p))
-        return y + 44
+        return y + 50
+
+    def _settings_icons(self, m, x, y, rect):
+        """Source des icônes : fichiers du jeu installé d'abord, Wowhead seulement en secours (désactivable)."""
+        self.text("Langue", "small", "label", (x, y + 8))
+        lang_x = x + 190
+        for code, name in i18n.LANGUAGES.items():
+            self.pill((lang_x, y, 130, 32), name, i18n.language() == code, lambda c=code: self.set_language(c))
+            lang_x += 140
+        y += 52
+        local = bool(self.icons.local_ready()) if self.icons is not None else False
+        self.text("Icônes", "small", "label", (x, y + 8))
+        game = pygame.Rect(x + 190, y, 300, 32)
+        self.pill(game, "Icônes du jeu (fichiers locaux)", local, lambda: None, state=local)
+        self.tip(game, {"rows": [("Lues dans les tables et fichiers du jeu installé, pour la version du personnage.", C["light_gray"], ""),
+                                 ("Toujours utilisées en premier." if local else
+                                  "Indisponibles : dossier du jeu introuvable ou définitions des tables pas encore téléchargées.",
+                                  C["gray"], "")]})
+        web = pygame.Rect(x + 500, y, 330, 32)
+        self.pill(web, "Wowhead en secours : " + ("oui" if m["icons"] else "non"), m["icons"],
+                  lambda: m.update(icons=not m["icons"]))
+        self.tip(web, {"rows": [("Seulement pour ce que le jeu installé n'a pas (contenu récent, autre version).", C["light_gray"], ""),
+                                ("Non : aucune requête vers Wowhead (icônes déjà en cache conservées).", C["gray"], "")]})
+        return y + 52
 
     # ------------------------------------------------------------------ page « Jeu »
     def _game_apply(self, path=None):
@@ -2894,12 +3013,6 @@ class UI:
         threading.Thread(target=work, daemon=True).start()
 
     def _settings_game(self, m, x, y, rect):
-        self.text("Langue de l'interface", "medium", "gold", (x, y), shadow=True)
-        lang_x = x + 260
-        for code, name in i18n.LANGUAGES.items():
-            self.pill((lang_x, y - 2, 130, 30), name, i18n.language() == code, lambda c=code: self.set_language(c))
-            lang_x += 138
-        y += 44
         self.text("Jeu : emplacement de World of Warcraft", "medium", "gold", (x, y), shadow=True)
         y += 34
         for line in ("Choisis le dossier « _retail_ » (celui qui contient WTF et Interface). Le dossier du jeu ou même",
@@ -2921,7 +3034,7 @@ class UI:
         self.pill((x, y, 170, 32), "Appliquer", True, self._game_apply)
         self.pill((x + 180, y, 170, 32), "Parcourir…", False, self._game_browse)
         self.pill((x + 360, y, 230, 32), "Détecter automatiquement", False, self._game_scan)
-        y += 46
+        y += 58
         if m["found"] is not None:
             self.text("Installations détectées (clique pour choisir) :", "small", "label", (x, y))
             y += 24
@@ -2951,60 +3064,81 @@ class UI:
         from tabs_market import bnet_settings
         y += 34
         pygame.draw.line(self.screen, C["header_border"], (x, y), (x + rect.w - 48, y), 1)
-        bnet_settings(self, (x, y + 14, rect.w - 48, 220))
+        bnet_settings(self, (x, y + 22, rect.w - 48, 220))
 
     def _settings_llm(self, m, x, y, rect):
+        """Hermes Agent en premier, Serveur API dessous : les deux restent affichés, un seul est actif à la fois
+        (choisir l'un grise l'autre)."""
         w = rect.w
         label_w, field_w = 190, rect.w - 48 - 190
+        hermes = m["mode"] != "api"
         self.text("Assistant IA (orchestrateur : Hermes pour le moment)", "medium", "gold", (x, y), shadow=True)
-        y += 38
-        self.pill((x, y, 380, 32), "Hermes Agent  (recommandé)", m["mode"] != "api", lambda: m.update(mode="hermes"))
-        self.pill((x + 390, y, 420, 32), "Serveur API  (Ollama, LM Studio, Omniroute…)", m["mode"] == "api",
-                  lambda: m.update(mode="api"))
+        y += 44
+        # --- 1. Hermes Agent
+        self.pill((x, y, 420, 34), "Hermes Agent  (recommandé)", hermes, lambda: m.update(mode="hermes"), state=hermes)
         y += 48
-        if m["mode"] != "api":
-            describe = self.llm.hermes.describe() if self.llm else "Hermes Agent"
-            self.text(describe, "small", "text", (x, y + 4))
-            self.text("Session dédiée, skills, mémoire et outils de jeu de Hermes. Réglages, installation du skill "
-                      "« wow-coach » et des outils de jeu : onglet Hermes.", "tiny", "gray", (x, y + 30))
-            self.pill((x + w - 48 - 200, y, 200, 30), "Ouvrir l'onglet Hermes", False,
-                      lambda: (self._apply_settings_inputs(True), self.close_modal(),
-                               self._switch_tab(self.TABS.index("Hermes"))))
-            y += 60
-        elif m["mode"] == "api":
-            y = self._field(x, y, "Endpoint API", "set_endpoint", "http://127.0.0.1:11434/v1   (ou Open WebUI / Omniroute)", label_w, field_w)
-            y = self._settings_servers(x, y, label_w, rect)
-            y = self._field(x, y, "Modèle", "set_model", "nom du modèle (ex. claude-sonnet, llama3…)", label_w, field_w)
-            self.pill((x + label_w, y, 230, 30), "Charger la liste des modèles", False, self._load_models)
-            y += 38
-            if m["models"]:
-                px = x + label_w
-                several = len({url for _n, url, _k in m["models"]}) > 1
-                for name, url, key in m["models"][:24]:
-                    label = f"{name}  · {m.get('providers', {}).get(url) or self._server_label(url)}" if several else name
-                    pw = self.width(label, "small") + 24
-                    if px + pw > rect.right - 24:
-                        px, y = x + label_w, y + 32
-                    chosen = self.inputs.get("set_model") == name and self.inputs.get("set_endpoint", "").rstrip("/") == url
-                    self.pill((px, y, pw, 28), label, chosen,
-                              lambda n=name, u=url, k=key: self.inputs.update(set_model=n, set_endpoint=u, set_key=k))
-                    px += pw + 6
-                y += 38
-            self._clear_key_button((x + label_w + field_w - 38, y, 38, 34), "set_key", "llm.api_key")
-            y = self._field(x, y, "Clé API (facultative)", "set_key", "laisser vide si le serveur n'en demande pas", label_w, field_w - 46, mask=True)
-        if m["mode"] == "api":    # Hermes : le rôle vient du skill wow-coach et de sa propre configuration
-            y = self._field(x, y, "Consigne système", "set_system", "rôle donné à l'assistant", label_w, field_w)
+        start = len(self._buttons)
+        block = y
+        describe = self.llm.hermes.describe() if self.llm else "Hermes Agent"
+        self.text(describe, "small", "text", (x + 16, y + 4))
+        self.pill((x + w - 48 - 220, y, 220, 30), "Ouvrir l'onglet Hermes", False,
+                  lambda: (self._apply_settings_inputs(True), self.close_modal(),
+                           self._switch_tab(self.TABS.index("Hermes"))))
+        y += 36
+        for line in ("Session dédiée, skills, mémoire et outils de jeu de Hermes.",
+                     "Réglages, installation du skill « wow-coach » et des outils de jeu : onglet Hermes."):
+            self.text(line, "tiny", "gray", (x + 16, y))
+            y += 20
+        y += 12
+        if not hermes:
+            self._grey_block(pygame.Rect(x - 4, block - 6, w - 40, y - block + 4), start)
+        y += 10
+        pygame.draw.line(self.screen, C["header_border"], (x, y), (rect.right - 24, y), 1)
+        y += 22
+        # --- 2. Serveur API (toujours affiché ; grisé quand Hermes est choisi)
+        self.pill((x, y, 420, 34), "Serveur API  (Ollama, LM Studio, Omniroute…)", not hermes,
+                  lambda: m.update(mode="api"), state=not hermes)
+        y += 50
+        start = len(self._buttons)
+        block = y
+        y = self._field(x, y, "Endpoint API", "set_endpoint", "http://127.0.0.1:11434/v1   (ou Open WebUI / Omniroute)", label_w, field_w)
+        y = self._settings_servers(x, y, label_w, rect)
+        y = self._field(x, y, "Modèle", "set_model", "nom du modèle (ex. claude-sonnet, llama3…)", label_w, field_w)
+        self.pill((x + label_w, y, 250, 30), "Charger la liste des modèles", False, self._load_models)
+        y += 44
+        if m["models"]:
+            px = x + label_w
+            several = len({url for _n, url, _k in m["models"]}) > 1
+            for name, url, key in m["models"][:24]:
+                label = f"{name}  · {m.get('providers', {}).get(url) or self._server_label(url)}" if several else name
+                pw = self.width(label, "small") + 24
+                if px + pw > rect.right - 24:
+                    px, y = x + label_w, y + 36
+                chosen = self.inputs.get("set_model") == name and self.inputs.get("set_endpoint", "").rstrip("/") == url
+                self.pill((px, y, pw, 28), label, chosen,
+                          lambda n=name, u=url, k=key: self.inputs.update(set_model=n, set_endpoint=u, set_key=k))
+                px += pw + 8
+            y += 44
+        self._clear_key_button((x + label_w + field_w - 38, y, 38, 34), "set_key", "llm.api_key")
+        y = self._field(x, y, "Clé API (facultative)", "set_key", "laisser vide si le serveur n'en demande pas", label_w, field_w - 46, mask=True)
+        y = self._field(x, y, "Consigne système", "set_system", "rôle donné à l'assistant", label_w, field_w)
+        if hermes:                # Hermes : le rôle vient du skill wow-coach et de sa propre configuration
+            self._grey_block(pygame.Rect(x - 4, block - 6, w - 40, y - block), start)
+            if self.focus in ("set_endpoint", "set_model", "set_key", "set_system"):
+                self.focus = None
+        y += 6
         self.pill((x, y, 230, 32), "Tester la connexion", False, self._test_llm)
         if m["status"]:
             self.text(self.fit(m["status"], "small", w - 330), "small", "green" if m["status_ok"] else "red", (x + 244, y + 8))
-        y += 52
-        pygame.draw.line(self.screen, C["header_border"], (x, y), (rect.right - 24, y), 1)
-        y += 14
-        self.text("Interface", "medium", "gold", (x, y), shadow=True)
-        y += 34
-        self.pill((x, y, 440, 32), "Icônes en ligne (Wowhead) : " + ("activées" if m["icons"] else "désactivées"), m["icons"],
-                  lambda: m.update(icons=not m["icons"]))
-        self.text("Désactivez pour ne faire aucune requête vers Wowhead (icônes déjà en cache conservées).", "tiny", "gray", (x, y + 42))
+        self._track_y = max(self._track_y or 0, y + 40)
+
+    def _grey_block(self, area, start):
+        """Grise une partie de page déjà dessinée et rend ses boutons et champs inactifs (choix exclusif)."""
+        veil = pygame.Surface(area.size, pygame.SRCALPHA)
+        veil.fill((14, 14, 18, 170))
+        self.screen.blit(veil, area.topleft)
+        del self._buttons[start:]
+        self.click(area, lambda: None)            # un clic dans la partie grisée ne fait rien
 
     @staticmethod
     def _server_label(url):
@@ -3184,15 +3318,24 @@ class UI:
         self.apply_metal(name)
 
     def _settings_overlay(self, m, x, y, rect):
+        self.text("Interface", "medium", "gold", (x, y), shadow=True)
+        y += 40
+        y = self._settings_icons(m, x, y, rect)
+        pygame.draw.line(self.screen, C["header_border"], (x, y), (rect.right - 24, y), 1)
+        y += 22
         self.text("Overlay : fenêtre transparente au premier plan", "medium", "gold", (x, y), shadow=True)
-        y += 34
+        y += 38
         for line in ("Seuls les widgets sont visibles : les zones vides laissent passer les clics vers WoW.",
                      "WoW doit tourner en mode « Fenêtré » ou « Fenêtré (plein écran) » (pas en plein écran exclusif)."):
             self.text(line, "small", "gray", (x, y))
-            y += 22
-        y += 10
+            y += 24
+        y += 20
         y = self._toggle_row(x, y, "Démarrer directement en mode overlay", "overlay.start_in_overlay")
         y = self._toggle_row(x, y, "Se placer sur la fenêtre de WoW", "overlay.anchor_game")
+        span = pygame.Rect(x, y, 520, 32)
+        y = self._toggle_row(x, y, "Étendre sur l'écran secondaire", "overlay.span_screens")
+        self.tip(span, {"rows": [("L'overlay couvre tous les écrans : les widgets (chat de Hermes…) peuvent", C["light_gray"], ""),
+                                 ("être posés hors du jeu. Appliqué à la prochaine ouverture de l'overlay.", C["gray"], "")]})
         y = self._toggle_row(x, y, "Verrouiller les widgets (plus de déplacement)", "overlay.locked")
         self.text("Métal des titres et cadres", "small", "label", (x, y + 6))
         px = x + 270
@@ -3227,10 +3370,12 @@ class UI:
         y += 26
         self.text("Raccourcis globaux (Windows) — fonctionnent même dans WoW", "medium", "gold", (x, y), shadow=True)
         y += 36
-        y = self._field(x, y, "Afficher / masquer", "set_hk_overlay", "F9", 190, 220)
-        y = self._field(x, y, "Verrouiller / déverrouiller", "set_hk_lock", "F10", 190, 220)
-        y = self._field(x, y, "Mode Focus (manuel)", "set_hk_focus", "F11", 190, 220)
-        self.text("Exemples : F9, Ctrl+Alt+H, Shift+F12 (puis Enregistrer)", "tiny", "gray", (x + 430, y - 120))
+        self.text("Clique sur un raccourci puis appuie sur la touche (ou le bouton de souris) voulue, puis Enregistrer.",
+                  "tiny", "gray", (x, y))
+        y += 28
+        y = self._hotkey_field(x, y, "Afficher / masquer", "set_hk_overlay", "F9")
+        y = self._hotkey_field(x, y, "Verrouiller / déverrouiller", "set_hk_lock", "F10")
+        y = self._hotkey_field(x, y, "Mode Focus (manuel)", "set_hk_focus", "F11")
         self.pill((x, y + 6, 280, 34), "Lancer l'overlay maintenant", False,
                   lambda: (self.close_modal(), self.actions["to_overlay"]()) if "to_overlay" in self.actions else None)
         self.pill((x + 292, y + 6, 280, 34), "Réinitialiser la disposition", False,
@@ -3334,8 +3479,7 @@ class UI:
         y = self._toggle_row(x, y, "Micro activé", "voice.enabled", 380)
         y = self._pill_choice(x, y, "Mode du micro", "voice.mode", (("ptt", "Appuyer pour parler"), ("vad", "Activation vocale")), pw=190)
         y = self._voice_device_row(m, x, y, rect)
-        y = self._field(x, y, "Touche (appuyer pour parler)", "set_v_ptt", "F8, Ctrl+Space, Mouse4…", 270, 240)
-        self.text("F8, Ctrl+Space, Mouse4/Mouse5… puis Enregistrer", "tiny", "gray", (x + 526, y - 34))
+        y = self._hotkey_field(x, y, "Touche (appuyer pour parler)", "set_v_ptt", "F8", 270)
         self.text("Sensibilité", "small", "label", (x, y + 6))
         px = x + 270
         for value in (1, 2, 3, 4, 5):
@@ -3407,14 +3551,14 @@ class UI:
                      "l'appli, limitée aux domaines autorisés ci-dessous. Ce n'est pas un bac à sable Windows complet.",
                      "Nécessite pywebview :  pip install pywebview   (WebView2 est déjà présent sur Windows 10/11)."):
             self.text(line, "small", "gray", (x, y))
-            y += 22
-        y += 10
+            y += 24
+        y += 16
         y = self._field(x, y, "Adresse d'Open WebUI", "set_w_openwebui", "http://127.0.0.1:8080", 230, 660)
         y = self._field(x, y, "Adresse du lecteur vidéo", "set_w_video", "https://www.youtube.com/", 230, 660)
         y = self._field(x, y, "Domaines autorisés", "set_w_allowed", "localhost, youtube.com, twitch.tv   (sous-domaines inclus)", 230, 660)
         y = self._pill_choice(x, y, "Échelle Windows", "web.scale", ((1.0, "100 %"), (1.25, "125 %"), (1.5, "150 %"), (2.0, "200 %")), pw=110)
         self.text("À ajuster si la fenêtre web n'est pas alignée avec son widget (mise à l'échelle de l'affichage).", "tiny", "gray", (x + 230, y - 8))
-        y += 18
+        y += 30
         for wid, label in (("openwebui", "Open WebUI"), ("video", "Lecteur vidéo")):
             enabled = bool(self.manager and self.manager.entry(wid)["enabled"])
             state = ""
@@ -3425,8 +3569,8 @@ class UI:
                       lambda w=wid, v=not enabled: self.manager.set_enabled(w, v) if self.manager else None)
             self.text(self.fit(state, "small", 520), "small", "red" if "—  " in state and wid in (self.webhost.errors if self.webhost else {}) else "gray",
                       (x + 346, y + 8))
-            y += 42
-        self.text("Les widgets web s'affichent dans l'overlay (Paramètres > Overlay > Lancer l'overlay).", "small", "gray", (x, y + 6))
+            y += 50
+        self.text("Les widgets web s'affichent dans l'overlay (Paramètres > Interface > Lancer l'overlay).", "small", "gray", (x, y + 6))
 
     def _settings_vision(self, m, x, y, rect):
         self.text("Vision : captures d'écran jointes aux questions", "medium", "gold", (x, y), shadow=True)
@@ -3438,19 +3582,19 @@ class UI:
                      "Nécessite la bibliothèque Pillow (pip install pillow). Le modèle de l'assistant doit accepter les images."):
             self.text(line, "small", "gray", (x, y))
             y += 24
-        y += 10
+        y += 20
         y = self._toggle_row(x, y, "Proposer à Hermes les images copiées (Impr. écran, Win + Maj + S)",
                              "vision.watch_clipboard", 560)
         y = self._pill_choice(x, y, "Masquage avant capture", "vision.hide_ms", ((50, "50 ms"), (80, "80 ms"), (150, "150 ms"), (300, "300 ms")), pw=110)
         y = self._pill_choice(x, y, "Taille maximale de l'image", "vision.max_edge", ((1024, "1024 px"), (1600, "1600 px"), (2048, "2048 px")), pw=120)
-        y = self._field(x, y, "Raccourci de capture", "set_hk_capture", "F7", 230, 220)
+        y = self._hotkey_field(x, y, "Raccourci de capture", "set_hk_capture", "F7")
         self.pill((x, y + 6, 240, 34), "Tester la capture", False,
                   lambda: self.actions["capture"]() if "capture" in self.actions else None)
         import widgets_builtin
-        self.pill((x, y + 46, 240, 34), "Joindre capture du jeu", False,
+        self.pill((x + 256, y + 6, 240, 34), "Joindre capture du jeu", False,
                   lambda: widgets_builtin.attach_game_screenshot(self))
         if self.vision and self.vision.attachments:
-            self.draw_attachments(x + 260, y + 4, 600)
+            self.draw_attachments(x, y + 56, 600)
 
     def _settings_focus(self, m, x, y, rect):
         self.text("Mode Focus : se faire discret pendant les combats", "medium", "gold", (x, y), shadow=True)
@@ -3470,7 +3614,7 @@ class UI:
                      "du jeu (dossier Logs de WoW). Activez-le une fois en jeu avec :  /ha combatlog on",
                      "Tant que ce journal grossit, vous êtes en combat ; après quelques secondes de silence, tout revient.",
                      "",
-                     "Raccourci manuel (Overlay > Mode Focus) : automatique -> forcé actif -> forcé inactif.",
+                     "Raccourci manuel (Interface > Mode Focus) : automatique -> forcé actif -> forcé inactif.",
                      "Le comportement de chaque widget (Garder / Réduire / Masquer) se règle dans la page Widgets."):
             self.text(line, "small", "light_gray" if line else "gray", (x, y))
             y += 24

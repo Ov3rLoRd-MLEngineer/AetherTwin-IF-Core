@@ -28,12 +28,15 @@ class SpySurface(pygame.Surface):
         super().__init__(size)
         self.cut: list[tuple[int, int, int, int]] = []
         self.blits: list[pygame.Rect] = []
+        self.shown: list[pygame.Rect] = []        # dessins visibles (pas entièrement hors de la zone de découpe)
 
     def blit(self, source, dest, *args, **kwargs):
         rect = source.get_rect(topleft=dest) if not isinstance(dest, pygame.Rect) else dest
         self.blits.append(pygame.Rect(rect))
         clip = self.get_clip()
         visible = rect.clip(clip)
+        if visible.w > 0 and visible.h > 0:
+            self.shown.append(pygame.Rect(rect))
         if visible.h > 0 and visible.w > 0 and (rect.left < clip.left or rect.right > clip.right):
             self.cut.append((rect.x, rect.y, rect.w, rect.h))
         return super().blit(source, dest, *args, **kwargs)

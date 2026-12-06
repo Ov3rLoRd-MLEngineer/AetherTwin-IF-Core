@@ -401,10 +401,11 @@ def test_long_status_message_does_not_overlap_the_footer(app) -> None:
     app.modal["status_ok"] = False
     app.draw(app.test_ctx)
     app.screen.blits.clear()
+    app.screen.shown.clear()
     app.draw(app.test_ctx)
     shot(app, "parametres_voice_message_long")
     left_edge, bottom = (app.W - 960) // 2, (app.H - 780) // 2 + 780  # cadre de la fenêtre de paramètres
-    row = sorted((r for r in app.screen.blits
+    row = sorted((r for r in app.screen.shown       # un texte masqué par le défilement ne chevauche rien
                   if bottom - 62 <= r.y <= bottom - 36 and left_edge <= r.x <= left_edge + 960 and r.h < 30),
                  key=lambda r: r.x)
     assert len(row) >= 4  # « Enregistrer », « Fermer », le message, la mention de droite
@@ -611,14 +612,17 @@ def test_tab_bar_and_header_never_overlap(app, size) -> None:
     synchronisation s'arrête avant le titre « WoW Assistant - AetherTwin »."""
     app._handle_event(pygame.event.Event(pygame.WINDOWSIZECHANGED, x=size[0], y=size[1]))
     app.screen = pygame.Surface((app.W, app.H))
-    app.test_ctx.status_lines = ["Fichier SavedVariables lu il y a 48 min  |  Sync auto désactivée (/ha auto 5)" * 2]
+    app.test_ctx.status_lines = ["Fichier SavedVariables lu il y a 48 min  |  Sync auto désactivée (/ha auto 5)" * 6]
     app.draw(app.test_ctx)
     rects = sorted(r for r, _ in app._tab_rects)
     assert len(rects) == len(app.TABS) and rects[-1].right <= app.W - 20
     assert all(a.right <= b.left for a, b in zip(rects, rects[1:], strict=False))
     assert all(r.w >= 36 for r in rects)
-    status = [r for r, tip in app._tips if r.top < 50 and isinstance(tip, dict) and "Sync" in tip["rows"][0][0]]
-    assert status and status[0].left >= app._brand_right                   # raccourcie, texte entier au survol
+    status = [r for r, tip in app._tips if r.top < app.HEADER_LINE and isinstance(tip, dict)
+              and "Sync" in tip["rows"][0][0]]
+    assert status and status[0].left >= app._row2_left                     # raccourcie, texte entier au survol
+    assert status[0].top >= app.HEADER_ROW2                                 # 2e ligne : sous le titre et les boutons
+    assert app.TOP > app.HEADER_LINE and rects[-1].bottom <= app.H         # contenu sous l'en-tête, onglets en bas
 
 
 def test_tab_widths_trim_the_widest_first() -> None:

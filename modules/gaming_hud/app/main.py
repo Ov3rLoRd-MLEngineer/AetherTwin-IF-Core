@@ -138,7 +138,13 @@ def main():
     overlay_state = {"visible": True, "geometry": None, "checked": 0.0}
 
     def overlay_geometry():
-        """Zone de l'overlay : la fenêtre de WoW, sinon l'écran choisi dans les réglages."""
+        """Zone de l'overlay : tous les écrans si « étendre sur l'écran secondaire », sinon la fenêtre de WoW,
+        sinon l'écran choisi dans les réglages."""
+        if settings.get("overlay.span_screens", False):
+            monitors = ov.list_monitors()
+            x0, y0 = min(m[0] for m in monitors), min(m[1] for m in monitors)
+            x1, y1 = max(m[0] + m[2] for m in monitors), max(m[1] + m[3] for m in monitors)
+            return (x1 - x0, y1 - y0), (x0, y0)
         rect = ov.find_game_rect() if settings.get("overlay.anchor_game", True) else None
         if rect:
             return (rect[2], rect[3]), (rect[0], rect[1])
@@ -436,7 +442,8 @@ def main():
         ui.bestiary.set_addon(data.bestiary)
         manager.focus_active = focus.active
         # l'overlay suit la fenêtre de WoW
-        if ui.overlay_on and settings.get("overlay.anchor_game", True) and now - overlay_state["checked"] > 2:
+        if (ui.overlay_on and settings.get("overlay.anchor_game", True) and not settings.get("overlay.span_screens", False)
+                and now - overlay_state["checked"] > 2):
             overlay_state["checked"] = now
             rect = ov.find_game_rect()
             if rect:
