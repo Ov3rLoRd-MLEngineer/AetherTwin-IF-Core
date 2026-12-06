@@ -111,6 +111,36 @@ class Characters:
         self._apply_choices(look, set(selected))
         return look
 
+    # emplacement d'objet des PNJ (NPCModelItemSlotDisplayInfo.ItemSlot) -> emplacement d'équipement du jeu
+    NPC_SLOTS = {0: 1, 1: 3, 2: 4, 3: 5, 4: 6, 5: 7, 6: 8, 7: 9, 8: 10, 9: 19, 10: 15}
+
+    def npc_look(self, extra_id, caption=""):
+        """PNJ « personnage » (CreatureDisplayInfoExtra) : modèle de race, personnalisation et équipement du PNJ,
+        puis sa peau pré-composée par le jeu (« bake ») à la place de la peau recomposée ici."""
+        from .items import Equipment
+        extra = self.assets.table("CreatureDisplayInfoExtra").row(int(extra_id))
+        if extra is None:
+            raise CreatureError(f"apparence de PNJ {extra_id} absente de cette version")
+        race, gender = int(extra["DisplayRaceID"]), int(extra["DisplaySexID"])
+        try:
+            options = self.assets.rows_by("CreatureDisplayInfoOption", "CreatureDisplayInfoExtraID").get(int(extra_id), [])
+        except Exception:                               # table absente des versions sans personnalisation moderne
+            options = []
+        choices = {r["ChrCustomizationOptionID"]: r["ChrCustomizationChoiceID"] for r in options}
+        look = self.look(race, gender, choices, caption)
+        try:
+            slots = self.assets.rows_by("NPCModelItemSlotDisplayInfo", "NpcModelID").get(int(extra_id), [])
+        except Exception:
+            slots = []
+        items = [(self.NPC_SLOTS[r["ItemSlot"]], r["ItemDisplayInfoID"]) for r in slots
+                 if r["ItemDisplayInfoID"] and r["ItemSlot"] in self.NPC_SLOTS]
+        Equipment(self).apply(look, items, race, gender)
+        bake = extra.get("HDBakeMaterialResourcesID") or extra.get("BakeMaterialResourcesID")
+        files = self.material_files(bake) if bake else []
+        if files:                                       # la peau « cuite » contient déjà visage, corps et vêtements
+            look.layers = [layer for layer in look.layers if layer[1] != 1] + [(0, 1, FULL, 0, files[0])]
+        return look
+
     def _apply_choices(self, look, selected):
         elements = self.assets.rows_by("ChrCustomizationElement", "ChrCustomizationChoiceID")
         geo = self.assets.table("ChrCustomizationGeoset")

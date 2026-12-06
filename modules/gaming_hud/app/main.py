@@ -430,8 +430,7 @@ def main():
             try:
                 os.makedirs(os.path.join(BASE_DIR, "cache"), exist_ok=True)
                 with open(os.path.join(BASE_DIR, "cache", "erreurs.log"), "a", encoding="utf-8") as log:
-                    log.write(time.strftime("%Y-%m-%d %H:%M:%S ") + text + "
-")
+                    log.write(time.strftime("%Y-%m-%d %H:%M:%S ") + text + "\n")
             except OSError:
                 pass
             ui.notify(f"Erreur d'affichage ({exc.__class__.__name__}) : détails dans cache/erreurs.log", 8)

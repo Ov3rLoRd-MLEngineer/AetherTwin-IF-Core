@@ -65,6 +65,8 @@ class Track:
                 if self.kind == "quat":
                     raw = np.frombuffer(source, "<i2", vn * 4, vo).reshape(vn, 4)
                     vals = _quat(raw)
+                elif self.kind == "alpha":                          # opacité « fixed16 » (0..32767)
+                    vals = np.frombuffer(source, "<i2", vn, vo).astype(np.float32).reshape(vn, 1) / 32767.0
                 else:
                     vals = np.frombuffer(source, "<f4", vn * 3, vo).reshape(vn, 3)
                 if stride == 3 and len(vals) >= 3 * len(times):
@@ -213,8 +215,8 @@ class Skeleton:
     def available(self):
         """[(index, nom)] des séquences jouables (une par animation, sans les alias)."""
         out, seen = [], set()
-        for seq in self.sequences:
-            if seq.id in seen or seq.flags & SEQ_ALIAS:
+        for seq in self.sequences:                  # un alias (souvent le repos) reste jouable : `pose` le suit
+            if seq.id in seen:
                 continue
             seen.add(seq.id)
             out.append((seq.index, seq.name))

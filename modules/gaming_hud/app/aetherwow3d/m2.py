@@ -105,7 +105,7 @@ class Skin:
         self.batches = []
         for k in range(n):
             (flags, _prio, shader, section, _geoset, color, material, layer, tex_count, tex_combo, uv_combo,
-             _weight, transform) = struct.unpack_from("<BbHHHHHHHHHHH", data, off + k * 24)
+             weight, transform) = struct.unpack_from("<BbHHHHHHHHHHH", data, off + k * 24)
             self.batches.append({"section": section, "material": material, "layer": layer, "texture": tex_combo,
                                  "tex_count": tex_count, "uv": uv_combo, "shader": shader, "color": color,
-                                 "flags": flags, "transform": transform})
+                                 "flags": flags, "transform": transform, "weight": weight})

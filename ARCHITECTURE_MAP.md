@@ -727,6 +727,7 @@ tests/
     test_market.py
     test_model3d.py
     test_module.py
+    test_npc_models.py
     test_obs_control.py
     test_obs_hud.py
     test_orihime.py

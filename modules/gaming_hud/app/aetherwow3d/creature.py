@@ -6,8 +6,11 @@ Textures : type 0 = fixée dans le modèle (TXID) ; types 11, 12, 13 = variantes
 (TextureVariationFileDataID[0..2]). Sous-maillages : groupe 0 entier ; pour les autres groupes, la valeur donnée
 par CreatureDisplayInfoGeosetData, sinon la plus petite variante ≥ 1 (sinon la variante 0).
 """
+import struct
+
 import numpy as np
 
+from .m2 import chunks
 from .scene import Part, Scene
 
 CREATURE_TEXTURE_TYPES = {11: 0, 12: 1, 13: 2}
@@ -34,10 +37,11 @@ def geoset_filter(section_ids, chosen=None):
     return shown
 
 
-def build_scene(model, skin, textures, shown=None, assets=None, caption="", ready=None):
+def build_scene(model, skin, textures, shown=None, assets=None, caption="", ready=None, hidden=()):
     """Assemble une scène : `textures` {type de texture: numéro de fichier ou clé de `ready`} pour les textures non
     fixées. `shown` : id de sous-maillages à montrer (None : tous). `assets` sert à décoder les textures ; `ready` :
-    textures déjà prêtes {clé: (largeur, hauteur, RGBA)} (peau composée d'un personnage…)."""
+    textures déjà prêtes {clé: (largeur, hauteur, RGBA)} (peau composée d'un personnage…). `hidden` : numéros de lots
+    à ne pas dessiner (invisibles au repos, voir `rest_hidden`)."""
     verts = model.vertices[skin.vertex_map] if len(skin.vertex_map) else model.vertices
     scene = Scene(positions=np.ascontiguousarray(verts["pos"], np.float32),
                   normals=np.ascontiguousarray(verts["normal"], np.float32),
@@ -47,7 +51,7 @@ def build_scene(model, skin, textures, shown=None, assets=None, caption="", read
     ready = ready or {}
     used = []
     for order, batch in enumerate(skin.batches):
-        if batch["section"] >= len(skin.sections):
+        if batch["section"] >= len(skin.sections) or order in hidden:
             continue
         section = skin.sections[batch["section"]]
         if shown is not None and section["id"] not in shown:
@@ -92,11 +96,71 @@ class CreatureError(Exception):
     pass
 
 
+def _alpha_tracks(md, at, stride, offset):
+    from .anim import Track
+    n, off = struct.unpack_from("<II", md, at)
+    return [Track(md, off + k * stride + offset, "alpha") for k in range(n)]
+
+
+def rest_hidden(assets, model, skin):
+    """Numéros des lots invisibles au repos : opacité de leur couleur ou poids de leur texture à 0. Certains modèles
+    rangent plusieurs formes dans un même fichier (variantes, effets de sort) et le jeu n'en montre qu'une ainsi."""
+    from .anim import SEQ_EMBEDDED, Skeleton
+    try:
+        md = model.md
+        colors = _alpha_tracks(md, 0x48, 40, 20)                 # M2Color : couleur (20 octets) puis opacité
+        weights = _alpha_tracks(md, 0x58, 20, 0)                 # M2TextureWeight
+        if not colors and not weights:
+            return set()
+        skeleton = Skeleton(assets, model)
+        index = skeleton.find(0)
+        if index is None:
+            return set()
+        index = skeleton._resolve(index)
+        seq = skeleton.sequences[index]
+        source = md
+        if not seq.flags & SEQ_EMBEDDED:
+            fid = model.anim_files.get((seq.id, seq.variation))
+            source = None
+            if fid:
+                raw = assets.file(fid)
+                source = chunks(raw).get("AFM2") if raw[:4] in (b"AFM2", b"AFSA", b"AFSB") else raw
+        loops = skeleton.global_loops
+    except Exception:
+        return set()                                            # au moindre doute, tout reste visible
+
+    def opacity(track):
+        try:
+            if track.gseq >= 0:
+                return float(track.at(0, 0, md, np.ones(1, np.float32))[0]) if track.gseq < len(loops) else 1.0
+            return float(track.at(index, 0, source, np.ones(1, np.float32))[0])
+        except Exception:
+            return 1.0
+
+    hidden = set()
+    for order, batch in enumerate(skin.batches):
+        color, weight = batch.get("color", 0xFFFF), batch.get("weight", 0xFFFF)
+        if color < len(colors) and opacity(colors[color]) <= 0.01:
+            hidden.add(order)
+        elif weight < len(model.transparency_lookup):
+            slot = model.transparency_lookup[weight]
+            if slot < len(weights) and opacity(weights[slot]) <= 0.01:
+                hidden.add(order)
+    if len(hidden) >= len(skin.batches):                        # tout caché : mieux vaut tout montrer
+        return set()
+    return hidden
+
+
 def display_scene(assets, display_id, caption=""):
     """Scène d'un affichage de créature (monture, mascotte, PNJ)."""
     info = assets.table("CreatureDisplayInfo").row(int(display_id))
     if info is None:
         raise CreatureError(f"affichage {display_id} absent de cette version")
+    if info.get("ExtendedDisplayInfoID"):           # PNJ « personnage » : race, personnalisation, équipement
+        from .character import Characters
+        ch = Characters(assets)
+        scene = ch.scene(ch.npc_look(info["ExtendedDisplayInfoID"], caption))
+        return scene
     model_data = assets.table("CreatureModelData").row(info["ModelID"])
     if model_data is None or not model_data.get("FileDataID"):
         raise CreatureError(f"modèle {info['ModelID']} introuvable")
@@ -116,7 +180,7 @@ def display_scene(assets, display_id, caption=""):
     except Exception:
         pass                                    # table absente de certaines versions : heuristique seule
     shown = geoset_filter([s["id"] for s in skin.sections], chosen)
-    scene = build_scene(model, skin, textures, shown, assets, caption)
+    scene = build_scene(model, skin, textures, shown, assets, caption, hidden=rest_hidden(assets, model, skin))
     scene.model = model
     return scene
 
