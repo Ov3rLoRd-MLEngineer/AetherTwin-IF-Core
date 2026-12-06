@@ -33,9 +33,19 @@ de vie, partis ensemble après l'été 2026.
    [`PROJECT_STATUS.md`](PROJECT_STATUS.md) (un statut par brique, essais réels datés).
 
 <p>
-<img src="docs/captures/scantrad_page_test_fr.png" alt="Page de test traduite par scantrad" height="260">
-<img src="docs/captures/ether_hd2d_lac.png" alt="AetherTwin I&F Hommage : Fuma et Inoue au bord du lac" height="260">
-<img src="docs/captures/obs_hud.png" alt="Overlay OBS : personnage, quêtes, jauges des GPU" height="260">
+<img src="docs/captures/wow_assistant/personnage.png" alt="WoW Assistant : onglet Personnage (06/12/2026)" height="260">
+<img src="docs/captures/wow_assistant/quetes.png" alt="WoW Assistant : journal des quêtes sur parchemin (06/12/2026)" height="260">
+<img src="docs/captures/wow_assistant/talents_classic.png" alt="WoW Assistant : talents Classic lus dans les fichiers du jeu (06/12/2026)" height="260">
+</p>
+
+<p>
+<img src="docs/captures/ether_hd2d_lac.png" alt="AetherTwin I&F Hommage au 17/11/2026 (le jeu a changé depuis)" height="200">
+<img src="docs/captures/scantrad_page_test_fr.png" alt="Page de test traduite par scantrad" height="200">
+</p>
+
+<p><em>Les deux captures ci-dessus datent du 17/11/2026 : le jeu hommage a évolué depuis, ses captures sont à refaire.
+Les captures de WoW Assistant (06/12/2026) sont à jour, onglet par onglet, dans
+<a href="modules/gaming_hud/app/README.md">son README</a>.</em>
 </p>
 
 ## En bref
