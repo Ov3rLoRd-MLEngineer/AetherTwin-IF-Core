@@ -136,24 +136,41 @@ def mop_talents(assets, class_file):
     return {"specs": specs, "rows": rows}
 
 
-def spellbook_icons(assets):
-    """Icônes des onglets du grimoire lues dans le jeu (SkillLine des classes), par nom en minuscules ; « général »
-    (livre). Sert aux exports qui ne donnent pas l'icône de l'onglet."""
+def book_key(name):
+    """Nom d'onglet comparable : minuscules, sans accents ni « s » final (« Arcanes » = « Arcane »)."""
+    import unicodedata
+    text = unicodedata.normalize("NFD", str(name or "").lower())
+    text = "".join(ch for ch in text if not unicodedata.combining(ch)).strip()
+    return text[:-1] if text.endswith("s") else text
+
+
+def spellbook_icons(assets, class_file=""):
+    """Icônes des onglets du grimoire lues dans le jeu, par nom d'onglet (clé book_key) : lignes de compétence de
+    la classe (SkillLine, catégorie 7, rattachées à la classe par SkillRaceClassInfo : plusieurs classes ont un
+    onglet « Protection », « Sacré » ou « Restauration ») et « Général » (livre). Pour les exports sans icône."""
     out = {}
+    bit = 1 << (class_id(class_file) - 1) if class_id(class_file) else 0
     try:
+        mine = None
+        if bit:
+            links = assets.table("SkillRaceClassInfo")
+            mine = {r.get("SkillID") for r in (links.row(i) for i in links.ids())
+                    if r and 0 < (r.get("ClassMask") or 0) and r["ClassMask"] & bit}
         lines = assets.table("SkillLine")
         for rid in lines.ids():
             row = lines.row(rid) or {}
-            if row.get("CategoryID") == 7 and row.get("SpellIconFileID") and row.get("DisplayName_lang"):
-                out.setdefault(row["DisplayName_lang"].lower(), row["SpellIconFileID"])
+            if row.get("CategoryID") != 7 or not row.get("SpellIconFileID") or not row.get("DisplayName_lang"):
+                continue
+            if mine is not None and rid not in mine:
+                continue
+            out.setdefault(book_key(row["DisplayName_lang"]), row["SpellIconFileID"])
     except Exception:
         pass
     try:
         book = assets.listfile.under("interface/icons/inv_misc_book_09").get("interface/icons/inv_misc_book_09.blp")
     except Exception:
         book = 0
-    for name in ("général", "general"):
-        out[name] = book or out.get(name, 0)
+    out[book_key("général")] = book or out.get(book_key("général"), 0)
     return out
 
 

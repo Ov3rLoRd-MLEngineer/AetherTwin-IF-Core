@@ -221,3 +221,35 @@ def test_real_sparse_spell_table_gives_descriptions() -> None:
     mop = _assets("_classic_")
     text = td.spell_text(mop, 5185)
     assert text.startswith("Rend 37 à 51 points de vie") and "$" not in text
+
+
+@needs_game
+@pytest.mark.parametrize("folder", ["_classic_era_", "_anniversary_", "_forever_"])
+def test_real_spellbook_tab_icons_belong_to_each_class(folder) -> None:
+    """Grimoire (06/12) : chaque onglet a l'icône de sa classe (« Protection », « Sacré », « Restauration » existent
+    pour deux classes), « Général » a le livre."""
+    import tabs_talents
+
+    assets = _assets(folder)
+    seen = {}
+    for cls in tabs_talents.TREE_CLASSES:
+        icons = td.spellbook_icons(assets, cls)
+        assert icons[td.book_key("Général")] == 133741
+        mine = {k: v for k, v in icons.items() if v not in (133741, 136235)}     # hors Général et onglets annexes
+        assert len(set(mine.values())) >= 3, (cls, icons)
+        seen[cls] = icons
+    assert seen["DRUID"][td.book_key("Restauration")] == 136041
+    assert seen["SHAMAN"][td.book_key("Restauration")] == 136052
+    assert seen["PALADIN"][td.book_key("Protection")] == 135893
+    assert seen["WARRIOR"][td.book_key("Protection")] == 132341
+    assert seen["DRUID"][td.book_key("Équilibre")] == 136096
+    assert seen["MAGE"][td.book_key("Arcanes")] == 135932                       # « Arcane » dans la table
+
+
+def test_spellbook_tab_icon_prefers_the_exported_one() -> None:
+    import tabs_talents
+
+    icons = {td.book_key("Équilibre"): 136096}
+    assert tabs_talents._line_icon({"name": "Equilibre", "icon": 5, "spells": []}, icons) == ("icon", 5)
+    assert tabs_talents._line_icon({"name": "Equilibre", "spells": []}, icons) == ("icon", 136096)
+    assert tabs_talents._line_icon({"name": "Autre", "spells": [{"id": 9, "icon": 0}]}, icons) == ("spell", 9)

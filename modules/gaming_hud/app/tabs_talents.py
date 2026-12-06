@@ -70,7 +70,11 @@ def game_data(ui, folder, class_file):
             for table in ("SpellEffect", "SpellAuraOptions", "SpellMisc"):     # infobulles instantanées ensuite
                 assets.rows_by(table, "SpellID")
             assets.table("Spell")
-            result.update(assets=assets, fallback=fallback, texts={}, book_icons=td.spellbook_icons(assets))
+            icons = td.spellbook_icons(assets, key[1])
+            for item in result.get("trees", []) + result.get("specs", []):   # arbres / spés : même nom que l'onglet
+                if item.get("icon"):
+                    icons.setdefault(td.book_key(item["name"]), item["icon"])
+            result.update(assets=assets, fallback=fallback, texts={}, book_icons=icons)
             store[key] = result
         except Exception as exc:                    # tables illisibles : l'onglet garde l'affichage exporté
             store[key] = {"style": "error", "error": str(exc)}
@@ -719,7 +723,7 @@ def _line_icon(line, book_icons):
     tables du jeu pour ce nom d'onglet, sinon le premier sort."""
     if line.get("icon"):
         return "icon", line["icon"]
-    found = book_icons.get(str(line.get("name", "")).lower())
+    found = book_icons.get(td.book_key(line.get("name", "")))
     if found:
         return "icon", found
     if line.get("iconName"):
