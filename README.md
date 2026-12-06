@@ -48,6 +48,39 @@ Les captures de WoW Assistant (06/12/2026) sont à jour, onglet par onglet, dans
 <a href="modules/gaming_hud/app/README.md">son README</a>.</em>
 </p>
 
+## Le Hub en images (06/12/2026)
+
+Captures du Hub (tableau de bord web) et de ses outils, prises sur une instance de test.
+
+<p>
+<img src="docs/captures/hub/tableau_de_bord.png" height="260"><br><sub>Accueil : charge des cartes graphiques, RAM, budget VRAM d'Inoue et performance du PC, en direct.</sub>
+<img src="docs/captures/hub/calculatrice.png" height="260"><br><sub>Calculatrice CAS : calculs symboliques (limites, valeurs propres) dans un clavier de type calculatrice.</sub>
+<img src="docs/captures/hub/dictionnaire.png" height="260"><br><sub>Dictionnaire : entrées japonaises, chinoises, coréennes, vietnamiennes et thaïes, kanji, cartes de révision.</sub>
+</p>
+
+<p>
+<img src="docs/captures/hub/tableur_data_lab.png" height="260"><br><sub>Explorateur de données : tableur à formules avec un exemple de prêt immobilier et panneau de graphique.</sub>
+<img src="docs/captures/hub/labo_chimie.png" height="260"><br><sub>Labo de chimie : tableau périodique coloré par famille, fiche de l'élément carbone.</sub>
+<img src="docs/captures/hub/atelier_circuits.png" height="260"><br><sub>Atelier circuits : console 8 bits à monter composant par composant sur la carte mère.</sub>
+</p>
+
+<p>
+<img src="docs/captures/hub/studio_pixel.png" height="260"><br><sub>Studio pixel : éditeur de sprites avec la palette Æther 32, calques et aperçu.</sub>
+<img src="docs/captures/hub/studio_audio.png" height="260"><br><sub>Studio audio : séquenceur en rouleau de piano, pistes basse et mélodie, réglages du synthé.</sub>
+<img src="docs/captures/hub/artcraft.png" height="260"><br><sub>ArtCraft : suite libre installée (10 logiciels), présentée comme intégration externe.</sub>
+</p>
+
+<p>
+<img src="docs/captures/hub/wowdevsandbox.png" height="260"><br><sub>WowDevSandbox : bac à sable des addons WoW, profils et combats simulés, sans lancer le jeu.</sub>
+<img src="docs/captures/hub/developpement.png" height="260"><br><sub>Développement : lancement de Claude Code local avec choix du modèle, du contexte et des options.</sub>
+<img src="docs/captures/hub/scantrad.png" height="260"><br><sub>Scantrad : traduction de pages de manga en local, avec choix de la langue et des pages.</sub>
+</p>
+
+<p>
+<img src="docs/captures/hub/journal.png" height="260"><br><sub>Journal : événements du Hub (heure, module, détail), le plus récent en haut.</sub>
+</p>
+
+
 ## En bref
 
 - **Deux gardiens, pas une décoration.** Inoue garde la VRAM et la RAM : un seul gros modèle chargé à la

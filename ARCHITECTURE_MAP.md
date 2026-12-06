@@ -812,6 +812,20 @@ docs/
   captures/
     ether_hd2d_jardin.png
     ether_hd2d_lac.png
+    hub/
+      artcraft.png
+      atelier_circuits.png
+      calculatrice.png
+      developpement.png
+      dictionnaire.png
+      journal.png
+      labo_chimie.png
+      scantrad.png
+      studio_audio.png
+      studio_pixel.png
+      tableau_de_bord.png
+      tableur_data_lab.png
+      wowdevsandbox.png
     obs_hud.png
     scantrad_page_test_fr.png
     wow_assistant/
