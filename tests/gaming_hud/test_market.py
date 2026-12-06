@@ -301,3 +301,35 @@ def test_character_render_replaces_the_silhouette(app, tmp_path: Path) -> None:
         time_mod.sleep(0.05)
     app.draw(app.test_ctx)  # l'erreur s'affiche à la place de l'image, sans planter
     assert "introuvable" in app.media.error("char:Ysondre:Aeliana")
+
+
+class FakeClassicBnet(FakeBnet):
+    """Royaume MoP : présent seulement dans l'espace « classic », hôtels séparés par faction."""
+
+    def __call__(self, request, timeout=None):
+        url = request.full_url if hasattr(request, "full_url") else str(request)
+        if "oauth" in url or "namespace=dynamic-classic-eu" not in url:
+            return super().__call__(request, timeout) if "oauth" in url else self.missing(url)
+        self.urls.append(url)
+        if "/realm/index" in url:
+            return self.reply({"realms": [{"name": "Auberdine", "slug": "auberdine"}]})
+        if "/data/wow/realm/auberdine" in url:
+            return self.reply({"connected_realm": {"href": "https://eu.api.blizzard.com/data/wow/connected-realm/4700"}})
+        if "/connected-realm/4700/auctions/index" in url:
+            return self.reply({"auctions": [{"id": 2, "name": "Alliance"}, {"id": 6, "name": "Horde"}]})
+        if "/connected-realm/4700/auctions/6" in url:
+            return self.reply({"auctions": [{"item": {"id": 72092}, "quantity": 20, "buyout": 400000}]})
+        return self.missing(url)
+
+    def missing(self, url):
+        raise urllib.error.HTTPError(url, 404, "inconnu", {}, None)
+
+
+def test_battle_net_classic_auction_house_by_faction(tmp_path: Path) -> None:
+    fake = FakeClassicBnet()
+    api = client(tmp_path, fake)
+    prices = api.classic_auctions("Auberdine", "mists", "Horde")
+    assert prices[72092]["min"] == 20000          # 400 000 pour 20 : ramené à l'unité
+    assert any("/auctions/6" in u for u in fake.urls) and not any("/auctions/2?" in u for u in fake.urls)
+    with pytest.raises(bnet.BnetError, match="pas publiée"):
+        api.classic_auctions("Auberdine", "forever")

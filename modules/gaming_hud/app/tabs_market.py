@@ -65,16 +65,23 @@ def _reload(ui, with_bnet=True):
     if store["busy"]:
         return
     store.update(busy=True, note="Lecture des prix…", ok=True)
+    import features
     market, media = ui.market, ui.media
+    flavor = features.flavor()
 
     def work():
         notes = []
         try:
             market.reload()
             if with_bnet and bnet_enabled(ui) and media is not None and media.available():
-                prices = dict(media.bnet.commodities())
-                if market.realm:
-                    prices.update(media.bnet.realm_auctions(market.realm))
+                if flavor == "retail":
+                    prices = dict(media.bnet.commodities())
+                    if market.realm:
+                        prices.update(media.bnet.realm_auctions(market.realm))
+                else:                      # royaumes Classic : autre espace de l'API, hôtel de la faction
+                    if not market.realm:
+                        raise BnetError("royaume du personnage inconnu (tapez /ha save en jeu)")
+                    prices = dict(media.bnet.classic_auctions(market.realm, flavor, getattr(market, "faction", "")))
                 market.set_bnet(prices)
                 notes.append(f"Battle.net : {len(prices)} objets en vente")
         except BnetError as e:
@@ -99,6 +106,7 @@ def draw_market(ui, ctx, rect):
         ui.settings.set("bnet.region", region)  # région du compte lue par l'addon : rien à choisir
         ui.settings.save()
     market, job = _market(ui, realm)
+    market.faction = getattr(character, "faction", "") or ""
     left = (x, y, 340, h)
     right = (x + 356, y, w - 356, h)
     view = ui.state.setdefault("market_view", "value")

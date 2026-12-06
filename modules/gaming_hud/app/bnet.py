@@ -33,6 +33,11 @@ class BnetError(Exception):
     pass
 
 
+# Espaces de l'API pour les versions Classic (essayés dans l'ordre) et numéros des hôtels par faction.
+CLASSIC_NAMESPACES = {"mists": ("classic",), "tbc": ("classic1x", "classic"), "classic": ("classic1x",)}
+AUCTION_HOUSES = {"alliance": 2, "horde": 6, "neutral": 7, "neutre": 7}
+
+
 def realm_slug(name):
     """« Marécage de Zangar » → « marecage-de-zangar » (forme utilisée par l'API quand l'index n'est pas lu)."""
     plain = unicodedata.normalize("NFKD", name.lower()).encode("ascii", "ignore").decode("ascii")
@@ -161,13 +166,13 @@ class BattleNet:
         return path
 
     # ------------------------------------------------------------------ royaumes
-    def realm(self, realm_name):
+    def realm(self, realm_name, namespace="dynamic"):
         """Royaume (slug, id du royaume connecté) d'après son nom tel que le jeu l'affiche."""
-        index = self.get("/data/wow/realm/index", "dynamic", max_age=WEEK)
+        index = self.get("/data/wow/realm/index", namespace, max_age=WEEK)
         wanted = realm_slug(realm_name)
         slug = next((r.get("slug") for r in index.get("realms", [])
                      if r.get("slug") == wanted or str(r.get("name", "")).lower() == realm_name.lower()), wanted)
-        detail = self.get(f"/data/wow/realm/{slug}", "dynamic", max_age=WEEK)
+        detail = self.get(f"/data/wow/realm/{slug}", namespace, max_age=WEEK)
         href = str((detail.get("connected_realm") or {}).get("href", ""))
         match = re.search(r"/connected-realm/(\d+)", href)
         return {"slug": slug, "connected_realm": int(match.group(1)) if match else None}
@@ -270,6 +275,34 @@ class BattleNet:
         # « buyout » est le prix du lot entier : ramené à l'unité
         return self._summaries(data, lambda a: (a["buyout"] // max(1, int(a.get("quantity", 1))) if a.get("buyout")
                                                 else a.get("unit_price")))
+
+    def classic_auctions(self, realm_name, flavor, faction=""):
+        """{item_id: résumé} de l'hôtel des ventes d'un royaume Classic. Battle.net range ces royaumes dans
+        d'autres espaces que Retail (« classic » pour MoP, « classic1x » pour l'ère classique) et y sépare
+        les hôtels par faction ; sans marchandises communes à la région."""
+        spaces = CLASSIC_NAMESPACES.get(flavor)
+        if not spaces:
+            raise BnetError("cette version n'est pas publiée par l'API Battle.net")
+        error = None
+        for space in spaces:
+            namespace = f"dynamic-{space}"
+            try:
+                connected = self.realm(realm_name, namespace)["connected_realm"]
+                if not connected:
+                    raise BnetError("royaume connecté introuvable")
+                index = self.get(f"/data/wow/connected-realm/{connected}/auctions/index", namespace, max_age=WEEK)
+            except BnetError as exc:
+                error = exc
+                continue
+            houses = [h for h in index.get("auctions", []) or [] if isinstance(h, dict) and h.get("id")]
+            wanted = AUCTION_HOUSES.get(str(faction or "").lower())
+            house = next((h["id"] for h in houses if h["id"] == wanted), houses[0]["id"] if houses else None)
+            if house is None:
+                raise BnetError("aucun hôtel des ventes pour ce royaume")
+            data = self.get(f"/data/wow/connected-realm/{connected}/auctions/{house}", namespace, max_age=HOUR)
+            return self._summaries(data, lambda a: (a["buyout"] // max(1, int(a.get("quantity", 1)))
+                                                    if a.get("buyout") else a.get("unit_price")))
+        raise error or BnetError("royaume introuvable sur Battle.net")
 
     @staticmethod
     def _summaries(data, price_of):
