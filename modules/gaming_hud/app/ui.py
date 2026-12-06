@@ -321,6 +321,15 @@ class UI:
         """Zone cliquable (clic gauche)."""
         self._register(self._buttons, rect, fn)
 
+    def click2(self, rect, left, right):
+        """Zone cliquable des deux boutons (simulateur de talents : clic gauche ajoute, clic droit retire)."""
+        class _Both:
+            def __call__(self):
+                left()
+        both = _Both()
+        both.right = right
+        self._register(self._buttons, rect, both)
+
     def tip(self, rect, tip):
         """Infobulle au survol : dict {'rows': [(texte, couleur, texte_droit)], 'border': couleur, 'footer': texte}
         ou fonction qui le renvoie (calculé seulement au survol)."""
@@ -2300,6 +2309,10 @@ class UI:
             return True
 
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 3:
+            for rect, fn in reversed(self._buttons):
+                if rect.collidepoint(event.pos) and hasattr(fn, "right"):
+                    fn.right()
+                    return True
             if not self._open_menu(event.pos):  # clic droit sur un champ : Couper / Copier / Coller
                 hit = self._sel_hit(event.pos)
                 if hit:                         # clic droit sur un texte : copie la sélection (ou tout le texte)

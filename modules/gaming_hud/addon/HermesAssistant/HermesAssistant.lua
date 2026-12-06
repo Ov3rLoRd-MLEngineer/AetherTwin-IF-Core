@@ -810,7 +810,7 @@ function A:CollectLegacySpellbook()
     local tabs = try(GetNumSpellTabs) or 0
     local book = BOOKTYPE_SPELL or "spell"
     for t = 1, tabs do
-        local tabName, _, offset, count = try(GetSpellTabInfo, t)
+        local tabName, tabTexture, offset, count = try(GetSpellTabInfo, t)
         offset, count = tonumber(offset) or 0, tonumber(count) or 0
         local spells, byName = {}, {}
         for index = offset + 1, offset + count do
@@ -833,7 +833,10 @@ function A:CollectLegacySpellbook()
                 end
             end
         end
-        if #spells > 0 then out[#out + 1] = { name = tabName or ("Onglet " .. t), spells = spells } end
+        if #spells > 0 then
+            local tabIcon, tabIconName = iconOf(tabTexture)       -- icône de l'onglet, telle que dans le grimoire
+            out[#out + 1] = { name = tabName or ("Onglet " .. t), spells = spells, icon = tabIcon, iconName = tabIconName }
+        end
     end
     return out, #out > 0
 end
@@ -865,7 +868,8 @@ function A:CollectSpellbook()
                 end
             end
             if #spells > 0 then
-                out[#out + 1] = { name = line.name or "", spells = spells }
+                local lineIcon, lineIconName = iconOf(line.iconID)
+                out[#out + 1] = { name = line.name or "", spells = spells, icon = lineIcon, iconName = lineIconName }
             end
         end
     end

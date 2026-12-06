@@ -207,7 +207,8 @@ def _normalize_talents(raw):
 
 
 def _normalize_spellbook(raw):
-    return [{"name": _as_dict(line).get("name", ""), "spells": _dict_list(_as_dict(line).get("spells"))}
+    return [{"name": _as_dict(line).get("name", ""), "spells": _dict_list(_as_dict(line).get("spells")),
+             "icon": _as_dict(line).get("icon") or 0, "iconName": _as_dict(line).get("iconName") or ""}
             for line in _as_list(raw)]
 
 

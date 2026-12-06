@@ -3,8 +3,8 @@ Tables du jeu (fichiers DB2, format WDC5 / WDC4) lues dans l'installation, avec 
 communauté (WoWDBDefs, fichiers .dbd) pour nommer les colonnes selon la version (« LAYOUT » du fichier).
 
 Lecture à la demande : l'index (numéro de ligne → emplacement) est construit à l'ouverture, une ligne n'est décodée
-que quand on la demande. Sections chiffrées (contenu pas encore sorti) : ignorées. Tables « éparses » : non gérées
-(aucune des tables utiles au moteur 3D ne l'est).
+que quand on la demande. Sections chiffrées (contenu pas encore sorti) : ignorées. Tables « éparses » (Spell, ItemSparse…) : champs lus
+à la suite, chaînes en clair.
 """
 import os
 import re
@@ -77,14 +77,14 @@ class Table:
         (_total, _bitpacked, _lookup, storage_size, common_size, pallet_size,
          section_count) = struct.unpack_from("<7I", data, off)
         off += 28
-        if self.flags & 1:
-            raise DB2Error("table éparse non gérée")
+        self.sparse = bool(self.flags & 1)          # enregistrements de taille variable (Spell, ItemSparse…)
         self.sections = []
         for _ in range(section_count):
             s = struct.unpack_from("<QIIIIIIII", data, off)
             off += 40
             self.sections.append({"key": s[0], "offset": s[1], "records": s[2], "strings": s[3],
-                                  "ids": s[5], "relations": s[6], "offset_map": s[7], "copies": s[8]})
+                                  "records_end": s[4], "ids": s[5], "relations": s[6], "offset_map": s[7],
+                                  "copies": s[8]})
         off += 4 * self.field_count                                     # structure des champs (redite)
         self.storage = []
         for _ in range(storage_size // 24):
@@ -112,10 +112,73 @@ class Table:
                            % (len(self.columns), self.field_count))
         self._index = {}
         self._relations = {}
+        # chaînes : le décalage lu est compté dans la suite virtuelle « tous les enregistrements, puis toutes les
+        # chaînes » de toutes les sections ; on le ramène à la position réelle dans le fichier
+        rec_virtual = str_virtual = 0
         for sec in self.sections:
-            self._index_section(sec)
+            sec["rec_virtual"], sec["str_virtual"] = rec_virtual, str_virtual
+            sec["str_start"] = sec["offset"] + sec["records"] * self.record_size
+            rec_virtual += sec["records"] * self.record_size
+            str_virtual += sec["strings"]
+        self._records_total = rec_virtual
+        for n, sec in enumerate(self.sections):
+            self._index_section(sec, n)
 
-    def _index_section(self, sec):
+    def _index_sparse(self, sec, section_no):
+        """Table éparse : après les enregistrements, identifiants, copies, table des positions (décalage, taille),
+        relations, puis identifiants de la table des positions."""
+        data = self.data
+        if sec["key"] and not any(data[sec["offset"]:sec["offset"] + 4096]):
+            return
+        pos = sec["records_end"]
+        ids = list(struct.unpack_from("<%dI" % (sec["ids"] // 4), data, pos)) if sec["ids"] else None
+        pos += sec["ids"]
+        copies = [struct.unpack_from("<II", data, pos + k * 8) for k in range(sec["copies"])]
+        pos += sec["copies"] * 8
+        entries = [struct.unpack_from("<IH", data, pos + k * 6) for k in range(sec["offset_map"])]
+        pos += sec["offset_map"] * 6
+        relation = {}
+        if sec["relations"]:
+            count = struct.unpack_from("<I", data, pos)[0]
+            for k in range(count):
+                foreign, index = struct.unpack_from("<II", data, pos + 12 + k * 8)
+                relation[index] = foreign
+            pos += sec["relations"]
+        map_ids = list(struct.unpack_from("<%dI" % len(entries), data, pos)) if entries else []
+        for i, (offset, size) in enumerate(entries):
+            rid = ids[i] if ids and i < len(ids) else (map_ids[i] if i < len(map_ids) else None)
+            if rid is not None and size:
+                self._index[rid] = (offset, relation.get(i), section_no)
+        for new, old in copies:
+            if old in self._index:
+                self._index[new] = self._index[old]
+
+    def _sparse_row(self, at):
+        """Champs lus à la suite (pas de compression) ; chaînes en clair terminées par 0."""
+        out, pos = {}, at
+        for column in self.columns:
+            kind = self.types.get(column["name"], "int")
+            values = []
+            for _ in range(column["array"]):
+                if kind in ("string", "locstring"):
+                    end = self.data.find(b"\x00", pos)
+                    values.append(self.data[pos:end].decode("utf-8", "replace"))
+                    pos = end + 1
+                elif kind == "float":
+                    values.append(struct.unpack_from("<f", self.data, pos)[0])
+                    pos += 4
+                else:
+                    size = max(1, column["bits"] // 8)
+                    raw = int.from_bytes(self.data[pos:pos + size], "little", signed=not column["unsigned"])
+                    values.append(raw)
+                    pos += size
+            out[column["name"]] = values if column["array"] > 1 else values[0]
+        return out
+
+    def _index_section(self, sec, section_no=0):
+        if self.sparse:
+            self._index_sparse(sec, section_no)
+            return
         data, start, count = self.data, sec["offset"], sec["records"]
         if count == 0:
             return
@@ -139,7 +202,7 @@ class Table:
             rid = ids[i] if ids else self._field(at, self.id_index, None)
             if isinstance(rid, list):
                 rid = rid[0]
-            self._index[rid] = (at, relation.get(i))
+            self._index[rid] = (at, relation.get(i), section_no)
         for new, old in copies:
             if old in self._index:
                 self._index[new] = self._index[old]
@@ -174,7 +237,16 @@ class Table:
             raise DB2Error(f"compression {kind} non gérée")
         return out
 
-    def _convert(self, values, column, at, i):
+    def _string_at(self, section, field_pos, value):
+        """Position réelle d'une chaîne (décalage relatif au champ, dans la suite virtuelle des sections)."""
+        sec = self.sections[section]
+        target = sec["rec_virtual"] + (field_pos - sec["offset"]) + value - self._records_total
+        for other in self.sections:
+            if other["str_virtual"] <= target < other["str_virtual"] + other["strings"]:
+                return other["str_start"] + target - other["str_virtual"]
+        return -1
+
+    def _convert(self, values, column, at, i, section=0):
         kind = self.types.get(column["name"], "int")
         if kind == "float":
             return [struct.unpack("<f", struct.pack("<I", v & 0xFFFFFFFF))[0] for v in values]
@@ -182,11 +254,13 @@ class Table:
             field_at = at + self.storage[i][0] // 8
             out = []
             for k, v in enumerate(values):
-                p = field_at + k * 4 + v
-                end = self.data.find(b"\0", p)
-                out.append(self.data[p:end].decode("utf-8", "replace") if 0 <= p < len(self.data) else "")
+                p = self._string_at(section, field_at + k * 4, v) if v else -1
+                end = self.data.find(b"\0", p) if p >= 0 else -1
+                out.append(self.data[p:end].decode("utf-8", "replace") if 0 <= p < end else "")
             return out
         bits = column["bits"]
+        if bits < 32:                       # valeur de palette sur 4 octets : on ne garde que la largeur déclarée
+            values = [v & ((1 << bits) - 1) for v in values]
         if not column["unsigned"] and bits < 64:
             values = [v - (1 << bits) if v >> (bits - 1) & 1 else v for v in values]
         return values
@@ -205,10 +279,10 @@ class Table:
         found = self._index.get(rid)
         if found is None:
             return None
-        at, relation = found
-        out = {}
-        for i, column in enumerate(self.columns):
-            values = self._convert(self._field(at, i, rid, column), column, at, i)
+        at, relation, section = found
+        out = self._sparse_row(at) if self.sparse else {}
+        for i, column in enumerate([] if self.sparse else self.columns):
+            values = self._convert(self._field(at, i, rid, column), column, at, i, section)
             out[column["name"]] = values if column["array"] > 1 else values[0]
         for column in self.all_columns:
             if not column["inline"]:

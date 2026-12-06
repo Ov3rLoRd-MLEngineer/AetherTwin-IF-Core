@@ -475,6 +475,7 @@ modules/
       orihime.py
       orihime_voice.py
       overlay.py
+      paper.py
       profit.py
       quests.py
       README.md
@@ -493,7 +494,9 @@ modules/
       tabs_orihime.py
       tabs_reports.py
       tabs_routine.py
+      tabs_talents.py
       tabutil.py
+      talent_data.py
       theme.py
       ui.py
       vision.py
@@ -730,6 +733,7 @@ tests/
     test_routine.py
     test_settings_bnet.py
     test_simc.py
+    test_talents.py
     test_ui_fixes.py
     test_versions_icons_3d.py
     test_waypoints.py

@@ -113,12 +113,19 @@ def draw_talent_trees(ui, t, area):
     ui.scroll_end()
 
 
-def draw_talents(ui, ctx, rect):
+def draw_talents_list(ui, ctx, rect):
+    """Talents tels qu'exportés par l'addon, sans le grimoire (Retail, ou tables du jeu illisibles)."""
+    draw_talents(ui, ctx, rect, with_book=False)
+
+
+def draw_talents(ui, ctx, rect, with_book=True):
     x, y, w, h = rect
     c, data = ctx.character, ctx.data
     _derive_talent_tabs(data.talents)
     trees = bool(data.talents.get("tabs") and data.talents["nodes"])   # Classic / TBC : 3 arbres, plus large
     lw = 3 * 4 * TREE_CELL + 2 * TREE_GAP + 3 * 12 + 20 if trees else 520
+    if not with_book:
+        lw = w
     left = (x, y, lw, h)
     right = (x + lw + 16, y, w - lw - 16, h)
 
@@ -174,6 +181,8 @@ def draw_talents(ui, ctx, rect):
         ui.scroll_end()
 
     # ---------------- Grimoire
+    if not with_book:
+        return
     book = data.spellbook
     ui.frame(right, f"Grimoire ({data.spell_count()} sorts)")
     if not book:
@@ -627,7 +636,8 @@ from tabs_routine import draw_week  # noqa: E402
 import waypoints  # noqa: E402
 from tabs_reports import draw_reports  # noqa: E402
 from tabs_orihime import draw_orihime  # noqa: E402
+from tabs_talents import draw_talents_tab  # noqa: E402
 
-DRAWERS = [None, draw_talents, draw_quest_journal, draw_bags, draw_professions, draw_achievements,
+DRAWERS = [None, draw_talents_tab, draw_quest_journal, draw_bags, draw_professions, draw_achievements,
            draw_collections, draw_activity, draw_reputations, draw_week, draw_instances, draw_market, draw_reports, draw_bestiary,
            draw_hermes, draw_orihime]
