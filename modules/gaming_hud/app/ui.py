@@ -1944,7 +1944,7 @@ class UI:
         model = self.media.value(media_key)
         engine = self._engine_for(self.cur)
         if model:
-            engine.show(model, features.current_folder())
+            engine.show(model, model.get("folder") or features.current_folder())
             message = engine.draw(self.screen, view)
             if self.cur == "app":
                 self._engine_rect = view
@@ -2060,14 +2060,49 @@ class UI:
     def _bnet_ready(self):
         return self.media is not None and self.media.available()
 
-    def creature_3d(self, npc_id, caption=""):
-        """Créature (bestiaire, mascotte) : modèle lu dans le cache du jeu, sinon Battle.net."""
+    def _creature_table_display(self, folder, npc_id):
+        """Modèle d'un PNJ dans la table « Creature » du jeu (mascottes, montures, quelques PNJ), ou 0."""
+        try:
+            row = self.engine3d.assets(folder).table("Creature").row(int(npc_id)) or {}
+        except Exception:
+            return 0
+        displays = row.get("DisplayID") or []
+        displays = displays if isinstance(displays, (list, tuple)) else [displays]
+        return next((int(d) for d in displays if d), 0)
+
+    def _display_folder(self, folder, display):
+        """Version dont les fichiers ont ce modèle : la version jouée, sinon Retail (modèle plus récent)."""
+        for candidate in (folder, "_retail_"):
+            try:
+                if self.engine3d.assets(candidate).table("CreatureDisplayInfo").row(int(display)) is not None:
+                    return candidate
+            except Exception:
+                continue
+        return ""
+
+    def creature_3d(self, npc_id, caption="", display=0):
+        """Créature (bestiaire, mascotte). Modèle noté par l'addon en la croisant, sinon cache du jeu, sinon
+        table « Creature » des fichiers du jeu, sinon Battle.net. Absent de la version jouée : celui de Retail."""
         import features
         import model3d
-        cache = self._creature_cache()
-        display = cache.display_id(features.current_folder(), npc_id) if cache and npc_id else 0
+        folder = features.current_folder() or "_retail_"
+        if not display and npc_id:
+            cache = self._creature_cache()
+            display = cache.display_id(folder, npc_id) if cache else 0
+        if not display and npc_id and self.engine3d is not None:
+            display = (self._creature_table_display(folder, npc_id)
+                       or (folder != "_retail_" and self._creature_table_display("_retail_", npc_id)))
+        if display and npc_id and self.engine3d is not None and not self._display_folder(folder, display):
+            # modèle envoyé par le serveur mais absent des fichiers installés (ex. Forever) : celui des tables
+            display = (self._creature_table_display(folder, npc_id)
+                       or self._creature_table_display("_retail_", npc_id) or display)
         if display:
-            return model3d.display_model(display, caption)
+            model = model3d.display_model(display, caption)
+            if self.engine3d is not None:
+                where = self._display_folder(folder, display)
+                if where and where != folder:
+                    model["folder"] = where
+            return model
         if self.engine3d is None and self._bnet_ready():          # visionneuse Wowhead seulement
             return model3d.creature_model(self.media.bnet, npc_id, caption)
         raise ValueError("créature pas encore vue en jeu : son modèle s'affichera après l'avoir croisée")

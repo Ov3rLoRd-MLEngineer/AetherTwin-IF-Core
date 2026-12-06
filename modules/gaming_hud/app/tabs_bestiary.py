@@ -129,10 +129,10 @@ def _detail(ui, rect, e, bestiary):
     if ui.bnet_images():                           # sans moteur 3D local seulement
         ui.media.request(key, lambda cid=e["id"]: ui.media.bnet.creature_image(cid))
         ui.media_view(box, key, "Image de la créature", (50, 40, 40), "object")
-        ui.view3d_box(box, key, lambda cid=e["id"], n=e["name"]: ui.creature_3d(cid, n))
+        ui.view3d_box(box, key, lambda cid=e["id"], n=e["name"], d=e.get("display", 0): ui.creature_3d(cid, n, d))
     elif ui.engine3d_active():                     # sans Battle.net : le modèle vu par le jeu
         ui.model_placeholder(box, "Image de la créature", (50, 40, 40), "object")
-        ui.view3d_box(box, key, lambda cid=e["id"], n=e["name"]: ui.creature_3d(cid, n))
+        ui.view3d_box(box, key, lambda cid=e["id"], n=e["name"], d=e.get("display", 0): ui.creature_3d(cid, n, d))
     else:
         ui.model_placeholder(box, "Image de la créature", (50, 40, 40), "object",
                              note="image : API Battle.net (Paramètres > Jeu)")

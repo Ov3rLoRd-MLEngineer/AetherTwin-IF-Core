@@ -329,5 +329,6 @@ def merge_entry(key, log, addon, note):
         "spells": spells, "loot": loot, "loots": loots, "money": _int(addon.get("money")),
         "avgMoney": (_int(addon.get("money")) / loots) if loots else 0,
         "seen": max(_int(log.get("seen")), _int(addon.get("seen")), _int(log.get("lastKill"))),
+        "display": _int(addon.get("display")),          # modèle noté par l'addon en la croisant
         "note": note,
     }

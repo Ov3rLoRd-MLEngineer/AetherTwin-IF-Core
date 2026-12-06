@@ -125,3 +125,29 @@ def test_casc_reopens_after_a_game_update(monkeypatch) -> None:
     monkeypatch.setattr(c, "_get", fake_get)
     assert c.get(42) == b"ok"                 # index relu une fois, puis le fichier est trouvé
     assert opened == [1] and calls == [42, 42]
+
+
+def test_creature_model_without_meeting_it(monkeypatch) -> None:
+    import types
+
+    import features
+    import ui as uimod
+
+    class Table:
+        def __init__(self, rows):
+            self.rows = rows
+
+        def row(self, rid):
+            return self.rows.get(int(rid))
+
+    tables = {"_classic_": {"Creature": Table({61071: {"DisplayID": [6297, 0, 0, 0]}}),
+                            "CreatureDisplayInfo": Table({6297: {}})},
+              "_retail_": {"Creature": Table({}), "CreatureDisplayInfo": Table({6297: {}, 500: {}})}}
+    engine = types.SimpleNamespace(assets=lambda f: types.SimpleNamespace(table=lambda n: tables[f][n]))
+    u = types.SimpleNamespace(engine3d=engine, media=None, _creature_cache=lambda: None, _bnet_ready=lambda: False)
+    for name in ("_creature_table_display", "_display_folder", "creature_3d"):
+        setattr(u, name, types.MethodType(getattr(uimod.UI, name), u))
+    monkeypatch.setattr(features, "current_folder", lambda: "_classic_")
+    assert u.creature_3d(61071, "Petite grenouille")["id"] == 6297     # table « Creature », jamais croisée
+    model = u.creature_3d(30, "Araignée", display=500)                  # noté par l'addon, absent de MoP
+    assert model["id"] == 500 and model["folder"] == "_retail_"

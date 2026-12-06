@@ -2198,6 +2198,30 @@ local function BestiaryEntry(id, name)
 end
 
 local noted = {}   -- GUID déjà relevés pendant la session : une fiche par créature, pas à chaque image
+
+-- Modèle affiché d'une créature : un cadre de modèle invisible prend l'unité et rend son numéro d'affichage.
+-- Gardé dans la fiche : le cache du jeu (creaturecache.wdb) est vidé à chaque mise à jour, pas le bestiaire.
+local displayProbe
+local function UnitDisplay(unit)
+    if displayProbe == nil then
+        displayProbe = false
+        if type(CreateFrame) ~= "function" then return nil end
+        local ok, frame = pcall(CreateFrame, "PlayerModel", nil, UIParent)
+        if not ok or type(frame) ~= "table" then return nil end
+        local placed = pcall(function()
+            frame:SetSize(2, 2)
+            frame:SetPoint("TOPLEFT", UIParent, "BOTTOMRIGHT", 50, -50)   -- hors écran
+            frame:SetAlpha(0)
+        end)
+        if placed then displayProbe = frame end
+    end
+    if not displayProbe or not displayProbe.GetDisplayInfo then return nil end
+    if not pcall(displayProbe.SetUnit, displayProbe, unit) then return nil end
+    local ok, display = pcall(displayProbe.GetDisplayInfo, displayProbe)
+    pcall(displayProbe.ClearModel, displayProbe)
+    display = ok and plainNumber(display)
+    return (display and display > 0) and display or nil
+end
 function A:NoteCreature(unit)
     if not (type(UnitExists) == "function" and try(UnitExists, unit)) or try(UnitIsPlayer, unit) then return end
     local guid = try(UnitGUID, unit)
@@ -2214,6 +2238,8 @@ function A:NoteCreature(unit)
     e.class = try(UnitClassification, unit) or e.class
     e.ctype = try(UnitCreatureType, unit) or e.ctype
     e.family = try(UnitCreatureFamily, unit) or e.family
+    local shown, display = pcall(UnitDisplay, unit)
+    if shown and display then e.display = display end
     local hp = plainNumber(try(UnitHealthMax, unit))
     if hp and hp > (e.hp or 0) then e.hp = hp end
     local power = plainNumber(try(UnitPowerMax, unit))
