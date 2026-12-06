@@ -135,9 +135,8 @@ timers de boss appris et packs de voix. Tout passe par des fichiers ; rien n'est
 - Les essais en jeu n'ont été faits que sur **Retail** (version découverte). Classic Era, Anniversary / TBC, MoP Classic
   et Forever sont vérifiés par simulation et par lecture des fichiers du jeu, pas en jeu.
 - L'arbre de talents moderne de Retail et son simulateur ne sont pas encore faits.
-- Onglet Personnage : la vue d'ensemble (infos, métiers, quêtes, sacs, session) est en place mais pas finie
-  visuellement : icônes des métiers et des sacs encore en lettres tant qu'elles ne sont pas lues, liseré parasite
-  autour du sac ouvert, bas des colonnes vide, fiche du personnage pas encore intégrée à cette vue.
+- Onglet Personnage : métiers en grille d'icônes et sacs comme en jeu (barre des sacs, sac ouvert) en place ;
+  restent le bas des colonnes à remplir et l'icône du sac à dos (« SA ») tant que le jeu ne l'a pas fournie.
 - Métiers : présentation pas encore identique à Retail sur toutes les versions ; instances pas encore adaptées
   à chaque version.
 - Métiers des versions Classic : seules les recettes apprises sont listées.

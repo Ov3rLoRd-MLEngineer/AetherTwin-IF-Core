@@ -1646,14 +1646,19 @@ class UI:
         professions = len(ctx.craft.professions) if ctx.craft and ctx.craft.professions else 1
         session = ctx.session
         session_lines = 2 if session and (session["seconds"] or session["levels"] or session["money"]) else 1
-        left = self.split_column(body - 300 - gap, [(48 + 24 + 14, 48 + 24 * professions + 14),
+        prof_rows = (professions + 2) // 3                    # grille d'icônes, 3 par rangée
+        left = self.split_column(body - 300 - gap, [(48 + 96 + 10, 48 + 96 * prof_rows + 10),
                                                     (48 + 24 + 14, 48 + 24 * session_lines + 14)], gap)
         quests = len(ctx.quests.quests) or 1
         inv = ctx.inventory
         items = len(inv.top_items(60)) if inv is not None else 0
         recipes = 34 if ctx.craft is not None and ctx.craft.recipes else 0
-        middle = self.split_column(body, [(62 + 26 * 3 + 12, 62 + 26 * quests + 12),
-                                          (96 + 22 * 3 + recipes + 12, 96 + 22 * max(1, items) + recipes + 12)], gap)
+        inv_rows = (96 + 22 * 3 + recipes + 12, 96 + 22 * max(1, items) + recipes + 12)
+        if inv is not None and inv.bags:                      # barre des sacs + sac ouvert, comme en jeu
+            slots = max((b["slots"] for b in inv.bags), default=16)
+            win = 34 + ((slots + 3) // 4) * 46 - 4 + 38
+            inv_rows = (156 + win + 12, 156 + win + 12)
+        middle = self.split_column(body, [(62 + 26 * 3 + 12, 62 + 26 * quests + 12), inv_rows], gap)
         return [300] + left, middle
 
     def _draw_dashboard(self, ctx):
@@ -1711,6 +1716,22 @@ class UI:
         x, y, w, h = rect
         self.frame(rect, "Métiers")
         py = y + 48
+        if craft and craft.professions:                       # grille d'icônes, comme l'onglet Métiers
+            import tabs
+            cw = (w - 32 - 16) // 3
+            for i, (name, info) in enumerate(list(craft.professions.items())[:3 * max(1, (h - 58) // 96)]):
+                short, spell = tabs._profession_look(name)
+                cell = pygame.Rect(x + 16 + (i % 3) * (cw + 8), py + (i // 3) * 96, cw, 88)
+                pygame.draw.rect(self.screen, (26, 26, 30), cell, border_radius=8)
+                pygame.draw.rect(self.screen, (80, 70, 50), cell, 1, border_radius=8)
+                icon = pygame.Rect(cell.centerx - 22, cell.y + 8, 44, 44)
+                self.icon("spell", spell, icon, border=C["gold"], fallback=short)
+                level, maxl = info["level"], info.get("max_level", 0)
+                self.text(self.fit(short, "small", cw - 8), "small", "text", (cell.centerx, cell.y + 54), anchor="midtop")
+                self.text(f"{level}/{maxl}" if maxl else str(level), "tiny", "light_gray", (cell.centerx, cell.y + 71),
+                          anchor="midtop")
+                self.tip(cell, {"rows": [(name, C["gold"], f"{level}/{maxl}" if maxl else str(level))]})
+            return
         if craft and craft.professions:
             rows = max(1, (h - 48 - 14) // 24)
             name_w = min(170, int((w - 32) * 0.42))           # nom | barre | niveau : tout tient dans le cadre
@@ -1783,6 +1804,29 @@ class UI:
         percent = 100 * used / total if total else 0
         self.bar((x + 16, y + 46, w - 32, 14), percent, C["red"] if percent >= 95 else C["green"], (28, 46, 32))
         self.text(f"{used}/{total} emplacements  ·  {inv.free_slots()} libres", "small", "light_gray", (x + 16, y + 66))
+        if inv.bags:                                          # barre des sacs (clic : ouvrir) et le sac ouvert
+            import tabs
+            opened = self.state.get("dash_bag", 0)
+            if not any(b["bag"] == opened for b in inv.bags):
+                opened = inv.bags[0]["bag"]
+            bx = x + 16
+            for bag in inv.bags:
+                cell = pygame.Rect(bx, y + 96, 44, 44)
+                sel = bag["bag"] == opened
+                if sel:
+                    pygame.draw.rect(self.screen, C["gold"], cell.inflate(6, 6), 2, border_radius=6)
+                self.icon("item", bag.get("id") or 0, cell, border=C["gold"] if sel else (110, 90, 60),
+                          fallback="Sac" if bag["bag"] == 0 else tabs._bag_name(self, bag))
+                self.text(str(bag["slots"]), "tiny", "text", (cell.right - 3, cell.bottom - 1), anchor="bottomright",
+                          shadow=True)
+                self.tip(cell, {"rows": [(tabs._bag_name(self, bag), C["gold"], ""),
+                                         ("Clic : ouvrir ce sac", C["gray"], "")]})
+                self.click(cell, lambda b=bag["bag"]: self.state.update(dash_bag=b))
+                bx += 54
+            bag = next(b for b in inv.bags if b["bag"] == opened)
+            win_w = 24 + 4 * tabs._BAG_SLOT + 3 * tabs._BAG_GAP
+            tabs._bag_window(self, bag, (x + (w - win_w) // 2, y + 154), tabs._BAG_SLOT, lambda item: True)
+            return
         py = y + 96
         recipes = 34 if craft is not None and craft.recipes else 0
         for item in inv.top_items(max(1, (h - 96 - recipes - 12) // 22)):
