@@ -13,11 +13,47 @@ Tout est SIMULÉ : ce bac à sable sert à tester vite, il ne remplace pas un es
 
 from __future__ import annotations
 
+import locale
 import re
 import time
 from pathlib import Path
 
 LUA_DIR = Path(__file__).resolve().parent / "lua"
+# Textes UTF-8 abîmés dans une sauvegarde (coupés au milieu d'un caractère) : le jeu les écrirait tels quels ; ici
+# on les signale (erreur Lua) et on enregistre une copie réparée, pour que la suite (WoW Assistant) reste lisible.
+UTF8_LUA = r"""
+local function badUtf8(s)
+    local i, n = 1, #s
+    while i <= n do
+        local c = s:byte(i)
+        local len = c < 0x80 and 1 or (c >= 0xF0 and c <= 0xF4 and 4) or (c >= 0xE0 and 3) or (c >= 0xC2 and 2) or 0
+        if len == 0 then return true end
+        for j = 1, len - 1 do
+            local d = s:byte(i + j)
+            if not d or d < 0x80 or d > 0xBF then return true end
+        end
+        i = i + len
+    end
+    return false
+end
+local function fix(s) return badUtf8(s) and (s:gsub("[\128-\255]", "?")) or s end
+function WDS_Utf8Copy(t, path, bad, seen)
+    seen = seen or {}
+    if seen[t] then return nil end
+    seen[t] = true
+    local out = {}
+    for k, v in pairs(t) do
+        local key, val = k, v
+        if type(k) == "string" and badUtf8(k) then key = fix(k) bad[#bad + 1] = path .. "." .. key .. " (clé)" end
+        if type(v) == "string" and badUtf8(v) then val = fix(v) bad[#bad + 1] = path .. "." .. fix(tostring(k)) end
+        if type(v) == "table" and rawget(v, "_kind") == nil then
+            val = WDS_Utf8Copy(v, path .. "." .. fix(tostring(k)), bad, seen)
+        end
+        if val ~= nil then out[key] = val end
+    end
+    return out
+end
+"""
 COLOR_CODES = re.compile(r"\|c[0-9a-fA-F]{8}|\|r|\|T[^|]*\|t|\|A[^|]*\|a|\|H[^|]*\|h|\|h")
 
 
@@ -246,7 +282,11 @@ class Runtime:
         import lupa.lua51 as lupa  # Lua 5.1 « officiel » : mêmes limites que le jeu
 
         self._lupa = lupa
+        # Le client du jeu tourne avec la locale C : %s, %a… ne connaissent que l'ASCII. Sans cela, la locale
+        # Windows (cp1252) fait de l'octet 0xA0 une espace et coupe « à » (C3 A0) en deux dans les gsub.
+        locale.setlocale(locale.LC_CTYPE, "C")
         self.lua = lupa.LuaRuntime(unpack_returned_tuples=True, register_eval=False)
+        self.lua.execute(UTF8_LUA)
         g = self.lua.globals()
         g.WDS_W, g.WDS_H = self.size
         wds = self.lua.table()
@@ -389,7 +429,14 @@ class Runtime:
                 values = {}
                 for var in names:
                     value = g[var]
-                    values[var] = self.from_lua(value) if value is not None else None
+                    try:
+                        values[var] = self.from_lua(value) if value is not None else None
+                    except UnicodeDecodeError:
+                        bad = self.lua.table()
+                        fixed = g.WDS_Utf8Copy(value, var, bad)
+                        where = ", ".join(str(b) for b in list(bad.values())[:5])
+                        self._error(f"SavedVariables {name}", f"texte UTF-8 invalide (caractère coupé) : {where}")
+                        values[var] = self.from_lua(fixed)
                 base.mkdir(parents=True, exist_ok=True)
                 path = base / f"{name}.lua"
                 path.write_text(serialize_saved(values), encoding="utf-8", newline="\n")

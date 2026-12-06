@@ -162,7 +162,7 @@ def _limit(items, n):
 
 SLOT_NAMES = {1: "Tête", 2: "Cou", 3: "Épaules", 4: "Chemise", 5: "Torse", 6: "Taille", 7: "Jambes", 8: "Pieds",
               9: "Poignets", 10: "Mains", 11: "Doigt 1", 12: "Doigt 2", 13: "Bijou 1", 14: "Bijou 2", 15: "Dos",
-              16: "Main droite", 17: "Main gauche", 19: "Tabard"}
+              16: "Main droite", 17: "Main gauche", 18: "À distance", 19: "Tabard"}
 QUALITIES = {0: "médiocre (gris)", 1: "commun (blanc)", 2: "inhabituel (vert)", 3: "rare (bleu)", 4: "épique (violet)",
              5: "légendaire (orange)", 6: "artefact", 7: "héritage"}
 

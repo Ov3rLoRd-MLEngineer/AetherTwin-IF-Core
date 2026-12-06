@@ -24,7 +24,7 @@ HUD_APP = REPO_ROOT / "modules" / "gaming_hud" / "app"
 DATA_DIR = REPO_ROOT / "data" / "wow_dev_sandbox"
 PROFILE_DIR = DATA_DIR / "profiles"
 QUEST_PACKS = REPO_ROOT / "modules" / "gaming_hud" / "addon" / "AetherQuest_Data"
-PROFILE_FORMAT = 2
+PROFILE_FORMAT = 5
 
 # dossier -> réglages de la version simulée
 VERSIONS = {
@@ -91,7 +91,7 @@ SPELLS = {
     4: (1752, 2098, 1784, 53),
     5: (585, 2061, 17, 589),
     6: (49998, 45477, 47541, 49576),
-    7: (403, 331, 324, 8042),
+    7: (403, 331, 324, 8042, 188196, 77472, 192106),  # identifiants modernes en plus (Retail)
     8: (133, 116, 1459, 118),
     9: (686, 172, 702, 5782),
     10: (100780, 109132, 115178, 107428),
@@ -133,6 +133,14 @@ WEAPONS = {
     12: [((13, 21), 2, (9,)), ((13, 22), 2, (9,))],
     13: [((17,), 2, (10,))],
 }
+# Emplacement 18 avant Mists of Pandaria pour les classes sans arc ni baguette : (types, classe d'objet, sous-classes)
+RANGED_EXTRA = {
+    1: ((15, 26, 25), 2, (2, 3, 18, 16)),  # guerrier : arc, fusil, arbalète ou arme de jet
+    4: ((15, 26, 25), 2, (2, 3, 18, 16)),  # voleur
+    2: ((28,), 4, (7,)),  # paladin : libram
+    11: ((28,), 4, (8,)),  # druide : idole
+    7: ((28,), 4, (9,)),  # chaman : totem
+}
 INV_SLOTS = {
     1: [1],
     2: [2],
@@ -170,6 +178,8 @@ EQUIP_LOC = {
     15: "INVTYPE_RANGED",
     26: "INVTYPE_RANGEDRIGHT",
     23: "INVTYPE_HOLDABLE",
+    25: "INVTYPE_THROWN",
+    28: "INVTYPE_RELIC",
 }
 BAG_ITEMS = (6948, 118, 929, 4306, 2589, 2770, 765, 2447)  # pierre de foyer, potions, tissus, minerai, herbes
 RACE_NAMES = {
@@ -393,26 +403,34 @@ def build_version(folder: str, root: Path | None = None, log=print) -> list[dict
             for slot in slots:
                 if slot in equipment:
                     continue
-                entry = catalog.best((wanted[0],), wanted[1], wanted[2], class_id, race_bit, used)
+                types = (5, 20) if wanted[0] in (5, 20) else (wanted[0],)  # torse ou robe : le meilleur des deux
+                entry = catalog.best(types, wanted[1], wanted[2], class_id, race_bit, used)
                 if entry:
                     used.add(entry[2])
                     equipment[slot] = entry[2]
                     items[entry[2]] = catalog.describe(entry[3], entry[4])
         for n, (invtypes, iclass, subs) in enumerate(WEAPONS[class_id]):
             ranged = bool(set(invtypes) & {15, 26})
-            if folder == "_retail_" and (subs == (19,) or (class_id == 3 and not ranged)):
-                continue  # Retail : plus de baguette, le chasseur tire à l'arc
-            slot = (16 if folder == "_retail_" else 18) if ranged else (16 if n == 0 or class_id == 3 else 17)
+            modern = folder in ("_retail_", "_classic_")  # plus d'emplacement à distance depuis Mists of Pandaria
+            if modern and (subs == (19,) or (class_id == 3 and not ranged)):
+                continue  # baguette retirée, le chasseur tire à l'arc en main droite
+            slot = (16 if modern else 18) if ranged else (16 if n == 0 or class_id == 3 else 17)
             entry = catalog.best(invtypes, iclass, subs, class_id, race_bit, set(equipment.values()))
             if entry:
                 equipment[slot] = entry[2]
+                items[entry[2]] = catalog.describe(entry[3], entry[4])
+        if folder not in ("_retail_", "_classic_") and 18 not in equipment and class_id in RANGED_EXTRA:
+            entry = catalog.best(*RANGED_EXTRA[class_id], class_id, race_bit, set(equipment.values()))
+            if entry:  # relique (paladin, druide, chaman) ou arme de jet (guerrier, voleur)
+                equipment[18] = entry[2]
                 items[entry[2]] = catalog.describe(entry[3], entry[4])
         bag_slots = {}
         for n, iid in enumerate(BAG_ITEMS, start=1):
             base, sparse = assets.table("Item").row(iid), assets.table("ItemSparse").row(iid)
             if base and sparse and sparse.get("Display_lang"):
                 items[iid] = catalog.describe(sparse, base)
-                bag_slots[n] = {"id": iid, "count": 1 if iid == 6948 else 5 + n}
+                stack = max(1, int(items[iid].get("stack") or 1))
+                bag_slots[n] = {"id": iid, "count": 1 if iid == 6948 else min(5 + n, stack)}
         bags = {0: {"name": "Sac à dos", "size": 16, "slots": bag_slots}}
         for b in range(1, 5):
             bags[b] = {"name": "Sac simulé", "size": 16, "slots": {}}
@@ -460,7 +478,8 @@ def build_version(folder: str, root: Path | None = None, log=print) -> list[dict
         else:
             quests = [dict(q, level=level) for q in retail_quests]
         for i, q in enumerate(quests):
-            q["objectives"] = [{"text": "Objectif simulé : 0/1", "type": "monster", "done": i % 3 == 0}]
+            done = i % 3 == 0
+            q["objectives"] = [{"text": f"Objectif simulé : {int(done)}/1", "type": "monster", "done": done}]
             q["complete"] = i % 3 == 0
         spec = None
         for s in sorted(specs.get(class_id, []), key=lambda r: r.get("OrderIndex", 0)):

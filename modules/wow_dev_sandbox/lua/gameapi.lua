@@ -622,10 +622,25 @@ if MODERN then
         IsTradeSkillReady = function() return true end, GetChildProfessionInfo = function() return nil end,
     }
 else
-    function GetNumSkillLines() return #PROFS end
+    -- Fenêtre des compétences du jeu : des en-têtes, puis les lignes ; seuls les métiers principaux sont
+    -- abandonnables. Ordre du client : Métiers, Compétences secondaires, Compétences d'armes, Armures, Langues.
+    local SKILLS = { { "Métiers", true } }
+    for _, p in ipairs(PROFS) do SKILLS[#SKILLS + 1] = { p.name, false, p.rank or 1, p.max or 300, true } end
+    local cap = (PROFS[1] and PROFS[1].max) or 300
+    SKILLS[#SKILLS + 1] = { "Compétences secondaires", true }
+    SKILLS[#SKILLS + 1] = { "Cuisine", false, cap, cap, false }
+    SKILLS[#SKILLS + 1] = { "Secourisme", false, cap, cap, false }
+    SKILLS[#SKILLS + 1] = { "Compétences d'armes", true }
+    SKILLS[#SKILLS + 1] = { "Défense", false, P.player.level * 5, P.player.level * 5, false }
+    SKILLS[#SKILLS + 1] = { "Mains nues", false, P.player.level * 5, P.player.level * 5, false }
+    SKILLS[#SKILLS + 1] = { "Langues", true }
+    SKILLS[#SKILLS + 1] = { P.player.faction == "Horde" and "Orc" or "Commun", false, 300, 300, false }
+    function GetNumSkillLines() return #SKILLS end
     function GetSkillLineInfo(i)
-        local p = PROFS[i]
-        if p then return p.name, false, false, p.rank or 1, 0, 0, p.max or 300, false, 0, 0, 0, 0, "" end
+        local s = SKILLS[i]
+        if not s then return nil end
+        if s[2] then return s[1], true, true, 0, 0, 0, 0, false, 0, 0, 0, 0, "" end
+        return s[1], false, false, s[3], 0, 0, s[4], s[5], 0, 0, 0, 0, ""
     end
     local function openRecipes() local p = PROFS[WDS_OpenProfession or 1] return p and p.recipes or {} end
     function GetTradeSkillLine() local p = PROFS[WDS_OpenProfession or 1] if p then return p.name, p.rank, p.max end return "UNKNOWN", 0, 0 end

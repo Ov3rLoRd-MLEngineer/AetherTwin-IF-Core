@@ -16,7 +16,7 @@ installation au moment de construire les profils ; rien du jeu n'est copié dans
 
 | Zone | Contenu |
 |---|---|
-| Barre du haut | `/reload`, Combat simulé, Journal de combat (marche / arrêt, comme `/combatlog`), Enregistrer (écrit les SavedVariables), Lancer WoW Assistant, Rapport, Reconstruire les profils |
+| Barre du haut | `/reload`, Combat simulé, Journal de combat (marche / arrêt, comme `/combatlog`), Enregistrer (écrit les SavedVariables), Lancer WoW Assistant, Rapport, Reconstruire les profils, Analyse complète |
 | Écran de jeu | 1280×720 : les fenêtres des addons, la minicarte avec leurs icônes, les infobulles ; clic, molette et clavier passent aux addons |
 | Profils | à droite : toutes les classes de chaque version, niveau maximum, équipement complet, 10 quêtes, 2 métiers |
 | Discussion | en bas, grande et défilable (molette) : messages des addons, erreurs Lua, commandes ; la ligne de saisie accepte `/commandes` et texte |
@@ -42,6 +42,25 @@ Le bouton **Combat simulé** fait un combat contre le Geôlier de l'Ethereum (pn
 reçoivent `COMBAT_LOG_EVENT_UNFILTERED` comme en jeu ; si le journal de combat est allumé, les lignes sont aussi
 écrites dans `Logs/WoWCombatLog.txt` du faux dossier, au format avancé du jeu. Le bestiaire de WoW Assistant les
 lit comme un vrai journal.
+
+## Analyse complète
+
+Le bouton **Analyse complète** (ou l'outil `wds_audit`, ou `python -m modules.wow_dev_sandbox.audit [profils…]`)
+fait à la chaîne, pour chaque profil, ce qu'on vérifierait à la main :
+
+- les données du personnage : niveau, emplacements d'équipement, objets (nom, icône, niveau requis, place, armure
+  et armes permises à la classe), sacs, quêtes, métiers, sorts, spécialisation, zone ;
+- le chargement des addons : erreurs Lua, fonctions de l'API simulée qui manquent ;
+- toutes les commandes `/…` des addons, puis les sous-commandes trouvées dans leur aide ;
+- chaque élément cliquable visible, survolé puis cliqué, et les fenêtres qui s'ouvrent à leur tour (les boutons
+  « fermer » en dernier, jamais ceux qui effacent ou réinitialisent) ; saisie dans les champs, molette ;
+- les textes plus larges que leur cadre (coupés) et les fenêtres hors de l'écran ;
+- un combat avec journal, lu par le bestiaire de WoW Assistant ;
+- un `/reload`, puis les sauvegardes relues par WoW Assistant et comparées au profil.
+
+Le rapport (`data/wow_dev_sandbox/audit/analyse-<date>.md` et `.json`) regroupe les constats : un défaut vu sur
+plusieurs profils n'apparaît qu'une fois, avec la liste des profils touchés. Des captures de chaque profil sont
+rangées à côté. Compter quelques minutes pour les 51 profils.
 
 ## WoW Assistant dans le bac à sable
 
@@ -70,6 +89,7 @@ Serveur `aethertwin_wowsandbox` (stdio), branché comme les autres : Claude Code
 | `wds_frames`, `wds_click` | fenêtres visibles, clic sur une fenêtre |
 | `wds_advance` | fait avancer l'horloge du jeu |
 | `wds_report` | erreurs Lua, fonctions de l'API manquantes, évènements vus |
+| `wds_audit` | analyse complète de tous les profils (ou de certains), rapport regroupé |
 | `wds_saved_variables`, `wds_save` | lire et écrire les SavedVariables |
 | `wds_screenshot` | capture PNG de l'écran de jeu |
 | `wds_launch_assistant` | lance WoW Assistant sur le faux dossier |

@@ -108,7 +108,9 @@ class App:
             Button("Lancer WoW Assistant", self.launch_assistant, 190),
             Button("Rapport", self.report, 100),
             Button("Reconstruire profils", self.rebuild, 180),
+            Button("Analyse complète", self.audit, 170),
         ]
+        self.auditing = False
         threading.Thread(target=self._load_profiles, daemon=True).start()
 
     # ------------------------------------------------------------------ profils et session
@@ -135,6 +137,31 @@ class App:
     def rebuild(self):
         self.profiles = []
         threading.Thread(target=self._load_profiles, args=(True,), daemon=True).start()
+
+    def audit(self):
+        """Analyse complète des 51 profils dans un fil à part (plusieurs minutes) ; rapport dans data/."""
+        if self.auditing:
+            self.status = "Analyse déjà en cours…"
+            return
+        self.auditing = True
+
+        def work():
+            from modules.wow_dev_sandbox import audit
+
+            try:
+                report = audit.audit_all(log=lambda m: setattr(self, "status", f"Analyse : {m}"))
+                _js, md = audit.write_report(report)
+                res = report["resume"]
+                self.status = (
+                    f"Analyse finie : {res['erreurs']} erreur(s), {res['avertissements']} "
+                    f"avertissement(s) sur {res['profils']} profils — {md}"
+                )
+            except Exception as exc:  # noqa: BLE001
+                self.status = f"Analyse impossible : {exc}"
+            finally:
+                self.auditing = False
+
+        threading.Thread(target=work, daemon=True).start()
 
     # ------------------------------------------------------------------ actions
     def reload(self):

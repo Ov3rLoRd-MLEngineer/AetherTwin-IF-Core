@@ -118,6 +118,17 @@ TOOL_SPECS: list[dict[str, Any]] = [
         ["seconds"],
     ),
     _fn(
+        "wds_audit",
+        "Analyse complète, sans session ouverte : chaque profil (ou ceux demandés) est connecté puis passé au "
+        "crible (données du personnage, chargement des addons, toutes les commandes et sous-commandes, chaque "
+        "élément cliquable, textes coupés, combat lu par le bestiaire, sauvegardes relues par WoW Assistant). "
+        "Plusieurs minutes pour les 51 profils. Renvoie les constats regroupés et le chemin du rapport.",
+        {
+            "profiles": {"type": "array", "items": {"type": "string"}, "description": "Ids (tous par défaut)."},
+            "version": {"type": "string", "description": "Seulement cette version (ex. _retail_)."},
+        },
+    ),
+    _fn(
         "wds_report",
         "Bilan de la session : addons chargés, erreurs Lua, API du jeu manquantes dans la "
         "simulation, événements vus, combats.",
@@ -193,6 +204,26 @@ def call_tool(bench: Bench, name: str, arguments: dict[str, Any] | None) -> dict
                 "addons": rep["addons_charges"],
                 "erreurs_lua": rep["nb_erreurs"],
                 "discussion": _lines(bench.session.chat(20)),
+                "simule": True,
+            }
+        if name == "wds_audit":
+            from modules.wow_dev_sandbox import audit
+
+            ids = [str(i) for i in args.get("profiles") or []]
+            if not ids and args.get("version"):
+                ids = [p["id"] for p in profiles.all_profiles(log=lambda _m: None) if p["version"] == args["version"]]
+            report = audit.audit_all(ids or None, log=lambda _m: None)
+            js, md = audit.write_report(report)
+            res = report["resume"]
+            return {
+                "ok": True,
+                "profils": res["profils"],
+                "erreurs": res["erreurs"],
+                "avertissements": res["avertissements"],
+                "constats": res["constats"][:80],
+                "rapport": str(md),
+                "donnees": str(js),
+                "captures": report["captures"],
                 "simule": True,
             }
         s = bench.need()

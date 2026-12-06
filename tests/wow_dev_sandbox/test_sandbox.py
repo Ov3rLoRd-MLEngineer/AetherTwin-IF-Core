@@ -207,7 +207,7 @@ def test_agent_tools_never_raise_and_need_a_session() -> None:
     assert agent.call_tool(bench, "inconnu", {})["ok"] is False
     reply = agent.call_tool(bench, "wds_command", {"text": "/ha"})
     assert reply["ok"] is False and "wds_start" in reply["error"]
-    assert {s["function"]["name"] for s in agent.TOOL_SPECS} == agent.TOOL_NAMES and len(agent.TOOL_NAMES) == 16
+    assert {s["function"]["name"] for s in agent.TOOL_SPECS} == agent.TOOL_NAMES and len(agent.TOOL_NAMES) == 17
 
 
 def test_mcp_server_lists_the_tools() -> None:
@@ -215,7 +215,7 @@ def test_mcp_server_lists_the_tools() -> None:
     init = mcp_server.handle(bench, {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}})
     assert init["result"]["serverInfo"]["name"] == "aethertwin-wow-dev-sandbox"
     tools = mcp_server.handle(bench, {"jsonrpc": "2.0", "id": 2, "method": "tools/list"})["result"]["tools"]
-    assert len(tools) == 16 and all(t["inputSchema"]["type"] == "object" for t in tools)
+    assert len(tools) == 17 and all(t["inputSchema"]["type"] == "object" for t in tools)
     call = mcp_server.handle(
         bench, {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "wds_report", "arguments": {}}}
     )
@@ -229,3 +229,98 @@ def test_manifest_and_tools_tab() -> None:
     assert data["app"] == {"label": "WowDevSandbox", "module": "modules.wow_dev_sandbox.app"}
     page = (REPO / "core" / "web" / "dashboard.html").read_text(encoding="utf-8")
     assert 'data-sub="WowDevSandbox"' in page and 'id="wds-window"' in page
+
+
+def test_audit_flags_profile_data_errors() -> None:
+    from modules.wow_dev_sandbox import audit
+
+    p = _profile()
+    p["player"]["level"] = 80
+    p["items"] = {
+        10: {
+            "name": "Plastron",
+            "icon": 1,
+            "ilvl": 200,
+            "reqLevel": 90,
+            "equipLoc": "INVTYPE_HEAD",
+            "classId": 4,
+            "subclassId": 4,
+        },
+        11: {
+            "name": "Robe",
+            "icon": 1,
+            "ilvl": 200,
+            "reqLevel": 95,
+            "equipLoc": "INVTYPE_CHEST",
+            "classId": 4,
+            "subclassId": 1,
+        },
+    }
+    p["equipment"] = {1: 10, 5: 11, 18: 10}
+    p["quests"] = [{"id": 7, "title": "Q", "level": 90, "objectives": [{"text": "0/1", "done": True}]}]
+    messages = [f["message"] for f in audit.check_profile_data(p)]
+    assert any("niveau 80 au lieu de 90" in m for m in messages)
+    assert any("emplacement 18 (distance) rempli" in m for m in messages)
+    assert any("demande le niveau 95" in m for m in messages)
+    assert any("tissu au lieu de plaques" in m for m in messages)
+    assert any("emplacement 2 vide" in m for m in messages)
+    assert any("marqué fait" in m for m in messages)
+
+
+def test_audit_summary_groups_the_same_finding() -> None:
+    from modules.wow_dev_sandbox import audit
+
+    same = {"gravite": "erreur", "zone": "lua", "message": "boum"}
+    res = audit.summarize(
+        [
+            {"profil": "a", "constats": [same]},
+            {"profil": "b", "constats": [dict(same)]},
+            {"profil": "c", "constats": [{"gravite": "avertissement", "zone": "x", "message": "y"}]},
+        ]
+    )
+    assert res["erreurs"] == 1 and res["avertissements"] == 1 and res["constats"][0]["profils"] == ["a", "b"]
+
+
+BROKEN = """local f = CreateFrame("Frame", "CasseFenetre", UIParent)
+f:SetSize(200, 100)
+f:SetPoint("CENTER")
+local b = CreateFrame("Button", nil, f)
+b:SetSize(80, 20)
+b:SetPoint("TOPLEFT")
+b:SetScript("OnClick", function() local t = nil; return t.boum end)
+local fs = f:CreateFontString(nil, "OVERLAY")
+fs:SetFont("Fonts\\FRIZQT__.TTF", 12)
+fs:SetPoint("BOTTOMLEFT")
+fs:SetWidth(20)
+fs:SetWordWrap(false)
+fs:SetText("Un texte bien trop long pour sa case")
+"""
+
+
+def test_audit_explorer_catches_a_broken_button_and_cut_text(tmp_path: Path) -> None:
+    from modules.wow_dev_sandbox import audit
+
+    folder = tmp_path / "AddOns" / "Casse"
+    folder.mkdir(parents=True)
+    (folder / "Casse.toc").write_text("## Interface: 120107\n## Title: Casse\nCasse.lua\n", encoding="utf-8")
+    (folder / "Casse.lua").write_text(BROKEN, encoding="utf-8")
+    rt = Runtime(_profile(), [tmp_path / "AddOns"], tmp_path / "WTF", size=(1280, 720))
+    rt.start()
+
+    class FakeSession:
+        size = (1280, 720)
+
+        def __init__(self):
+            self.rt = rt
+
+        def reload(self):
+            pass
+
+    findings: list[dict] = []
+    session = FakeSession()
+    assert audit._Explorer(session, findings, print).run(budget=10) >= 1
+    audit._layout_checks(session, findings)
+    assert any(
+        f["zone"] == "lua" and "OnClick" in f["message"] and "nil value" in f.get("detail", "") for f in findings
+    )
+    assert any(f["zone"] == "mise en page" and "texte coupé" in f["message"] for f in findings)

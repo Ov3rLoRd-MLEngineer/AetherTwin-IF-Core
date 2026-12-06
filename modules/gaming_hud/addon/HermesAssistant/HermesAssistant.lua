@@ -24,7 +24,8 @@ local PLAYED_REFRESH_SECONDS = 600
 -- colonne gauche : tête, cou, épaules, dos, torse, chemise, tabard, poignets
 -- colonne droite : mains, taille, jambes, pieds, anneau 1/2, bijou 1/2
 -- bas : main droite, main gauche
-local EQUIP_SLOTS = { 1, 2, 3, 15, 5, 4, 19, 9, 10, 6, 7, 8, 11, 12, 13, 14, 16, 17 }
+-- 18 : arme à distance, baguette ou relique (Classic Era, TBC) ; vide depuis Mists of Pandaria
+local EQUIP_SLOTS = { 1, 2, 3, 15, 5, 4, 19, 9, 10, 6, 7, 8, 11, 12, 13, 14, 16, 17, 18 }
 
 -- Messages en jeu : français sur un client français, anglais sinon (1.12). Morceaux de phrases remplacés tels quels,
 -- du plus long au plus court ; ce qui n'est pas dans la liste reste en français.

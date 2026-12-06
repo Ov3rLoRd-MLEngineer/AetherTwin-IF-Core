@@ -624,6 +624,7 @@ modules/
     __init__.py
     agent.py
     app.py
+    audit.py
     combat.py
     lua/
       gameapi.lua
@@ -2917,6 +2918,7 @@ WowDevSandbox : fenêtre de test des addons (`python -m modules.wow_dev_sandbox.
 - **`class App`**
   - `def open(self, profile_id: str)`
   - `def rebuild(self)`
+  - `def audit(self)` — Analyse complète des 51 profils dans un fil à part (plusieurs minutes) ; rapport dans data/.
   - `def reload(self)`
   - `def combat(self)`
   - `def toggle_log(self)`
@@ -2927,6 +2929,16 @@ WowDevSandbox : fenêtre de test des addons (`python -m modules.wow_dev_sandbox.
   - `def handle(self, ev)`
   - `def run(self)`
 - `def main() -> int`
+
+### `modules/wow_dev_sandbox/audit.py`
+
+WowDevSandbox : analyse complète des profils (le travail de vérification qu'on ferait à la main, personnage par
+
+- `def check_profile_data(p: dict) -> list[dict]` — Cohérence du personnage simulé (sans lancer les addons).
+- `def audit_profile(profile_id: str, log: Callable[[str], None]=print, screenshots: Path | None=None) -> dict` — Analyse d'un profil ; renvoie {profil, constats, chiffres}.
+- `def audit_all(ids: list[str] | None=None, log: Callable[[str], None]=print, screenshots: bool=True) -> dict`
+- `def summarize(results: list[dict]) -> dict` — Constats regroupés : le même défaut vu sur plusieurs profils n'est listé qu'une fois.
+- `def write_report(report: dict, folder: Path=AUDIT_DIR) -> tuple[Path, Path]`
 
 ### `modules/wow_dev_sandbox/combat.py`
 

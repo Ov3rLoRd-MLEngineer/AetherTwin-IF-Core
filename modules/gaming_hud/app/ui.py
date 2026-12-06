@@ -1805,7 +1805,7 @@ class UI:
             self.barber_hint(c, (model_x, top, model_w, model_h))
 
         bottom_y = top + 8 * self.PITCH + 4
-        weapons = EQUIPMENT_LAYOUT["bottom"]
+        weapons = EQUIPMENT_LAYOUT["bottom"] + ([(18, "À distance")] if 18 in c.equipment else [])   # Era / TBC
         total_w = len(weapons) * self.SLOT + (len(weapons) - 1) * 10
         wx = model_x + (model_w - total_w) // 2
         for i, (slot_id, label) in enumerate(weapons):
