@@ -236,7 +236,7 @@ def _mounts(ui, ctx, rect):
             _context("Monture", m["name"], "obtenue" if m["collected"] else "pas encore obtenue", [f"Source : {source}", desc], url),
             media=(f"mount:{m['id']}", lambda mid=m["id"]: ui.media.bnet.mount_image(mid)),
             view3d=(f"mount:{m['id']}",
-                    lambda mid=m["id"], n=m["name"]: model3d.mount_model(ui.media.bnet, mid, n)))
+                    lambda mid=m["id"], n=m["name"]: ui.mount_3d(mid, n)))
 
 
 # ===========================================================================
@@ -313,7 +313,7 @@ def _pets(ui, ctx, rect):
                      [f"Famille : {PET_TYPES.get(p['type'], '?')}", f"Source : {source}", desc], url),
             media=(f"pet:{p['id']}", lambda sid=p["id"], cid=p.get("creature", 0): ui.media.bnet.pet_image(sid, cid)),
             view3d=(f"pet:{p['id']}", lambda sid=p["id"], cid=p.get("creature", 0), n=p["name"]:
-                    model3d.pet_model(ui.media.bnet, sid, cid, n)))
+                    ui.pet_3d(sid, cid, n)))
 
 
 # ===========================================================================
@@ -671,7 +671,7 @@ def _tm_3d_loader(ui, c, tried):
             if found:
                 displays.append((found[0], int(display) if display else found[1]))
         return dict(model3d.try_on(base, displays), caption="Essayage")
-    return "tm:" + json.dumps(pieces), load
+    return f"tm:{c.realm}:{c.name}:" + json.dumps(pieces), load        # par personnage : pas de mélange
 
 
 def _tm_slot(ui, rect, slot_id, label, tried, worn):

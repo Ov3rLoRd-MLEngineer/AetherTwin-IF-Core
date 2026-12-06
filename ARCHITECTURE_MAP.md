@@ -428,6 +428,7 @@ modules/
         assets.py
         character.py
         creature.py
+        creature_cache.py
         db2.py
         items.py
         listfile.py
@@ -436,6 +437,7 @@ modules/
         scene.py
         snapshot.py
         view.py
+      atomic_io.py
       bestiary.py
       bnet.py
       casc_local.py

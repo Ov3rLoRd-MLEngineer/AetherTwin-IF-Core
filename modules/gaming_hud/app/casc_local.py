@@ -293,9 +293,7 @@ class GameIcons:
             except Exception as exc:                   # version absente, fichier absent, image illisible
                 self.last_error = f"{product} : {exc}"
                 continue
-            os.makedirs(self.cache_dir, exist_ok=True)
-            with open(path + ".tmp", "wb") as f:
-                f.write(png)
-            os.replace(path + ".tmp", path)
+            from atomic_io import write_atomic
+            write_atomic(path, png)
             return path
         return None

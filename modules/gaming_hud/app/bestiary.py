@@ -154,7 +154,10 @@ class Bestiary:
         self.path = path
         self.logs_dir = logs_dir
         self.lock = threading.Lock()
-        self.data = {"created": int(time.time()), "files": {}, "creatures": {}, "notes": {}}
+        # creatures : ancien bestiaire commun (avant le 06/12), gardé dans le fichier mais plus affiché ;
+        # chars : {« version/royaume/nom » : {"creatures": …}} — le journal lu est rangé sous le personnage connecté
+        self.data = {"created": int(time.time()), "files": {}, "creatures": {}, "chars": {}, "notes": {}}
+        self.owner = ""          # personnage suivi
         self.addon = {}          # données de l'addon (instantané du personnage)
         self.version = 0         # change à chaque modification : l'onglet recalcule sa liste
         self.busy = False
@@ -170,7 +173,7 @@ class Bestiary:
             with open(self.path, encoding="utf-8") as f:
                 stored = json.load(f)
             if isinstance(stored, dict):
-                for key in ("files", "creatures", "notes"):
+                for key in ("files", "creatures", "chars", "notes"):
                     if isinstance(stored.get(key), dict):
                         self.data[key] = stored[key]
                 self.data["created"] = stored.get("created", self.data["created"])
@@ -178,24 +181,33 @@ class Bestiary:
             pass
 
     def save(self):
-        tmp = self.path + ".tmp"
+        from atomic_io import write_atomic
         with self.lock:
             text = json.dumps(self.data, ensure_ascii=False)
         try:
-            with open(tmp, "w", encoding="utf-8") as f:
-                f.write(text)
-            os.replace(tmp, self.path)
+            write_atomic(self.path, text)
         except OSError as e:
             self.error = f"bestiaire non enregistré : {e}"
 
     # ------------------------------------------------------------------ données
     def entry(self, creature_id, name=""):
         """Fiche (journal de combat) d'une créature ; appelée sous verrou par le lecteur."""
-        entry = self.data["creatures"].setdefault(str(creature_id), {"name": name, "kills": 0,
-                                                                     "first": int(time.time())})
+        entry = self._creatures().setdefault(str(creature_id), {"name": name, "kills": 0, "first": int(time.time())})
         if name and not entry.get("name"):
             entry["name"] = name
         return entry
+
+    def _creatures(self, owner=None):
+        owner = self.owner if owner is None else owner
+        return self.data["chars"].setdefault(owner or "?", {"creatures": {}})["creatures"]
+
+    def set_owner(self, folder, realm, name):
+        """Personnage connecté : le bestiaire affiché et la suite du journal de combat sont les siens."""
+        owner = f"{folder}/{realm}/{name}" if name else ""
+        if owner != self.owner:
+            with self.lock:
+                self.owner = owner
+                self.version += 1
 
     def set_addon(self, addon):
         if addon is not self.addon:
@@ -217,7 +229,7 @@ class Bestiary:
     def entries(self):
         """Fiches fusionnées (journal + addon + note), une par créature."""
         with self.lock:
-            log = {k: dict(v) for k, v in self.data["creatures"].items()}
+            log = {k: dict(v) for k, v in self.data["chars"].get(self.owner or "?", {}).get("creatures", {}).items()}
         out = []
         for key in set(log) | set(self.addon):
             out.append(merge_entry(key, log.get(key, {}), self.addon.get(key, {}), self.note(key)))

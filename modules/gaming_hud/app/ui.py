@@ -61,6 +61,7 @@ class UI:
         self.overlay_visible = True
         self.overlay_error = ""
         self._ov_mouse = None
+        self._app_mouse = None            # souris dans la fenêtre principale (quand l'overlay est ouvert)
         mousepos.provider = self.mouse_pos
         self.W, self.H = self.saved_size(settings)
         # Fenêtre redimensionnable : l'interface se recalcule à la nouvelle taille (voir `_on_resize`).
@@ -329,16 +330,47 @@ class UI:
         if url:
             self.click(rect, lambda u=url: self._open_url(u))
 
-    def pill(self, rect, label, active, fn, font="small"):
-        """Petit bouton / sous-onglet."""
+    ON_WORDS = (": oui", ": activé", ": activée", ": activées", ": activés", ": on")
+    OFF_WORDS = (": non", ": désactivé", ": désactivée", ": désactivées", ": désactivés", ": coupé", ": coupée",
+                 ": off")
+
+    @classmethod
+    def switch_state(cls, label):
+        """True / False pour un bouton à deux états (« … : oui », « … : non », « Overlay On »…), sinon None."""
+        text = str(label).strip()
+        if text.endswith(" On"):
+            return True
+        if text.endswith(" Off"):
+            return False
+        low = text.lower()
+        if low.endswith(cls.ON_WORDS):
+            return True
+        if low.endswith(cls.OFF_WORDS):
+            return False
+        return None
+
+    def pill(self, rect, label, active, fn, font="small", state=None):
+        """Petit bouton / sous-onglet. Un bouton à deux états (oui / non, `state` ou libellé) porte un voyant
+        vert (allumé) ou rouge (éteint) et un liseré de la même couleur."""
         rect = pygame.Rect(rect)
         if self._track_y is not None:
             self._track_y = max(self._track_y, rect.bottom)
         hover = rect.collidepoint(self.mouse_pos())
+        state = self.switch_state(label) if state is None else state
         if rect.w > 4 and rect.h > 4:
             self.screen.blit(self._button_surface(rect.size, active, hover), rect.topleft)
-        self.text(self.fit(label, font, rect.w - 12), font, "text" if active else "light_gray", rect.center,
-                  anchor="center")
+        if state is not None and rect.w > 40 and rect.h > 12:
+            color = (70, 205, 95) if state else (215, 70, 62)
+            pygame.draw.rect(self.screen, color, rect, 1, border_radius=5)
+            led = (rect.x + 11, rect.centery)
+            pygame.draw.circle(self.screen, tuple(c // 3 for c in color), led, 6)
+            pygame.draw.circle(self.screen, color, led, 4)
+            pygame.draw.circle(self.screen, (255, 255, 255), (led[0] - 1, led[1] - 1), 1)
+            self.text(self.fit(label, font, rect.w - 34), font, "text" if active or state else "light_gray",
+                      (rect.centerx + 8, rect.centery), anchor="center")
+        else:
+            self.text(self.fit(label, font, rect.w - 12), font, "text" if active else "light_gray", rect.center,
+                      anchor="center")
         self.click(rect, fn)
 
     def icon(self, kind, ident, rect, border=None, fallback=""):
@@ -773,6 +805,8 @@ class UI:
         """Position de la souris dans la fenêtre courante (hors de la fenêtre : très loin)."""
         if self.cur == "overlay":
             return self._ov_mouse or (-9999, -9999)
+        if self.overlay_win is not None:                    # deux fenêtres : seule la position vue par la nôtre
+            return self._app_mouse or (-9999, -9999)       # (sinon une infobulle de l'overlay s'affiche ici)
         if self._ov_mouse is None or pygame.mouse.get_focused():
             return pygame.mouse.get_pos()
         return (-9999, -9999)
@@ -893,6 +927,7 @@ class UI:
         try:
             self.ctx = ctx
             self._overlay_3d = None               # zone de la vue 3D du widget Équipement (posée au dessin)
+            self._engine_rect_ov = None
             self.screen.set_clip(None)
             self.screen.fill(overlay_win.COLOR_KEY)
             self._buttons, self._tips, self._scroll_regions, self._scrollbars = [], [], [], []
@@ -1105,11 +1140,6 @@ class UI:
         room = right_edge - getattr(self, "_brand_right", 340) - 24
         if note and time.time() < until and room >= 60:
             self.text(self.fit(note, "small", room), "small", "green", (right_edge, ry), anchor="topright")
-        ids = [it["id"] for it in ctx.character.equipment.values()]
-        if ids:
-            ready, total = self.icons.stats(ids)
-            self.text(f"Icônes équipement : {ready}/{total}", "tiny", "gray",
-                      (self.W - 24, self.H - 18), anchor="topright")
 
     def _draw_header_buttons(self):
         """Overlay + Actualiser + Paramètres généraux, en haut à droite de chaque onglet. Retourne le bord gauche utilisé."""
@@ -1118,8 +1148,9 @@ class UI:
         overlay_rect = pygame.Rect(refresh_rect.x - 8 - 150, 10, 150, 34)
         self.pill(settings_rect, "Paramètres généraux", False, self.open_settings, font="small")
         self.pill(refresh_rect, "Actualiser", False, lambda: setattr(self, "refresh_requested", True), font="small")
-        self.pill(overlay_rect, "Mode overlay", False, lambda: self.actions["to_overlay"]() if "to_overlay" in self.actions else None,
-                  font="small")
+        on = bool(self.overlay_on)
+        self.pill(overlay_rect, "Overlay On" if on else "Overlay Off", on,
+                  lambda: self.actions["to_overlay"]() if "to_overlay" in self.actions else None, font="small")
         self.tip(refresh_rect, {"rows": [("Relit le fichier de l'addon tout de suite.", C["light_gray"], ""),
                                           ("WoW n'écrit ses données qu'au /reload ou /ha save.", C["gray"], "")]})
         self.tip(overlay_rect, {"rows": [("Fenêtre transparente au premier plan avec des widgets déplaçables.", C["light_gray"], ""),
@@ -1758,6 +1789,11 @@ class UI:
 
         self._draw_stats((stats_x, top, stats_w, model_h + 70), c)
         self._draw_raidbots_buttons((stats_x, y + h - 42, stats_w, 28))
+        ids = [it["id"] for it in c.equipment.values()]
+        if ids:                                              # diagnostic : seulement sur la fiche du personnage
+            ready, total = self.icons.stats(ids)
+            self.text(f"Icônes équipement : {ready}/{total}", "tiny", "gray", (x + w - 14, y + h - 16),
+                      anchor="topright")
 
     def _draw_model_placeholder(self, rect, c):
         tint = tuple(int(v * 0.16) + 18 for v in c.class_color)
@@ -1834,6 +1870,17 @@ class UI:
         self.tip(pygame.Rect(pill), {"rows": [("Image Battle.net" if not flat else "Vue 3D (Wowhead)", C["gold"], ""),
                                               ("Bascule entre l'image fixe et la vue 3D.", C["light_gray"], "")]})
 
+    def _engine_for(self, window):
+        """Vue AetherWow3D de la fenêtre principale, ou celle de l'overlay (widget Équipement) : deux vues pour ne
+        pas reconstruire sans cesse quand les deux fenêtres montrent des modèles différents. Tables partagées."""
+        if window == "app" or self.engine3d is None:
+            return self.engine3d
+        if getattr(self, "_engine_overlay", None) is None:
+            from aetherwow3d.view import EngineView
+            self._engine_overlay = EngineView(self.engine3d.wow_root, self.engine3d.cache_dir)
+            self._engine_overlay._assets = self.engine3d._assets
+        return self._engine_overlay
+
     def _engine_box(self, box, key, loader):
         """Vue 3D locale (AetherWow3D) dessinée dans la fenêtre à partir des fichiers du jeu installé : la description
         du modèle (Battle.net, en cache) est la même que pour Wowhead, seul l'affichage change."""
@@ -1850,11 +1897,14 @@ class UI:
         media_key = "3d:" + key
         self.media.request(media_key, loader)
         model = self.media.value(media_key)
-        engine = self.engine3d
+        engine = self._engine_for(self.cur)
         if model:
             engine.show(model, features.current_folder())
             message = engine.draw(self.screen, view)
-            self._engine_rect = view
+            if self.cur == "app":
+                self._engine_rect = view
+            else:
+                self._engine_rect_ov = view
         elif self.media.state(media_key) == "erreur":
             message = "Vue 3D : " + self.media.error(media_key)
         else:
@@ -1907,6 +1957,60 @@ class UI:
             fetch_community_data(self.engine3d.cache_dir)
         equipment = {slot: {"id": item.get("id")} for slot, item in c.equipment.items()}
         return describe(self.engine3d.assets(folder), c.race_file, c.sex, equipment)
+
+    # ------------------------------------------------------------------ modèles hors personnage (jeu d'abord)
+    def _creature_cache(self):
+        if getattr(self, "_creatures3d", None) is None and self.engine3d is not None:
+            from aetherwow3d.creature_cache import CreatureCache
+            self._creatures3d = CreatureCache(self.engine3d.wow_root,
+                                              os.path.join(self.engine3d.cache_dir, "creature_displays.json"))
+        return getattr(self, "_creatures3d", None)
+
+    def _bnet_ready(self):
+        return self.media is not None and self.media.available()
+
+    def creature_3d(self, npc_id, caption=""):
+        """Créature (bestiaire, mascotte) : modèle lu dans le cache du jeu, sinon Battle.net."""
+        import features
+        import model3d
+        cache = self._creature_cache()
+        display = cache.display_id(features.current_folder(), npc_id) if cache and npc_id else 0
+        if display:
+            return model3d.display_model(display, caption)
+        if self._bnet_ready():
+            return model3d.creature_model(self.media.bnet, npc_id, caption)
+        raise ValueError("créature pas encore affichée par le jeu (cache du jeu) et Battle.net indisponible")
+
+    def mount_3d(self, mount_id, caption=""):
+        import features
+        import model3d
+        if self.engine3d is not None:
+            try:
+                rows = self.engine3d.assets(features.current_folder()).rows_by("MountXDisplay", "MountID")
+                display = next((r["CreatureDisplayInfoID"] for r in rows.get(int(mount_id), [])
+                                if r.get("CreatureDisplayInfoID")), 0)
+                if display:
+                    return model3d.display_model(display, caption)
+            except Exception:                              # table absente de cette version : Battle.net
+                pass
+        return model3d.mount_model(self.media.bnet, mount_id, caption)
+
+    def pet_3d(self, species_id, creature_id=0, caption=""):
+        import features
+        import model3d
+        if not creature_id and self.engine3d is not None:
+            try:
+                row = self.engine3d.assets(features.current_folder()).table("BattlePetSpecies").row(int(species_id))
+                creature_id = (row or {}).get("CreatureID", 0)
+            except Exception:
+                pass
+        if creature_id:
+            try:
+                return self.creature_3d(creature_id, caption)
+            except Exception:
+                if not self._bnet_ready():
+                    raise
+        return model3d.pet_model(self.media.bnet, species_id, creature_id, caption)
 
     def _sync_view3d(self):
         """En fin d'image : place (ou masque) la vue incrustée et lui donne le modèle de l'aperçu affiché."""
@@ -2144,11 +2248,15 @@ class UI:
                 if name == "overlay":
                     if event.type == pygame.MOUSEMOTION or event.type in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP):
                         self._ov_mouse = tuple(event.pos)
+                elif event.type in (pygame.MOUSEMOTION, pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP):
+                    self._app_mouse = tuple(event.pos)
                 elif event.type == getattr(pygame, "WINDOWLEAVE", -1) and name == "overlay":
                     self._ov_mouse = None
                 if event.type == getattr(pygame, "WINDOWLEAVE", -1):
                     if name == "overlay":
                         self._ov_mouse = None
+                    else:
+                        self._app_mouse = None
                     continue
                 if event.type == getattr(pygame, "WINDOWENTER", -1):
                     continue
@@ -2170,6 +2278,10 @@ class UI:
             return True
         if (self.cur == "app" and self.engine3d is not None and not self.modal and self._menu is None
                 and self.engine3d.handle_event(event, self._engine_rect, self.mouse_pos())):
+            return True
+        if (self.cur == "overlay" and getattr(self, "_engine_overlay", None) is not None and self._menu is None
+                and self._engine_overlay.handle_event(event, getattr(self, "_engine_rect_ov", None),
+                                                      self.mouse_pos())):
             return True
         in_menu = (self._menu is not None and self._menu["win"] == self.cur and hasattr(event, "pos")
                    and self._menu["rect"].collidepoint(event.pos))

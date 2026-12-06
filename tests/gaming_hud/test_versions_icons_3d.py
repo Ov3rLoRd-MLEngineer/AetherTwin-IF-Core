@@ -149,3 +149,84 @@ def test_character_3d_outside_retail_uses_the_export(monkeypatch) -> None:
                               equipment={5: {"id": 100}})
     desc = ui.UI.character_3d(host, c)
     assert desc["race"] == 4 and desc["items"] == [[20, 900]]
+
+
+# ------------------------------------------------------------------------------------- lot du 06/12 (retours en jeu)
+
+def test_cache_writes_survive_concurrent_threads(tmp_path) -> None:
+    """« [WinError 32] … fichier utilisé » : deux fils écrivaient le même fichier temporaire."""
+    import threading
+
+    from atomic_io import write_atomic
+    target = tmp_path / "cache.json"
+    errors = []
+
+    def work(n):
+        try:
+            for _ in range(30):
+                write_atomic(str(target), f'{{"fil": {n}}}')
+        except Exception as exc:                               # noqa: BLE001
+            errors.append(exc)
+    threads = [threading.Thread(target=work, args=(n,)) for n in range(6)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert not errors and target.read_text().startswith('{"fil"')
+    assert not list(tmp_path.glob("*.tmp"))
+
+
+def _wdb_record(npc, name, displays):
+    import struct
+    body = b"\x00" * 15 + name.encode() + b"\x00" * 30
+    body += struct.pack("<If", len(displays), float(sum(p for _d, p in displays)))
+    for display, prob in displays:
+        body += struct.pack("<Iff", display, 1.0, prob)
+    body += struct.pack("<ff", 1.2, 1.0) + b"\x00" * 8
+    return struct.pack("<II", npc, len(body)) + body
+
+
+def test_creature_model_read_from_the_game_cache(tmp_path) -> None:
+    import struct
+
+    from aetherwow3d.creature_cache import CreatureCache
+    folder = tmp_path / "_classic_era_" / "Cache" / "WDB" / "frFR"
+    folder.mkdir(parents=True)
+    data = b"BOMW" + struct.pack("<I", 1) + b"RFrf" + struct.pack("<III", 0, 4, 0)
+    data += _wdb_record(1432, "Renato", [(5074, 1.0)]) + _wdb_record(99, "Deux", [(10, 0.2), (11, 0.8)])
+    (folder / "creaturecache.wdb").write_bytes(data)
+    cache = CreatureCache(str(tmp_path), str(tmp_path / "vus.json"))
+    assert cache.display_id("_classic_era_", 1432) == 5074
+    assert cache.display_id("_classic_era_", 99) == 11              # le plus probable
+    (folder / "creaturecache.wdb").unlink()                         # le jeu a vidé son cache : on s'en souvient
+    assert CreatureCache(str(tmp_path), str(tmp_path / "vus.json")).display_id("_classic_era_", 1432) == 5074
+
+
+def test_bestiary_is_per_character(tmp_path) -> None:
+    from bestiary import Bestiary
+    store = Bestiary(str(tmp_path / "b.json"), None)
+    store.set_owner("_classic_era_", "Wild Growth", "Dreädy")
+    store.entry(1125, "Sanglier")["kills"] = 3
+    store.set_owner("_retail_", "Ner'zhul", "Sakuranïchan")
+    assert store.entries() == []
+    store.set_owner("_classic_era_", "Wild Growth", "Dreädy")
+    assert [e["kills"] for e in store.entries()] == [3]
+
+
+def test_switch_buttons_and_spec_from_trees() -> None:
+    import ui
+    from character import Character
+    assert ui.UI.switch_state("Hermes parle : oui") is True
+    assert ui.UI.switch_state("Vue 3D : désactivée") is False
+    assert ui.UI.switch_state("Overlay On") is True and ui.UI.switch_state("Overlay Off") is False
+    assert ui.UI.switch_state("Actualiser") is None
+    c = Character()
+    c.class_name, c.spec, c.level = "Druidesse", "Equilibre", 60
+    c.spec_from_trees({"nodes": [{"tab": 1, "tree": "Equilibre", "rank": 14},
+                                 {"tab": 2, "tree": "Combat farouche", "rank": 32}]})
+    assert c.subtitle == "Druidesse Combat farouche  ·  niveau 60"
+
+
+def test_battle_pet_link_uses_the_slash_form() -> None:
+    from wowhead import battle_pet_url
+    assert battle_pet_url(2379).endswith("/battle-pet/2379")

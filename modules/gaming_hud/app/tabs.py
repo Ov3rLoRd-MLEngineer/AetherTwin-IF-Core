@@ -435,9 +435,21 @@ def draw_bags(ui, ctx, rect):
     view = ui.state["bag_view"]
 
     ui.frame(left, "Sacs et banques")
+    import features
+    warband = features.has("warband")
+    if view == "warband" and not warband:
+        view = ui.state["bag_view"] = "bags"
     for i, (key, label) in enumerate((("bags", "Sacs du personnage"), ("character", "Banque du personnage"),
                                       ("warband", "Banque de bataillon"), ("guild", "Banque de guilde"))):
-        ui.pill((x + 16, y + 48 + i * 34, 308, 28), label, view == key, lambda k=key: ui.state.update(bag_view=k, bank_tab=0))
+        pill = pygame.Rect(x + 16, y + 48 + i * 34, 308, 28)
+        if key == "warband" and not warband:                # absente de cette version : grisée, inactive
+            pygame.draw.rect(ui.screen, (20, 20, 23), pill, border_radius=5)
+            pygame.draw.rect(ui.screen, (52, 50, 48), pill, 1, border_radius=5)
+            ui.text(label, "small", (90, 88, 84), pill.center, anchor="center")
+            ui.tip(pill, {"rows": [("Banque de bataillon", C["gray"], ""),
+                                   (f"N'existe pas dans {features.label()}.", C["light_gray"], "")]})
+            continue
+        ui.pill(pill, label, view == key, lambda k=key: ui.state.update(bag_view=k, bank_tab=0))
 
     py = y + 194
     if view == "bags":

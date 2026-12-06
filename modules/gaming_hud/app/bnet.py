@@ -137,11 +137,8 @@ class BattleNet:
             raise BnetError(f"Battle.net : erreur {e.code}") from e
         except (urllib.error.URLError, OSError, ValueError) as e:
             raise BnetError(f"Battle.net injoignable : {e}") from e
-        os.makedirs(self.cache_dir, exist_ok=True)
-        tmp = cache + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(data, f)
-        os.replace(tmp, cache)
+        from atomic_io import write_atomic
+        write_atomic(cache, json.dumps(data))      # plusieurs fils peuvent demander la même chose
         return data
 
     def download(self, url, key, max_age=WEEK):
@@ -158,9 +155,9 @@ class BattleNet:
             body = self._open(request)
         except (urllib.error.URLError, OSError) as e:
             raise BnetError(f"image injoignable : {e}") from e
-        os.makedirs(self.cache_dir, exist_ok=True)
-        with open(path, "wb") as f:
-            f.write(body)
+        from atomic_io import write_atomic
+        if not write_atomic(path, body) and not os.path.isfile(path):
+            raise BnetError("image non enregistrée (fichier occupé)")
         return path
 
     # ------------------------------------------------------------------ royaumes

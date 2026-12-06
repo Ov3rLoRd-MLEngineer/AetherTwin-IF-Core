@@ -325,11 +325,8 @@ class Viewer3D:
             return self._send(req, e.code, b"", "text/plain")
         except (urllib.error.URLError, OSError):
             return self._send(req, 502, b"injoignable", "text/plain")
-        os.makedirs(os.path.dirname(local), exist_ok=True)
-        tmp = local + ".tmp"
-        with open(tmp, "wb") as f:
-            f.write(body)
-        os.replace(tmp, local)
+        from atomic_io import write_atomic
+        write_atomic(local, body)
         return self._send(req, 200, body, ctype)
 
 

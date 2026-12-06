@@ -45,22 +45,22 @@ def test_combat_log_kills_abilities_and_stats(tmp_path: Path) -> None:
     store = Bestiary(str(tmp_path / "bestiary.json"), str(logs))
     store.data["created"] = 0           # le fichier est « récent » : lu depuis le début
     store.read_logs_now()
-    boar = store.data["creatures"]["1125"]
+    boar = store._creatures()["1125"]
     assert boar["kills"] == 1 and boar["name"] == "Sanglier, des rochers"
     assert boar["spells"]["3385"] == {"name": "Charge, sanglier", "count": 2}
     assert boar["hp"] == 500 and boar["power"] == 100 and boar["level"] == 12 and boar["maps"] == {"2112": 3}
-    assert "525" not in store.data["creatures"] or not store.data["creatures"]["525"].get("kills")
+    assert "525" not in store._creatures() or not store._creatures()["525"].get("kills")
 
     # le fichier grossit : seule la suite est lue ; une ligne coupée attend la lecture suivante
     with open(log, "a", encoding="utf-8") as f:
         f.write(LINES[0] + "\n" + LINES[4].replace("000ABC", "000ABD") + "\n" + STAMP + "SPELL_DAM")
     store.read_logs_now()
-    assert store.data["creatures"]["1125"]["kills"] == 2
+    assert store._creatures()["1125"]["kills"] == 2
     store.set_note(1125, "Charge : s'écarter")
 
     again = Bestiary(str(tmp_path / "bestiary.json"), str(logs))   # nouveau lancement
     again.read_logs_now()
-    assert again.data["creatures"]["1125"]["kills"] == 2 and again.note(1125) == "Charge : s'écarter"
+    assert again._creatures()["1125"]["kills"] == 2 and again.note(1125) == "Charge : s'écarter"
 
 
 def test_old_logs_are_not_replayed(tmp_path: Path) -> None:
@@ -73,7 +73,7 @@ def test_old_logs_are_not_replayed(tmp_path: Path) -> None:
     os.utime(old, (time.time() - 86400, time.time() - 86400))
     store = Bestiary(str(tmp_path / "bestiary.json"), str(logs))
     store.read_logs_now()
-    assert store.data["creatures"] == {}
+    assert store._creatures() == {}
 
 
 def test_entries_merge_the_addon_loot() -> None:
@@ -167,10 +167,10 @@ def test_bestiary_tab_renders(app, tmp_path: Path, filled: bool) -> None:
     app.media = MediaStore(FakeApi())
     app.bestiary = Bestiary(str(tmp_path / "bestiary.json"), None)
     if filled:
-        app.bestiary.data["creatures"] = {
+        app.bestiary.data["chars"]["?"] = {"creatures": {
             "1125": {"name": "Sanglier, des rochers", "kills": 7, "hp": 500, "level": 12, "maps": {"37": 3},
                      "spells": {str(i): {"name": f"Aptitude {i}", "count": 10 - i} for i in range(1, 9)}},
-            "525": {"name": "Loup gris", "kills": 0}}
+            "525": {"name": "Loup gris", "kills": 0}}}
         app.bestiary.set_addon({"1125": {"name": "Sanglier des rochers", "lvl": 11, "lvlMax": 13, "class": "elite",
                                          "ctype": "Bête", "family": "Sanglier", "zones": {"Forêt d'Elwynn": 3},
                                          "loots": 6, "money": 3456,

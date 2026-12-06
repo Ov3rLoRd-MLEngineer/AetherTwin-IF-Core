@@ -34,9 +34,13 @@ class Listfile:
                     if path.endswith(".db2") and fid.isdigit():
                         tables[path.lower()] = int(fid)
         self._tables = tables
-        with open(self.index_path + ".tmp", "w", encoding="utf-8") as f:
+        tmp = f"{self.index_path}.{os.getpid()}.{id(self)}.tmp"     # plusieurs lecteurs possibles en même temps
+        with open(tmp, "w", encoding="utf-8") as f:
             json.dump(tables, f)
-        os.replace(self.index_path + ".tmp", self.index_path)
+        try:
+            os.replace(tmp, self.index_path)
+        except OSError:
+            os.remove(tmp)
 
     def id_of(self, path):
         self._load_tables()

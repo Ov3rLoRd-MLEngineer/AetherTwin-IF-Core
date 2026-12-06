@@ -262,8 +262,32 @@ function A:CollectCharacter()
     return d
 end
 
+-- Classic Era / TBC : pas de GetProfessions. Les métiers sont des lignes de compétence : les principaux peuvent être
+-- abandonnés ; les secondaires (cuisine, secourisme, pêche) sont sous l'en-tête qui suit celui des principaux.
+function A:CollectSkillLineProfessions()
+    local list = {}
+    if type(GetNumSkillLines) ~= "function" or type(GetSkillLineInfo) ~= "function" then return list end
+    local rows, header, primaryHeader = {}, 0, nil
+    for i = 1, (try(GetNumSkillLines) or 0) do
+        local name, isHeader, _, rank, _, _, maxRank, abandonable = try(GetSkillLineInfo, i)
+        if isHeader then
+            header = header + 1
+        elseif name then
+            rows[#rows + 1] = { name = name, level = rank or 0, max = maxRank or 0, header = header }
+            if abandonable and not primaryHeader then primaryHeader = header end
+        end
+    end
+    for _, r in ipairs(rows) do
+        if primaryHeader and (r.header == primaryHeader or r.header == primaryHeader + 1) then
+            list[#list + 1] = { name = r.name, level = r.level, max = r.max }
+        end
+    end
+    return list
+end
+
 function A:CollectProfessions()
     local list = {}
+    if type(GetProfessions) ~= "function" then return self:CollectSkillLineProfessions() end
     local p1, p2, archaeology, fishing, cooking = try(GetProfessions)
     local indices = { p1, p2, archaeology, fishing, cooking }
     for i = 1, 5 do
@@ -945,8 +969,52 @@ function A:CollectCollections()
 end
 
 -- Recettes : lues quand la fenêtre d'un métier est ouverte (l'API n'existe pas autrement)
-function A:ScanRecipes()
-    if not (C_TradeSkillUI and C_TradeSkillUI.GetBaseProfessionInfo) then return end
+-- Classic Era / TBC : ancienne fenêtre de métier (GetTradeSkill*) ; l'enchantement d'Era passe par GetCraft*.
+local function idFromLink(link, kind)
+    return type(link) == "string" and tonumber(link:match(kind .. ":(%d+)")) or nil
+end
+
+function A:ScanClassicRecipes(craft)
+    local P = craft and { line = GetCraftDisplaySkillLine or GetCraftSkillLine, num = GetNumCrafts,
+                          info = GetCraftInfo, item = GetCraftItemLink, recipe = GetCraftRecipeLink,
+                          nr = GetCraftNumReagents, reagent = GetCraftReagentInfo, rlink = GetCraftReagentItemLink }
+                or { line = GetTradeSkillLine, num = GetNumTradeSkills, info = GetTradeSkillInfo,
+                     item = GetTradeSkillItemLink, recipe = GetTradeSkillRecipeLink, nr = GetTradeSkillNumReagents,
+                     reagent = GetTradeSkillReagentInfo, rlink = GetTradeSkillReagentItemLink }
+    if type(P.line) ~= "function" or type(P.num) ~= "function" then return end
+    local profession = try(P.line)
+    if type(profession) ~= "string" or profession == "" or profession == "UNKNOWN" then return end
+    local list = {}
+    for i = 1, (try(P.num) or 0) do
+        if #list >= 400 then break end
+        local name, kind
+        if craft then name, _, kind = try(P.info, i) else name, kind = try(P.info, i) end
+        if type(name) == "string" and kind ~= "header" and kind ~= "subheader" then
+            local mats = {}
+            for j = 1, (try(P.nr, i) or 0) do
+                local rname, _, count = try(P.reagent, i, j)
+                local rid = idFromLink(try(P.rlink, i, j), "item")
+                if rid then mats[#mats + 1] = { ids = { rid }, quantity = count or 1, name = rname or "" } end
+            end
+            local itemLink = try(P.item, i)
+            local recipeLink = type(P.recipe) == "function" and try(P.recipe, i) or nil
+            local entry = { id = idFromLink(recipeLink, "enchant") or idFromLink(itemLink, "enchant")
+                                 or idFromLink(itemLink, "item") or i, name = name, mats = mats }
+            entry.out = idFromLink(itemLink, "item")
+            list[#list + 1] = entry
+        end
+    end
+    if #list > 0 then
+        local db = DB()
+        db.recipes = db.recipes or {}
+        db.recipes[profession] = { updated = time(), list = list }
+    end
+end
+
+function A:ScanRecipes(craft)
+    if craft or not (C_TradeSkillUI and C_TradeSkillUI.GetBaseProfessionInfo) then
+        return self:ScanClassicRecipes(craft)
+    end
     if try(C_TradeSkillUI.IsTradeSkillLinked) or try(C_TradeSkillUI.IsTradeSkillGuild) then return end
     local base = try(C_TradeSkillUI.GetBaseProfessionInfo)
     local profession = type(base) == "table" and base.professionName
@@ -1846,12 +1914,12 @@ function A:ScheduleSnapshot()
     end)
 end
 
-function A:ScheduleRecipeScan()
+function A:ScheduleRecipeScan(craft)
     if A.recipePending then return end
     A.recipePending = true
     C_Timer.After(1.5, function()
         A.recipePending = false
-        pcall(A.ScanRecipes, A)
+        pcall(A.ScanRecipes, A, craft)
         A:ScheduleSnapshot()
     end)
 end
@@ -1987,7 +2055,7 @@ local optionalEvents = {
     "PLAYER_TALENT_UPDATE", "TIME_PLAYED_MSG", "TRAIT_CONFIG_UPDATED", "CHARACTER_POINTS_CHANGED",
     "ACTIVE_PLAYER_SPECIALIZATION_CHANGED", "SPELLS_CHANGED", "ACHIEVEMENT_EARNED",
     "NEW_MOUNT_ADDED", "NEW_PET_ADDED", "NEW_TOY_ADDED", "HEIRLOOMS_UPDATED",
-    "TRADE_SKILL_LIST_UPDATE", "TRADE_SKILL_SHOW",
+    "TRADE_SKILL_LIST_UPDATE", "TRADE_SKILL_SHOW", "TRADE_SKILL_UPDATE", "CRAFT_SHOW", "CRAFT_UPDATE",
     "CURRENCY_DISPLAY_UPDATE", "UPDATE_FACTION", "MAJOR_FACTION_RENOWN_LEVEL_CHANGED",
     "UPDATE_INSTANCE_INFO", "WEEKLY_REWARDS_UPDATE",
     "QUEST_WATCH_LIST_CHANGED", "SUPER_TRACKING_CHANGED", "QUEST_TURNED_IN", "PLAYER_DEAD",
@@ -2031,8 +2099,10 @@ frame:SetScript("OnEvent", function(_, event, arg1, arg2, arg3)
         C_Timer.After(45, function()
             if A.worldReady and not InCombatLockdown() and not IsInInstance() and A:ScansStale() then A:StartScans() end
         end)
-    elseif event == "TRADE_SKILL_LIST_UPDATE" or event == "TRADE_SKILL_SHOW" then
+    elseif event == "TRADE_SKILL_LIST_UPDATE" or event == "TRADE_SKILL_SHOW" or event == "TRADE_SKILL_UPDATE" then
         A:ScheduleRecipeScan()
+    elseif event == "CRAFT_SHOW" or event == "CRAFT_UPDATE" then
+        A:ScheduleRecipeScan(true)
     elseif event == "BANKFRAME_OPENED" then
         A.bankOpen = true
         A:ScheduleBankScan(false)

@@ -183,9 +183,23 @@ class Character:
 
     @property
     def subtitle(self):
-        """'Druidesse Farouche de niveau 48'"""
+        """'Druidesse Farouche  ·  niveau 48'"""
         who = " ".join(part for part in (self.class_name, self.spec) if part)
-        return f"{who} de niveau {self.level}".strip()
+        return f"{who}  ·  niveau {self.level}" if who else f"Niveau {self.level}"
+
+    def spec_from_trees(self, talents):
+        """Classic / TBC / Forever : le jeu rend toujours le 1er arbre comme « spécialisation ». La vraie est l'arbre
+        où le plus de points sont dépensés (rien si aucun point)."""
+        nodes = (talents or {}).get("nodes") or []
+        if not nodes or not all(n.get("tab") for n in nodes) or len({n["tab"] for n in nodes}) < 2:
+            return
+        points = {}
+        for n in nodes:
+            tree = n.get("tree") or ""
+            points[tree] = points.get(tree, 0) + int(n.get("rank") or 0)
+        tree, best = max(points.items(), key=lambda kv: kv[1])
+        if best > 0 and tree:
+            self.spec = tree
 
     def primary_stat(self):
         """(libellé, valeur) de la caractéristique principale (la plus haute)."""

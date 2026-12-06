@@ -94,7 +94,8 @@ def transmog_set_url(set_id):
 
 
 def battle_pet_url(species_id):
-    return _simple_url("battle-pet", species_id)
+    """Wowhead : « battle-pet/ID » (avec une barre ; « battle-pet=ID » donne une page introuvable)."""
+    return f"{WoWConfig.WOWHEAD_BASE}/battle-pet/{species_id}" if species_id else ""
 
 
 def talent_calc_url(loadout):
@@ -322,6 +323,8 @@ class IconCache:
     def _page_url(kind, ident):
         if kind == "item":
             return WoWConfig.WOWHEAD_PAGE_URL.format(id=ident)
+        if kind == "battle-pet":
+            return battle_pet_url(ident)
         return WoWConfig.WOWHEAD_PAGE_BASE.format(kind=kind, id=ident)
 
     def _fetch_icon_info(self, kind, ident):
@@ -366,10 +369,15 @@ class IconCache:
         name = f"jeu_{int(ident)}"
         path = os.path.join(self.cache_dir, name + ".jpg")
         if not os.path.isfile(path):
+            import io
+
             from PIL import Image
+
+            from atomic_io import write_atomic
+            out = io.BytesIO()
             with Image.open(png) as image:
-                image.convert("RGB").save(path + ".tmp", "JPEG", quality=95)
-            os.replace(path + ".tmp", path)
+                image.convert("RGB").save(out, "JPEG", quality=95)
+            write_atomic(path, out.getvalue())
         self._names[self._key("icon", ident)] = name
         self._save_json(self.names_file, self._names)
         return True
@@ -392,7 +400,15 @@ class IconCache:
             return False
         import features
         fid = local.file_id(kind, ident, features.current_folder())
-        if not fid or not self._from_game(fid):
+        if not fid:
+            return False
+        if not self._from_game(fid):
+            if not self.enabled:
+                return False
+            # numéro connu mais fichier pas encore téléchargé par le jeu (contenu récent) : nom de l'icône par
+            # son numéro sur Wowhead, image téléchargée comme les autres
+            self._names[self._key(kind, ident)] = self._icon_from_file(fid)
+            self._save_json(self.names_file, self._names)
             return False
         self._names[self._key(kind, ident)] = f"jeu_{int(fid)}"
         self._save_json(self.names_file, self._names)

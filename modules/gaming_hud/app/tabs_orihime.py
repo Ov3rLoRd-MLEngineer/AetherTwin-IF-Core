@@ -61,6 +61,24 @@ def install_rules(ui):
     return f"Vos alertes et timers installés dans {len(written)} version(s) du jeu : /reload en jeu."
 
 
+def orihime_voice_used_by_hermes(ui):
+    voice = ui.settings.get("orihime.piper_voice", orihime_voice.DEFAULT_VOICE)
+    return (ui.settings.get("voice.tts.backend", "") == "piper"
+            and os.path.basename(str(ui.settings.get("voice.tts.piper_model", ""))) == voice + ".onnx")
+
+
+def toggle_orihime_voice_for_hermes(ui):
+    """Bascule : la voix d'Orihime pour Hermes, ou retour à la voix d'avant (gardée au moment de l'activation)."""
+    if not orihime_voice_used_by_hermes(ui):
+        use_orihime_voice_for_hermes(ui)
+        return
+    before = ui.settings.get("orihime.hermes_voice_before") or {}
+    for key in ("backend", "piper_exe", "piper_model"):
+        ui.settings.set(f"voice.tts.{key}", before.get(key, "" if key != "backend" else "sapi"))
+    ui.settings.save()
+    ui.notify("Hermes reprend sa voix précédente.", 5)
+
+
 def use_orihime_voice_for_hermes(ui):
     """Même voix pour Hermes et Orihime : Piper avec la voix choisie pour les packs (siwis par défaut)."""
     folder = _piper_dir(ui)
@@ -68,6 +86,9 @@ def use_orihime_voice_for_hermes(ui):
         ui.notify("Piper introuvable : installez-le dans le Hub (Voix → Installer).", 8)
         return
     voice = ui.settings.get("orihime.piper_voice", orihime_voice.DEFAULT_VOICE)
+    if not orihime_voice_used_by_hermes(ui):              # pour pouvoir revenir en arrière
+        ui.settings.set("orihime.hermes_voice_before", {k: ui.settings.get(f"voice.tts.{k}", "")
+                                                        for k in ("backend", "piper_exe", "piper_model")})
     ui.settings.set("voice.tts.backend", "piper")
     ui.settings.set("voice.tts.piper_exe", os.path.join(folder, "piper", "piper.exe"))
     ui.settings.set("voice.tts.piper_model", os.path.join(folder, "voices", voice + ".onnx"))
@@ -138,8 +159,9 @@ def _draw_link(ui, rect, ori):
     on = bool(ui.settings.get("orihime.hermes", True))
     ui.pill((x + 16, ty + 4, 190, 28), "Hermes parle : oui" if on else "Hermes parle : non", on,
             lambda: (ui.settings.set("orihime.hermes", not on), ui.settings.save()))
-    ui.pill((x + 216, ty + 4, w - 232, 28), "Voix d'Orihime pour Hermes", False,
-            lambda: use_orihime_voice_for_hermes(ui))
+    same = orihime_voice_used_by_hermes(ui)
+    ui.pill((x + 216, ty + 4, w - 232, 28), "Voix d'Orihime pour Hermes : " + ("oui" if same else "non"), same,
+            lambda: toggle_orihime_voice_for_hermes(ui))
     ty += 44
     ui.text("Dernières phrases", "medium", "gold", (x + 16, ty), shadow=True)
     ty += 28

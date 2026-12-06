@@ -315,6 +315,7 @@ def main():
         craft.load_professions(snapshot.get("professions"))
         craft.load_game_recipes(snapshot.get("recipes"))
         data.load(snapshot)
+        character.spec_from_trees(data.talents)
         ui.last_snapshot = snapshot           # profil SimulationCraft (bouton « Profil Raidbots »)
         try:
             ui.routine.record(snapshot)       # routine de la semaine : résumé de ce personnage (profil Windows)
@@ -427,6 +428,7 @@ def main():
         focus.combat = monitor.update(now)
         ui.bestiary.poll(now)             # bestiaire : suite du journal de combat, lue dans un fil
         ui.orihime.poll(now)              # Orihime : ce que l'addon a écrit, trié avant d'être dit
+        ui.bestiary.set_owner(features.current_folder(), character.realm, character.name)
         ui.bestiary.set_addon(data.bestiary)
         manager.focus_active = focus.active
         # l'overlay suit la fenêtre de WoW
