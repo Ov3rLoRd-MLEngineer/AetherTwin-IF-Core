@@ -814,6 +814,24 @@ docs/
     ether_hd2d_lac.png
     obs_hud.png
     scantrad_page_test_fr.png
+    wow_assistant/
+      bestiaire.png
+      bilans.png
+      collections.png
+      hauts_faits.png
+      hermes.png
+      historique.png
+      hotel_des_ventes.png
+      instances.png
+      metiers.png
+      orihime.png
+      personnage.png
+      quetes.png
+      reputations.png
+      sacs.png
+      semaine.png
+      talents.png
+      talents_classic.png
   DEMO_SCRIPT.md
   HARDWARE_FIT.md
   RELEASE.md
