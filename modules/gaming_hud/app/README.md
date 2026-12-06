@@ -40,7 +40,7 @@ Arbre de talents tel que lu dans les fichiers installés (rangs par talent, icô
 pour ouvrir le calculateur Wowhead. Sous-onglets Talents, Grimoire et Simulateur. Pour les versions Classic, le
 grimoire et l'arbre à rangs sont ceux de la version choisie :
 
-![Talents Classic Era](../../../docs/captures/wow_assistant/talents_classic.png)
+![Talents Classic Era](../../../docs/captures/wow_assistant/talents_classic_era.png)
 
 *(Capture Classic Era, même onglet.)* L'arbre de talents moderne de Retail et son simulateur ne sont pas encore faits.
 

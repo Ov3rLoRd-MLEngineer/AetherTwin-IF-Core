@@ -846,6 +846,7 @@ docs/
       semaine.png
       talents.png
       talents_classic.png
+      talents_classic_era.png
   DEMO_SCRIPT.md
   HARDWARE_FIT.md
   RELEASE.md
