@@ -805,7 +805,7 @@ def _material_rows(ui, ctx, recipe):
         rows.append(("Aucun composant connu", C["gray"], ""))
     for m in recipe["materials"]:
         ids = m.get("item_ids") or ([m["item_id"]] if m.get("item_id") is not None else [])
-        name = m.get("name") or (inv.name_of(ids[0]) if ids else "") or (ui.icons.display_name(ids[0]) if ids else "")
+        name = m.get("name") or (inv.name_of(ids[0]) if ids else "") or (ui.item_name(ids[0]) if ids else "")
         if not name and ids:
             ui.icons.request(ids[0])
         have = craft._owned(m, inv)
@@ -874,7 +874,7 @@ def _draw_recipe_detail(ui, ctx, recipe, rect):
         ui.text("Crée :", "small", "label", (x + 14, ry))
         cell = pygame.Rect(x + 14, ry + 22, 40, 40)
         ui.icon("item", recipe["out"], cell, fallback="?")
-        name = ui.icons.display_name(recipe["out"]) or f"Objet {recipe['out']}"
+        name = ui.item_name(recipe["out"]) or f"Objet {recipe['out']}"
         qty = recipe.get("outQty", 1) or 1
         ui.text(ui.fit(name + (f"  x{qty:g}" if qty != 1 else ""), "small", w - 80), "small", "text",
                 (x + 64, ry + 32))
@@ -888,7 +888,7 @@ def _draw_recipe_detail(ui, ctx, recipe, rect):
         ui.text("Aucun composant connu", "small", "gray", (x + 14, ry))
     for m in recipe["materials"]:
         ids = m.get("item_ids") or ([m["item_id"]] if m.get("item_id") is not None else [])
-        name = m.get("name") or (inv.name_of(ids[0]) if ids else "") or (ui.icons.display_name(ids[0]) if ids else "")
+        name = m.get("name") or (inv.name_of(ids[0]) if ids else "") or (ui.item_name(ids[0]) if ids else "")
         if not name and ids:
             ui.icons.request(ids[0])                       # nom demandé : affiché dès qu'il est connu
             name = f"Objet {ids[0]}"

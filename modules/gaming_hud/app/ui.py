@@ -2060,6 +2060,35 @@ class UI:
     def _bnet_ready(self):
         return self.media is not None and self.media.available()
 
+    def item_name(self, item_id):
+        """Nom d'un objet : cache d'icônes, sinon table ItemSparse des fichiers du jeu (lue une fois, en arrière-plan),
+        sinon "" (l'appelant garde son repli)."""
+        if not item_id:
+            return ""
+        name = self.icons.display_name(item_id) if self.icons is not None else ""
+        if name or self.engine3d is None:
+            return name or ""
+        import features
+        folder = features.current_folder() or "_retail_"
+        store = self.__dict__.setdefault("_item_names", {})
+        if folder not in store:
+            store[folder] = None
+
+            def run(folder=folder):
+                try:
+                    store[folder] = self.engine3d.assets(folder).table("ItemSparse")
+                except Exception:
+                    store[folder] = False
+            threading.Thread(target=run, daemon=True, name="noms-objets").start()
+        table = store.get(folder)
+        if not table:
+            return ""
+        try:
+            row = table.row(int(item_id)) or {}
+        except Exception:
+            return ""
+        return str(row.get("Display_lang") or "")
+
     def _creature_table_display(self, folder, npc_id):
         """Modèle d'un PNJ dans la table « Creature » du jeu (mascottes, montures, quelques PNJ), ou 0."""
         try:
