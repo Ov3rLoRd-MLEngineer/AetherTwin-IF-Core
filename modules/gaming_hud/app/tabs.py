@@ -408,12 +408,18 @@ def _draw_quest_parchment(ui, tracker, quest, right):
         meta += "  ·  Hebdomadaire"
     _ink_text(ui, meta, "small", _INK_SOFT, (rx, ry + 2))
     ry += 28
+    unknown = "pas encore noté (l'addon le note en prenant ou rendant une quête)"
+    for label, who in (("Donnée par", quest.get("giver")), ("À rendre à", quest.get("finisher"))):
+        _ink_text(ui, f"{label} :", "small", _INK, (rx, ry))
+        lx = rx + ui.width(f"{label} :", "small") + 8
+        _ink_text(ui, ui.fit(who or unknown, "small", rw - (lx - rx)), "small", _INK_BLUE if who else _INK_SOFT,
+                  (lx, ry))
+        ry += 24
+    ry += 4
 
     tags = [label for label, on in (("Quête suivie", quest.get("tracked")),
                                     ("Objectif suivi (flèche)", quest.get("focus"))) if on]
     questie = quest.get("questie") or {}
-    if questie.get("finisher"):
-        tags.append(f"À rendre à : {questie['finisher']}")
     if questie.get("required"):
         tags.append(f"niveau requis {questie['required']}")
     if tags:

@@ -42,6 +42,8 @@ class QuestTracker:
                              "choice": bool(r.get("choice", False))}
                             for r in raw.get("rewards", [])],
                 "text": str(raw.get("text", "") or ""),
+                "giver": str(raw.get("giver") or ""),          # PNJ noté par l'addon, sinon base Questie
+                "finisher": str(raw.get("finisher") or (raw.get("questie") or {}).get("finisher") or ""),
                 "objectives": [{"text": o.get("text", ""), "done": bool(o.get("done", False)),
                                 "have": o.get("have", 0), "need": o.get("need", 0)}
                                for o in raw.get("objectives", [])],

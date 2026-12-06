@@ -527,6 +527,12 @@ function A:QuestieInfo(questID)
     local quest = QuestieCall(db, "GetQuest", questID)
     if type(quest) ~= "table" then return nil end
     local out = { level = tonumber(quest.level) or 0, required = tonumber(quest.requiredLevel) or 0 }
+    local starts = type(quest.Starts) == "table" and quest.Starts or nil
+    local firstNpc = starts and type(starts.NPC) == "table" and starts.NPC[1]
+    if firstNpc then
+        local npc = QuestieCall(db, "GetNPC", firstNpc)
+        if type(npc) == "table" and type(npc.name) == "string" then out.starter = npc.name end
+    end
     local fin = type(quest.Finisher) == "table" and quest.Finisher or nil
     if fin and fin.Id then
         local npc = (fin.Type == "monster" or fin.Type == nil) and QuestieCall(db, "GetNPC", fin.Id)
@@ -691,6 +697,7 @@ function A:CollectQuests()
                 local text = A:QuestText(id, info.classicIndex)
 
                 local questie = out.questie and A:QuestieInfo(id) or nil
+                local npcs = DB().questNpcs and DB().questNpcs[id] or {}
                 local way = questWay(id)
                 if not way and questie and questie.way and status == "complete" then way = questie.way end
                 out.list[#out.list + 1] = {
@@ -705,6 +712,8 @@ function A:CollectQuests()
                     focus = (superID ~= nil and superID == id),
                     way = way,
                     questie = questie,
+                    giver = npcs.giver or (questie and questie.starter) or nil,
+                    finisher = npcs.finisher or (questie and questie.finisher) or nil,
                     rewardXP = try(GetQuestLogRewardXP, id) or 0,
                     rewardMoney = try(GetQuestLogRewardMoney, id) or 0,
                     rewards = rewards,
@@ -2250,6 +2259,33 @@ function A:NoteCreature(unit)
     e.seen = time()
 end
 
+-- PNJ qui donne / reprend une quête : le jeu ne le dit qu'à l'ouverture de la fenêtre de quête, on le note là.
+local questNpcPending
+function A:NoteQuestNpc(event)
+    local name = try(UnitName, "questnpc") or try(UnitName, "npc")
+    if type(name) ~= "string" or name == "" then return end
+    if event == "QUEST_DETAIL" then questNpcPending = name return end
+    local id = try(GetQuestID)
+    if type(id) == "number" and id > 0 then
+        local db = DB()
+        db.questNpcs = db.questNpcs or {}
+        local e = db.questNpcs[id] or {}
+        e.finisher = name
+        db.questNpcs[id] = e
+    end
+end
+
+function A:NoteQuestAccepted(a1, a2)
+    local id = type(a2) == "number" and a2 or a1               -- Classic : (index, numéro) ; Retail : (numéro)
+    if type(id) ~= "number" or not questNpcPending then return end
+    local db = DB()
+    db.questNpcs = db.questNpcs or {}
+    local e = db.questNpcs[id] or {}
+    e.giver = questNpcPending
+    db.questNpcs[id] = e
+    questNpcPending = nil
+end
+
 local looted = {}  -- corps déjà comptés (on peut rouvrir la fenêtre de butin)
 function A:NoteLoot()
     if type(GetNumLootItems) ~= "function" then return end
@@ -2330,7 +2366,7 @@ local optionalEvents = {
     "CHALLENGE_MODE_COMPLETED", "CHALLENGE_MODE_MAPS_UPDATE",
     "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT", "NAME_PLATE_UNIT_ADDED", "LOOT_OPENED",
     "BARBER_SHOP_OPEN", "BARBER_SHOP_APPEARANCE_APPLIED", "RUNE_UPDATED", "GLYPH_ADDED", "GLYPH_REMOVED",
-    "GLYPH_UPDATED", "TRANSMOGRIFY_SUCCESS",
+    "GLYPH_UPDATED", "TRANSMOGRIFY_SUCCESS", "QUEST_DETAIL", "QUEST_ACCEPTED", "QUEST_COMPLETE",
 }
 for _, ev in ipairs(optionalEvents) do
     pcall(frame.RegisterEvent, frame, ev)
@@ -2391,6 +2427,10 @@ frame:SetScript("OnEvent", function(_, event, arg1, arg2, arg3)
         pcall(A.NoteCreature, A, arg1)
     elseif event == "LOOT_OPENED" then
         pcall(A.NoteLoot, A)
+    elseif event == "QUEST_DETAIL" or event == "QUEST_COMPLETE" then
+        pcall(A.NoteQuestNpc, A, event)
+    elseif event == "QUEST_ACCEPTED" then
+        pcall(A.NoteQuestAccepted, A, arg1, arg2)
     else
         if event == "PLAYER_DEAD" then
             A:AddLog("death", "Mort")
