@@ -32,54 +32,60 @@ de vie, partis ensemble après l'été 2026.
 5. **Les preuves** : [`docs/HARDWARE_FIT.md`](docs/HARDWARE_FIT.md) (mesures datées) et
    [`PROJECT_STATUS.md`](PROJECT_STATUS.md) (un statut par brique, essais réels datés).
 
-<p>
-<img src="docs/captures/wow_assistant/personnage.png" alt="WoW Assistant : onglet Personnage (06/12/2026)" height="260">
-<img src="docs/captures/wow_assistant/quetes.png" alt="WoW Assistant : journal des quêtes sur parchemin (06/12/2026)" height="260">
-<img src="docs/captures/wow_assistant/talents_classic.png" alt="WoW Assistant : talents Classic lus dans les fichiers du jeu (06/12/2026)" height="260">
-</p>
-
-<p>
-<img src="docs/captures/ether_hd2d_lac.png" alt="AetherTwin I&F Hommage au 17/11/2026 (le jeu a changé depuis)" height="200">
-<img src="docs/captures/scantrad_page_test_fr.png" alt="Page de test traduite par scantrad" height="200">
-</p>
-
-<p><em>Les deux captures ci-dessus datent du 17/11/2026 : le jeu hommage a évolué depuis, ses captures sont à refaire.
-Les captures de WoW Assistant (06/12/2026) sont à jour, onglet par onglet, dans
-<a href="modules/gaming_hud/app/README.md">son README</a>.</em>
-</p>
-
 ## Le Hub en images (06/12/2026)
 
-Captures du Hub (tableau de bord web) et de ses outils, prises sur une instance de test.
+Le Hub est le tableau de bord d'AetherTwin : chaque onglet ouvre un outil. Captures prises sur une instance de test.
 
-<p>
-<img src="docs/captures/hub/tableau_de_bord.png" height="260"><br><sub>Accueil : charge des cartes graphiques, RAM, budget VRAM d'Inoue et performance du PC, en direct.</sub>
-<img src="docs/captures/hub/calculatrice.png" height="260"><br><sub>Calculatrice CAS : calculs symboliques (limites, valeurs propres) dans un clavier de type calculatrice.</sub>
-<img src="docs/captures/hub/dictionnaire.png" height="260"><br><sub>Dictionnaire : entrées japonaises, chinoises, coréennes, vietnamiennes et thaïes, kanji, cartes de révision.</sub>
-</p>
+| **Accueil** | **Calculatrice** |
+|---|---|
+| <img src="docs/captures/hub/tableau_de_bord.png" width="420"> | <img src="docs/captures/hub/calculatrice.png" width="420"> |
+| Accueil : charge des cartes graphiques, RAM, budget VRAM d'Inoue et performance du PC, en direct. | Calculatrice CAS : calculs symboliques (limites, valeurs propres) dans un clavier de type calculatrice. |
 
-<p>
-<img src="docs/captures/hub/tableur_data_lab.png" height="260"><br><sub>Explorateur de données : tableur à formules avec un exemple de prêt immobilier et panneau de graphique.</sub>
-<img src="docs/captures/hub/labo_chimie.png" height="260"><br><sub>Labo de chimie : tableau périodique coloré par famille, fiche de l'élément carbone.</sub>
-<img src="docs/captures/hub/atelier_circuits.png" height="260"><br><sub>Atelier circuits : console 8 bits à monter composant par composant sur la carte mère.</sub>
-</p>
+| **Dictionnaire** | **Explorateur de données** |
+|---|---|
+| <img src="docs/captures/hub/dictionnaire.png" width="420"> | <img src="docs/captures/hub/tableur_data_lab.png" width="420"> |
+| Dictionnaire : entrées japonaises, chinoises, coréennes, vietnamiennes et thaïes, kanji, cartes de révision. | Explorateur de données : tableur à formules avec un exemple de prêt immobilier et panneau de graphique. |
 
-<p>
-<img src="docs/captures/hub/studio_pixel.png" height="260"><br><sub>Studio pixel : éditeur de sprites avec la palette Æther 32, calques et aperçu.</sub>
-<img src="docs/captures/hub/studio_audio.png" height="260"><br><sub>Studio audio : séquenceur en rouleau de piano, pistes basse et mélodie, réglages du synthé.</sub>
-<img src="docs/captures/hub/artcraft.png" height="260"><br><sub>ArtCraft : suite libre installée (10 logiciels), présentée comme intégration externe.</sub>
-</p>
+| **Labo de chimie** | **Atelier circuits** |
+|---|---|
+| <img src="docs/captures/hub/labo_chimie.png" width="420"> | <img src="docs/captures/hub/atelier_circuits.png" width="420"> |
+| Labo de chimie : tableau périodique coloré par famille, fiche de l'élément carbone. | Atelier circuits : console 8 bits à monter composant par composant sur la carte mère. |
 
-<p>
-<img src="docs/captures/hub/wowdevsandbox.png" height="260"><br><sub>WowDevSandbox : bac à sable des addons WoW, profils et combats simulés, sans lancer le jeu.</sub>
-<img src="docs/captures/hub/developpement.png" height="260"><br><sub>Développement : lancement de Claude Code local avec choix du modèle, du contexte et des options.</sub>
-<img src="docs/captures/hub/scantrad.png" height="260"><br><sub>Scantrad : traduction de pages de manga en local, avec choix de la langue et des pages.</sub>
-</p>
+| **Studio pixel** | **Studio audio** |
+|---|---|
+| <img src="docs/captures/hub/studio_pixel.png" width="420"> | <img src="docs/captures/hub/studio_audio.png" width="420"> |
+| Studio pixel : éditeur de sprites avec la palette Æther 32, calques et aperçu. | Studio audio : séquenceur en rouleau de piano, pistes basse et mélodie, réglages du synthé. |
 
-<p>
-<img src="docs/captures/hub/journal.png" height="260"><br><sub>Journal : événements du Hub (heure, module, détail), le plus récent en haut.</sub>
-</p>
+| **ArtCraft** | **WowDevSandbox** |
+|---|---|
+| <img src="docs/captures/hub/artcraft.png" width="420"> | <img src="docs/captures/hub/wowdevsandbox.png" width="420"> |
+| ArtCraft : suite libre installée (10 logiciels), présentée comme intégration externe. | WowDevSandbox : bac à sable des addons WoW, profils et combats simulés, sans lancer le jeu. |
 
+| **Développement** | **Scantrad** |
+|---|---|
+| <img src="docs/captures/hub/developpement.png" width="420"> | <img src="docs/captures/hub/scantrad.png" width="420"> |
+| Développement : lancement de Claude Code local avec choix du modèle, du contexte et des options. | Scantrad : traduction de pages de manga en local, avec choix de la langue et des pages. |
+
+| **Journal** |
+|---|
+| <img src="docs/captures/hub/journal.png" width="420"> |
+| Journal : événements du Hub (heure, module, détail), le plus récent en haut. |
+
+## WoW Assistant
+
+L'assistant de jeu d'AetherTwin : une application à côté de World of Warcraft et l'addon HermesAssistant dans le jeu,
+pour les cinq versions installées (Retail, Classic Era, Anniversary, MoP Classic, Forever).
+
+<img src="docs/captures/wow_assistant/personnage.png" alt="WoW Assistant : onglet Personnage (06/12/2026)" width="860">
+
+**[Toutes les fenêtres de WoW Assistant, onglet par onglet, avec leurs limites connues](https://github.com/Ov3rLoRd-MLEngineer/AetherTwin-IF-Core/blob/concours-06-12-2026/modules/gaming_hud/app/README.md)**
+
+## Jeu hommage et scantrad (captures du 17/11/2026, à refaire : le jeu a évolué depuis)
+
+| **AetherTwin I&F Hommage** | **Scantrad** |
+|---|---|
+| <img src="docs/captures/ether_hd2d_lac.png" width="420"> | <img src="docs/captures/scantrad_page_test_fr.png" width="420"> |
+| Fuma et Inoue au bord du lac (rendu HD-2D). | Page de test traduite en français, en local. |
 
 ## En bref
 
