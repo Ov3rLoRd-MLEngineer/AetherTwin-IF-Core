@@ -292,10 +292,24 @@ def describe(store, current_key, now=None):
     return out
 
 
-def plan_prompt(store, current_key, minutes, now=None):
+GOALS = {
+    "XP": "monter de niveau (XP)",
+    "Quêtes": "avancer mes quêtes",
+    "Donjon": "faire des donjons",
+    "Raid": "faire du raid",
+    "JcJ": "faire du JcJ (PvP)",
+    "Métiers": "monter mes métiers",
+    "Or": "gagner de l'or",
+}
+
+
+def plan_prompt(store, current_key, goal, now=None):
+    """Plan de session : `goal` est un objectif de GOALS (« Raid »…) ; un nombre reste lu comme des minutes."""
     data = describe(store, current_key, now)
-    return (f"J'ai {minutes} minutes de jeu. Voici ma routine de la semaine (données de WoW Assistant) :\n"
+    head = (f"J'ai {goal} minutes de jeu." if isinstance(goal, int)
+            else f"Je souhaite {GOALS.get(goal, goal)} pendant cette session.")
+    return (head + " Voici ma routine de la semaine (données de WoW Assistant) :\n"
             + json.dumps(data, ensure_ascii=False, indent=1)
-            + "\nPropose un plan concret pour ce temps-là, par ordre de priorité (ce qui rapporte le plus avant la "
+            + "\nPropose un plan concret pour cet objectif, par ordre de priorité (ce qui rapporte le plus avant la "
               "remise à zéro, ce qui se perd si je ne le fais pas), avec une durée estimée par étape. Tiens compte de "
               "mon niveau : ce qui n'est pas encore accessible ne compte pas.")

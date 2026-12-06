@@ -179,6 +179,19 @@ function T.CloseButton(frame, onClose, edge)
     return b
 end
 
+-- État d'un bouton à deux positions d'après son libellé (« … : oui », « … : non », « Overlay On »…) :
+-- true (allumé, vert), false (éteint, rouge) ou nil (bouton ordinaire).
+local ON_ENDS = { ": oui", ": activé", ": activée", ": activés", ": activées", ": on", " on" }
+local OFF_ENDS = { ": non", ": désactivé", ": désactivée", ": désactivés", ": désactivées", ": coupé", ": off", " off" }
+function T.SwitchState(text)
+    local low = string.lower(tostring(text or ""))
+    for _, e in ipairs(ON_ENDS) do if low:sub(-#e) == e then return true end end
+    for _, e in ipairs(OFF_ENDS) do if low:sub(-#e) == e then return false end end
+    return nil
+end
+T.ON = { 0.30, 0.85, 0.38 }
+T.OFF = { 0.88, 0.30, 0.26 }
+
 -- Bouton texte aux bouts arrondis. Fond sombre et texte doré ; ink = true : variante pour le papier du carnet
 -- (fond ocre léger, texte brun). Sélectionné ou survolé : contour doré vif.
 function T.Button(parent, label, width, onClick, ink)
@@ -186,10 +199,17 @@ function T.Button(parent, label, width, onClick, ink)
     b:SetSize(width or 90, ink and 20 or 22)
     local fill = slice3(b, "btn.tga", "BACKGROUND")
     local edge = slice3(b, "btnedge.tga", "BORDER")
-    local selected, hover = false, false
+    local selected, hover, state = false, false, T.SwitchState(label)
+    local fs
     local function paint()
         local c = (selected or hover) and T.GOLD or T.GOLD_DARK
+        if state ~= nil then c = state and T.ON or T.OFF end       -- oui / non : liseré vert ou rouge
         edge:SetColor(c[1], c[2], c[3], ink and 0.85 or 1)
+        if fs and state ~= nil and not selected then
+            local t = state and T.ON or T.OFF
+            local k = hover and 1 or 0.85
+            fs:SetTextColor(t[1] * k + 0.15, t[2] * k + 0.15, t[3] * k + 0.15)
+        end
         if ink then
             fill:SetColor(0.80, 0.60, 0.26, (selected and 0.45) or (hover and 0.34) or 0.22)
         elseif selected then
@@ -200,7 +220,7 @@ function T.Button(parent, label, width, onClick, ink)
             fill:SetColor(0.21, 0.16, 0.12, 0.95)
         end
     end
-    local fs = b:CreateFontString(nil, "OVERLAY")
+    fs = b:CreateFontString(nil, "OVERLAY")
     fs:SetFont(T.BodyFont(), 11, ink and "" or "OUTLINE")
     fs:SetPoint("CENTER", 0, 0)
     fs:SetText(NS.Translate(label))
@@ -210,7 +230,15 @@ function T.Button(parent, label, width, onClick, ink)
     b:SetScript("OnEnter", function() hover = true paint() end)
     b:SetScript("OnLeave", function() hover = false paint() end)
     b:SetScript("OnClick", function(self, button) if onClick then onClick(self, button) end end)
-    function b:SetLabel(text) fs:SetText(NS.Translate(text)) end
+    function b:SetLabel(text)
+        fs:SetText(NS.Translate(text))
+        local was = state
+        state = T.SwitchState(text)
+        if was ~= nil and state == nil and not selected then
+            if ink then fs:SetTextColor(T.INK[1], T.INK[2], T.INK[3]) else fs:SetTextColor(T.GOLD[1], T.GOLD[2], T.GOLD[3]) end
+        end
+        paint()
+    end
     function b:SetSelected(on)
         selected = on and true or false
         paint()

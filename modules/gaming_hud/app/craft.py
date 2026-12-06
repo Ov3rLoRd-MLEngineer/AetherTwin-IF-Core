@@ -97,6 +97,9 @@ class CraftSystem:
                 self.add_recipe(recipe.get("id"), recipe.get("name", ""), profession, 0, materials, source="game")
                 if recipe.get("out"):                   # objet fabriqué (addon 1.11) : rentabilité
                     self.recipes[-1].update(out=recipe["out"], outQty=recipe.get("outQty", 1))
+                # apprise ou non (Retail liste tout le métier), catégorie de la fenêtre du jeu, icône
+                self.recipes[-1].update(learned=recipe.get("learned", True) is not False,
+                                        category=str(recipe.get("cat", "") or ""), icon=recipe.get("icon", 0) or 0)
         after = [r for r in self.recipes if r.get("source") == "game"]
         return before != after
 
@@ -159,6 +162,8 @@ class CraftSystem:
         result = []
         for recipe in self.recipes:
             if profession_name and recipe["profession"] != profession_name:
+                continue
+            if recipe.get("learned") is False:          # recette du métier pas encore apprise
                 continue
             info = self.professions.get(recipe["profession"])
             level = info["level"] if info and info.get("level") else player_level

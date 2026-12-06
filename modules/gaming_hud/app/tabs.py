@@ -9,6 +9,8 @@ import pygame
 from theme import C, EVENT_COLORS, QUALITY_COLORS, format_gold
 from wowhead import item_url, quest_url, spell_url, talent_calc_url
 from character import Character
+import i18n
+import paper
 
 
 from tabutil import format_age, hover as _hover, message as _message
@@ -233,6 +235,71 @@ def draw_talents(ui, ctx, rect, with_book=True):
 #  Journal des quêtes
 # ===========================================================================
 _STATUS_COLOR = {"complete": "green", "failed": "red", "incomplete": "text"}
+_INK = (40, 24, 10)
+_INK_SOFT = (92, 64, 34)
+_INK_GREEN = (36, 120, 48)
+_INK_RED = (176, 40, 32)
+_INK_ORANGE = (170, 96, 20)
+_INK_BLUE = (40, 62, 120)
+
+
+def _hand_check(screen, x, y, color=_INK_GREEN):
+    """V tracé à la main (quête terminée) : deux traits épais un peu irréguliers."""
+    pygame.draw.lines(screen, color, False, [(x, y + 7), (x + 5, y + 13), (x + 7, y + 14), (x + 17, y - 2)], 3)
+    pygame.draw.line(screen, color, (x + 6, y + 13), (x + 15, y), 1)
+
+
+def _hand_cross(screen, x, y, color=_INK_RED):
+    """Croix tracée à la main (quête échouée)."""
+    pygame.draw.line(screen, color, (x, y), (x + 14, y + 14), 3)
+    pygame.draw.line(screen, color, (x + 15, y + 1), (x + 1, y + 13), 3)
+
+
+def _pencil_strike(screen, x, y, width, seed=0):
+    """Rature au crayon sur un objectif fait : trait gris légèrement tremblé."""
+    pts, step = [], 10
+    for i in range(0, max(step, int(width)) + 1, step):
+        pts.append((x + i, y + ((i // step + seed) % 3) - 1))
+    if len(pts) > 1:
+        pygame.draw.lines(screen, (92, 86, 80), False, pts, 2)
+
+
+def _ink_text(ui, text, font, color, pos, anchor="topleft", title=False):
+    """Texte à l'encre sur le papier : trait doublé (la police fine pâlit sur la texture) ; `title` : police des
+    titres, comme le grimoire."""
+    f = ui.title_font(font) if title else ui.fonts[font]
+    surf = f.render(ui._glyphs(i18n.tr(text)), True, color)
+    rect = surf.get_rect(**{anchor: pos})
+    ui.screen.blit(surf, rect)
+    if not title:
+        ui.screen.blit(surf, rect.move(1, 0))
+    if ui._track_y is not None:
+        ui._track_y = max(ui._track_y, rect.bottom)
+    return rect
+
+
+def _ink_heading(ui, text, x, y, w):
+    """Titre de section à l'encre, souligné d'un filet orné."""
+    r = _ink_text(ui, text, "medium", _INK, (x, y), title=True)
+    tw = r.w
+    ly = r.bottom + 2
+    pygame.draw.line(ui.screen, _INK_SOFT, (x, ly), (x + w, ly), 1)
+    pygame.draw.polygon(ui.screen, _INK_SOFT, [(x + tw + 10, ly - 3), (x + tw + 14, ly), (x + tw + 10, ly + 3),
+                                                (x + tw + 6, ly)])
+    return ly + 10
+
+
+def _reward_tip(ui, reward):
+    quality = QUALITY_COLORS.get(reward.get("quality", 1), (255, 255, 255))
+    rows = [(reward["name"], quality, "")]
+    if reward.get("count", 1) > 1:
+        rows.append((f"Quantité : {reward['count']}", C["text"], ""))
+    if reward.get("choice"):
+        rows.append(("Récompense au choix", C["gold"], ""))
+    if reward.get("id"):
+        import tabs_collections
+        rows += [(text, color, "") for text, color in tabs_collections.tooltip_detail(ui, reward["id"])]
+    return {"rows": rows, "border": quality, "footer": "Clic : ouvrir sur Wowhead" if reward.get("id") else ""}
 
 
 def draw_quest_journal(ui, ctx, rect):
@@ -247,16 +314,21 @@ def draw_quest_journal(ui, ctx, rect):
     ui.text(f"{ready} à rendre   ·   {ongoing} en cours   ·   {tracker.completed_total} terminées au total",
             "small", "label", (x + 16, y + 46))
 
-    area = pygame.Rect(x + 10, y + 74, 620, h - 86)
+    # carnet : page lignée, anneaux en haut pour tenir les pages
+    page = pygame.Rect(x + 14, y + 84, 612, h - 98)
+    ui.screen.blit(paper.rounded(paper.notebook(page.w, page.h), 6), page.topleft)
+    pygame.draw.rect(ui.screen, (70, 52, 30), page, 1, border_radius=6)
+    paper.rings(ui.screen, page)
+    area = pygame.Rect(page.x + 4, page.y + 30, page.w - 8, page.h - 36)
     if not tracker.quests:
-        _message(ui, area, ["Aucune quête dans le journal"])
+        ui.text("Aucune quête dans le journal", "small", _INK_SOFT, area.center, anchor="center")
+        _draw_quest_parchment(ui, tracker, None, right)
         return
 
-    # lignes : zones et quêtes, dans l'ordre du journal
     rows = []
     for zone, quests in tracker.group_by_zone().items():
-        rows.append(("zone", zone, 30))
-        rows.extend(("quest", q, 28) for q in quests)
+        rows.append(("zone", zone, 32))
+        rows.extend(("quest", q, 26) for q in quests)
     total_h = sum(r[2] for r in rows)
 
     selected_id = ui.state["quest_id"]
@@ -269,37 +341,64 @@ def draw_quest_journal(ui, ctx, rect):
     for kind, item, rh in rows:
         if ry + rh >= area.y and ry <= area.bottom:
             if kind == "zone":
-                ui.text(ui.fit(item, "small", 580), "small", "gold", (area.x + 6, ry + 6))
-                pygame.draw.line(ui.screen, C["header_border"], (area.x + 4, ry + rh - 2), (area.right - 14, ry + rh - 2), 1)
+                _ink_text(ui, ui.fit(item, "small", 520), "small", _INK_BLUE, (area.x + 48, ry + 7), title=True)
             else:
                 quest = item
-                row = pygame.Rect(area.x + 4, ry, area.w - 18, rh - 2)
-                if quest["id"] == selected_id:
-                    pygame.draw.rect(ui.screen, (44, 40, 30), row, border_radius=4)
-                    pygame.draw.rect(ui.screen, C["gold"], row, 1, border_radius=4)
+                row = pygame.Rect(area.x + 40, ry, area.w - 58, rh - 2)
+                if quest["id"] == selected_id:                     # surligné au feutre jaune
+                    mark = pygame.Surface(row.size, pygame.SRCALPHA)
+                    mark.fill((255, 214, 70, 110))
+                    ui.screen.blit(mark, row.topleft)
                 elif _hover(row):
-                    pygame.draw.rect(ui.screen, C["row_hover"], row, border_radius=4)
-                color = _STATUS_COLOR.get(quest["status"], "text")
-                ui.text(ui.fit(f"[{quest['level']}] {quest['name']}", "small", 440), "small", color, (row.x + 8, ry + 5))
+                    mark = pygame.Surface(row.size, pygame.SRCALPHA)
+                    mark.fill((120, 90, 40, 40))
+                    ui.screen.blit(mark, row.topleft)
+                status = quest["status"]
+                if status == "complete":
+                    _hand_check(ui.screen, area.x + 14, ry + 5)
+                elif status == "failed":
+                    _hand_cross(ui.screen, area.x + 16, ry + 5)
+                ink = {"complete": _INK_GREEN, "failed": _INK_RED}.get(status, _INK)
+                _ink_text(ui, ui.fit(f"[{quest['level']}] {quest['name']}", "small", 420), "small", ink, (row.x + 8, ry + 4))
                 done, count = tracker.progress(quest)
                 label = tracker.status_label(quest)
-                if count and quest["status"] == "incomplete":
+                if count and status == "incomplete":
                     label = f"{done}/{count}"
-                ui.text(label, "small", color, (row.right - 8, ry + 5), anchor="topright")
+                _ink_text(ui, label, "small", ink if status != "incomplete" else _INK_SOFT, (row.right - 6, ry + 4),
+                          anchor="topright")
                 ui.click(row, lambda q=quest["id"]: ui.state.update(quest_id=q))
         ry += rh
     ui.scroll_end()
 
-    # ---------------- détail
-    quest = tracker.get_quest_by_id(selected_id)
+    _draw_quest_parchment(ui, tracker, tracker.get_quest_by_id(selected_id), right)
+
+
+def _draw_quest_parchment(ui, tracker, quest, right):
+    """Détail de la quête sur une page de parchemin, écrit à l'encre (défilant si le texte est long)."""
     ui.frame(right, "Détail de la quête")
-    rx, ry = right[0] + 20, right[1] + 54
-    rw = right[2] - 40
-    color = _STATUS_COLOR.get(quest["status"], "text")
-    for line in ui.wrap(quest["name"], "large", rw - 120):
-        ui.text(line, "large", "gold", (rx, ry), shadow=True)
+    sheet = pygame.Rect(right[0] + 12, right[1] + 44, right[2] - 24, right[3] - 108)
+    ui.screen.blit(paper.rounded(paper.parchment(sheet.w, sheet.h, seed=17), 8), sheet.topleft)
+    pygame.draw.rect(ui.screen, (90, 64, 34), sheet, 1, border_radius=8)
+    if quest is None:
+        ui.text("Aucune quête sélectionnée", "small", _INK_SOFT, sheet.center, anchor="center")
+        return
+    rw = sheet.w - 48
+    area = sheet.inflate(-8, -12)
+    top = ui.scroll_begin("quest_detail", area, ui.state.get("quest_detail_h", area.h))
+    rx, ry = sheet.x + 22, top + 14
+    start = ry
+
+    status = quest["status"]
+    ink = {"complete": _INK_GREEN, "failed": _INK_RED}.get(status, _INK_ORANGE)
+    status_w = ui.width(tracker.status_label(quest), "small") + 20
+    for line in ui.wrap(quest["name"], "large", rw - status_w - 10):
+        _ink_text(ui, line, "large", _INK, (rx, ry), title=True)
         ry += 30
-    ui.text(tracker.status_label(quest), "medium", color, (right[0] + right[2] - 20, right[1] + 56), anchor="topright")
+    _ink_text(ui, tracker.status_label(quest), "small", ink, (sheet.right - 22, start + 6), anchor="topright")
+    if status == "complete":
+        _hand_check(ui.screen, sheet.right - 22 - status_w, start + 6)
+    elif status == "failed":
+        _hand_cross(ui.screen, sheet.right - 20 - status_w, start + 6)
     meta = f"Niveau {quest['level']}  ·  {quest['zone'] or 'Zone inconnue'}"
     if quest.get("task"):
         meta += "  ·  Bonus / monde"
@@ -307,84 +406,111 @@ def draw_quest_journal(ui, ctx, rect):
         meta += "  ·  Quotidienne"
     elif quest.get("freq") == 2:
         meta += "  ·  Hebdomadaire"
-    ui.text(meta, "small", "light_gray", (rx, ry + 2))
-    ry += 30
+    _ink_text(ui, meta, "small", _INK_SOFT, (rx, ry + 2))
+    ry += 28
 
-    # suivi dans le journal de WoW
-    tag_x = rx
-    for label, active, tag_color in (("Quête suivie", quest.get("tracked"), C["green"]),
-                                      ("Objectif suivi (flèche)", quest.get("focus"), C["gold"])):
-        if active:
-            tw = ui.width(label, "small") + 22
-            pygame.draw.rect(ui.screen, (28, 28, 34), (tag_x, ry, tw, 26), border_radius=13)
-            pygame.draw.rect(ui.screen, tag_color, (tag_x, ry, tw, 26), 1, border_radius=13)
-            ui.text(label, "small", tag_color, (tag_x + tw // 2, ry + 13), anchor="center")
-            tag_x += tw + 8
-    if not quest.get("tracked") and not quest.get("focus"):
-        ui.text("Non suivie dans le journal de WoW", "small", "gray", (rx, ry + 4))
+    tags = [label for label, on in (("Quête suivie", quest.get("tracked")),
+                                    ("Objectif suivi (flèche)", quest.get("focus"))) if on]
     questie = quest.get("questie") or {}
-    if questie.get("finisher") or questie.get("required"):
-        parts = ([f"À rendre à : {questie['finisher']}"] if questie.get("finisher") else []) + \
-                ([f"niveau requis {questie['required']}"] if questie.get("required") else [])
-        ui.text(ui.fit(" · ".join(parts) + "  (Questie)", "small", right[2] - 240), "small", "light_gray",
-                (rx, ry + 30))
+    if questie.get("finisher"):
+        tags.append(f"À rendre à : {questie['finisher']}")
+    if questie.get("required"):
+        tags.append(f"niveau requis {questie['required']}")
+    if tags:
+        _ink_text(ui, ui.fit("  ·  ".join(tags), "small", rw), "small", _INK_SOFT, (rx, ry))
         ry += 24
     way = waypoints.quest_way(quest)
     if way:
-        way_rect = pygame.Rect(right[0] + right[2] - 20 - 170, ry, 170, 26)
-        ui.pill(way_rect, "Copier le point de route", False, lambda w=way: waypoints.copy(ui, w), font="tiny")
+        way_rect = pygame.Rect(rx, ry + 2, 170, 26)
+        ui.pill(way_rect, "Copier le point de route", False, lambda wp=way: waypoints.copy(ui, wp), font="tiny")
         zone = (quest.get("way") or {}).get("zone") or ""
         ui.tip(way_rect, {"rows": [(way["cmd"] + (f"  ({zone})" if zone else ""), C["light_gray"], ""),
                                    ("À coller dans la discussion du jeu : flèche vers l'objectif (addon 1.10).",
                                     C["gray"], "")]})
-    ry += 42
+        ry += 34
+    ry += 10
 
-    ui.text("Objectifs", "medium", "label", (rx, ry))
-    done_count = sum(1 for o in quest["objectives"] if o["done"])
+    # objectifs : case cochée et rature au crayon quand c'est fait
+    ry = _ink_heading(ui, "Objectifs", rx, ry, rw)
     if quest["objectives"]:
-        ui.text(f"{done_count}/{len(quest['objectives'])} terminés", "small", "gray", (right[0] + right[2] - 20, ry + 3),
+        done_count = sum(1 for o in quest["objectives"] if o["done"])
+        ui.text(f"{done_count}/{len(quest['objectives'])}", "small", _INK_SOFT, (sheet.right - 26, ry - 32),
                 anchor="topright")
-    ry += 32
-    if not quest["objectives"]:
-        ui.text("Aucun objectif détaillé (quête à rendre ou sans compteur)", "small", "gray", (rx, ry))
+    else:
+        _ink_text(ui, "Aucun objectif détaillé (quête à rendre ou sans compteur)", "small", _INK_SOFT, (rx, ry))
         ry += 26
-    for obj in quest["objectives"]:
-        center = (rx + 9, ry + 10)
+    for n, obj in enumerate(quest["objectives"]):
+        box = pygame.Rect(rx + 2, ry + 3, 14, 14)
+        pygame.draw.rect(ui.screen, _INK_SOFT, box, 2, border_radius=2)
         if obj["done"]:
-            pygame.draw.circle(ui.screen, C["green"], center, 8)
-            pygame.draw.lines(ui.screen, (10, 30, 14), False, [(rx + 4, ry + 10), (rx + 8, ry + 14), (rx + 14, ry + 6)], 2)
-        else:
-            pygame.draw.circle(ui.screen, C["gray"], center, 8, 2)
-        lines = ui.wrap(obj["text"], "small", rw - 40)
-        for line in lines:
-            ui.text(line, "small", "gray" if obj["done"] else "text", (rx + 28, ry))
+            _hand_check(ui.screen, rx + 2, ry + 2)
+        for line in ui.wrap(obj["text"], "small", rw - 40):
+            r = _ink_text(ui, line, "small", _INK_SOFT if obj["done"] else _INK, (rx + 28, ry))
+            if obj["done"]:
+                _pencil_strike(ui.screen, r.x - 2, r.centery, r.w + 4, seed=n)
             ry += 22
-        if obj.get("need", 0) > 1:
+        if obj.get("need", 0) > 1 and not obj["done"]:
+            bw = min(320, rw - 110)
             pct = 100 * min(obj.get("have", 0), obj["need"]) / obj["need"]
-            ui.bar((rx + 28, ry + 2, min(380, rw - 120), 12), pct, C["green"] if obj["done"] else C["orange"], (36, 36, 42))
-            ui.text(f"{obj.get('have', 0)}/{obj['need']}", "tiny", "light_gray", (rx + 28 + min(380, rw - 120) + 10, ry))
-            ry += 20
-        ry += 8
+            ui.bar((rx + 28, ry + 2, bw, 10), pct, _INK_ORANGE, (196, 172, 128))
+            ui.text(f"{obj.get('have', 0)}/{obj['need']}", "tiny", _INK_SOFT, (rx + 36 + bw, ry - 2))
+            ry += 18
+        ry += 6
 
-    # récompenses
-    if quest.get("reward_xp") or quest.get("reward_money") or quest.get("rewards"):
-        ry += 8
-        ui.text("Récompenses", "medium", "label", (rx, ry))
-        ry += 32
-        parts = []
+    # récompenses : expérience, pièces comme à l'hôtel des ventes, objets en icônes avec infobulle
+    rewards = quest.get("rewards") or []
+    if quest.get("reward_xp") or quest.get("reward_money") or rewards:
+        ry += 10
+        ry = _ink_heading(ui, "Récompenses", rx, ry, rw)
         if quest.get("reward_xp"):
-            parts.append((f"{quest['reward_xp']:,} points d'expérience".replace(",", " "), C["xp"]))
+            _ink_text(ui, f"{quest['reward_xp']:,} points d'expérience".replace(",", " "), "small", (86, 34, 140), (rx, ry))
+            ry += 26
         if quest.get("reward_money"):
-            gold, silver, cop = Character.split_money(quest["reward_money"])
-            parts.append((f"{gold} or {silver} arg {cop} cu" if gold else f"{silver} arg {cop} cu", C["gold"]))
-        for reward in quest.get("rewards", []):
-            parts.append((f"{reward['name']}" + (f" x{reward['count']}" if reward.get("count", 1) > 1 else ""),
-                          QUALITY_COLORS.get(reward.get("quality", 1), (255, 255, 255))))
-        for text, tcolor in parts:
-            ui.text("•  " + text, "small", tcolor, (rx, ry))
+            _ink_text(ui, "Argent :", "small", _INK_SOFT, (rx, ry))
+            ui.money(quest["reward_money"], "small", (rx + 70, ry), anchor="topleft", color=_INK)
+            ry += 28
+        for group, label in ((False, "Vous recevrez :"), (True, "Au choix :")):
+            items = [r for r in rewards if bool(r.get("choice")) == group]
+            if not items:
+                continue
+            _ink_text(ui, label, "small", _INK_SOFT, (rx, ry))
             ry += 24
+            col_w = max(200, (rw - 10) // 2)
+            for i, reward in enumerate(items):
+                cx = rx + (i % 2) * col_w
+                cy = ry + (i // 2) * 52
+                cell = pygame.Rect(cx, cy, col_w - 10, 46)
+                quality = QUALITY_COLORS.get(reward.get("quality", 1), (255, 255, 255))
+                pygame.draw.rect(ui.screen, (226, 206, 160), cell, border_radius=5)
+                pygame.draw.rect(ui.screen, (150, 116, 70), cell, 1, border_radius=5)
+                ui.icon("item", reward.get("id") or 0, (cell.x + 3, cell.y + 3, 40, 40), border=quality,
+                        fallback=reward["name"])
+                if reward.get("count", 1) > 1:
+                    ui.text(str(reward["count"]), "tiny", "text", (cell.x + 41, cell.y + 41), anchor="bottomright",
+                            shadow=True)
+                name_ink = tuple(int(c * 0.55) for c in quality) if quality != (255, 255, 255) else _INK
+                for k, line in enumerate(ui.wrap(reward["name"], "small", cell.w - 58)[:2]):
+                    _ink_text(ui, line, "small", name_ink, (cell.x + 50, cell.y + 4 + k * 19))
+                ui.tip(cell, lambda rw_=reward: _reward_tip(ui, rw_))
+                if reward.get("id"):
+                    ui.link(cell, item_url(reward["id"]))
+            ry += ((len(items) + 1) // 2) * 52 + 4
 
-    ui.detail_buttons(rx, right[1] + right[3] - 52, quest_url(quest["id"]), f"Quête : {quest['name']}",
+    # récit de la quête (le texte de la fenêtre de quête en jeu)
+    if quest.get("text"):
+        ry += 10
+        ry = _ink_heading(ui, "Récit", rx, ry, rw)
+        for para in quest["text"].split("\n"):
+            if not para.strip():
+                ry += 8
+                continue
+            for line in ui.wrap(para.strip(), "small", rw):
+                _ink_text(ui, line, "small", (62, 42, 20), (rx, ry))
+                ry += 21
+    ui.state["quest_detail_h"] = ry - top + 16
+    ui.scroll_end()
+
+    ui.detail_buttons(right[0] + 20, right[1] + right[3] - 52, quest_url(quest["id"]), f"Quête : {quest['name']}",
                       _quest_context(quest, tracker))
 
 
@@ -436,6 +562,139 @@ def _item_grid(ui, items, area, key, empty_lines):
     ui.scroll_end()
 
 
+_BAG_SLOT, _BAG_GAP, _BAG_COLS = 42, 4, 4
+
+
+def _bag_name(ui, bag):
+    if bag["bag"] == 0:
+        return "Sac à dos"
+    return (ui.icons.display_name(bag["id"]) if bag.get("id") else "") or f"Sac {bag['bag']}"
+
+
+def _bag_lining(name):
+    """Doublure d'après la matière du sac : laine, tissu (coton) ou cuir par défaut."""
+    low = name.lower()
+    if any(w in low for w in ("laine", "lainage", "wool", "feutre")):
+        return "laine"
+    if any(w in low for w in ("étoffe", "tisse", "soie", "lin", "tissu", "toile", "cloth", "silk", "runetissu",
+                              "tisse-mage", "tisse-ombre")):
+        return "coton"
+    return "cuir"
+
+
+def _bag_item_tip(ui, item, quality):
+    rows = [(item.get("name") or ui.icons.display_name(item["id"]) or f"Objet {item['id']}", quality, "")]
+    if item.get("count", 1) > 1:
+        rows.append((f"Quantité : {item['count']}", C["text"], ""))
+    import tabs_collections
+    rows += [(text, color, "") for text, color in tabs_collections.tooltip_detail(ui, item["id"])]
+    return {"rows": rows, "border": quality, "footer": "Clic : ouvrir sur Wowhead"}
+
+
+def _bag_window(ui, bag, pos, slot, matches):
+    """Un sac ouvert comme en jeu : doublure, emplacements occupés et vides, jauge en bas."""
+    name = _bag_name(ui, bag)
+    cols = _BAG_COLS
+    rows = (bag["slots"] + cols - 1) // cols
+    pad, head, foot = 12, 34, 26
+    w = pad * 2 + cols * slot + (cols - 1) * _BAG_GAP
+    h = head + rows * (slot + _BAG_GAP) - _BAG_GAP + pad + foot
+    box = pygame.Rect(pos[0], pos[1], w, h)
+    pygame.draw.rect(ui.screen, (6, 5, 4), box.move(0, 3), border_radius=9)                 # ombre
+    ui.screen.blit(paper.rounded(paper.lining(_bag_lining(name), w, h), 9), box.topleft)
+    pygame.draw.rect(ui.screen, (120, 92, 56), box, 2, border_radius=9)
+    strip = pygame.Rect(box.x + 2, box.y + 2, w - 4, head - 6)
+    shade = pygame.Surface(strip.size, pygame.SRCALPHA)
+    shade.fill((0, 0, 0, 120))
+    ui.screen.blit(shade, strip.topleft)
+    ui.text(ui.fit(name, "small", w - 70), "small", "gold", (box.x + 10, box.y + 6), shadow=True)
+    ui.text(f"{bag['slots']} empl.", "tiny", "light_gray", (box.right - 10, box.y + 8), anchor="topright")
+    used = 0
+    for s in range(1, bag["slots"] + 1):
+        i = s - 1
+        cell = pygame.Rect(box.x + pad + (i % cols) * (slot + _BAG_GAP), box.y + head + (i // cols) * (slot + _BAG_GAP),
+                           slot, slot)
+        item = bag["contents"].get(s)
+        if not item:                                             # emplacement vide : creux sombre
+            pygame.draw.rect(ui.screen, (16, 13, 10), cell, border_radius=4)
+            pygame.draw.rect(ui.screen, (74, 60, 44), cell, 1, border_radius=4)
+            pygame.draw.line(ui.screen, (6, 5, 4), (cell.x + 2, cell.y + 1), (cell.right - 3, cell.y + 1), 2)
+            continue
+        used += 1
+        quality = QUALITY_COLORS.get(item.get("quality", 1), (255, 255, 255))
+        ui.icon("item", item["id"], cell, border=quality, fallback=item.get("name") or "?")
+        if item.get("count", 1) > 1:
+            ui.text(str(item["count"]), "tiny", "text", (cell.right - 3, cell.bottom - 1), anchor="bottomright",
+                    shadow=True)
+        if not matches(item):                                    # filtre ou recherche : objet voilé
+            veil = pygame.Surface(cell.size, pygame.SRCALPHA)
+            veil.fill((0, 0, 0, 175))
+            ui.screen.blit(veil, cell.topleft)
+        ui.tip(cell, lambda it=item, q=quality: _bag_item_tip(ui, it, q))
+        ui.link(cell, item_url(item["id"]))
+    gauge = (box.x + pad, box.bottom - foot + 6, w - pad * 2, 10)
+    pct = 100 * used / bag["slots"] if bag["slots"] else 0
+    ui.bar(gauge, pct, C["red"] if pct >= 95 else C["green"], (28, 26, 22))
+    ui.text(f"{used}/{bag['slots']}", "tiny", "light_gray", (box.right - pad, gauge[1] - 15), anchor="topright")
+    return box
+
+
+def _draw_open_bags(ui, inv, right, type_filter, query):
+    """Barre des sacs équipés (clic : ouvrir un sac, ou tous) et sacs ouverts dessous."""
+    rx, ry, rw, rh = right
+    types = {it["id"]: it.get("type") for it in inv.items}
+
+    def matches(item):
+        name = (item.get("name") or ui.icons.display_name(item["id"]) or "").lower()
+        return (type_filter is None or types.get(item["id"]) == type_filter) and (not query or query in name)
+
+    opened = ui.state.get("bag_open", -1)
+    if opened != -1 and not any(b["bag"] == opened for b in inv.bags):
+        opened = ui.state["bag_open"] = -1
+    bx, by = rx + 16, ry + 84
+    ui.pill((bx, by + 6, 74, 36), "Tous", opened == -1, lambda: ui.state.update(bag_open=-1))
+    bx += 86
+    for bag in inv.bags:
+        cell = pygame.Rect(bx, by, 46, 46)
+        sel = opened == bag["bag"]
+        if sel:
+            pygame.draw.rect(ui.screen, C["gold"], cell.inflate(6, 6), 2, border_radius=6)
+        ui.icon("item", bag.get("id") or 0, cell, border=C["gold"] if sel else (110, 90, 60),
+                fallback="Sac" if bag["bag"] == 0 else _bag_name(ui, bag))
+        used = sum(1 for _ in bag["contents"])
+        ui.text(f"{bag['slots']}", "tiny", "text", (cell.right - 3, cell.bottom - 1), anchor="bottomright", shadow=True)
+        ui.tip(cell, {"rows": [(_bag_name(ui, bag), C["gold"], ""),
+                               (f"{used}/{bag['slots']} emplacements occupés", C["light_gray"], ""),
+                               ("Clic : ouvrir ce sac seul", C["gray"], "")]})
+        ui.click(cell, lambda b=bag["bag"]: ui.state.update(bag_open=b))
+        bx += 56
+    total_used = sum(len(b["contents"]) for b in inv.bags)
+    total = sum(b["slots"] for b in inv.bags)
+    ui.text(f"{total_used}/{total} emplacements  ·  {total - total_used} libres", "small", "light_gray",
+            (rx + rw - 20, by + 14), anchor="topright")
+
+    area = pygame.Rect(rx + 12, ry + 146, rw - 24, rh - 158)
+    shown = [b for b in inv.bags if opened in (-1, b["bag"])]
+    slot = _BAG_SLOT if opened == -1 else 54
+    # placement en colonnes, de gauche à droite (comme les sacs ouverts en jeu)
+    win_w = 24 + _BAG_COLS * slot + (_BAG_COLS - 1) * _BAG_GAP
+    per_row = max(1, (area.w - 14) // (win_w + 14))
+    heights = [34 + ((b["slots"] + 3) // 4) * (slot + _BAG_GAP) - _BAG_GAP + 38 for b in shown]
+    cols_h = [0] * per_row
+    places = []
+    for hgt in heights:
+        c = cols_h.index(min(cols_h))
+        places.append((c, cols_h[c]))
+        cols_h[c] += hgt + 14
+    content_h = max(cols_h) if cols_h else 0
+    used_w = per_row * (win_w + 14) - 14 if len(shown) >= per_row else len(shown) * (win_w + 14) - 14
+    left = area.x + max(0, (area.w - 14 - used_w) // 2)
+    top = ui.scroll_begin("bags_open", area, content_h)
+    for bag, (c, off) in zip(shown, places):
+        _bag_window(ui, bag, (left + c * (win_w + 14), top + off), slot, matches)
+    ui.scroll_end()
+
+
 def draw_bags(ui, ctx, rect):
     x, y, w, h = rect
     inv, data = ctx.inventory, ctx.data
@@ -477,8 +736,11 @@ def draw_bags(ui, ctx, rect):
             ui.pill((x + 16, ty, 308, 28), f"{type_name} ({count})", selected == type_name,
                     lambda t=type_name: ui.state.update(bag_type=t))
             ty += 32
-        ui.frame(right, "Contenu des sacs")
+        ui.frame(right, "Sacs du personnage" if inv.bags else "Contenu des sacs")
         query = ui.input_box((right[0] + 16, right[1] + 46, 340, 28), "bag_search", "Rechercher un objet…")
+        if inv.bags:                                     # addon à jour : les sacs tels qu'en jeu
+            _draw_open_bags(ui, inv, right, selected, query)
+            return
         items = [i for i in inv.items if (selected is None or i["type"] == selected) and query in i["name"].lower()]
         items.sort(key=lambda i: (i["type"], -i.get("quality", 1), i["name"]))
         area = pygame.Rect(right[0] + 10, right[1] + 86, right[2] - 20, h - 98)
@@ -512,6 +774,11 @@ def draw_bags(ui, ctx, rect):
                 ui.state["bank_tab"] == i, lambda n=i: ui.state.update(bank_tab=n))
     ui.frame(right, title)
     area = pygame.Rect(right[0] + 10, right[1] + 86, right[2] - 20, h - 98)
+    wall = pygame.Rect(right[0] + 6, right[1] + 40, right[2] - 12, h - 46)     # banques : murs de pierre
+    ui.screen.blit(paper.rounded(paper.stone(wall.w, wall.h), 8), wall.topleft)
+    veil = pygame.Surface(wall.size, pygame.SRCALPHA)
+    veil.fill((8, 8, 10, 175))
+    ui.screen.blit(veil, wall.topleft)
     if not banks_tabs:
         _message(ui, (right[0], right[1], right[2], h), never)
         return
@@ -549,6 +816,91 @@ def _recipe_url(recipe):
     return spell_url(recipe["id"]) if recipe.get("source") == "game" and recipe.get("id") else ""
 
 
+# Métiers : nom court sous l'icône et sort du métier (icône du jeu), français et anglais
+_PROFESSIONS = (
+    (("alchimie", "alchemy"), "Alchi", 2259), (("forge", "blacksmith"), "Forge", 2018),
+    (("enchantement", "enchant"), "Enchant", 7411), (("ingénierie", "engineering"), "Ingé", 4036),
+    (("herboristerie", "herbalism"), "Bota", 2366), (("travail du cuir", "leatherworking"), "Cuir", 2108),
+    (("minage", "mining"), "Mineur", 2575), (("dépeçage", "skinning"), "Dépeceur", 8613),
+    (("couture", "tailoring"), "Couture", 3908), (("joaillerie", "jewelcrafting"), "Joaill.", 25229),
+    (("calligraphie", "inscription"), "Calli", 45357), (("cuisine", "cooking"), "Cuisine", 2550),
+    (("pêche", "fishing"), "Pêche", 7620), (("secourisme", "first aid"), "Secours", 3273),
+    (("archéologie", "archaeology"), "Archéo", 78670),
+)
+
+
+def _profession_look(name):
+    """(nom court, sort de l'icône) d'un métier ; le nom lui-même si inconnu."""
+    low = name.lower()
+    for words, short, spell in _PROFESSIONS:
+        if any(word in low for word in words):
+            return short, spell
+    return name[:8], 0
+
+
+def _recipe_icon(ui, recipe, rect, border=None):
+    if recipe.get("icon"):
+        ui.icon("icon", recipe["icon"], rect, border=border, fallback=recipe["name"])
+    elif recipe.get("out"):
+        ui.icon("item", recipe["out"], rect, border=border, fallback=recipe["name"])
+    else:
+        ui.icon("spell", recipe.get("id"), rect, border=border, fallback=recipe["name"])
+
+
+def _draw_recipe_detail(ui, ctx, recipe, rect):
+    """Fiche d'une recette : icône, catégorie, objet créé, composants en icônes avec possédé / nécessaire."""
+    x, y, w, h = rect
+    craft, inv = ctx.craft, ctx.inventory
+    pygame.draw.rect(ui.screen, (20, 19, 23), rect, border_radius=6)
+    pygame.draw.rect(ui.screen, C["frame"], rect, 1, border_radius=6)
+    if recipe is None:
+        ui.text("Choisissez une recette", "small", "gray", (x + w // 2, y + 40), anchor="center")
+        return
+    _recipe_icon(ui, recipe, (x + 14, y + 14, 52, 52), border=C["gold"])
+    for k, line in enumerate(ui.wrap(recipe["name"], "medium", w - 96)[:2]):
+        ui.text(line, "medium", "gold", (x + 78, y + 14 + k * 24))
+    sub = recipe.get("category") or ""
+    learned = recipe.get("learned") is not False
+    ui.text(((sub + "  ·  ") if sub else "") + ("Apprise" if learned else "Non apprise"), "small",
+            "green" if learned else "orange", (x + 78, y + 66))
+    ry = y + 98
+    if recipe.get("out"):
+        ui.text("Crée :", "small", "label", (x + 14, ry))
+        cell = pygame.Rect(x + 14, ry + 22, 40, 40)
+        ui.icon("item", recipe["out"], cell, fallback="?")
+        name = ui.icons.display_name(recipe["out"]) or f"Objet {recipe['out']}"
+        qty = recipe.get("outQty", 1) or 1
+        ui.text(ui.fit(name + (f"  x{qty:g}" if qty != 1 else ""), "small", w - 80), "small", "text",
+                (x + 64, ry + 32))
+        zone = pygame.Rect(x + 14, ry + 22, w - 28, 40)
+        ui.tip(zone, lambda iid=recipe["out"], nm=name: _bag_item_tip(ui, {"id": iid, "name": nm}, C["text"]))
+        ui.link(zone, item_url(recipe["out"]))
+        ry += 74
+    ui.text("Composants", "small", "label", (x + 14, ry))
+    ry += 24
+    if not recipe["materials"]:
+        ui.text("Aucun composant connu", "small", "gray", (x + 14, ry))
+    for m in recipe["materials"]:
+        ids = m.get("item_ids") or ([m["item_id"]] if m.get("item_id") is not None else [])
+        name = m.get("name") or (inv.name_of(ids[0]) if ids else "") or (ui.icons.display_name(ids[0]) if ids else "")
+        if not name and ids:
+            ui.icons.request(ids[0])                       # nom demandé : affiché dès qu'il est connu
+            name = f"Objet {ids[0]}"
+        have, need = craft._owned(m, inv), m.get("quantity", 1)
+        cell = pygame.Rect(x + 14, ry, 36, 36)
+        ui.icon("item", ids[0] if ids else 0, cell, fallback=name or "?")
+        ui.text(ui.fit(name or "?", "small", w - 140), "small", "text", (x + 58, ry + 8))
+        ui.text(f"{have}/{need}", "small", "green" if have >= need else "red", (x + w - 14, ry + 8), anchor="topright")
+        if ids:
+            zone = pygame.Rect(x + 14, ry, w - 28, 36)
+            ui.tip(zone, lambda iid=ids[0], nm=name: _bag_item_tip(ui, {"id": iid, "name": nm}, C["text"]))
+            ui.link(zone, item_url(ids[0]))
+        ry += 42
+    url = _recipe_url(recipe)
+    if url:
+        ui.pill((x + 14, y + h - 42, 190, 30), "Ouvrir sur Wowhead", False, lambda u=url: ui._open_url(u), font="tiny")
+
+
 def draw_professions(ui, ctx, rect):
     x, y, w, h = rect
     craft, inv = ctx.craft, ctx.inventory
@@ -563,64 +915,129 @@ def draw_professions(ui, ctx, rect):
     if selected not in craft.professions and names:
         selected = names[0]
         ui.state["profession"] = selected
-    py = y + 48
-    for name in names:
-        info = craft.professions[name]
-        card = pygame.Rect(x + 12, py, 416, 72)
+
+    # grille d'icônes : 3 × 2, ou 4 colonnes au-delà de six métiers ; nom court centré sous l'icône
+    cols = 3 if len(names) <= 6 else 4
+    cell_w = (416 - 8 * (cols - 1)) // cols
+    for i, name in enumerate(names):
+        short, spell = _profession_look(name)
+        cell = pygame.Rect(x + 12 + (i % cols) * (cell_w + 8), y + 50 + (i // cols) * 112, cell_w, 104)
         active = name == selected
-        pygame.draw.rect(ui.screen, (44, 40, 30) if active else C["panel_alt"], card, border_radius=5)
-        pygame.draw.rect(ui.screen, C["gold"] if active else C["frame"], card, 1, border_radius=5)
-        ui.text(name, "medium", "text", (card.x + 12, card.y + 8))
+        pygame.draw.rect(ui.screen, (44, 40, 30) if active else C["panel_alt"], cell, border_radius=8)
+        pygame.draw.rect(ui.screen, C["gold"] if active else C["frame"], cell, 2 if active else 1, border_radius=8)
+        icon = pygame.Rect(0, 0, 60, 60)
+        icon.midtop = (cell.centerx, cell.y + 10)
+        if active:
+            ui.screen.blit(paper.glow(60, (255, 200, 80), 6, 6), (icon.x - 6, icon.y - 6))
+        ui.icon("spell", spell, icon, border=C["gold"] if active else C["frame"], fallback=short)
+        ui.text(ui.fit(short, "small", cell_w - 8), "small", "gold" if active else "text", (cell.centerx, cell.y + 76),
+                anchor="midtop")
+        info = craft.professions[name]
         level, maxl = info["level"], info.get("max_level", 0)
-        ui.bar((card.x + 12, card.y + 38, 290, 12), 100 * level / maxl if maxl else 0, C["green"], (28, 46, 32))
-        ui.text(f"{level}/{maxl}" if maxl else str(level), "small", "light_gray", (card.right - 12, card.y + 34), anchor="topright")
-        known = len(craft.recipes_for(name))
-        ui.text(f"{known} recette(s) importée(s)" if known else "Recettes non importées", "tiny",
-                "gray" if not known else "label", (card.x + 12, card.y + 54))
-        ui.click(card, lambda n=name: ui.state.update(profession=n))
-        py += 80
+        ui.tip(cell, {"rows": [(name, C["gold"], ""), (f"Niveau {level}/{maxl}" if maxl else f"Niveau {level}",
+                                                       C["text"], ""),
+                               (f"{len(craft.recipes_for(name))} recette(s) lue(s)", C["light_gray"], "")]})
+        ui.click(cell, lambda n=name: ui.state.update(profession=n, recipe_sel=None))
+    if selected:
+        info = craft.professions[selected]
+        level, maxl = info["level"], info.get("max_level", 0)
+        gy = y + 50 + ((len(names) + cols - 1) // cols) * 112 + 10
+        ui.text(selected, "medium", "gold", (x + 16, gy), shadow=True)
+        ui.bar((x + 16, gy + 32, 300, 12), 100 * level / maxl if maxl else 0, C["green"], (28, 46, 32))
+        ui.text(f"{level}/{maxl}" if maxl else str(level), "small", "light_gray", (x + 424, gy + 28), anchor="topright")
+        recipes_all = craft.recipes_for(selected)
+        known = sum(1 for r in recipes_all if r.get("learned") is not False)
+        unknown = len(recipes_all) - known
+        lines = [f"{known} recette(s) apprise(s)" + (f"  ·  {unknown} non apprise(s)" if unknown else "")]
+        if recipes_all and not unknown:
+            lines.append("Non apprises : listées par le jeu sur Retail (addon à jour, fenêtre du métier).")
+        for k, line in enumerate(lines):
+            ui.text(line, "tiny", "label" if k == 0 else "gray", (x + 16, gy + 54 + k * 18))
 
     ui.frame(right, f"Recettes — {selected}" if selected else "Recettes")
     if not selected:
         return
     recipes = craft.recipes_for(selected)
-    ui.pill((right[0] + 16, right[1] + 46, 190, 28), "Fabricables seulement", ui.state["craftable_only"],
-            lambda: ui.state.update(craftable_only=not ui.state["craftable_only"]))
-    query = ui.input_box((right[0] + 220, right[1] + 46, 320, 28), "recipe_search", "Rechercher une recette…")
-    ui.text("d'après le contenu de vos sacs", "tiny", "gray", (right[0] + right[2] - 16, right[1] + 54), anchor="topright")
+    known = [r for r in recipes if r.get("learned") is not False]
+    show = ui.state.get("recipe_show", "all")
+    px = right[0] + 16
+    for key, label in (("all", f"Toutes ({len(recipes)})"), ("known", f"Apprises ({len(known)})"),
+                       ("unknown", f"Non apprises ({len(recipes) - len(known)})")):
+        ui.pill((px, right[1] + 46, 150, 28), label, show == key, lambda k=key: ui.state.update(recipe_show=k),
+                font="tiny")
+        px += 156
+    ui.pill((px, right[1] + 46, 140, 28), "Fabricables", ui.state["craftable_only"],
+            lambda: ui.state.update(craftable_only=not ui.state["craftable_only"]), font="tiny")
+    query = ui.input_box((right[0] + 16, right[1] + 82, 340, 28), "recipe_search", "Rechercher une recette…")
+    ui.text("fabricables : d'après le contenu de vos sacs", "tiny", "gray", (right[0] + 372, right[1] + 90))
 
-    area = pygame.Rect(right[0] + 10, right[1] + 86, right[2] - 20, h - 98)
+    list_w = int((right[2] - 30) * 0.56)
+    area = pygame.Rect(right[0] + 10, right[1] + 122, list_w, h - 134)
+    detail = pygame.Rect(area.right + 10, area.y, right[0] + right[2] - 12 - area.right - 10, area.h)
     if not recipes:
-        _message(ui, area, ["Recettes non importées pour ce métier",
-                            "Ouvrez la fenêtre du métier en jeu : elles sont lues automatiquement,",
-                            "puis tapez /ha save pour les envoyer à l'application."])
+        _message(ui, (right[0], right[1] + 40, right[2], h - 40),
+                 ["Recettes non importées pour ce métier",
+                  "Ouvrez la fenêtre du métier en jeu : elles sont lues automatiquement,",
+                  "puis tapez /ha save pour les envoyer à l'application."])
         return
     rows = []
     for recipe in recipes:
-        count = craft.max_crafts(recipe, inv) if recipe["materials"] else 0
+        learned = recipe.get("learned") is not False
+        if (show == "known" and not learned) or (show == "unknown" and learned):
+            continue
+        count = craft.max_crafts(recipe, inv) if recipe["materials"] and learned else 0
         if query and query not in recipe["name"].lower():
             continue
         if ui.state["craftable_only"] and count < 1:
             continue
-        rows.append((recipe, count))
-    rows.sort(key=lambda r: (-(r[1] > 0), r[0]["name"]))
+        rows.append((recipe, count, learned))
+    # catégories comme dans la fenêtre du jeu, puis fabricables d'abord, puis par nom
+    rows.sort(key=lambda r: (r[0].get("category") or "~", not r[2], -(r[1] > 0), r[0]["name"]))
+    sel_id = ui.state.get("recipe_sel")
+    current = next((r for r in recipes if r["id"] == sel_id), None)
+    if current is None and rows:                           # fiche de la première recette par défaut
+        current = rows[0][0]
+        sel_id = ui.state["recipe_sel"] = current["id"]
+    _draw_recipe_detail(ui, ctx, current, detail)
     if not rows:
         _message(ui, area, ["Aucune recette ne correspond"])
         return
-    top = ui.scroll_begin("recipes", area, len(rows) * 38)
-    for i, (recipe, count) in enumerate(rows):
-        ry = top + i * 38
-        if ry + 38 < area.y or ry > area.bottom:
-            continue
-        row = pygame.Rect(area.x + 4, ry, area.w - 20, 34)
-        if _hover(row):
-            pygame.draw.rect(ui.screen, C["row_hover"], row, border_radius=4)
-        ui.text(ui.fit(recipe["name"], "small", row.w - 140), "small", "green" if count else "text", (row.x + 10, ry + 8))
-        ui.text(f"x{count}" if count else "—", "small", "green" if count else "gray", (row.right - 10, ry + 8), anchor="topright")
-        url = _recipe_url(recipe)
-        ui.tip(row, lambda r=recipe, u=url: {"rows": _material_rows(ui, ctx, r), "border": C["header_border"],
-                                              "footer": "Clic : ouvrir sur Wowhead" if u else ""})
-        ui.link(row, url)
+    lines, last = [], None
+    for recipe, count, learned in rows:
+        cat = recipe.get("category") or ""
+        if cat != last and (cat or last is not None):
+            lines.append(("cat", cat or "Autres", 30))
+            last = cat
+        lines.append(("recipe", (recipe, count, learned), 38))
+    top = ui.scroll_begin("recipes", area, sum(r[2] for r in lines))
+    ry = top
+    for kind, item, rh in lines:
+        if ry + rh >= area.y and ry <= area.bottom:
+            if kind == "cat":
+                ui.text(ui.fit(item, "small", area.w - 30), "small", "gold", (area.x + 6, ry + 7))
+                pygame.draw.line(ui.screen, C["header_border"], (area.x + 4, ry + rh - 3), (area.right - 16, ry + rh - 3))
+            else:
+                recipe, count, learned = item
+                row = pygame.Rect(area.x + 4, ry, area.w - 20, rh - 4)
+                if recipe["id"] == sel_id:
+                    pygame.draw.rect(ui.screen, (44, 40, 30), row, border_radius=4)
+                    pygame.draw.rect(ui.screen, C["gold"], row, 1, border_radius=4)
+                elif _hover(row):
+                    pygame.draw.rect(ui.screen, C["row_hover"], row, border_radius=4)
+                _recipe_icon(ui, recipe, (row.x + 4, row.y + 2, 30, 30))
+                if not learned:
+                    veil = pygame.Surface((30, 30), pygame.SRCALPHA)
+                    veil.fill((0, 0, 0, 150))
+                    ui.screen.blit(veil, (row.x + 4, row.y + 2))
+                color = "green" if count else ("text" if learned else "gray")
+                ui.text(ui.fit(recipe["name"], "small", row.w - 110), "small", color, (row.x + 42, ry + 8))
+                ui.text(f"x{count}" if count else ("—" if learned else "non apprise"), "tiny" if not learned else "small",
+                        "green" if count else "gray", (row.right - 8, ry + 9), anchor="topright")
+                url = _recipe_url(recipe)
+                ui.tip(row, lambda r=recipe, u=url: {"rows": _material_rows(ui, ctx, r), "border": C["header_border"],
+                                                      "footer": "Clic : fiche de la recette"})
+                ui.click(row, lambda rid=recipe["id"]: ui.state.update(recipe_sel=rid))
+        ry += rh
     ui.scroll_end()
 
 

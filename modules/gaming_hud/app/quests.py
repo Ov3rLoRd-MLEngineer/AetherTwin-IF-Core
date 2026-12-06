@@ -37,8 +37,11 @@ class QuestTracker:
                 "focus": bool(raw.get("focus", False)),
                 "reward_xp": raw.get("rewardXP", 0),
                 "reward_money": raw.get("rewardMoney", 0),
-                "rewards": [{"name": r.get("name", ""), "count": r.get("count", 1), "quality": r.get("quality", 1)}
+                "rewards": [{"name": r.get("name", ""), "count": r.get("count", 1), "quality": r.get("quality", 1),
+                             "id": r.get("id", 0) or 0, "icon": r.get("icon", 0) or 0,
+                             "choice": bool(r.get("choice", False))}
                             for r in raw.get("rewards", [])],
+                "text": str(raw.get("text", "") or ""),
                 "objectives": [{"text": o.get("text", ""), "done": bool(o.get("done", False)),
                                 "have": o.get("have", 0), "need": o.get("need", 0)}
                                for o in raw.get("objectives", [])],

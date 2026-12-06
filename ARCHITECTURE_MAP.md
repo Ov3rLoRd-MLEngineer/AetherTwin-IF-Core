@@ -497,6 +497,14 @@ modules/
       tabs_talents.py
       tabutil.py
       talent_data.py
+      textures/
+        carnet.jpg
+        coton.jpg
+        cuir.jpg
+        laine.jpg
+        LISEZMOI.md
+        parchemin.jpg
+        pierre.jpg
       theme.py
       ui.py
       vision.py
@@ -742,6 +750,7 @@ tests/
     test_gameversion.py
     test_hermes.py
     test_i18n.py
+    test_journal_bags_crafts.py
     test_market.py
     test_model3d.py
     test_module.py

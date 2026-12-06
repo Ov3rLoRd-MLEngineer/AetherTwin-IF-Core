@@ -86,6 +86,7 @@ Modèles téléchargés (non versionnés, dans `models/` ou le cache Hugging Fac
 | Hermes Agent (Nous Research), installé par l'utilisateur | coach de WoW Assistant : appelé par sa CLI ou l'API locale de sa passerelle (127.0.0.1) ; WoW Assistant lui fournit un skill et un serveur MCP (bibliothèque standard) |
 | `nestest.nes` et son journal (test de référence du 6502, Kevin Horton) | vérification ponctuelle du processeur de l'atelier circuits (`tests/circuit_lab/nestest_run.js`) ; non fourni |
 | Suite ArtCraft (PhotoCraft, VectorCraft, FilmCraft, LightCraft, EffectCraft, DesignCraft, PdfCraft, WordCraft, GridCraft, DeckCraft — équipe ArtCraft, `github.com/storytold`, MIT ou Apache 2.0 ; nom et logos : marques de l'équipe ArtCraft) | intégration externe de l'onglet Outils « ArtCraft » : téléchargée à la demande depuis les publications officielles (empreinte SHA-256 vérifiée), lancée comme programme séparé, serveur MCP `<appli>-cli mcp` ; icônes du kit presse gardées sur le PC ; rien n'est fourni avec AetherTwin |
+| ComfyUI (GPL-3.0), modèle Stable Diffusion XL base 1.0 (CreativeML Open RAIL++-M), nœud ComfyUI-seamless-tiling (GPL-3.0) | génération locale, le 06/12/2026, des six textures de WoW Assistant (`modules/gaming_hud/app/textures/` : parchemin, carnet, doublures cuir / tissu / laine, pierre ; consignes et graines dans son LISEZMOI) ; seules les images produites sont dans le dépôt, ni l'outil ni le modèle |
 
 Le produit final ne fait aucune requête de génération vers un service cloud. Le cloud ne sert qu'au
 développement du projet.

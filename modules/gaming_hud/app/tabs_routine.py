@@ -35,8 +35,8 @@ def _check(ui, rect, done, fn=None):
         ui.click(box.inflate(6, 6), fn)
 
 
-def _ask_plan(ui, st, key, minutes):
-    prompt = routine.plan_prompt(st, key, minutes)
+def _ask_plan(ui, st, key, goal):
+    prompt = routine.plan_prompt(st, key, goal)
     chat = getattr(ui, "chat", None)
     if chat is not None and chat.uses_hermes() and "Hermes" in ui.TABS:
         import chatview
@@ -193,13 +193,20 @@ def draw_week(ui, ctx, rect):
     left_w = int(w * 0.56)
     _draw_current(ui, (x, y, left_w, h), st, key, summary, now)
     rx, rw = x + left_w + 12, w - left_w - 12
-    plan_h = 84
+    plan_h = 118
     tasks_h = (h - plan_h - 24) // 2
     _draw_tasks(ui, (rx, y, rw, tasks_h), st, key, now)
     _draw_others(ui, (rx, y + tasks_h + 12, rw, h - tasks_h - plan_h - 24), st, key, now)
     py = y + h - plan_h
     ui.frame((rx, py, rw, plan_h), "Plan avec Hermes")
-    px = rx + 16
-    for minutes, label in ((30, "J'ai 30 min"), (60, "J'ai 1 h"), (120, "J'ai 2 h")):
-        ui.pill((px, py + 42, 130, 30), label, False, lambda m=minutes: _ask_plan(ui, st, key, m), font="tiny")
-        px += 138
+    ui.text("Je souhaite :", "tiny", "gray", (rx + 16, py + 40))
+    goals = list(routine.GOALS)
+    gx, gap, room = rx + 14, 6, rw - 28
+    per_row = len(goals) if room >= len(goals) * 70 else (len(goals) + 1) // 2
+    rows = [goals[i:i + per_row] for i in range(0, len(goals), per_row)]
+    bh = 30 if len(rows) == 1 else 24
+    for r, row in enumerate(rows):
+        bw = (room - gap * (len(row) - 1)) / len(row)               # toute la largeur, sans trou
+        for i, goal in enumerate(row):
+            box = (int(gx + i * (bw + gap)), py + 62 + r * (bh + 4), int(bw), bh)
+            ui.pill(box, goal, False, lambda g=goal: _ask_plan(ui, st, key, g), font="tiny")

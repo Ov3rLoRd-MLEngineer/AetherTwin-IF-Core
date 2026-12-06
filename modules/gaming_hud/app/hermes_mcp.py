@@ -274,11 +274,15 @@ def tool_professions(data, args):
     for p in s.get("professions") or []:
         entry = {"métier": p.get("name"), "niveau": f"{p.get('level', 0)}/{p.get('max', 0)}"}
         known = recipes.get(p.get("name")) or {}
-        names = [r.get("name") for r in (known.get("list") or []) if _match(r.get("name"), args.get("query"))]
+        learned = [r for r in (known.get("list") or []) if r.get("learned") is not False]
+        names = [r.get("name") for r in learned if _match(r.get("name"), args.get("query"))]
         if names:
             entry["recettes"], more = _limit(sorted(n for n in names if n), 80)
             if more:
                 entry["recettes"].append(f"… {more} autres")
+        unknown = len(known.get("list") or []) - len(learned)
+        if unknown:
+            entry["recettes_non_apprises"] = unknown
         out.append(entry)
     result = {"métiers": out}
     if args.get("rentabilite"):
@@ -293,7 +297,7 @@ def _profit(data, recipes, query):
     if market is None:
         return "prix indisponibles (aucun fichier TSM / Auctionator lisible)"
     flat = [dict(r, profession=p) for p, rec in recipes.items() for r in (rec.get("list") or [])
-            if _match(r.get("name"), query)]
+            if _match(r.get("name"), query) and r.get("learned") is not False]
     rows = profit.ranking(flat, market)
     if not rows:
         return "aucune recette chiffrable : ouvrir la fenêtre du métier en jeu (addon 1.11) puis /ha save"

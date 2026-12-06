@@ -323,7 +323,8 @@ def _signed(copper):
 def _draw_profit(ui, rect, market, craft):
     x, y, w, h = rect
     ui.frame(rect, "Rentabilité des recettes")
-    recipes = [r for r in (craft.recipes if craft is not None else []) if r.get("source") == "game"]
+    recipes = [r for r in (craft.recipes if craft is not None else []) if r.get("source") == "game"
+               and r.get("learned") is not False]
     rows = profit.ranking(recipes, market)
     if not rows:
         lines = (["Ouvrez la fenêtre d'un métier en jeu (addon 1.11), puis /ha save :",

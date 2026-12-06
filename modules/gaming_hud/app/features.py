@@ -76,6 +76,8 @@ def tab_available(name, game_path=None):
 
 def tab_title(name, game_path=None):
     """Titre affiché d'un onglet : sans « du bataillon » ni « Chambre » là où ils n'existent pas."""
+    if name == "Collections du bataillon" and flavor(game_path) == "forever":
+        return "Collection"
     if name == "Collections du bataillon" and not has("warband", game_path):
         return "Collections"
     if name == "Instances et Chambre" and not has("vault", game_path):

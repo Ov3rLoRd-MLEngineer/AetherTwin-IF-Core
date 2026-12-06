@@ -371,6 +371,7 @@ class UI:
         hover = rect.collidepoint(self.mouse_pos())
         state = self.switch_state(label) if state is None else state
         if rect.w > 4 and rect.h > 4:
+            pygame.draw.rect(self.screen, (4, 4, 6), rect.move(0, 2), border_radius=6)   # ombre : le bouton se détache
             self.screen.blit(self._button_surface(rect.size, active, hover), rect.topleft)
         if state is not None and rect.w > 40 and rect.h > 12:
             color = (70, 205, 95) if state else (215, 70, 62)
@@ -749,6 +750,22 @@ class UI:
         self.pill((rect.x + 156, rect.y + 62, 100, 30), "Joindre", True, accept, font="tiny")
         self.pill((rect.x + 264, rect.y + 62, 100, 30), "Ignorer", False, vision.dismiss_toast, font="tiny")
 
+    def header_chip(self, x, text, color, align="left", max_w=None):
+        """Mini bulle de l'en-tête (version, personnage, synchro) : fond sombre, liseré et voyant de la couleur."""
+        color = C.get(color, color) if isinstance(color, str) else color
+        max_w = max_w or self.W
+        width = min(max_w, self.width(text, "tiny") + 40)
+        left = x - width if align == "right" else x
+        rect = pygame.Rect(left, self.HEADER_ROW2, width, 28)
+        pygame.draw.rect(self.screen, (16, 16, 20), rect, border_radius=14)
+        pygame.draw.rect(self.screen, color, rect, 1, border_radius=14)
+        pygame.draw.circle(self.screen, color, (rect.x + 14, rect.centery), 4)
+        shown = self.fit(text, "tiny", width - 34)
+        self.text(shown, "tiny", "text", (rect.x + 24, rect.centery), anchor="midleft")
+        if shown != self._glyphs(i18n.tr(text)):
+            self.tip(rect, {"rows": [(text, C["light_gray"], "")]})
+        return rect
+
     def _draw_voice_chip(self):
         """État du micro (écoute, transcription, lecture) avec niveau sonore."""
         voice = self.voice
@@ -988,11 +1005,14 @@ class UI:
         mouse = self.mouse_pos()
 
         # logo et titre sur la hauteur des deux lignes, à gauche ; boutons en haut à droite
-        self._brand_right = self._draw_brand((24, (self.HEADER_LINE - self.BRAND_LOGO) // 2))
+        self._brand_right = self._draw_brand((24, (self.HEADER_LINE - self.BRAND_LOGO) // 2 + 7))
         # 2e ligne, à droite du titre : version suivie, micro, état de la synchro
         row2 = self._brand_right + 28
-        if features.flavor() != "retail":
-            row2 = self.text(features.label(), "medium", "label", (row2, self.HEADER_ROW2 + 2)).right + 16
+        row2 = self.header_chip(row2, features.label() or "Retail", C["gold"]).right + 10
+        c = getattr(ctx, "character", None)
+        if c is not None and getattr(c, "name", ""):
+            who = f"{c.name}  ·  niveau {c.level}" if getattr(c, "level", 0) else c.name
+            row2 = self.header_chip(row2, who, getattr(c, "class_color", C["light_gray"])).right + 10
         self._row2_left = row2
         pygame.draw.line(self.screen, C["header_border"], (24, self.HEADER_LINE), (self.W - 24, self.HEADER_LINE), 1)
 
@@ -1045,17 +1065,17 @@ class UI:
             if len(cache) > 400:
                 cache.clear()
             w, h = size
-            top, bottom = ((66, 56, 34), (34, 30, 24)) if active else (((44, 42, 42), (24, 24, 27)) if hover
-                                                                      else ((34, 33, 36), (19, 19, 22)))
+            top, bottom = ((84, 70, 40), (40, 34, 24)) if active else (((62, 58, 54), (30, 29, 32)) if hover
+                                                                      else ((50, 47, 46), (25, 24, 28)))
             surf = self._rounded_gradient((w, h), top, bottom, 5)
-            lo, hi = self.BRONZE if active or hover else ((112, 98, 72), (60, 54, 44))
+            lo, hi = self.BRONZE if active or hover else ((150, 128, 88), (76, 66, 50))
             border = self._rounded_gradient((w, h), lo, hi, 5)
             inner = pygame.Surface((w, h), pygame.SRCALPHA)
             thick = 2 if active else 1
             pygame.draw.rect(inner, (255, 255, 255, 255), (thick, thick, w - 2 * thick, h - 2 * thick), border_radius=4)
             border.blit(inner, (0, 0), special_flags=pygame.BLEND_RGBA_SUB)
             surf.blit(border, (0, 0))
-            self._shine(surf, (255, 236, 180, 36 if active or hover else 22), (5, thick), (w - 6, thick))
+            self._shine(surf, (255, 236, 180, 44 if active or hover else 30), (5, thick), (w - 6, thick))
             cache[key] = surf
         return cache[key]
 
@@ -1155,14 +1175,13 @@ class UI:
         note, until = self.refresh_note
         if note and time.time() < until:
             lines.append(note)
-        ry = self.HEADER_ROW2 + 4
-        for i, line in enumerate(lines[:2]):              # deux lignes au plus, sous le titre
-            shown = self.fit(line, "small", room)
-            color = "green" if line == note else ("gray" if i == 0 else "orange")
-            where = self.text(shown, "small", color, (right_edge, ry), anchor="topright")
-            if shown != self._glyphs(i18n.tr(line)):      # raccourcie : le texte entier au survol
-                self.tip(where, {"rows": [(line, C["light_gray"], "")]})
-            ry += 14
+        if not lines:
+            return
+        line = note if note and note in lines else lines[0]   # une bulle : l'état de la synchro (ou l'actualisation)
+        color = C["green"] if line == note else (C["orange"] if len(lines) > 1 and line != lines[0] else C["gray"])
+        rect = self.header_chip(right_edge, line, color, align="right", max_w=room)
+        if len(lines) > 1:                                    # le reste au survol de la bulle
+            self.tip(rect, {"rows": [(text, C["light_gray"], "") for text in lines]})
 
     def _draw_header_buttons(self):
         """Overlay + Actualiser + Paramètres généraux, en haut à droite de chaque onglet. Retourne le bord gauche utilisé."""
@@ -1779,12 +1798,12 @@ class UI:
     def _draw_sheet(self, c, rect):
         x, y, w, h = rect
         self.frame(rect)
-        self.text(self.fit(c.display_title, "large", w - 40), "large", "text", (x + w // 2, y + 12),
+        self.text(self.fit(c.display_title, "large", w - 40), "large", "text", (x + w // 2, y + 28),
                   anchor="midtop", shadow=True)
-        self.text(self.fit(c.subtitle, "medium", w - 40), "medium", c.class_color, (x + w // 2, y + 42),
+        self.text(self.fit(c.subtitle, "medium", w - 40), "medium", c.class_color, (x + w // 2, y + 58),
                   anchor="midtop", shadow=True)
 
-        top = y + 84
+        top = y + 102
         left_x = x + 14
         model_x = left_x + self.SLOT + 8
         model_w = 218
@@ -1800,9 +1819,9 @@ class UI:
         model_h = 8 * self.PITCH - (self.PITCH - self.SLOT)
         self._draw_model_placeholder((model_x, top, model_w, model_h), c)
         if c.name:                                           # Forever : pas de royaume
-            self.view3d_box((model_x, top, model_w, model_h), f"char:{c.realm}:{c.name}",
-                            lambda: self.character_3d(c))
+            self.view3d_box((model_x, top, model_w, model_h), self.char3d_key(c), lambda: self.character_3d(c))
             self.barber_hint(c, (model_x, top, model_w, model_h))
+            self.helm_cloak_pills(c, (model_x, top, model_w, model_h))
 
         bottom_y = top + 8 * self.PITCH + 4
         weapons = EQUIPMENT_LAYOUT["bottom"] + ([(18, "À distance")] if 18 in c.equipment else [])   # Era / TBC
@@ -1975,9 +1994,36 @@ class UI:
         from aetherwow3d.view import community_data_ready, fetch_community_data
         if not community_data_ready(self.engine3d.cache_dir):
             fetch_community_data(self.engine3d.cache_dir)
+        settings = getattr(self, "settings", None)
+        hidden = {1} if settings and settings.get("model3d.hide_helm") else set()
+        if settings and settings.get("model3d.hide_cloak"):
+            hidden.add(15)
         equipment = {slot: {"id": item.get("id"), "appearance": item.get("appearance"),
-                            "hiddenVisual": item.get("hiddenVisual")} for slot, item in c.equipment.items()}
+                            "hiddenVisual": item.get("hiddenVisual")} for slot, item in c.equipment.items()
+                     if slot not in hidden}
         return describe(self.engine3d.assets(folder), c.race_file, c.sex, equipment, options=options)
+
+    def char3d_key(self, c):
+        """Clé du modèle 3D du personnage : change avec le casque et la cape montrés ou masqués."""
+        flags = "".join(k[0] for k in ("helm", "cloak") if self.settings and self.settings.get(f"model3d.hide_{k}"))
+        return f"char:{c.realm}:{c.name}:{flags}"
+
+    def helm_cloak_pills(self, c, box):
+        """En bas à droite de la vue 3D : casque et cape montrés ou masqués (comme l'option du jeu)."""
+        if not (c.name and self.engine3d_active() and self.view3d_enabled() and self.settings):
+            return
+        box = pygame.Rect(box)
+        bottom = box.bottom - 8
+        if (features.current_folder() == "_retail_" and not c.customization_options()):
+            bottom -= 15 * len(self.wrap(self.BARBER_HINT, "tiny", box.w - 24)[:2]) + 12   # au-dessus de l'aide
+        for i, (key, label) in enumerate((("hide_cloak", "Cape"), ("hide_helm", "Casque"))):
+            shown = not self.settings.get(f"model3d.{key}")
+            rect = (box.right - 8 - (i + 1) * 84 - i * 6, bottom - 24, 84, 24)
+            self.pill(rect, label, shown, lambda k=key: (self.settings.set(f"model3d.{k}",
+                                                                          not self.settings.get(f"model3d.{k}")),
+                                                         self.settings.save()), font="tiny", state=shown)
+            self.tip(pygame.Rect(rect), {"rows": [(f"{label} : {'montré' if shown else 'masqué'}", C["gold"], ""),
+                                                  ("Clic : montrer ou masquer sur le modèle 3D.", C["light_gray"], "")]})
 
     BARBER_HINT = ("Le jeu ne transmet la personnalisation qu'au barbier. L'addon la retiendra dès ta prochaine "
                    "visite chez un barbier.")

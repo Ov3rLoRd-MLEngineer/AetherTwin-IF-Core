@@ -1,0 +1,87 @@
+"""Journal sur parchemin, sacs par emplacement, recettes apprises / non apprises, source des montures, textures."""
+import os
+
+
+def test_inventory_reads_each_bag_by_slot() -> None:
+    from inventory import Inventory
+    inv = Inventory()
+    changed = inv.load_from_dict({
+        "capacity": 20, "used": 2, "items": [{"id": 6948, "name": "Pierre de foyer", "count": 1}],
+        "bags": {1: {"bag": 0, "id": 0, "slots": 16, "free": 15, "contents": {3: {"id": 6948, "count": 1}}},
+                 2: {"bag": 1, "id": 4500, "slots": 4, "free": 3,
+                     "contents": [{"id": 2589, "count": 12, "quality": 1, "name": "Étoffe de lin"}]}},
+    })
+    assert changed
+    assert [b["bag"] for b in inv.bags] == [0, 1]
+    assert inv.bags[0]["contents"] == {3: {"id": 6948, "count": 1, "quality": 0, "name": ""}}
+    assert inv.bags[1]["contents"][1]["count"] == 12            # liste Lua : emplacement 1
+    assert inv.load_from_dict({"items": [], "bags": []}) and inv.bags == []
+
+
+def test_quest_keeps_its_text_and_reward_ids() -> None:
+    from quests import QuestTracker
+    q = QuestTracker()
+    q.load_from_dict({"list": [{"id": 1, "title": "Le loup", "status": "incomplete", "text": "Il rôde.",
+                                "rewards": [{"name": "Bottes", "id": 2385, "icon": 132539, "choice": True}]}]})
+    quest = q.get_quest_by_id(1)
+    assert quest["text"] == "Il rôde."
+    assert quest["rewards"][0] == {"name": "Bottes", "count": 1, "quality": 1, "id": 2385, "icon": 132539,
+                                   "choice": True}
+
+
+def test_unlearned_recipes_are_listed_but_never_craftable() -> None:
+    from craft import CraftSystem
+    from inventory import Inventory
+    craft = CraftSystem()
+    craft.load_professions([{"name": "Ingénierie", "level": 10, "max": 75}])
+    craft.load_game_recipes({"Ingénierie": {"list": [
+        {"id": 1, "name": "Poudre", "learned": True, "cat": "Matériaux", "mats": [{"ids": [2835], "quantity": 1}]},
+        {"id": 2, "name": "Bombe", "learned": False, "cat": "Explosifs", "mats": [{"ids": [2835], "quantity": 1}]},
+    ]}})
+    recipes = craft.recipes_for("Ingénierie")
+    assert {r["name"]: (r["learned"], r["category"]) for r in recipes} == {"Poudre": (True, "Matériaux"),
+                                                                          "Bombe": (False, "Explosifs")}
+    inv = Inventory()
+    inv.load_from_dict({"items": [{"id": 2835, "name": "Pierre brute", "count": 5}]})
+    assert [r["name"] for r, _n in craft.craftable_recipes(inv)] == ["Poudre"]
+
+
+def test_mount_source_lines_read_like_the_game() -> None:
+    import tabs_collections
+    raw = ("|cFFFFD200Vendeur : |rVeron Distillambre|n|cFFFFD200Région : |rDun Morogh|n"
+           "|cFFFFD200Coût : |r1|TINTERFACE\\MONEYFRAME\\UI-GOLDICON.BLP:0|t")
+    lines = [text for text, _c, _t in tabs_collections._source_lines(raw)]
+    assert lines[0] == "Vendeur : Veron Distillambre"
+    assert lines[1] == "Région : Dun Morogh"
+    assert lines[2].startswith("Coût : 1")
+    assert tabs_collections._source_lines("") == []
+
+
+def test_routine_goals_fill_the_prompt() -> None:
+    import routine
+    assert {"XP", "Quêtes", "Donjon", "Raid", "JcJ"} <= set(routine.GOALS)
+
+
+def test_generated_textures_are_credited_and_small() -> None:
+    import paper
+    names = ("parchemin", "carnet", "cuir", "coton", "laine", "pierre")
+    for name in names:
+        path = os.path.join(paper.TEXTURE_DIR, name + ".jpg")
+        assert os.path.isfile(path) and os.path.getsize(path) < 400_000
+    readme = open(os.path.join(paper.TEXTURE_DIR, "LISEZMOI.md"), encoding="utf-8").read()
+    assert all(name + ".jpg" in readme for name in names)
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    assert "seamless-tiling" in open(os.path.join(root, "THIRD_PARTY.md"), encoding="utf-8").read()
+
+
+def test_paper_textures_fall_back_without_files(monkeypatch, tmp_path) -> None:
+    import paper
+    import pygame
+    monkeypatch.setattr(paper, "TEXTURE_DIR", str(tmp_path))
+    paper._CACHE.clear()
+    try:
+        for surf in (paper.lining("laine", 40, 30), paper.stone(40, 30), paper.notebook(60, 80),
+                     paper.parchment(50, 50)):
+            assert isinstance(surf, pygame.Surface)
+    finally:
+        paper._CACHE.clear()

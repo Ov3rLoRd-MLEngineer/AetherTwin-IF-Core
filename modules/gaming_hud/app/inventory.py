@@ -6,6 +6,13 @@ QUALITY_NAMES = {0: "Médiocre", 1: "Commun", 2: "Inhabituel", 3: "Rare", 4: "É
                  5: "Légendaire", 6: "Artefact", 7: "Héritage"}
 
 
+def _as_list(value):
+    """Table Lua lue comme liste ou comme dict {1: …, 2: …}."""
+    if isinstance(value, dict):
+        return [value[k] for k in sorted(value, key=lambda k: (not str(k).isdigit(), int(k) if str(k).isdigit() else 0))]
+    return list(value or [])
+
+
 class Inventory:
     """Objets présents dans les sacs"""
 
@@ -13,6 +20,7 @@ class Inventory:
         self.items = []
         self.capacity = 30      # nombre d'emplacements au total
         self.slots_used = None  # None = inconnu (pas encore de données du jeu)
+        self.bags = []          # sacs tels qu'en jeu : {bag, id, slots, free, contents {emplacement: objet}}
 
     # ------------------------------------------------------------------ chargement
     def load_from_dict(self, data):
@@ -30,9 +38,30 @@ class Inventory:
             })
         capacity = data.get("capacity", self.capacity) or self.capacity
         used = data.get("used", self.slots_used)
-        changed = (items != self.items or capacity != self.capacity or used != self.slots_used)
-        self.items, self.capacity, self.slots_used = items, capacity, used
+        bags = [self._bag(raw) for raw in _as_list(data.get("bags"))]
+        changed = (items != self.items or capacity != self.capacity or used != self.slots_used or bags != self.bags)
+        self.items, self.capacity, self.slots_used, self.bags = items, capacity, used, bags
         return changed
+
+    @staticmethod
+    def _bag(raw):
+        """Un sac de l'addon : contenu indexé par emplacement (1 = premier), les trous restent vides."""
+        raw = raw or {}
+        contents = raw.get("contents") or {}
+        if isinstance(contents, list):                  # liste Lua sans trou : emplacements 1..n
+            contents = {i + 1: v for i, v in enumerate(contents) if v}
+        slots = int(raw.get("slots", 0) or 0)
+        out = {}
+        for key, item in contents.items():
+            try:
+                slot = int(key)
+            except (TypeError, ValueError):
+                continue
+            if isinstance(item, dict) and item.get("id") and 1 <= slot <= max(slots, slot):
+                out[slot] = {"id": item.get("id", 0), "count": item.get("count", 1) or 1,
+                             "quality": item.get("quality", 0) or 0, "name": item.get("name", "") or ""}
+        return {"bag": int(raw.get("bag", 0) or 0), "id": raw.get("id", 0) or 0, "slots": slots,
+                "free": int(raw.get("free", 0) or 0), "contents": out}
 
     # ------------------------------------------------------------------ gestion manuelle
     def add_item(self, item_id, name, quantity=1, item_type="consumable"):

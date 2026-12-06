@@ -3,6 +3,7 @@ Onglet Collections du bataillon : Montures, Codex des mascottes, Jouets, Hérita
 Chaque collection s'affiche sur deux colonnes, avec un emplacement réservé au futur modèle 3D à droite.
 """
 import json
+import threading
 
 import pygame
 
@@ -15,7 +16,7 @@ import model3d
 from character import CLASS_COLORS
 from icons_draw import draw_icon
 from tabutil import format_age, hover, message
-from theme import C, QUALITY_COLORS, clean_wow_text, format_gold
+from theme import C, QUALITY_COLORS, clean_wow_text, format_gold, money_from_wow_text
 from wowhead import battle_pet_url, item_url, spell_url, transmog_set_url
 
 SUBTABS = [("mounts", "Montures"), ("pets", "Codex des mascottes"), ("toys", "Jouets"),
@@ -38,6 +39,18 @@ ARMOR_NAMES = {1: "tissu", 2: "cuir", 3: "mailles", 4: "plaques"}
 ALL_CLASS_SLOTS = ("INVTYPE_CLOAK", "INVTYPE_BODY", "INVTYPE_TABARD")
 
 
+def _has_data(ctx, key):
+    """Le jeu a-t-il exporté quelque chose pour ce sous-onglet (liste ou compteurs) ?"""
+    d = ctx.data
+    counts = d.collections.get(key) or {}
+    if key == "transmog":
+        return bool(d.transmog.get("cats") or d.transmog.get("sets"))
+    listed = getattr(d, key, None)
+    if isinstance(listed, dict) and listed.get("list"):
+        return True
+    return bool(counts.get("total"))
+
+
 def _color(rgb, dim=False):
     return tuple(int(v * 0.55) for v in rgb) if dim else rgb
 
@@ -47,14 +60,18 @@ def draw_collections(ui, ctx, rect):
     x, y, w, h = rect
     px = x
     subtabs = [(k, label) for k, label in SUBTABS if k != "decor" or features.has("housing")]
+    forever = features.flavor() == "forever"
+    if forever:        # Forever : seulement ce que le jeu a vraiment exporté pour cette version
+        subtabs = [(k, label) for k, label in subtabs if _has_data(ctx, k)] or subtabs[:1]
     if ui.state["collection"] not in dict(subtabs):
         ui.state["collection"] = subtabs[0][0]
     for key, label in subtabs:
         pw = ui.width(label, "small") + 36
         ui.pill((px, y, pw, 32), label, ui.state["collection"] == key, lambda k=key: ui.state.update(collection=k))
         px += pw + 6
-    ui.text("Or du bataillon : " + format_gold(ctx.data.collections.get("warbandMoney", 0)), "small", "gold",
-            (x + w, y + 8), anchor="topright")
+    if features.has("warband") and not forever:
+        ui.text("Or du bataillon : " + format_gold(ctx.data.collections.get("warbandMoney", 0)), "small", "gold",
+                (x + w, y + 8), anchor="topright")
     body = (x, y + 44, w, h - 44)
     view = ui.state["collection"]
     {"mounts": _mounts, "pets": _pets, "toys": _toys, "heirlooms": _heirlooms, "transmog": _transmog,
@@ -103,13 +120,58 @@ NEEDS_BNET = "image : API Battle.net (onglet Hôtel des ventes)"
 
 
 def _text_rows(ui, lines, width):
-    """[(ligne, couleur) ou None (espace)] : les textes vides sont sautés."""
+    """[(ligne, couleur) ou None (espace)] : les textes vides sont sautés ; (texte, couleur, "tight") : sans espace
+    après (lignes d'une même rubrique, comme « Vendeur » puis « Région »)."""
     rows = []
-    for text, color in lines:
+    for entry in lines:
+        text, color = entry[0], entry[1]
         if text:
             rows += [(line, color) for line in ui.wrap(text, "small", width)]
-            rows.append(None)
-    return rows[:-1] if rows else rows
+            if len(entry) < 3:
+                rows.append(None)
+    while rows and rows[-1] is None:
+        rows.pop()
+    return rows
+
+
+# Source des montures absente des fichiers de Forever et de MoP Classic : reprise des tables de Retail (même
+# identifiant de monture), lues une fois en arrière-plan et signalées comme telles.
+_RETAIL_MOUNTS = {"state": None, "rows": {}}
+
+
+def _retail_mount_text(ui, mount_id):
+    """(source, description) de la monture dans les tables de Retail, ou None (absent / en cours de lecture)."""
+    st = _RETAIL_MOUNTS
+    engine = getattr(ui, "engine3d", None)
+    if st["state"] is None and engine is not None:
+        st["state"] = "loading"
+
+        def load():
+            try:
+                table = engine.assets("_retail_").table("Mount")
+                st["rows"] = {int(r["ID"]): (r.get("SourceText_lang") or "", r.get("Description_lang") or "")
+                              for r in table.rows()}
+                st["state"] = "ready"
+            except Exception:
+                st["state"] = "absent"
+        threading.Thread(target=load, daemon=True).start()
+    return st["rows"].get(int(mount_id)) if st["state"] == "ready" else None
+
+
+def _source_lines(raw):
+    """Texte « source » du jeu → lignes « Vendeur : … », « Région : … », « Coût : 1 po » (montant lisible)."""
+    out = []
+    for part in str(raw or "").replace("|N", "|n").split("|n"):
+        money = None
+        if "|T" in part:
+            money = money_from_wow_text(part[part.find("|r") + 2:] if "|r" in part else part)
+        text = clean_wow_text(part).replace(" ", " ").strip()
+        if not text:
+            continue
+        if money and ":" in text:
+            text = text.split(":", 1)[0].strip() + " : " + format_gold(money)
+        out.append((text, C["text"], "tight"))
+    return out
 
 
 def _preview_box(rect, rows, reserve=0):
@@ -230,11 +292,33 @@ def _mounts(ui, ctx, rect):
         ui.frame(right, "Détail")
         return
     url = spell_url(m["spellID"])
-    source = clean_wow_text(m["source"]).strip()
-    desc = clean_wow_text(m["desc"]).strip()
+    raw_source, raw_desc, note = m["source"], m["desc"], ""
+    if not raw_source.strip():                    # Forever, MoP Classic : le jeu ne donne pas la source
+        found = _retail_mount_text(ui, m["id"])
+        if found and found[0]:
+            raw_source, raw_desc = found[0], raw_desc or found[1]
+            note = "Source d'après les données de Retail : elle peut différer dans cette version."
+        elif found is None and _RETAIL_MOUNTS["state"] == "loading":
+            note = "Recherche des conditions d'obtention…"
+    source_rows = _source_lines(raw_source)
+    source = " · ".join(r[0] for r in source_rows)
+    desc = clean_wow_text(raw_desc).strip()
+    lines = [("Obtenue" if m["collected"] else "Pas encore obtenue", C["green"] if m["collected"] else C["orange"])]
+    lines.append(("Comment l'obtenir", C["gold"], "tight"))
+    lines += source_rows or [("Conditions d'obtention non fournies par le jeu.", C["gray"], "tight")]
+    lines.append(("", None))
+    if note:
+        lines.append((note, C["gray"]))
+    lines.append((desc, (190, 180, 150)))
+    lines = [ln for ln in lines if ln[0]]
+    if lines and len(lines[-1]) > 2:
+        lines[-1] = lines[-1][:2]
+    # dernière ligne de la rubrique : un espace avant la suite
+    for i, ln in enumerate(lines[:-1]):
+        if len(ln) > 2 and len(lines[i + 1]) < 3 and lines[i + 1][0] != "Comment l'obtenir":
+            lines[i] = ln[:2]
     _detail(ui, right, "Image de la monture", (40, 44, 60), "object", m["name"], C["gold"],
-            [("Obtenue" if m["collected"] else "Pas encore obtenue", C["green"] if m["collected"] else C["orange"]),
-             (source, C["light_gray"]), (desc, C["gray"])], url, f"Monture : {m['name']}",
+            lines, url, f"Monture : {m['name']}",
             _context("Monture", m["name"], "obtenue" if m["collected"] else "pas encore obtenue", [f"Source : {source}", desc], url),
             media=(f"mount:{m['id']}", lambda mid=m["id"]: ui.media.bnet.mount_image(mid)),
             view3d=(f"mount:{m['id']}",
@@ -461,40 +545,17 @@ def _classes_of_set(tm_set):
 def _transmog(ui, ctx, rect):
     x, y, w, h = rect
     tm = ctx.data.transmog
-    class_id = ui.state["tm_class"]
+    class_id = None             # plus de choix de classe : toutes les apparences du compte
     sel = ui.state["tm_sel"]
-
-    # ------------------------------------------------ barre du haut : recherche, Wowhead, assistant
-    ui.frame((x, y, w, 118))
-    query = ui.input_box((x + 16, y + 12, 400, 30), "tm_search", "Rechercher une apparence ou un ensemble…")
-    ui.text("Analyse : " + format_age(tm["updated"]), "small", "gray", (x + 430, y + 20))
     info = _tm_selection(ui, ctx, sel)
-    bx = x + w - 16 - 410
-    if info:
-        ui.detail_buttons(bx, y + 10, info["url"], info["llm_title"], info["llm_context"])
-    else:
-        ui.text("Sélectionnez une apparence ou un ensemble", "small", "gray", (x + w - 16, y + 20), anchor="topright")
-    ui.text("Classe :", "small", "label", (x + 16, y + 62))
-    px = x + 90
-    for cid, label in [(None, "Toutes")] + [(c[0], c[1]) for c in CLASSES]:
-        pw = ui.width(label, "small") + 22
-        key = CLASSES[cid - 1][2] if cid else None
-        color = CLASS_COLORS.get(key, C["text"]) if key else C["text"]
-        rc = pygame.Rect(px, y + 56, pw, 28)
-        active = class_id == cid
-        pygame.draw.rect(ui.screen, (44, 40, 30) if active else (28, 28, 33), rc, border_radius=5)
-        pygame.draw.rect(ui.screen, C["gold"] if active else C["frame"], rc, 2 if active else 1, border_radius=5)
-        ui.text(label, "small", color, rc.center, anchor="center")
-        ui.click(rc, lambda c=cid: ui.state.update(tm_class=c))
-        if cid in CLASS_FULL:
-            ui.tip(rc, {"rows": [(CLASS_FULL[cid], color, "")]})
-        px += pw + 5
-    ui.text("Les restrictions d'armure par classe suivent les règles générales du jeu (les armes sont ouvertes à toutes).",
-            "tiny", "gray", (x + 16, y + 94))
 
-    left = (x, y + 130, 760, h - 130)
-    right = (x + 776, y + 130, w - 776, h - 130)
+    left = (x, y, 760, h)
+    right = (x + 776, y, w - 776, h)
     ui.frame(left, "Apparences obtenues par le compte")
+    # recherche juste sous le titre, date de l'analyse à côté
+    query = ui.input_box((left[0] + 16, left[1] + 46, 420, 30), "tm_search", "Rechercher une apparence ou un ensemble…")
+    ui.text("Analyse : " + format_age(tm["updated"]), "small", "gray", (left[0] + left[2] - 20, left[1] + 52),
+            anchor="topright")
     if not tm["cats"] and not tm["sets"]:
         message(ui, left, ["Transmogrification non exportée", "Tapez /ha scan en jeu (transmog, ensembles), puis /ha save."])
         _tm_detail(ui, ctx, right, info)
@@ -528,7 +589,7 @@ def _transmog(ui, ctx, rect):
             rows.append(("subhead", f"Ensembles à obtenir ({len(todo_sets)})", 0))
             rows += [("set", s, 0) for s in sorted(todo_sets, key=lambda s: (-s["have"] / max(1, s["total"]), s["name"]))]
     heights = {"cat": 44, "setsec": 44, "item": 30, "set": 34, "subhead": 30}
-    area = pygame.Rect(left[0] + 10, left[1] + 46, left[2] - 20, left[3] - 58)
+    area = pygame.Rect(left[0] + 10, left[1] + 88, left[2] - 20, left[3] - 100)
     top = ui.scroll_begin("tm_list", area, sum(heights[r[0]] for r in rows) + 8)
     ry = top
     for kind, data, count in rows:
@@ -715,14 +776,17 @@ def _tm_detail(ui, ctx, rect, info):
         if _tm_apply(ui, info):
             ui.state["tm_applied"] = ui.state.get("tm_sel")
 
-    # tailles calculées sur la hauteur du cadre : 7 rangées + les armes, puis le texte (aide, nom, 2 lignes)
-    text_h = 18 + 38 + 2 * 21 + 8
+    # tailles calculées sur la hauteur du cadre : 7 rangées + les armes, puis le bloc de la sélection (aide,
+    # nom, 2 lignes, boutons Wowhead / Hermes) séparé de l'essayage
+    text_h = 18 + 38 + 2 * 21 + 8 + 58
     pitch = max(36, min(58, (h - 46 - text_h - 10) // (len(TM_LEFT) + 1)))
     size = pitch - 8
     top = y + 46
-    left_x = x + 16
-    right_x = x + w - 16 - size
-    model = (left_x + size + 12, top, right_x - left_x - size - 24, len(TM_LEFT) * pitch - (pitch - size))
+    # vue 3D deux fois moins large que la place disponible, centrée, emplacements collés de chaque côté
+    model_w = max(160, (w - 32 - 2 * size - 24) // 2)
+    left_x = x + (w - (model_w + 2 * size + 24)) // 2
+    right_x = left_x + size + 12 + model_w + 12
+    model = (left_x + size + 12, top, model_w, len(TM_LEFT) * pitch - (pitch - size))
     for row, (slot, label) in enumerate(TM_LEFT):
         _tm_slot(ui, (left_x, top + row * pitch, size, size), slot, label, tried, c.equipment.get(slot))
     for row, (slot, label) in enumerate(TM_RIGHT):
@@ -758,12 +822,19 @@ def _tm_detail(ui, ctx, rect, info):
     ui.text(ui.fit(hint, "tiny", w - 32), "tiny", "gray", (x + 16, by))
     ui.pill((x + w - 16 - 190, by + 20, 190, 28), f"Tout retirer ({n})" if n else "Rien d'essayé", False,
             lambda: (ui.state["tm_try"].clear(), ui.state.update(tm_applied=ui.state.get("tm_sel"))))
+    # bloc de la sélection : fond à part, sous un filet, boutons en bas
+    block = pygame.Rect(x + 8, by + 54, w - 16, y + h - 8 - (by + 54))
+    pygame.draw.line(ui.screen, C["header_border"], (x + 16, by + 50), (x + w - 16, by + 50), 1)
+    if block.h > 20:
+        pygame.draw.rect(ui.screen, (20, 19, 24), block, border_radius=6)
+        pygame.draw.rect(ui.screen, C["frame"], block, 1, border_radius=6)
     if not info:
         ui.text("Choisissez une apparence ou un ensemble dans la liste", "small", "gray", (x + 16, by + 24))
         return
-    ui.text(ui.fit(info["title"], "large", w - 240), "large", info["color"], (x + 16, by + 20), shadow=True)
-    ry = by + 58
+    ui.text(ui.fit(info["title"], "large", w - 48), "large", info["color"], (x + 18, block.y + 8), shadow=True)
+    ry = block.y + 44
     for text, color in info["lines"]:
-        if text and ry + 20 < y + h - 8:
-            ui.text(ui.fit(text, "small", w - 32), "small", color, (x + 16, ry))
+        if text and ry + 20 < block.bottom - 46:
+            ui.text(ui.fit(text, "small", w - 40), "small", color, (x + 18, ry))
             ry += 21
+    ui.detail_buttons(x + 18, block.bottom - 42, info["url"], info["llm_title"], info["llm_context"])

@@ -87,6 +87,7 @@ def test_store_keeps_alts_tasks_and_unchecks_them_at_reset(tmp_path) -> None:
     assert data["remise_à_zéro"]["hebdomadaire_dans"] == "1 j 18 h"
     assert any("Reroll" in line for line in data["autres_personnages"])
     assert "60 minutes" in routine.plan_prompt(again, key, 60, NOW)
+    assert "faire du raid" in routine.plan_prompt(again, key, "Raid", NOW)
     again.remove_task(task["id"])
     assert len(again.tasks) == 1
 

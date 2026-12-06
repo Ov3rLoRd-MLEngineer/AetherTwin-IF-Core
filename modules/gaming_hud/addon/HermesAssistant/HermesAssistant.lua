@@ -443,15 +443,26 @@ function A:CollectInventory()
     local lastBag = NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4
     local byId = {}
 
+    inv.bags = {}
     for bag = 0, lastBag do
         local slots = try(C_Container.GetContainerNumSlots, bag) or 0
         local free = try(C_Container.GetContainerNumFreeSlots, bag) or 0
         inv.capacity = inv.capacity + slots
         inv.used = inv.used + (slots - free)
+        -- chaque sac tel qu'en jeu : l'objet sac (rien pour le sac à dos) et ses emplacements dans l'ordre
+        local bagItem = 0
+        if bag > 0 and C_Container.ContainerIDToInventoryID and GetInventoryItemID then
+            local invSlot = try(C_Container.ContainerIDToInventoryID, bag)
+            bagItem = invSlot and try(GetInventoryItemID, "player", invSlot) or 0
+        end
+        local detail = { bag = bag, id = bagItem or 0, slots = slots, free = free, contents = {} }
+        if slots > 0 then inv.bags[#inv.bags + 1] = detail end
 
         for slot = 1, slots do
             local info = try(C_Container.GetContainerItemInfo, bag, slot)
             if info and info.itemID then
+                detail.contents[slot] = { id = info.itemID, count = info.stackCount or 1, quality = info.quality or 0,
+                                          name = info.hyperlink and info.hyperlink:match("%[(.-)%]") or "" }
                 local entry = byId[info.itemID]
                 if not entry then
                     local itemName = ""
@@ -576,6 +587,20 @@ function A:TurnedInTitle(questID)
     return "Quête " .. tostring(questID)
 end
 
+-- Texte de la quête (le récit de la fenêtre de quête), gardé en mémoire : il ne change pas.
+function A:QuestText(questID, classicIndex)
+    A.questTexts = A.questTexts or {}
+    if A.questTexts[questID] then return A.questTexts[questID] end
+    if not GetQuestLogQuestText then return "" end
+    if not classicIndex and C_QuestLog and C_QuestLog.SetSelectedQuest then
+        try(C_QuestLog.SetSelectedQuest, questID)
+    end
+    local body = try(GetQuestLogQuestText)
+    body = type(body) == "string" and body:gsub("\r", ""):sub(1, 1500) or ""
+    if body ~= "" then A.questTexts[questID] = body end
+    return body
+end
+
 function A:CollectQuests()
     local out = { count = 0, max = 35, valid = false, list = {} }
     local QL = C_QuestLog or {}
@@ -612,6 +637,8 @@ function A:CollectQuests()
         local info = C_Map and C_Map.GetMapInfo and try(C_Map.GetMapInfo, map)
         return { map = map, x = round1(x * 100), y = round1(y * 100), zone = info and info.name or "" }
     end
+    local selected = (GetQuestLogSelection and try(GetQuestLogSelection))
+        or (QL.GetSelectedQuest and try(QL.GetSelectedQuest))
     for i = 1, numEntries do
         if #out.list >= MAX_QUESTS then break end
         local info = classic and ClassicQuestInfo(i) or try(QL.GetInfo, i)
@@ -644,12 +671,24 @@ function A:CollectQuests()
                     end
                 end
 
+                -- Classic lit les récompenses et le texte de la quête sélectionnée : on la sélectionne le temps
+                -- de la lecture (la sélection du joueur est remise après la boucle).
+                if info.classicIndex and SelectQuestLogEntry then try(SelectQuestLogEntry, info.classicIndex) end
                 local rewards = {}
                 local nRewards = try(GetNumQuestLogRewards, id) or 0
-                for k = 1, math.min(nRewards, 4) do
-                    local name, _, count, quality = try(GetQuestLogRewardInfo, k, id)
-                    if name then rewards[#rewards + 1] = { name = name, count = count or 1, quality = quality or 1 } end
+                for k = 1, math.min(nRewards, 6) do
+                    local name, icon, count, quality, _, itemID = try(GetQuestLogRewardInfo, k, id)
+                    if name then rewards[#rewards + 1] = { name = name, count = count or 1, quality = quality or 1,
+                                                           id = tonumber(itemID) or 0, icon = type(icon) == "number" and icon or 0 } end
                 end
+                local nChoices = try(GetNumQuestLogChoices, id) or 0
+                for k = 1, math.min(nChoices, 6) do
+                    local name, icon, count, quality, _, itemID = try(GetQuestLogChoiceInfo, k, id)
+                    if name then rewards[#rewards + 1] = { name = name, count = count or 1, quality = quality or 1,
+                                                           id = tonumber(itemID) or 0, icon = type(icon) == "number" and icon or 0,
+                                                           choice = true } end
+                end
+                local text = A:QuestText(id, info.classicIndex)
 
                 local questie = out.questie and A:QuestieInfo(id) or nil
                 local way = questWay(id)
@@ -670,10 +709,13 @@ function A:CollectQuests()
                     rewardMoney = try(GetQuestLogRewardMoney, id) or 0,
                     rewards = rewards,
                     objectives = objectives,
+                    text = text,
                 }
             end
         end
     end
+    if selected and classic and SelectQuestLogEntry then try(SelectQuestLogEntry, selected)
+    elseif selected and QL.SetSelectedQuest then try(QL.SetSelectedQuest, selected) end
     return out
 end
 
@@ -1152,12 +1194,15 @@ function A:ScanClassicRecipes(craft)
     if type(P.line) ~= "function" or type(P.num) ~= "function" then return end
     local profession = try(P.line)
     if type(profession) ~= "string" or profession == "" or profession == "UNKNOWN" then return end
-    local list = {}
+    local iconOf = craft and GetCraftIcon or GetTradeSkillIcon
+    local list, category = {}, ""
     for i = 1, (try(P.num) or 0) do
-        if #list >= 400 then break end
+        if #list >= 900 then break end
         local name, kind
         if craft then name, _, kind = try(P.info, i) else name, kind = try(P.info, i) end
-        if type(name) == "string" and kind ~= "header" and kind ~= "subheader" then
+        if type(name) == "string" and (kind == "header" or kind == "subheader") then
+            category = name                              -- catégorie de la fenêtre de métier (Armes, Potions…)
+        elseif type(name) == "string" then
             local mats = {}
             for j = 1, (try(P.nr, i) or 0) do
                 local rname, _, count = try(P.reagent, i, j)
@@ -1167,7 +1212,10 @@ function A:ScanClassicRecipes(craft)
             local itemLink = try(P.item, i)
             local recipeLink = type(P.recipe) == "function" and try(P.recipe, i) or nil
             local entry = { id = idFromLink(recipeLink, "enchant") or idFromLink(itemLink, "enchant")
-                                 or idFromLink(itemLink, "item") or i, name = name, mats = mats }
+                                 or idFromLink(itemLink, "item") or i, name = name, mats = mats,
+                            learned = true, cat = category }
+            local icon = try(iconOf, i)
+            if type(icon) == "number" then entry.icon = icon end
             entry.out = idFromLink(itemLink, "item")
             list[#list + 1] = entry
         end
@@ -1191,11 +1239,20 @@ function A:ScanRecipes(craft)
     local basicType = Enum and Enum.CraftingReagentType and Enum.CraftingReagentType.Basic
     local itemName = (C_Item and C_Item.GetItemNameByID) or GetItemInfo
     local ids = try(C_TradeSkillUI.GetAllRecipeIDs)
-    local list = {}
+    local list, categories = {}, {}
+    local function categoryName(id)                      -- nom de la catégorie (Armes, Potions…), en mémoire
+        if not id then return "" end
+        if categories[id] == nil then
+            local c = try(C_TradeSkillUI.GetCategoryInfo, id)
+            categories[id] = type(c) == "table" and c.name or ""
+        end
+        return categories[id]
+    end
+    -- toutes les recettes du métier, apprises ou non (le jeu les liste toutes dans la fenêtre)
     for _, recipeID in ipairs(type(ids) == "table" and ids or {}) do
-        if #list >= 400 then break end
+        if #list >= 1200 then break end
         local info = try(C_TradeSkillUI.GetRecipeInfo, recipeID)
-        if type(info) == "table" and info.learned and type(info.name) == "string" then
+        if type(info) == "table" and type(info.name) == "string" then
             local mats = {}
             local schematic = try(C_TradeSkillUI.GetRecipeSchematic, recipeID, false)
             if type(schematic) == "table" and type(schematic.reagentSlotSchematics) == "table" then
@@ -1213,7 +1270,9 @@ function A:ScanRecipes(craft)
                     end
                 end
             end
-            local entry = { id = recipeID, name = info.name, mats = mats }
+            local entry = { id = recipeID, name = info.name, mats = mats, learned = info.learned and true or false,
+                            cat = categoryName(info.categoryID) }
+            if type(info.icon) == "number" then entry.icon = info.icon end
             -- objet fabriqué (1.11) : pour la rentabilité des recettes dans WoW Assistant
             if type(schematic) == "table" and type(schematic.outputItemID) == "number" then
                 entry.out = schematic.outputItemID
@@ -1972,6 +2031,9 @@ end
 ---------------------------------------------------------------------------
 -- Instantané dans la base (mémoire ; écrit sur disque au /reload)
 ---------------------------------------------------------------------------
+local PER_CHARACTER = { "characterBank", "guildBank", "professions", "recipes", "played", "inventory", "quests",
+    "equipment", "talents", "spellbook", "lockouts", "vault", "mythicPlus", "bestiary", "stats" }
+
 function A:Snapshot(force)
     -- Jamais pendant un chargement / une déconnexion : les API renvoient alors du vide
     -- et écraseraient les bonnes données déjà enregistrées.
@@ -1982,6 +2044,13 @@ function A:Snapshot(force)
     if not ok or not char then return false end
 
     local db = DB()
+    -- HermesAssistantCharDB est une sauvegarde du compte : au changement de personnage, les sections du précédent
+    -- (banque, métiers, recettes, temps de jeu, bestiaire…) ne doivent pas partir avec le nouveau.
+    local owner = tostring(char.name or "?") .. "-" .. tostring(char.realm or "")
+    if db.owner ~= owner then
+        for _, key in ipairs(PER_CHARACTER) do db[key] = nil end
+        db.owner = owner
+    end
     db.characterData = char
 
     -- Chaque section n'est remplacée que si la nouvelle lecture est valide

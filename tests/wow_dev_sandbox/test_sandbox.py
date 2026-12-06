@@ -324,3 +324,25 @@ def test_audit_explorer_catches_a_broken_button_and_cut_text(tmp_path: Path) -> 
         f["zone"] == "lua" and "OnClick" in f["message"] and "nil value" in f.get("detail", "") for f in findings
     )
     assert any(f["zone"] == "mise en page" and "texte coupé" in f["message"] for f in findings)
+
+
+def test_hermes_addon_does_not_carry_a_bank_to_the_next_character(tmp_path: Path) -> None:
+    addons = REPO / "modules" / "gaming_hud" / "addon"
+    first = _profile()
+    rt = Runtime(first, [addons], tmp_path / "WTF", wanted=["HermesAssistant"])
+    rt.start()
+    rt.run_for(3)
+    g = rt.lua.globals()
+    assert g.HermesAssistantCharDB.owner == "Essai-Bac-à-sable"
+    g.HermesAssistantCharDB.characterBank = rt.to_lua({"updated": 1, "money": 0, "tabs": {1: {"name": "Banque"}}})
+    g.HermesAssistantCharDB.professions = rt.to_lua({1: {"name": "Minage", "level": 300, "max": 300}})
+    rt.save_variables()
+
+    second = _profile()
+    second["player"].update(name="Autre", guid="Player-9999-0002")
+    rt2 = Runtime(second, [addons], tmp_path / "WTF", wanted=["HermesAssistant"])
+    rt2.start()
+    rt2.run_for(3)
+    db = rt2.lua.globals().HermesAssistantCharDB
+    assert db.owner == "Autre-Bac-à-sable" and db.characterBank is None and db.professions is None
+    assert db.characterData.name == "Autre" and not rt2.errors
