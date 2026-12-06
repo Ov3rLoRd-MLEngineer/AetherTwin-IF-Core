@@ -3,6 +3,167 @@
 Compagnon Python (Pygame) qui lit les données d'un addon WoW (HermesAssistant) via les SavedVariables.
 Lecture seule : aucune automatisation du jeu.
 
+## Ce que fait WoW Assistant
+
+WoW Assistant est composé de deux parties :
+
+- **L'application Pygame** (ce dossier, lancée par `Lancer WoW Assistant.bat`) : elle lit les fichiers du jeu installé
+  et ceux de l'addon, et affiche le personnage, les sacs, les quêtes, les métiers, les données de l'hôtel des ventes,
+  la routine de la semaine, les bilans de combat et le coach Hermes. Elle peut aussi s'afficher en overlay au-dessus
+  du jeu (en mode fenêtré).
+- **L'addon HermesAssistant** (copié dans `Interface/AddOns` de chaque version du jeu) : il écrit les
+  données que l'application ne peut pas lire seule (sacs, quêtes, métiers, Hauts Faits, combats...) dans le fichier
+  SavedVariables, à chaque `/ha save`. Il ne modifie rien dans le jeu.
+
+Cinq versions du jeu sont gérées, chacune avec son dossier : **Retail**, **Classic Era**, **Anniversary / TBC**,
+**MoP Classic** et **Forever**. L'application détecte la version choisie dans Paramètres > Jeu et n'affiche que ce
+qui existe dans cette version.
+
+Les essais en jeu n'ont été faits que sur **Retail** (version découverte). Les autres versions ont été vérifiées par
+simulation et par lecture des fichiers du jeu (voir « Limites connues »).
+
+## Les fenêtres
+
+Les captures ci-dessous sont prises hors écran, sur une sauvegarde de test ; elles montrent la version Retail, sauf
+mention contraire. Chaque capture correspond à un onglet (touches 1 à 9 et 0).
+
+### 1. Personnage
+![Personnage](../../../docs/captures/wow_assistant/personnage.png)
+
+Bandeau d'état : version du jeu, personnage, fraîcheur du fichier écrit par WoW, bouton « Overlay », « Actualiser »
+et « Paramètres généraux ». Fiche du personnage avec son équipement, son rendu officiel (Battle.net) et ses statistiques.
+
+### 2. Talents et grimoire
+![Talents](../../../docs/captures/wow_assistant/talents.png)
+
+Arbre de talents tel que lu dans les fichiers installés (rangs par talent, icônes, points dépensés), avec un bouton
+pour ouvrir le calculateur Wowhead. Sous-onglets Talents, Grimoire et Simulateur. Pour les versions Classic, le
+grimoire et l'arbre à rangs sont ceux de la version choisie :
+
+![Talents Classic Era](../../../docs/captures/wow_assistant/talents_classic.png)
+
+*(Capture Classic Era, même onglet.)* L'arbre de talents moderne de Retail et son simulateur ne sont pas encore faits.
+
+### 3. Journal des quêtes
+![Quêtes](../../../docs/captures/wow_assistant/quetes.png)
+
+Journal sur parchemin : quêtes avec niveau, rareté et progression. Le panneau de droite donne
+le détail : objectifs, récompenses (icônes), texte de la quête, PNJ qui donne et PNJ à qui rendre (une fois connus
+par l'addon), boutons « Ouvrir sur Wowhead » et « Envoyer à Hermes ».
+
+### 4. Sacs
+![Sacs](../../../docs/captures/wow_assistant/sacs.png)
+
+Sacs disposés comme en jeu, avec leurs emplacements et le nombre d'objets. Filtres par type et recherche. Sous-onglets
+banque du personnage, banque de bataillon et banque de guilde (la banque du personnage nécessite l'addon 1.8 et une
+ouverture de la banque en jeu). Ci-dessus, une simulation de sacs (`FAKE_BAGS=1`) pour la capture.
+
+### 5. Métiers
+![Métiers](../../../docs/captures/wow_assistant/metiers.png)
+
+Métiers du personnage en grille d'icônes, avec les recettes apprises. Pour les versions Classic, seules les
+recettes apprises sont listées.
+
+### 6. Hauts Faits
+![Hauts Faits](../../../docs/captures/wow_assistant/hauts_faits.png)
+
+Exploration complète des hauts faits du personnage, à partir des données de l'addon (`/ha scan achievements`).
+
+### 7. Collections du bataillon
+![Collections](../../../docs/captures/wow_assistant/collections.png)
+
+Montures, Codex des mascottes, Jouets, Héritage, Transmoglyphe (essayage) et décors du logis. Chaque collection
+s'affiche sur deux colonnes avec un aperçu ; les montures et mascottes ont une image Battle.net.
+
+### 8. Historique d'activité
+![Historique](../../../docs/captures/wow_assistant/historique.png)
+
+Trois vues : évolution, journal et statistiques d'activité.
+
+### 9. Réputations et monnaies
+![Réputations](../../../docs/captures/wow_assistant/reputations.png)
+
+Réputations et monnaies du personnage, lues dans le fichier du jeu et l'addon.
+
+### 10. Semaine
+![Semaine](../../../docs/captures/wow_assistant/semaine.png)
+
+Routine avant la remise à zéro : temps restant avant les remises hebdomadaires et quotidiennes, ce qu'il reste à faire
+(Chambre forte, monnaies plafonnées, quêtes, clés Mythique+), « Mes tâches » à cocher, autres personnages, et un plan
+demandé à Hermes selon le temps de jeu disponible.
+
+### 11. Instances et Chambre
+![Instances](../../../docs/captures/wow_assistant/instances.png)
+
+Grande Chambre forte (emplacements et prochain palier), Mythique+ (cote, clé en poche, meilleur niveau par donjon,
+clés de la semaine). Demande l'addon 1.7 pour le Mythique+.
+
+### 12. Hôtel des ventes
+![Hôtel des ventes](../../../docs/captures/wow_assistant/hotel_des_ventes.png)
+
+Valeur estimée des sacs et des banques, avec la source de chaque prix (scan en jeu « Hermes », API Battle.net,
+TradeSkillMaster, Auctionator). Recherche d'un prix, rentabilité des recettes, données de tous les addons installés,
+et « Conseil de vente (Hermes) ». L'application n'achète ni ne vend rien.
+
+### 13. Bilans
+![Bilans](../../../docs/captures/wow_assistant/bilans.png)
+
+Un bilan par boss et par clé Mythique+, tiré du journal de combat du jeu (`/ha combatlog on`) : durée, réussite, DPS et
+HPS, dégâts subis, morts. « Analyser avec Hermes » donne trois conseils ; l'analyse se fait après coup, hors du jeu.
+
+### 14. Bestiaire
+![Bestiaire](../../../docs/captures/wow_assistant/bestiaire.png)
+
+Créatures rencontrées et tuées (nombre de fois), avec leurs aptitudes, leur butin et le pourcentage de corps qui
+l'ont donné, leur image Battle.net, une note personnelle et des liens Wowhead. Demande le journal de combat et
+l'addon 1.9.
+
+### 15. Hermes
+![Hermes](../../../docs/captures/wow_assistant/hermes.png)
+
+Coach Hermes Agent : état de la connexion, mise en place (skill, outils de jeu MCP, API), conversation avec
+pièces jointes (captures, fichiers texte), réglage de la réflexion, et base de connaissances où vos corrections font foi.
+
+### 16. Orihime
+![Orihime](../../../docs/captures/wow_assistant/orihime.png)
+
+Lien avec l'addon d'alertes : lecture du journal de discussion du jeu, alertes (et propositions d'Hermes à valider),
+timers de boss appris et packs de voix. Tout passe par des fichiers ; rien n'est envoyé au jeu.
+
+## Limites connues
+
+- Les essais en jeu n'ont été faits que sur **Retail** (version découverte). Classic Era, Anniversary / TBC, MoP Classic
+  et Forever sont vérifiés par simulation et par lecture des fichiers du jeu, pas en jeu.
+- L'arbre de talents moderne de Retail et son simulateur ne sont pas encore faits.
+- Onglet Personnage : la vue d'ensemble (infos, métiers, quêtes, sacs, session) est en place mais pas finie
+  visuellement : icônes des métiers et des sacs encore en lettres tant qu'elles ne sont pas lues, liseré parasite
+  autour du sac ouvert, bas des colonnes vide, fiche du personnage pas encore intégrée à cette vue.
+- Métiers : présentation pas encore identique à Retail sur toutes les versions ; instances pas encore adaptées
+  à chaque version.
+- Métiers des versions Classic : seules les recettes apprises sont listées.
+- Modèle 3D d'une créature jamais croisée : indisponible (seules les mascottes ont un rendu).
+- Forever est absent de l'API Battle.net : pas de prix de l'hôtel des ventes en ligne pour cette version.
+- Plusieurs informations (texte de quête, PNJ qui donne, grimoire MoP) n'apparaissent qu'après un `/ha save` avec
+  l'addon à jour.
+- La vue 3D et les icônes sont lues dans les fichiers du jeu installé ; elles ne sont pas redistribuées avec le projet.
+
+## Fait récemment (06/12)
+
+- Journal de quêtes sur parchemin : objectifs, récompenses avec icônes, texte de la quête, PNJ qui donne et PNJ qui
+  reprend.
+- Sacs comme en jeu, et banques.
+- Métiers en grille d'icônes.
+- Hermes « Je souhaite… ».
+- Essayage et transmogrification.
+- Conditions d'obtention des montures.
+- Lecture des fichiers du jeu après une mise à jour.
+- Modèles 3D des créatures et des mascottes.
+- Hôtel des ventes Battle.net pour les royaumes Classic.
+- Banque par personnage.
+- Textures générées localement (ComfyUI / SDXL).
+
+## Détail des onglets et commandes
+
 ## Onglets (touches 1 à 9 et 0)
 Personnage · Talents et grimoire · Journal des quêtes · Sacs (+ banque de bataillon / de guilde) · Métiers ·
 Hauts Faits · Collections du bataillon (Montures, Codex des mascottes, Jouets, Héritage, Transmoglyphe) ·

@@ -166,6 +166,28 @@ de RAM, il faut l'arrêter avant un traitement lourd (voir [`docs/HARDWARE_FIT.m
 
 Le scénario de la vidéo de deux minutes est dans [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md).
 
+## Ce que fait AetherTwin concrètement
+
+AetherTwin est un hub local : chaque module du dossier `modules/` est un outil ou un agent qui tourne sur ce PC,
+lancé depuis le tableau de bord (onglet **Outils**). Une ligne par module :
+
+- **`artcraft`** : installe, ouvre et branche sur un agent (MCP) les logiciels libres ArtCraft (intégration externe, non fournie avec AetherTwin).
+- **`calc_cas`** : calculatrice à calcul formel (SymPy), graphes et statistiques, et outil de calcul exact pour les agents.
+- **`chem_lab`** : labo de chimie (tableau périodique, équilibrage, pH, titrages), calculs exacts en Python.
+- **`circuit_lab`** : atelier circuits : consoles 8 et 16 bits à monter, téléviseur cathodique, banc logique, cartes RP2040 et AVR.
+- **`data_lab`** : explorateur de données, un tableur local à formules avec graphiques.
+- **`dev_launcher`** : Claude Code local (Ollama), terminal du Hub, pont MCP Hermes ⇄ Claude Code.
+- **`dict_lab`** : dictionnaire japonais, chinois, coréen, vietnamien et thaï ; chaque réponse cite sa source.
+- **`genesis_lab`** : le Professeur, cours, schémas, exercices corrigés et simulations pour les programmes scolaires.
+- **`gaming_hud`** : WoW Assistant, compagnon en lecture seule du jeu World of Warcraft, avec son addon HermesAssistant. Détail, captures et limites : [`modules/gaming_hud/app/README.md`](modules/gaming_hud/app/README.md).
+- **`if_game`** : AetherTwin I&F Hommage, le jeu façon RPG 16 bits, dédié à Inoue et Fuma.
+- **`linux_wsl`** : l'Ubuntu locale (WSL) mise à disposition des agents, utilisateur normal, jamais root.
+- **`mangastudio`** : studio de retouche anime, segmentation de mains et de pieds (modèles SAM affinés).
+- **`pixel_studio`** : studio de pixel art (sprites, animations, cartes en tuiles, exports).
+- **`scantrad`** : traduction locale de pages de manga en VO, pour un usage personnel sur des pages que vous possédez.
+- **`voice`** : voix locale (écoute Whisper, synthèse Piper, effets), sans rien envoyer hors du PC.
+- **`wow_dev_sandbox`** : bac à sable pour développer et vérifier les addons sans lancer le jeu.
+
 ## Les modules
 
 | Module | Ce qu'il fait | État |
