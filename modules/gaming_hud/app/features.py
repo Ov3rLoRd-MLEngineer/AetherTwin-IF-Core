@@ -22,7 +22,7 @@ FOLDERS = {"_retail_": "retail", "_ptr_": "retail", "_xptr_": "retail", "_beta_"
 _MODERN_ABSENT = {"mythicplus", "delves", "vault", "housing", "raidbots", "hero_talents"}
 ABSENT = {
     "retail": set(),
-    "forever": set(_MODERN_ABSENT),
+    "forever": _MODERN_ABSENT | {"warband"},
     "mists": _MODERN_ABSENT | {"warband"},
     "tbc": _MODERN_ABSENT | {"warband", "achievements", "collections"},
     "classic": _MODERN_ABSENT | {"warband", "achievements", "collections"},

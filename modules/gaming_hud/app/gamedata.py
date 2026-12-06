@@ -51,6 +51,7 @@ def is_empty(value):
 
 class GameData:
     def __init__(self):
+        self._owner = None
         for key, default in _DEFAULTS.items():
             setattr(self, key, _copy(default))
 
@@ -58,6 +59,17 @@ class GameData:
         """Charge depuis un snapshot. Une section vide ne remplace jamais une section déjà remplie
         (données mémorisées). True si quelque chose a changé."""
         changed = False
+        # autre personnage ou autre version du jeu : on repart de zéro, sinon une section vide (banque jamais
+        # ouverte, grimoire pas encore exporté) garderait celle du personnage précédent
+        char = snapshot.get("character") or {}
+        if char.get("name"):
+            import features
+            owner = (char.get("name"), char.get("realm", ""), features.current_folder())
+            if self._owner is not None and owner != self._owner:
+                for key, default in _DEFAULTS.items():
+                    setattr(self, key, _copy(default))
+                changed = True
+            self._owner = owner
         for key in _DEFAULTS:
             new = snapshot.get(key)
             if new is None or is_empty(new):

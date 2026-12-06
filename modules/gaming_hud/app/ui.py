@@ -1821,7 +1821,6 @@ class UI:
         if c.name:                                           # Forever : pas de royaume
             self.view3d_box((model_x, top, model_w, model_h), self.char3d_key(c), lambda: self.character_3d(c))
             self.barber_hint(c, (model_x, top, model_w, model_h))
-            self.helm_cloak_pills(c, (model_x, top, model_w, model_h))
 
         bottom_y = top + 8 * self.PITCH + 4
         weapons = EQUIPMENT_LAYOUT["bottom"] + ([(18, "À distance")] if 18 in c.equipment else [])   # Era / TBC
@@ -1829,13 +1828,16 @@ class UI:
         wx = model_x + (model_w - total_w) // 2
         for i, (slot_id, label) in enumerate(weapons):
             self._draw_slot((wx + i * (self.SLOT + 10), bottom_y), slot_id, label, c.equipment.get(slot_id))
+        if c.name:                                           # casque / cape : sous les armes, hors de la vue 3D
+            self.helm_cloak_pills(c, (model_x, top, model_w, model_h),
+                                  below=(model_x + model_w // 2, bottom_y + self.SLOT + 10))
 
         self._draw_stats((stats_x, top, stats_w, model_h + 70), c)
         self._draw_raidbots_buttons((stats_x, y + h - 42, stats_w, 28))
         ids = [it["id"] for it in c.equipment.values()]
         if ids:                                              # diagnostic : seulement sur la fiche du personnage
             ready, total = self.icons.stats(ids)
-            self.text(f"Icônes équipement : {ready}/{total}", "tiny", "gray", (x + w - 14, y + h - 16),
+            self.text(f"Icônes équipement : {ready}/{total}", "tiny", "gray", (x + w - 14, y + h - 62),
                       anchor="topright")
 
     def _draw_model_placeholder(self, rect, c):
@@ -2008,17 +2010,21 @@ class UI:
         flags = "".join(k[0] for k in ("helm", "cloak") if self.settings and self.settings.get(f"model3d.hide_{k}"))
         return f"char:{c.realm}:{c.name}:{flags}"
 
-    def helm_cloak_pills(self, c, box):
-        """En bas à droite de la vue 3D : casque et cape montrés ou masqués (comme l'option du jeu)."""
+    def helm_cloak_pills(self, c, box, below=None):
+        """Casque et cape montrés ou masqués (comme l'option du jeu). `below` = (centre x, haut) : sous la vue 3D,
+        hors du cadre ; sinon en bas à droite de la vue."""
         if not (c.name and self.engine3d_active() and self.view3d_enabled() and self.settings):
             return
         box = pygame.Rect(box)
         bottom = box.bottom - 8
-        if (features.current_folder() == "_retail_" and not c.customization_options()):
+        if below is None and features.current_folder() == "_retail_" and not c.customization_options():
             bottom -= 15 * len(self.wrap(self.BARBER_HINT, "tiny", box.w - 24)[:2]) + 12   # au-dessus de l'aide
         for i, (key, label) in enumerate((("hide_cloak", "Cape"), ("hide_helm", "Casque"))):
             shown = not self.settings.get(f"model3d.{key}")
-            rect = (box.right - 8 - (i + 1) * 84 - i * 6, bottom - 24, 84, 24)
+            if below is not None:
+                rect = (below[0] + 3 - (i + 1) * 84 - i * 6 + 87, below[1], 84, 24)
+            else:
+                rect = (box.right - 8 - (i + 1) * 84 - i * 6, bottom - 24, 84, 24)
             self.pill(rect, label, shown, lambda k=key: (self.settings.set(f"model3d.{k}",
                                                                           not self.settings.get(f"model3d.{k}")),
                                                          self.settings.save()), font="tiny", state=shown)

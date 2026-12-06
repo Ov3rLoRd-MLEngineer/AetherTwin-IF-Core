@@ -15,6 +15,13 @@ from character import Character
 from config import WoWConfig
 from theme import C, QUALITY_COLORS
 from tabutil import format_age, hover, message
+
+
+def _banks(data):
+    """Banques du personnage affiché (bataillon seulement là où la version l'a)."""
+    import features
+    names = ("characterBank", "warbandBank", "guildBank") if features.has("warband") else ("characterBank", "guildBank")
+    return [getattr(data, name, None) for name in names]
 from wowhead import item_url
 
 VIEWS = (("value", "Valeur des sacs"), ("banks", "Valeur des banques"), ("craft", "Rentabilité des recettes"),
@@ -126,10 +133,12 @@ def draw_market(ui, ctx, rect):
     elif view == "banks":
         data = getattr(ctx, "data", None)
         items = []
-        for bank in (getattr(data, "characterBank", None), getattr(data, "warbandBank", None), getattr(data, "guildBank", None)):
+        for bank in _banks(data):
             for tab in (bank or {}).get("tabs", []):
                 items += tab.get("items", [])
-        _draw_value(ui, right, market, items, "Valeur des banques (personnage, bataillon, guilde)",
+        import features
+        _draw_value(ui, right, market, items, "Valeur des banques (personnage, bataillon, guilde)"
+                    if features.has("warband") else "Valeur des banques (personnage, guilde)",
                     "Banques jamais consultées : ouvrez-les une fois en jeu, puis /ha save.")
     elif view == "craft":
         _draw_profit(ui, right, market, getattr(ctx, "craft", None))
@@ -395,7 +404,7 @@ def _known_items(ctx):
     known = {}
     pools = [getattr(getattr(ctx, "inventory", None), "items", []) or []]
     data = getattr(ctx, "data", None)
-    for bank in (getattr(data, "characterBank", None), getattr(data, "warbandBank", None), getattr(data, "guildBank", None)):
+    for bank in _banks(data):
         for tab in (bank or {}).get("tabs", []):
             pools.append(tab.get("items", []))
     equipment = getattr(getattr(ctx, "character", None), "equipment", {}) or {}

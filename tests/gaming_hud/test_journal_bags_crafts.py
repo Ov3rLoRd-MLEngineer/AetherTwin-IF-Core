@@ -85,3 +85,25 @@ def test_paper_textures_fall_back_without_files(monkeypatch, tmp_path) -> None:
             assert isinstance(surf, pygame.Surface)
     finally:
         paper._CACHE.clear()
+
+
+def test_switching_character_drops_the_previous_bank() -> None:
+    from gamedata import GameData
+    d = GameData()
+    bank = {"updated": 5, "money": 0, "tabs": [{"name": "Banque", "items": [{"id": 1, "count": 1}]}]}
+    d.load({"character": {"name": "Dreådy", "realm": "Wild Growth"}, "characterBank": bank})
+    assert d.characterBank["tabs"]
+    d.load({"character": {"name": "Dreådy", "realm": "Wild Growth"}, "characterBank": {}})
+    assert d.characterBank["tabs"]                        # même personnage : la banque mémorisée reste
+    d.load({"character": {"name": "Inoue", "realm": ""}, "characterBank": {}})
+    assert d.characterBank["tabs"] == []                  # autre personnage : plus celle de Dreådy
+
+
+def test_forever_has_no_warband() -> None:
+    import features
+    features.set_current("_forever_")
+    try:
+        assert not features.has("warband")
+        assert features.tab_title("Collections du bataillon") == "Collection"
+    finally:
+        features.set_current("")
