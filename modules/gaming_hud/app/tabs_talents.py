@@ -11,6 +11,7 @@ Onglet « Talents et grimoire » : trois sous-onglets.
 """
 import os
 import threading
+import time
 
 import pygame
 
@@ -47,8 +48,11 @@ def game_data(ui, folder, class_file):
     False si indisponible (jeu absent, version Retail…)."""
     store = ui.__dict__.setdefault("_talent_game", {})
     key = (folder, str(class_file or "").upper())
-    if key in store:
-        return store[key]
+    cached = store.get(key, "absent")
+    if isinstance(cached, dict) and cached.get("style") == "error" and time.time() - cached.get("at", 0) > 30:
+        cached = "absent"                           # lecture ratée (jeu en cours de mise à jour…) : on réessaie
+    if cached != "absent":
+        return cached
     style = td.STYLE.get(folder)
     engine = getattr(ui, "engine3d", None)
     if engine is None or style not in ("trees", "tiers") or not td.class_id(class_file):
@@ -77,7 +81,7 @@ def game_data(ui, folder, class_file):
             result.update(assets=assets, fallback=fallback, texts={}, book_icons=icons)
             store[key] = result
         except Exception as exc:                    # tables illisibles : l'onglet garde l'affichage exporté
-            store[key] = {"style": "error", "error": str(exc)}
+            store[key] = {"style": "error", "error": str(exc), "at": time.time()}
     threading.Thread(target=run, daemon=True, name="talents-jeu").start()
     return None
 

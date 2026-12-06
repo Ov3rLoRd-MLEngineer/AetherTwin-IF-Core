@@ -86,6 +86,7 @@ class LocalCasc:
         if self._ready:
             return
         build_key = self._build_key()
+        self._opened_as = self._signature()
         cfg = _config(self._config_path(build_key))
         self._load_indices()
         enc_ekey = bytes.fromhex(cfg["encoding"][1])
@@ -93,6 +94,22 @@ class LocalCasc:
         root_ekey = self._ekey_for(bytes.fromhex(cfg["root"][0]))
         self._load_root(self._read_ekey(root_ekey))
         self._ready = True
+
+    def _signature(self):
+        """Empreinte de l'installation : change quand le jeu se met à jour (nouveau build, nouveaux index)."""
+        try:
+            names = sorted(glob.glob(os.path.join(self.data_dir, "*.idx")))
+            return (self._build_key(), tuple((n, os.path.getmtime(n)) for n in names))
+        except (OSError, CascError):
+            return None
+
+    def _reopen_if_updated(self):
+        """Après une mise à jour du jeu, l'index gardé en mémoire ne correspond plus aux fichiers : on relit."""
+        if self._ready and self._signature() != getattr(self, "_opened_as", None):
+            self._ready = False
+            self._open()
+            return True
+        return False
 
     def _build_key(self):
         path = os.path.join(self.root_dir, ".build.info")
@@ -232,16 +249,24 @@ class LocalCasc:
         présente sur le disque, c'est-à-dire celle de la langue installée."""
         with self._lock:
             self._open()
-            keys = self._ckeys_for(int(file_id))
-            if not keys:
-                raise CascError(f"fichier {file_id} absent de cette version")
-            error = None
-            for key in keys:
-                try:
-                    return self._read_ekey(self._ekey_for(key), encrypted_as_zeros)
-                except CascError as exc:
-                    error = exc
-            raise error
+            try:
+                return self._get(int(file_id), encrypted_as_zeros)
+            except CascError:
+                if not self._reopen_if_updated():
+                    raise
+                return self._get(int(file_id), encrypted_as_zeros)
+
+    def _get(self, file_id, encrypted_as_zeros):
+        keys = self._ckeys_for(file_id)
+        if not keys:
+            raise CascError(f"fichier {file_id} absent de cette version")
+        error = None
+        for key in keys:
+            try:
+                return self._read_ekey(self._ekey_for(key), encrypted_as_zeros)
+            except (CascError, OSError) as exc:
+                error = CascError(str(exc)) if isinstance(exc, OSError) else exc
+        raise error
 
     def has(self, file_id):
         """Le fichier existe-t-il dans cette version (sans le lire) ?"""

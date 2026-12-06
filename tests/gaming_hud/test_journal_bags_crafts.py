@@ -107,3 +107,21 @@ def test_forever_has_no_warband() -> None:
         assert features.tab_title("Collections du bataillon") == "Collection"
     finally:
         features.set_current("")
+
+
+def test_casc_reopens_after_a_game_update(monkeypatch) -> None:
+    import casc_local
+    c = casc_local.LocalCasc("nulle-part", "wow_classic")
+    c._ready, c._opened_as = True, ("ancien build", ())
+    opened, calls = [], []
+    monkeypatch.setattr(c, "_signature", lambda: ("nouveau build", ()))
+    monkeypatch.setattr(c, "_open", lambda: None if c._ready else (opened.append(1), setattr(c, "_ready", True)))
+
+    def fake_get(fid, _enc):
+        calls.append(fid)
+        if len(calls) == 1:
+            raise casc_local.CascError("fichier absent du disque (pas encore téléchargé par le jeu ?)")
+        return b"ok"
+    monkeypatch.setattr(c, "_get", fake_get)
+    assert c.get(42) == b"ok"                 # index relu une fois, puis le fichier est trouvé
+    assert opened == [1] and calls == [42, 42]
