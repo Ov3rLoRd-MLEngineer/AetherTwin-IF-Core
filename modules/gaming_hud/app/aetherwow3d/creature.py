@@ -104,6 +104,8 @@ def display_scene(assets, display_id, caption=""):
     if not model.skin_ids:
         raise CreatureError("modèle sans découpage .skin")
     skin = assets.skin(model.skin_ids[0])
+    if not len(model.vertices) or not skin.sections:
+        raise CreatureError("modèle invisible dans le jeu (aucun maillage) : rien à afficher en 3D")
     variations = info.get("TextureVariationFileDataID") or []
     textures = {kind: variations[i] for kind, i in CREATURE_TEXTURE_TYPES.items()
                 if i < len(variations) and variations[i]}

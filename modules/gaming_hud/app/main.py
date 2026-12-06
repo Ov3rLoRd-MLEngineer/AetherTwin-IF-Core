@@ -418,6 +418,25 @@ def main():
     last_check = time.time()
 
     running = True
+    draw_errors = {"last": "", "at": 0.0}
+
+    def draw_error(exc):
+        """Trace dans cache/erreurs.log et message à l'écran ; la fenêtre ouverte (modale) est refermée."""
+        import traceback
+        text = "".join(traceback.format_exception(exc))
+        now = time.time()
+        if text != draw_errors["last"] or now - draw_errors["at"] > 30:
+            draw_errors.update(last=text, at=now)
+            try:
+                os.makedirs(os.path.join(BASE_DIR, "cache"), exist_ok=True)
+                with open(os.path.join(BASE_DIR, "cache", "erreurs.log"), "a", encoding="utf-8") as log:
+                    log.write(time.strftime("%Y-%m-%d %H:%M:%S ") + text + "
+")
+            except OSError:
+                pass
+            ui.notify(f"Erreur d'affichage ({exc.__class__.__name__}) : détails dans cache/erreurs.log", 8)
+        ui.modal = None
+
     while running:
         running = ui.handle_events(pygame.event.get())
 
@@ -480,9 +499,12 @@ def main():
             status_lines=status,
             session=history.session_summary(character.key),
         )
-        ui.draw(ctx)
-        if ui.overlay_on:
-            ui.draw_overlay(ctx)
+        try:
+            ui.draw(ctx)
+            if ui.overlay_on:
+                ui.draw_overlay(ctx)
+        except Exception as exc:                    # une erreur d'affichage ne ferme jamais l'appli : notée, puis on continue
+            draw_error(exc)
         # widgets web : leurs fenêtres (processus isolés) suivent la position des widgets de l'overlay
         origin = (overlay_state["geometry"][1] if overlay_state.get("geometry") else (0, 0))
         wants = {wid: dict(state, enabled=state.get("enabled", True),

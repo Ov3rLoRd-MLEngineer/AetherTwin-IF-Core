@@ -114,6 +114,8 @@ class Renderer:
         """Envoie la scène à la carte graphique ; rend un objet à passer à `draw`."""
         ctx = self.ctx
         n = len(scene.positions)
+        if n == 0:
+            raise ValueError("modèle sans maillage : rien à afficher")
         data = np.zeros(n, dtype=[("p", "f4", 3), ("n", "f4", 3), ("uv", "f4", 4), ("b", "f4", 4), ("w", "f4", 4)])
         data["p"], data["n"], data["uv"] = scene.positions, scene.normals, scene.uvs
         data["b"], data["w"] = scene.bone_ids, scene.bone_weights

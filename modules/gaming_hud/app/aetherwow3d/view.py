@@ -213,7 +213,13 @@ class EngineView:
             key, scene, skeleton = built
             if self._gpu is not None:
                 self.renderer.release(self._gpu)
-            self._gpu = self.renderer.upload(scene)
+                self._gpu = None
+            try:
+                self._gpu = self.renderer.upload(scene)
+            except Exception as exc:                # un modèle illisible ne doit jamais fermer l'appli
+                self._shown_key = None
+                self.error = str(exc) or exc.__class__.__name__
+                return self.error
             self._skeleton, self._shown_key = skeleton, key
             self.animations = skeleton.available() if skeleton else []
             stand = next((i for i, (index, _n) in enumerate(self.animations)

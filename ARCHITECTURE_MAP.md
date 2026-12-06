@@ -718,6 +718,7 @@ tests/
     test_combat_report.py
     test_config_refs.py
     test_dictation.py
+    test_empty_model.py
     test_forever.py
     test_game_icons.py
     test_gameversion.py
