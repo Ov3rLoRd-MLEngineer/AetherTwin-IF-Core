@@ -49,6 +49,9 @@ SERVER_RULES: dict[str, str] = {
     "aethertwin_linux": "Ubuntu (WSL) : commence par linux_status ; utilisateur normal, jamais root ; n'exécute "
                         "que ce que l'utilisateur demande.",
     "aethertwin_voice": "Voix : ne fais parler (voice_speak) que si l'utilisateur le demande ; textes courts.",
+    "aethertwin_wowsandbox": "WowDevSandbox : wds_profiles puis wds_start ; wds_reload après une modification "
+                             "d'addon ; tout y est simulé, dis-le et ne présente jamais un résultat comme "
+                             "testé en jeu.",
     "aethertwin_pixel": "Studio pixel : inspecte le projet avant de dessiner ; créations originales seulement.",
     "aethertwin_jrpg": "AetherForge JRPG : lis le schéma (jrpg_schema) avant d'écrire ; jamais de copie d'un jeu "
                        "existant (noms, personnages, cartes, musiques).",

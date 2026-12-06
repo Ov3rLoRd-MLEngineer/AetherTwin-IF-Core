@@ -620,6 +620,23 @@ modules/
       LICENSE-knn-vc
       wavlm.py
       wavlm_modules.py
+  wow_dev_sandbox/
+    __init__.py
+    agent.py
+    app.py
+    combat.py
+    lua/
+      gameapi.lua
+      widgets.lua
+    manifest.json
+    mcp_server.py
+    module.py
+    profiles.py
+    README.md
+    render.py
+    runtime.py
+    session.py
+    world.py
 scripts/
   __init__.py
   addon_leather.py
@@ -776,6 +793,9 @@ tests/
     __init__.py
     test_convert.py
     test_voice.py
+  wow_dev_sandbox/
+    __init__.py
+    test_sandbox.py
 docs/
   .gitkeep
   CANDIDATURE.md
@@ -2871,6 +2891,161 @@ Code repris de kNN-VC (MIT) : WavLM-Large (Microsoft, MIT) et générateur HiFi-
   - `def compute_bias(self, query_length, key_length)`
   - `def forward(self, query, key: Optional[Tensor], value: Optional[Tensor], key_padding_mask: Optional[Tensor]=None, incremental_state: Optional[Dict[str, Dict[str, Optional[Tensor]]]]=None, need_weights: bool=True, static_kv: bool=False, attn_mask: Optional[Tensor]=None, before_softmax: bool=False, need_head_weights: bool=False, position_bias: Optional[Tensor]=None) -> Tuple[Tensor, Optional[Tensor], Optional[Tensor]]` — Input shape: Time x Batch x Channel
   - `def apply_sparse_mask(self, attn_weights, tgt_len: int, src_len: int, bsz: int)`
+
+### `modules/wow_dev_sandbox/__init__.py`
+
+WowDevSandbox : bac à sable des addons d'AetherTwin et de WoW Assistant (outils de développement).
+
+*(aucun symbole public)*
+
+### `modules/wow_dev_sandbox/agent.py`
+
+WowDevSandbox comme outil des agents : tester les addons et WoW Assistant sans lancer le jeu.
+
+- **`class Bench`** — État partagé des outils : la session en cours.
+  - `def need(self)`
+- `def call_tool(bench: Bench, name: str, arguments: dict[str, Any] | None) -> dict[str, Any]` — Exécute un outil. Ne lève jamais : toute erreur devient `{"ok": False, "error": …}`.
+
+### `modules/wow_dev_sandbox/app.py`
+
+WowDevSandbox : fenêtre de test des addons (`python -m modules.wow_dev_sandbox.app [profil]`, lancée par le Hub).
+
+- `def screenshot(session: Session, path: str, painter: Painter | None=None) -> str` — Image PNG de l'écran du jeu simulé (sans fenêtre : utilisée par le serveur MCP).
+- `def make_painter(session: Session) -> Painter`
+- `def minimap_item(session: Session)`
+- **`class Button`**
+- **`class App`**
+  - `def open(self, profile_id: str)`
+  - `def rebuild(self)`
+  - `def reload(self)`
+  - `def combat(self)`
+  - `def toggle_log(self)`
+  - `def save(self)`
+  - `def launch_assistant(self)`
+  - `def report(self)`
+  - `def draw(self)`
+  - `def handle(self, ev)`
+  - `def run(self)`
+- `def main() -> int`
+
+### `modules/wow_dev_sandbox/combat.py`
+
+WowDevSandbox : combat simulé contre une créature.
+
+- **`class Fight`** — Un combat : le joueur du profil contre une créature, jusqu'à la mort de la créature.
+  - `def run(self, max_seconds: float=60.0, step: float=1.5) -> dict`
+
+### `modules/wow_dev_sandbox/mcp_server.py`
+
+Serveur MCP (stdio, JSON-RPC ligne par ligne) : les outils de WowDevSandbox (bac à sable des addons)
+
+- `def tool_list() -> list[dict[str, Any]]`
+- `def handle(bench: Bench, message: Any) -> dict[str, Any] | None`
+- `def serve(stdin: TextIO, stdout: TextIO, bench: Bench) -> None`
+- `def main() -> None`
+
+### `modules/wow_dev_sandbox/module.py`
+
+Module du Hub : WowDevSandbox, bac à sable des addons d'AetherTwin et de WoW Assistant (outil de développement).
+
+- **`class WowDevSandboxModule(ModuleBase)`**
+  - `def start(self) -> None`
+  - `def stop(self) -> None`
+  - `def health(self) -> Health`
+  - `def hermes(self, register: bool=False) -> dict[str, Any]`
+  - `def handle_event(self, event: Event) -> None`
+  - `def run(self, command: str, payload: dict[str, Any]) -> Any` — Exécute une commande (aussi appelée directement par les tests).
+
+### `modules/wow_dev_sandbox/profiles.py`
+
+WowDevSandbox : profils de personnages simulés (toutes les classes de chaque version installée, niveau maximum,
+
+- `def game_root() -> Path | None` — Dossier « World of Warcraft » de ce PC (variable WDS_GAME_ROOT, sinon recherche sur les disques).
+- `def installed_versions(root: Path | None=None) -> list[str]`
+- `def build_version(folder: str, root: Path | None=None, log=print) -> list[dict]` — Profils de toutes les classes jouables d'une version (lecture des fichiers du jeu).
+- `def load_version(folder: str, rebuild: bool=False, log=print) -> list[dict]` — Profils d'une version : depuis le cache, sinon construits puis gardés.
+- `def all_profiles(rebuild: bool=False, log=print) -> list[dict]`
+- `def find_profile(profile_id: str, rebuild: bool=False) -> dict | None`
+
+### `modules/wow_dev_sandbox/render.py`
+
+WowDevSandbox : dessin de l'écran du jeu simulé (liste de dessin produite par widgets.lua) avec pygame.
+
+- `def segments(text: str, base)` — [(texte, couleur)] d'après les codes |cAARRGGBB … |r du jeu.
+- **`class Painter`**
+  - `def font(self, size: int) -> pygame.font.Font`
+  - `def texture(self, tex)`
+  - `def draw(self, surface: pygame.Surface, items: list, area: pygame.Rect, game_h: float, minimap=None)`
+- `def hit_test(items: list, area: pygame.Rect, game_h: float, pos) -> int | None` — Fenêtre interactive la plus haute sous le point (coordonnées de l'écran).
+- `def to_game(area: pygame.Rect, game_h: float, pos) -> tuple[float, float]`
+
+### `modules/wow_dev_sandbox/runtime.py`
+
+WowDevSandbox : exécution des addons dans une API du jeu simulée (Lua 5.1, la version du client du jeu).
+
+- `def plain(text: str) -> str` — Texte sans les codes de couleur, d'icône et de lien du jeu.
+- `def parse_toc(path: Path) -> dict` — Champs « ## Clé: valeur » et liste des fichiers d'un .toc.
+- `def find_addons(roots) -> dict` — {nom: dossier} pour chaque dossier d'addon (contenant <nom>.toc) trouvé dans les racines données.
+- `def load_order(addons: dict, wanted) -> list` — Ordre de chargement : dépendances d'abord (Dependencies / RequiredDeps), puis l'ordre demandé.
+- `def serialize_saved(variables: dict) -> str` — Fichier SavedVariables au format du jeu (une affectation par variable).
+- **`class Runtime`** — Une session de jeu simulée : un personnage, des addons, une API, une horloge.
+  - `def account_sv(self) -> Path`
+  - `def char_sv(self) -> Path`
+  - `def now(self) -> float`
+  - `def to_lua(self, value)`
+  - `def from_lua(self, value, depth=0)` — Table Lua -> dict Python (clés entières gardées), sans fonctions ni fenêtres.
+  - `def start(self)`
+  - `def load_addon(self, name: str) -> bool`
+  - `def fire(self, event, *args)`
+  - `def tick(self, elapsed: float=0.016)` — Avance l'horloge du jeu : minuteries (C_Timer) puis OnUpdate des fenêtres visibles.
+  - `def run_for(self, seconds: float, step: float=0.1)` — Avance l'horloge du jeu sans attendre (tests, MCP) : 10 s de jeu prennent quelques millisecondes.
+  - `def command(self, text: str) -> None` — Ligne tapée dans la discussion : commande (/ha, /reload…) ou message.
+  - `def save_variables(self) -> list[str]` — PLAYER_LOGOUT puis écriture des SavedVariables (compte et personnage), comme à la déconnexion du jeu.
+  - `def stop(self)`
+  - `def drag_to(self, x, y)` — Fenêtre en cours de déplacement (StartMoving) : suit la souris, ancrée en bas à gauche.
+  - `def frame(self, fid)`
+  - `def script(self, fid, name, *args)`
+  - `def click(self, fid, button='LeftButton')`
+  - `def type_text(self, text: str)`
+  - `def key(self, name: str)` — Touche spéciale dans le champ actif : ENTER, ESCAPE, BACKSPACE, TAB.
+  - `def hover(self, fid)` — Survol : OnLeave de l'ancienne fenêtre, OnEnter de la nouvelle.
+  - `def wheel(self, fid, delta)`
+  - `def drag_start(self, fid, button='LeftButton')`
+  - `def drag_stop(self, fid)`
+  - `def draw_list(self) -> list`
+  - `def frames(self, visible_only=True, named_only=False) -> list[dict]`
+  - `def find_frame(self, text_or_name: str)` — Fenêtre visible par nom global ou par texte affiché (bouton, libellé) ; renvoie son id ou None.
+- `def default_measure(font_for_size)` — Mesure par pygame (largeur d'une ligne, ou hauteur une fois le texte replié dans une largeur).
+- `def wtf_path(install_dir: Path, folder: str) -> Path`
+
+### `modules/wow_dev_sandbox/session.py`
+
+WowDevSandbox : une session de jeu simulée complète (profil + faux dossier du jeu + addons + combat), partagée par
+
+- **`class Session`**
+  - `def reload(self) -> dict` — Comme /reload en jeu : SavedVariables écrites, puis addons relus (recopiés depuis le dépôt).
+  - `def tick(self, elapsed: float)`
+  - `def close(self) -> list[str]`
+  - `def command(self, text: str, run_seconds: float=0.5) -> list[dict]`
+  - `def combat(self, target: dict | None=None, force_log: bool=False, seconds: float=60.0) -> dict`
+  - `def set_combat_logging(self, on: bool) -> bool`
+  - `def save(self) -> list[str]`
+  - `def report(self) -> dict`
+  - `def chat(self, last: int=50) -> list[dict]`
+  - `def saved_file(self, addon: str, per_character: bool=False) -> Path`
+
+### `modules/wow_dev_sandbox/world.py`
+
+WowDevSandbox : faux dossier d'installation du jeu, pour que WoW Assistant se croie branché sur un vrai WoW.
+
+- `def version_dir(folder: str) -> Path`
+- `def wtf_dir(folder: str) -> Path`
+- `def addons_dir(folder: str) -> Path`
+- `def combat_log(folder: str) -> Path`
+- `def sync_addons(folder: str, source: Path=ADDON_SOURCE) -> list[str]` — Recopie les addons du dépôt dans la version simulée (le dépôt reste la source : on y modifie, puis /reload).
+- `def prepare(folders=None, root: Path | None=None) -> dict` — Crée (ou complète) le faux dossier du jeu pour les versions demandées (toutes celles installées par défaut).
+- `def assistant_env(folder: str) -> dict`
+- `def launch_assistant(folder: str) -> subprocess.Popen` — Lance WoW Assistant branché sur la version simulée (fenêtre titrée « bac à sable »).
 
 ### `scripts/addon_leather.py`
 

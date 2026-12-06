@@ -197,6 +197,8 @@ if SANDBOX_DIR:
     WoWConfig.SNAPSHOT_CACHE_FILE = os.path.join(_state, "last_snapshot.json")
     WoWConfig.CHARACTERS_DIR = os.path.join(_state, "characters")
     WoWConfig.RECIPES_FILE = os.path.join(_state, "recipes.json")
+    WoWConfig.LAYOUT_FILE = os.path.join(_state, "layout.json")
+    WoWConfig.CHAT_FILE = os.path.join(_state, "chat_history.json")
 
 WoWConfig.WOW_PATH = WoWConfig.find_wow_path()
 WoWConfig.SAVED_VARIABLES_PATH = os.path.join(WoWConfig.WOW_PATH, "WTF", "Account")

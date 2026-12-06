@@ -216,7 +216,7 @@ class Table:
     def _field(self, at, i, rid, column=None):
         bit_off, bit_size, _extra, kind, v1, v2, v3 = self.storage[i]
         if kind == 0:
-            elem = column["bits"] if column else 32
+            elem = column["bits"] if column else (bit_size if 0 < bit_size < 32 else 32)   # id sur 8 ou 16 bits
             n = max(1, bit_size // elem)
             out = [self._bits(at, bit_off + k * elem, elem) for k in range(n)]
         elif kind in (1, 5):

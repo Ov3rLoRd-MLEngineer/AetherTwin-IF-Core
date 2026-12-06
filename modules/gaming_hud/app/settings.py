@@ -12,6 +12,15 @@ SETTINGS_FILE = os.path.join(BASE_DIR, "settings.json")
 # perd plus. Jamais dans le dépôt.
 SHARED_FILE = os.path.join(os.environ.get("APPDATA") or os.path.expanduser("~"), "WoWAssistant", "shared.json")
 SHARED_KEYS = ("bnet.client_id", "bnet.client_secret", "bnet.region")
+# Bac à sable (WowDevSandbox) : réglages copiés une fois dans son dossier, puis lus et écrits là seulement ; les
+# réglages de tous les jours (settings.json, profil Windows) ne sont jamais modifiés par une session de test.
+if os.environ.get("WOW_ASSISTANT_SANDBOX"):
+    _sandbox = os.path.join(os.environ["WOW_ASSISTANT_SANDBOX"], "app_state", "settings.json")
+    if not os.path.isfile(_sandbox) and os.path.isfile(SETTINGS_FILE):
+        os.makedirs(os.path.dirname(_sandbox), exist_ok=True)
+        with open(SETTINGS_FILE, "rb") as _src, open(_sandbox, "wb") as _dst:
+            _dst.write(_src.read())
+    SETTINGS_FILE, SHARED_FILE = _sandbox, ""
 # Assistant IA (serveurs enregistrés, modèle, Hermes) : recopier le dossier de l'appli écrase son settings.json ;
 # ces réglages vivent donc aussi dans le profil, et le dernier enregistré (n'importe quelle copie) l'emporte.
 SYNCED_KEYS = ("llm.mode", "llm.endpoint", "llm.servers", "llm.model", "llm.api_key", "llm.system_prompt",

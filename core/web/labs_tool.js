@@ -8,6 +8,10 @@
     { label: "Explorateur de données", frame: "data-frame", button: "data-window", page: "/static/data_app.html", module: "data_lab" },
     { label: "Dictionnaire", frame: "dict-frame", button: "dict-window", page: "/static/dict_app.html", module: "dict_lab" },
   ];
+  // WowDevSandbox : fenêtre pygame (pas de page intégrée), ouverte par le Hub.
+  $("wds-window")?.addEventListener("click", async () => {
+    try { await post("/modules/wow_dev_sandbox/app/start"); } catch (e) { alert(e.message); }
+  });
   for (const lab of LABS) {
     let loaded = false;
     const open = () => { if (!loaded) { loaded = true; $(lab.frame).src = lab.page; } };
