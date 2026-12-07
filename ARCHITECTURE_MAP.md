@@ -464,6 +464,7 @@ modules/
       i18n.py
       i18n_en.json
       icons_draw.py
+      instance_db.py
       inventory.py
       Lancer WoW Assistant.bat
       llm.py
@@ -751,6 +752,7 @@ tests/
     test_gameversion.py
     test_hermes.py
     test_i18n.py
+    test_instance_db.py
     test_journal_bags_crafts.py
     test_market.py
     test_model3d.py

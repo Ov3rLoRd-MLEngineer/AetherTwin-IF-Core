@@ -459,6 +459,90 @@ def _draw_mythic_plus(ui, rect, mp):
                                                   "Que faire de ma clé cette semaine ?"]))
 
 
+def _instance_table(ui):
+    """Donjons et raids de la version, lus dans les tables du jeu en arrière-plan : dict, None (lecture) ou False."""
+    import features
+    folder = features.current_folder()
+    engine = getattr(ui, "engine3d", None)
+    store = ui.__dict__.setdefault("_instance_tables", {})
+    if folder in store:
+        return store[folder]
+    if engine is None:
+        store[folder] = False
+        return False
+    store[folder] = None
+
+    def run():
+        import os
+
+        import instance_db
+        try:
+            fallback = None
+            if folder == "_forever_" and os.path.isdir(os.path.join(engine.wow_root, "_classic_era_")):
+                fallback = engine.assets("_classic_era_")        # Forever : niveaux repris de Classic Era
+            store[folder] = instance_db.version_instances(engine.assets(folder), fallback)
+        except Exception:
+            store[folder] = False
+    import threading
+    threading.Thread(target=run, daemon=True, name="instances-jeu").start()
+    return None
+
+
+def _draw_instance_guide(ui, ctx, rect, locked):
+    """Liste des donjons et raids de la version : tranche de niveaux colorée pour le personnage (vert : à sa portée),
+    région, et verrouillage en cours."""
+    import features
+    import instance_db
+    x, y, w, h = rect
+    ui.frame(rect, f"Donjons et raids — {features.label()}")
+    table = _instance_table(ui)
+    if not table:
+        message(ui, rect, ["Lecture des donjons et raids dans les fichiers du jeu…"] if table is None else
+                ["Donjons et raids illisibles pour cette version", "(jeu introuvable ou tables absentes)"])
+        return
+    show = ui.state.get("instance_show", "dungeons")
+    near = ui.state.get("instance_near", False)
+    level = getattr(ctx.character, "level", 0) or 0
+    px = x + 16
+    for key, label in (("dungeons", f"Donjons ({len(table['dungeons'])})"), ("raids", f"Raids ({len(table['raids'])})")):
+        ui.pill((px, y + 46, 150, 28), label, show == key, lambda k=key: ui.state.update(instance_show=k), font="tiny")
+        px += 158
+    ui.pill((px, y + 46, 170, 28), "À mon niveau", near, lambda: ui.state.update(instance_near=not near), font="tiny")
+    entries = [e for e in table[show] if not near or instance_db.level_color(e, level) in ("green", "orange")]
+    ui.text("vert : à votre portée  ·  orange : bientôt  ·  rouge : trop haut  ·  gris : dépassé", "tiny", "gray",
+            (x + 16, y + 82))
+    area = pygame.Rect(x + 10, y + 104, w - 20, h - 116)
+    if not entries:
+        message(ui, area, ["Aucune instance à votre niveau" if near else "Aucune instance pour cette version"])
+        return
+    lines, last = [], None
+    for entry in entries:
+        if entry["region"] != last:
+            lines.append(("region", entry["region"], 34))
+            last = entry["region"]
+        lines.append(("entry", entry, 32))
+    top = ui.scroll_begin("instance_guide", area, sum(r[2] for r in lines) + 6)
+    ry = top
+    for kind, item, rh in lines:
+        if ry + rh >= area.y and ry <= area.bottom:
+            if kind == "region":
+                ui.text(item or "Autres", "small", "gold", (area.x + 6, ry + 10))
+                pygame.draw.line(ui.screen, C["header_border"], (area.x + 4, ry + rh - 3), (area.right - 18, ry + rh - 3))
+            else:
+                row = pygame.Rect(area.x + 4, ry + 1, area.w - 24, rh - 4)
+                if hover(row):
+                    pygame.draw.rect(ui.screen, C["row_hover"], row, border_radius=4)
+                color = instance_db.level_color(item, level)
+                ui.text(ui.fit(item["name"], "small", row.w - 260), "small",
+                        "text" if color != "gray" else "gray", (row.x + 10, row.y + 5))
+                if item["name"] in locked:
+                    ui.text("verrouillé", "tiny", "red", (row.right - 130, row.y + 7), anchor="topright")
+                levels = f"{item['min']}-{item['max']}" if item["min"] and item["min"] != item["max"]                     else (str(item["min"]) if item["min"] else "—")
+                ui.text(f"niv. {levels}", "small", color, (row.right - 10, row.y + 5), anchor="topright")
+        ry += rh
+    ui.scroll_end()
+
+
 def draw_instances(ui, ctx, rect):
     import features
     x, y, w, h = rect
@@ -513,10 +597,8 @@ def draw_instances(ui, ctx, rect):
 
     # ---------------- Grande Chambre forte
     vault = data.vault
-    if not features.has("vault"):
-        ui.frame(right, "Grande Chambre forte")
-        message(ui, right, [f"Pas de Grande Chambre forte sur {features.label()}.",
-                            "Verrouillages et boss mondiaux : à gauche."])
+    if not features.has("vault"):              # versions Classic : guide des donjons et raids de la version
+        _draw_instance_guide(ui, ctx, right, {i["name"] for i in instances})
         return
     ui.frame(right, "Grande Chambre forte")
     if not vault["activities"]:
