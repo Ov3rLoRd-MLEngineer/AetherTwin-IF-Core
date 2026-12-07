@@ -1649,6 +1649,9 @@ class UI:
         prof_rows = (professions + 2) // 3                    # grille d'icônes, 3 par rangée
         left = self.split_column(body - 300 - gap, [(48 + 96 + 10, 48 + 96 * prof_rows + 10),
                                                     (48 + 24 + 14, 48 + 24 * session_lines + 14)], gap)
+        prof_want = 48 + 96 * prof_rows + 10
+        if left[0] > prof_want:                               # pas de vide sous la grille des métiers
+            left = [prof_want, left[0] + left[1] - prof_want]
         quests = len(ctx.quests.quests) or 1
         inv = ctx.inventory
         items = len(inv.top_items(60)) if inv is not None else 0
@@ -1668,7 +1671,7 @@ class UI:
         (h_char, h_prof, h_sess), (h_quest, h_inv) = self.dashboard_heights(ctx)
         self._draw_character(c, (x1, self.TOP, w1, h_char))
         self._draw_professions(ctx.craft, (x1, self.TOP + h_char + gap, w1, h_prof))
-        self._draw_session(ctx.session, (x1, self.TOP + h_char + h_prof + 2 * gap, w1, h_sess))
+        self._draw_session(ctx, (x1, self.TOP + h_char + h_prof + 2 * gap, w1, h_sess))
         self._draw_sheet(c, (x3, self.TOP, w3, body))
         self._draw_quests(ctx.quests, (x2, self.TOP, w2, h_quest))
         self._draw_inventory(ctx.inventory, ctx.craft, (x2, self.TOP + h_quest + gap, w2, h_inv))
@@ -1749,17 +1752,42 @@ class UI:
         else:
             self.text("Aucun métier détecté", "small", "gray", (x + 16, py))
 
-    def _draw_session(self, session, rect):
+    def _draw_session(self, ctx, rect):
+        """Gains depuis le lancement, puis l'activité récente du personnage jusqu'en bas du panneau."""
         x, y, w, h = rect
+        session = getattr(ctx, "session", None)
         self.frame(rect, "Session")
+        py = y + 48
         if session and (session["seconds"] or session["levels"] or session["money"]):
             money = session["money"]
             sign = "+" if money >= 0 else "-"
             gold, silver, _ = Character.split_money(abs(money))
-            self.text(f"Or : {sign}{gold} or {silver} arg", "small", "green" if money >= 0 else "red", (x + 16, y + 48))
-            self.text(f"Niveaux gagnés : {session['levels']}", "small", "light_gray", (x + 16, y + 72))
+            self.text(f"Or : {sign}{gold} or {silver} arg", "small", "green" if money >= 0 else "red", (x + 16, py))
+            self.text(f"Niveaux gagnés : {session['levels']}", "small", "light_gray", (x + w - 16, py),
+                      anchor="topright")
         else:
-            self.text("Pas encore de changement depuis le lancement", "small", "gray", (x + 16, y + 48))
+            self.text("Pas encore de changement depuis le lancement", "small", "gray", (x + 16, py))
+        py += 34
+        activity, char = getattr(ctx, "activity", None), getattr(ctx, "character", None)
+        rows = (y + h - 14 - py - 26) // 24
+        if activity is None or char is None or rows < 1:
+            return
+        events = activity.recent(char.key, rows)
+        pygame.draw.line(self.screen, (70, 60, 44), (x + 16, py - 8), (x + w - 16, py - 8))
+        self.text("Activité récente", "small", "gold", (x + 16, py))
+        py += 26
+        if not events:
+            self.text("Rien encore : l'activité s'ajoute à chaque écriture du jeu", "small", "gray", (x + 16, py))
+            return
+        from theme import EVENT_COLORS
+        today = time.strftime("%d/%m")
+        for event in events:
+            t = time.localtime(event.get("t", 0))
+            when = time.strftime("%H:%M", t) if time.strftime("%d/%m", t) == today else time.strftime("%d/%m", t)
+            self.text(when, "tiny", "gray", (x + 16, py + 2))
+            pygame.draw.circle(self.screen, EVENT_COLORS.get(event.get("kind"), C["gray"]), (x + 66, py + 9), 4)
+            self.text(self.fit(event.get("text", ""), "small", w - 96), "small", "light_gray", (x + 78, py))
+            py += 24
 
     def _draw_quests(self, tracker, rect):
         x, y, w, h = rect
@@ -1817,8 +1845,7 @@ class UI:
                 sel = bag["bag"] == opened
                 if sel:
                     pygame.draw.rect(self.screen, C["gold"], cell.inflate(6, 6), 2, border_radius=6)
-                self.icon("item", bag.get("id") or 0, cell, border=C["gold"] if sel else (110, 90, 60),
-                          fallback="Sac" if bag["bag"] == 0 else tabs._bag_name(self, bag))
+                tabs.bag_icon(self, bag, cell, C["gold"] if sel else (110, 90, 60))
                 self.text(str(bag["slots"]), "tiny", "text", (cell.right - 3, cell.bottom - 1), anchor="bottomright",
                           shadow=True)
                 self.tip(cell, {"rows": [(tabs._bag_name(self, bag), C["gold"], ""),
@@ -1828,6 +1855,19 @@ class UI:
             bag = next(b for b in inv.bags if b["bag"] == opened)
             win_w = 24 + 4 * tabs._BAG_SLOT + 3 * tabs._BAG_GAP
             tabs._bag_window(self, bag, (x + (w - win_w) // 2, y + 134), tabs._BAG_SLOT, lambda item: True)
+            rows = (bag["slots"] + tabs._BAG_COLS - 1) // tabs._BAG_COLS
+            py = y + 134 + 34 + rows * (tabs._BAG_SLOT + tabs._BAG_GAP) - tabs._BAG_GAP + 12 + 26 + 18
+            lines = [(f"{used}/{total} emplacements en tout  ·  {inv.free_slots()} libres", "light_gray")]
+            gray = sum(1 for b in inv.bags for it in b["contents"].values() if it.get("quality") == 0)
+            if gray:
+                lines.append((f"{gray} objet{'s' if gray > 1 else ''} gris à vendre", "gray"))
+            if craft is not None and craft.recipes:
+                lines.append((f"Recettes fabricables : {len(craft.craftable_recipes(inv))}", "gold"))
+            for text, color in lines:
+                if py + 22 > y + h - 8:
+                    break
+                self.text(self.fit(text, "small", w - 32), "small", color, (x + w // 2, py), anchor="midtop")
+                py += 24
             return
         py = y + 96
         recipes = 34 if craft is not None and craft.recipes else 0
@@ -2338,6 +2378,21 @@ class UI:
                 ("Maîtrise :", f"{c.mastery:g}%")]
         if c.versatility:
             rows.append(("Polyvalence :", f"{c.versatility:g}%"))
+        y = self._stat_rows(x, y + 32, w, rows)
+
+        # état de l'équipement : la durabilité vient de l'infobulle exportée par l'addon
+        items = [it for it in c.equipment.values() if it]
+        worn = [(int(it.get("durability", 0)), int(it["maxDurability"])) for it in items if it.get("maxDurability")]
+        y += 12
+        self.header((x, y, w, 28), "Équipement")
+        rows = [("Pièces équipées :", str(len(items)))]
+        if worn:
+            average = round(100 * sum(d for d, _ in worn) / max(1, sum(m for _, m in worn)))
+            low = sum(1 for d, m in worn if d < 0.3 * m)
+            rows.append(("Durabilité :", f"{average} %"))
+            rows.append(("À réparer :", f"{low} pièce{'s' if low > 1 else ''}" if low else "rien"))
+        else:
+            rows.append(("Durabilité :", "pas encore lue"))
         self._stat_rows(x, y + 32, w, rows)
 
     def _stat_rows(self, x, y, w, rows):

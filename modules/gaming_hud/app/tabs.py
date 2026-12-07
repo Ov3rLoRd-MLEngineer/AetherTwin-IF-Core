@@ -577,6 +577,17 @@ def _bag_name(ui, bag):
     return (ui.icons.display_name(bag["id"]) if bag.get("id") else "") or f"Sac {bag['bag']}"
 
 
+BACKPACK_ICON = 130716          # interface/buttons/button-backpack-up : le bouton du sac à dos en jeu
+
+
+def bag_icon(ui, bag, cell, border):
+    """Icône d'un sac de la barre : le bouton du sac à dos du jeu pour le sac 0, l'objet pour les autres."""
+    if bag["bag"] == 0 and not bag.get("id"):
+        ui.icon("icon", BACKPACK_ICON, cell, border=border, fallback="Sac")
+    else:
+        ui.icon("item", bag.get("id") or 0, cell, border=border, fallback=_bag_name(ui, bag))
+
+
 def _bag_lining(name):
     """Doublure d'après la matière du sac : laine, tissu (coton) ou cuir par défaut."""
     low = name.lower()
@@ -665,8 +676,7 @@ def _draw_open_bags(ui, inv, right, type_filter, query):
         sel = opened == bag["bag"]
         if sel:
             pygame.draw.rect(ui.screen, C["gold"], cell.inflate(6, 6), 2, border_radius=6)
-        ui.icon("item", bag.get("id") or 0, cell, border=C["gold"] if sel else (110, 90, 60),
-                fallback="Sac" if bag["bag"] == 0 else _bag_name(ui, bag))
+        bag_icon(ui, bag, cell, C["gold"] if sel else (110, 90, 60))
         used = sum(1 for _ in bag["contents"])
         ui.text(f"{bag['slots']}", "tiny", "text", (cell.right - 3, cell.bottom - 1), anchor="bottomright", shadow=True)
         ui.tip(cell, {"rows": [(_bag_name(ui, bag), C["gold"], ""),
