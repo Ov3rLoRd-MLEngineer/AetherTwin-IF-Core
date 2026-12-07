@@ -824,6 +824,8 @@ docs/
       calculatrice.png
       developpement.png
       dictionnaire.png
+      jeu_hommage.png
+      jeu_hommage_bibliotheque.png
       journal.png
       labo_chimie.png
       scantrad.png
@@ -843,13 +845,16 @@ docs/
       historique.png
       hotel_des_ventes.png
       instances.png
+      instances_classic_era.png
       metiers.png
+      metiers_classic_era.png
       orihime.png
       personnage.png
       quetes.png
       reputations.png
       sacs.png
       semaine.png
+      simulateur_retail.png
       talents.png
       talents_classic.png
       talents_classic_era.png

@@ -32,60 +32,106 @@ de vie, partis ensemble après l'été 2026.
 5. **Les preuves** : [`docs/HARDWARE_FIT.md`](docs/HARDWARE_FIT.md) (mesures datées) et
    [`PROJECT_STATUS.md`](PROJECT_STATUS.md) (un statut par brique, essais réels datés).
 
-## Le Hub en images (06/12/2026)
+## Le Hub, fenêtre par fenêtre (captures du 07/12/2026)
 
-Le Hub est le tableau de bord d'AetherTwin : chaque onglet ouvre un outil. Captures prises sur une instance de test.
+Le Hub est le tableau de bord d'AetherTwin : chaque onglet ouvre un outil. Les captures ont été prises sur une
+instance de test (port 5760), jamais sur le Hub de tous les jours.
 
-| **Accueil** | **Calculatrice** |
-|---|---|
-| <img src="docs/captures/hub/tableau_de_bord.png" width="420"> | <img src="docs/captures/hub/calculatrice.png" width="420"> |
-| Accueil : charge des cartes graphiques, RAM, budget VRAM d'Inoue et performance du PC, en direct. | Calculatrice CAS : calculs symboliques (limites, valeurs propres) dans un clavier de type calculatrice. |
+### 1. Accueil
+<img src="docs/captures/hub/tableau_de_bord.png" alt="Hub : onglet Accueil" width="860">
 
-| **Dictionnaire** | **Explorateur de données** |
-|---|---|
-| <img src="docs/captures/hub/dictionnaire.png" width="420"> | <img src="docs/captures/hub/tableur_data_lab.png" width="420"> |
-| Dictionnaire : entrées japonaises, chinoises, coréennes, vietnamiennes et thaïes, kanji, cartes de révision. | Explorateur de données : tableur à formules avec un exemple de prêt immobilier et panneau de graphique. |
+Charge des deux cartes graphiques et de la RAM, mesurée toutes les 3 secondes. On y voit aussi le budget VRAM
+d'Inoue (ce qui tient, ce qui attend et pourquoi), ses dernières décisions et la performance du PC, en direct.
 
-| **Labo de chimie** | **Atelier circuits** |
-|---|---|
-| <img src="docs/captures/hub/labo_chimie.png" width="420"> | <img src="docs/captures/hub/atelier_circuits.png" width="420"> |
-| Labo de chimie : tableau périodique coloré par famille, fiche de l'élément carbone. | Atelier circuits : console 8 bits à monter composant par composant sur la carte mère. |
+### 2. AetherTwin I&F Hommage
+<img src="docs/captures/hub/jeu_hommage.png" alt="Jeu hommage : le Sanctuaire de l'Éther" width="860">
 
-| **Studio pixel** | **Studio audio** |
-|---|---|
-| <img src="docs/captures/hub/studio_pixel.png" width="420"> | <img src="docs/captures/hub/studio_audio.png" width="420"> |
-| Studio pixel : éditeur de sprites avec la palette Æther 32, calques et aperçu. | Studio audio : séquenceur en rouleau de piano, pistes basse et mélodie, réglages du synthé. |
+« Fuma & Inoue : Les Gardiens de l'Éther », le jeu dédié à mes deux compagnons. Exploration calme et sans combat
+en vue RPG 16 bits : on guide Fuma au clavier ou à la souris, Inoue le suit. Ici, le Sanctuaire de l'Éther avec la
+mini-carte (touche M), les sorties encore inconnues et le récit du lieu à droite.
 
-| **ArtCraft** | **WowDevSandbox** |
-|---|---|
-| <img src="docs/captures/hub/artcraft.png" width="420"> | <img src="docs/captures/hub/wowdevsandbox.png" width="420"> |
-| ArtCraft : suite libre installée (10 logiciels), présentée comme intégration externe. | WowDevSandbox : bac à sable des addons WoW, profils et combats simulés, sans lancer le jeu. |
+<img src="docs/captures/hub/jeu_hommage_bibliotheque.png" alt="Jeu hommage : un lieu généré, la Bibliothèque des marées calmes" width="860">
 
-| **Développement** | **Scantrad** |
-|---|---|
-| <img src="docs/captures/hub/developpement.png" width="420"> | <img src="docs/captures/hub/scantrad.png" width="420"> |
-| Développement : lancement de Claude Code local avec choix du modèle, du contexte et des options. | Scantrad : traduction de pages de manga en local, avec choix de la langue et des pages. |
+Un lieu découvert en passant la sortie est : la « Bibliothèque des marées calmes », avec une stèle et une énigme. Les
+lieux et les répliques sont proposés par le modèle local, et le code du jeu vérifie tout avant de l'accepter. Sans
+modèle (comme pour cette capture), le jeu génère ses lieux seul à partir de la graine du monde.
 
-| **Journal** |
-|---|
-| <img src="docs/captures/hub/journal.png" width="420"> |
-| Journal : événements du Hub (heure, module, détail), le plus récent en haut. |
+### 3. Calculatrice
+<img src="docs/captures/hub/calculatrice.png" alt="Hub : Calculatrice CAS" width="860">
 
-## WoW Assistant
+Calculatrice CAS (onglet Outils) : calcul symbolique exact (limites, dérivées, valeurs propres) dans un clavier de
+type calculatrice. Les mêmes outils sont servis en MCP aux agents locaux.
+
+### 4. Dictionnaire
+<img src="docs/captures/hub/dictionnaire.png" alt="Hub : Dictionnaire" width="860">
+
+Entrées japonaises, chinoises, coréennes, vietnamiennes et thaïes, fiches de kanji et cartes de révision.
+
+### 5. Explorateur de données
+<img src="docs/captures/hub/tableur_data_lab.png" alt="Hub : Explorateur de données" width="860">
+
+Tableur à formules avec un exemple de prêt immobilier et un panneau de graphique. Un modèle local peut le remplir
+par des outils exacts, sans calculer « de tête ».
+
+### 6. Labo de chimie
+<img src="docs/captures/hub/labo_chimie.png" alt="Hub : Labo de chimie" width="860">
+
+Tableau périodique coloré par famille, avec la fiche de chaque élément (ici le carbone).
+
+### 7. Atelier circuits
+<img src="docs/captures/hub/atelier_circuits.png" alt="Hub : Atelier circuits" width="860">
+
+Console 8 bits à monter composant par composant sur la carte mère. L'atelier propose aussi un banc logique et des
+microcontrôleurs (RP2040, AVR).
+
+### 8. Studio pixel
+<img src="docs/captures/hub/studio_pixel.png" alt="Hub : Studio pixel" width="860">
+
+Éditeur de sprites avec la palette Æther 32, des calques et un aperçu.
+
+### 9. Studio audio
+<img src="docs/captures/hub/studio_audio.png" alt="Hub : Studio audio" width="860">
+
+Séquenceur en rouleau de piano, avec des pistes basse et mélodie et les réglages du synthé.
+
+### 10. ArtCraft
+<img src="docs/captures/hub/artcraft.png" alt="Hub : ArtCraft" width="860">
+
+Suite libre de 10 logiciels de création, installée à part et présentée comme une intégration externe : AetherTwin
+la lance mais ne la redistribue pas.
+
+### 11. WowDevSandbox
+<img src="docs/captures/hub/wowdevsandbox.png" alt="Hub : WowDevSandbox" width="860">
+
+Bac à sable des addons WoW : profils de personnages et combats simulés, erreurs Lua et API manquantes, sans lancer
+le jeu. Ses résultats restent des simulations : un essai en jeu reste nécessaire.
+
+### 12. Développement
+<img src="docs/captures/hub/developpement.png" alt="Hub : Développement" width="860">
+
+Lancement de Claude Code en local, avec le choix du modèle, du contexte et des options.
+
+### 13. Scantrad
+<img src="docs/captures/hub/scantrad.png" alt="Hub : Scantrad" width="860">
+
+Traduction de pages de manga en local, avec le choix de la langue et des pages.
+
+<img src="docs/captures/scantrad_page_test_fr.png" alt="Scantrad : page de test traduite en français" width="420">
+
+Une page de test traduite en français (capture du 17/11/2026).
+
+### 14. Journal
+<img src="docs/captures/hub/journal.png" alt="Hub : Journal" width="860">
+
+Événements du Hub (heure, module, détail), le plus récent en haut.
+
+### 15. WoW Assistant
+<img src="docs/captures/wow_assistant/personnage.png" alt="WoW Assistant : onglet Personnage" width="860">
 
 L'assistant de jeu d'AetherTwin : une application à côté de World of Warcraft et l'addon HermesAssistant dans le jeu,
 pour les cinq versions installées (Retail, Classic Era, Anniversary, MoP Classic, Forever).
 
-<img src="docs/captures/wow_assistant/personnage.png" alt="WoW Assistant : onglet Personnage (06/12/2026)" width="860">
-
-**[Toutes les fenêtres de WoW Assistant, onglet par onglet, avec leurs limites connues](https://github.com/Ov3rLoRd-MLEngineer/AetherTwin-IF-Core/blob/concours-06-12-2026/modules/gaming_hud/app/README.md)**
-
-## Jeu hommage et scantrad (captures du 17/11/2026, à refaire : le jeu a évolué depuis)
-
-| **AetherTwin I&F Hommage** | **Scantrad** |
-|---|---|
-| <img src="docs/captures/ether_hd2d_lac.png" width="420"> | <img src="docs/captures/scantrad_page_test_fr.png" width="420"> |
-| Fuma et Inoue au bord du lac (rendu HD-2D). | Page de test traduite en français, en local. |
+**[Toutes les fenêtres de WoW Assistant, onglet par onglet, avec leurs limites connues](modules/gaming_hud/app/README.md)**
 
 ## En bref
 

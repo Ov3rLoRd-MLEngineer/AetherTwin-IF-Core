@@ -33,6 +33,12 @@ mention contraire. Chaque capture correspond à un onglet (touches 1 à 9 et 0).
 Bandeau d'état : version du jeu, personnage, fraîcheur du fichier écrit par WoW, bouton « Overlay », « Actualiser »
 et « Paramètres généraux ». Fiche du personnage avec son équipement, son rendu officiel (Battle.net) et ses statistiques.
 
+- À gauche : métiers en icônes, gains de la session et activité récente (quêtes rendues, niveaux, avec l'heure).
+- Au centre : quêtes en cours, et sacs comme en jeu (vraie icône du sac à dos). Sous le sac ouvert : emplacements
+  libres, objets gris à vendre, recettes fabricables.
+- À droite : niveau d'objet, caractéristiques, améliorations et un bloc « Équipement » (pièces équipées, durabilité
+  moyenne, pièces à réparer).
+
 ### 2. Talents et grimoire
 ![Talents](../../../docs/captures/wow_assistant/talents.png)
 
@@ -42,7 +48,19 @@ grimoire et l'arbre à rangs sont ceux de la version choisie :
 
 ![Talents Classic Era](../../../docs/captures/wow_assistant/talents_classic_era.png)
 
-*(Capture Classic Era, même onglet.)* L'arbre de talents moderne de Retail et son simulateur ne sont pas encore faits.
+*(Capture Classic Era, même onglet.)*
+
+Sur Retail, le sous-onglet **Simulateur** reprend les trois arbres modernes : classe, héros et spécialisation.
+
+![Simulateur Retail](../../../docs/captures/wow_assistant/simulateur_retail.png)
+
+- Clic gauche : ajoute un point ; clic droit : en retire un.
+- Un retrait est refusé si un autre talent en dépend.
+- Les liens, les paliers à atteindre et les nœuds à choix sont respectés.
+- « Tout vider » repart de zéro ; « Reprendre mes talents » recharge l'arbre du personnage.
+- Il faut l'addon à jour (points disponibles et paliers de chaque arbre), puis `/ha save`.
+
+*(Capture faite sur un arbre fictif : SIMULÉ. Le simulateur n'a pas encore été vu avec un vrai arbre exporté.)*
 
 ### 3. Journal des quêtes
 ![Quêtes](../../../docs/captures/wow_assistant/quetes.png)
@@ -61,8 +79,16 @@ ouverture de la banque en jeu). Ci-dessus, une simulation de sacs (`FAKE_BAGS=1`
 ### 5. Métiers
 ![Métiers](../../../docs/captures/wow_assistant/metiers.png)
 
-Métiers du personnage en grille d'icônes, avec les recettes apprises. Pour les versions Classic, seules les
-recettes apprises sont listées.
+Métiers du personnage en grille d'icônes (icônes lues dans les fichiers du jeu), avec leurs recettes. Filtres
+Toutes, Apprises, Non apprises et Fabricables (d'après le contenu des sacs), recherche, et le détail de la recette :
+objet créé et composants.
+
+![Métiers Classic Era](../../../docs/captures/wow_assistant/metiers_classic_era.png)
+
+*(Capture Classic Era.)* Sur les versions Classic, toutes les recettes du métier sont lues dans les fichiers du jeu,
+apprises ou non, et rangées par palier (Apprenti, Compagnon, Expert…). Les recettes d'une phase plus récente sont
+écartées (au-delà de 300 sur Classic Era et Anniversary, de 600 sur MoP Classic). Les recettes apprises arrivent
+avec l'addon : ouvrir la fenêtre du métier en jeu, puis `/ha save`.
 
 ### 6. Hauts Faits
 ![Hauts Faits](../../../docs/captures/wow_assistant/hauts_faits.png)
@@ -97,6 +123,12 @@ demandé à Hermes selon le temps de jeu disponible.
 
 Grande Chambre forte (emplacements et prochain palier), Mythique+ (cote, clé en poche, meilleur niveau par donjon,
 clés de la semaine). Demande l'addon 1.7 pour le Mythique+.
+
+Sur les versions Classic, l'onglet s'appelle « Instances ». Il donne la liste des donjons et raids de la version,
+lue dans les fichiers du jeu : niveaux colorés selon le personnage (vert, orange, rouge, gris), région, filtre « À mon
+niveau » et instances verrouillées. Sur Forever, les niveaux viennent de Classic Era.
+
+![Instances Classic Era](../../../docs/captures/wow_assistant/instances_classic_era.png)
 
 ### 12. Hôtel des ventes
 ![Hôtel des ventes](../../../docs/captures/wow_assistant/hotel_des_ventes.png)
@@ -134,19 +166,24 @@ timers de boss appris et packs de voix. Tout passe par des fichiers ; rien n'est
 
 - Les essais en jeu n'ont été faits que sur **Retail** (version découverte). Classic Era, Anniversary / TBC, MoP Classic
   et Forever sont vérifiés par simulation et par lecture des fichiers du jeu, pas en jeu.
-- L'arbre de talents moderne de Retail et son simulateur ne sont pas encore faits.
-- Onglet Personnage : métiers en grille d'icônes et sacs comme en jeu (barre des sacs, sac ouvert) en place ;
-  restent le bas des colonnes à remplir et l'icône du sac à dos (« SA ») tant que le jeu ne l'a pas fournie.
-- Métiers : présentation pas encore identique à Retail sur toutes les versions ; instances pas encore adaptées
-  à chaque version.
-- Métiers des versions Classic : seules les recettes apprises sont listées.
+- Simulateur de talents Retail : vérifié seulement sur un arbre fictif ; il faut un `/ha save` avec l'addon à jour
+  pour le voir sur un vrai arbre.
+- Métiers des versions Classic : une sauvegarde antérieure au 06/12 n'a pas encore les métiers ; il faut un
+  `/ha save` avec l'addon à jour.
 - Modèle 3D d'une créature jamais croisée : indisponible (seules les mascottes ont un rendu).
 - Forever est absent de l'API Battle.net : pas de prix de l'hôtel des ventes en ligne pour cette version.
 - Plusieurs informations (texte de quête, PNJ qui donne, grimoire MoP) n'apparaissent qu'après un `/ha save` avec
   l'addon à jour.
 - La vue 3D et les icônes sont lues dans les fichiers du jeu installé ; elles ne sont pas redistribuées avec le projet.
 
-## Fait récemment (06/12)
+## Fait récemment (07/12)
+
+- Personnage : icône du sac à dos, activité récente, résumé sous le sac, bloc « Équipement », panneau plus aéré.
+- Métiers identiques à Retail sur toutes les versions, avec toutes les recettes lues dans les fichiers du jeu.
+- Instances par version : donjons et raids de chaque version Classic.
+- Simulateur des talents modernes de Retail.
+
+## Fait le 06/12
 
 - Journal de quêtes sur parchemin : objectifs, récompenses avec icônes, texte de la quête, PNJ qui donne et PNJ qui
   reprend.

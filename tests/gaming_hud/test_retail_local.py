@@ -22,7 +22,8 @@ def test_talent_export_keeps_tree_glyphs_and_runes() -> None:
     assert t["glyphs"] == [{"socket": 1, "type": 1, "spellID": 56368}, {}]     # entrées illisibles : vides
     assert t["runes"][0]["slot"] == 5 and t["runes"][0]["runes"] == [{"id": 1, "engraved": True}, {}]
     empty = _normalize_talents({})
-    assert empty["tree"] == {"nodes": [], "heroID": 0, "subs": []} and empty["glyphs"] == [] and empty["runes"] == []
+    assert empty["tree"] == {"nodes": [], "heroID": 0, "subs": [], "currency": [], "gates": []}
+    assert empty["glyphs"] == [] and empty["runes"] == []
 
 
 def test_customization_only_counts_for_the_same_race_and_sex() -> None:
