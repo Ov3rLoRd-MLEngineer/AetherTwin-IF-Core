@@ -1620,6 +1620,7 @@ class UI:
         return (x1, col_w), (x2, col_w), (x2 + col_w + gap, self.W - 20 - (x2 + col_w + gap))
 
     PANEL_GAP = 10
+    CHAR_H = 336                  # fiche du personnage (en haut à gauche) : texte aéré, les métiers dessous
 
     @staticmethod
     def split_column(total, panels, gap=10):
@@ -1647,7 +1648,7 @@ class UI:
         session = ctx.session
         session_lines = 2 if session and (session["seconds"] or session["levels"] or session["money"]) else 1
         prof_rows = (professions + 2) // 3                    # grille d'icônes, 3 par rangée
-        left = self.split_column(body - 300 - gap, [(48 + 96 + 10, 48 + 96 * prof_rows + 10),
+        left = self.split_column(body - self.CHAR_H - gap, [(48 + 96 + 10, 48 + 96 * prof_rows + 10),
                                                     (48 + 24 + 14, 48 + 24 * session_lines + 14)], gap)
         prof_want = 48 + 96 * prof_rows + 10
         if left[0] > prof_want:                               # pas de vide sous la grille des métiers
@@ -1662,7 +1663,7 @@ class UI:
             win = 34 + ((slots + 3) // 4) * 46 - 4 + 38
             inv_rows = (136 + win + 12, 136 + win + 12)
         middle = self.split_column(body, [(62 + 26 * 3 + 12, 62 + 26 * quests + 12), inv_rows], gap)
-        return [300] + left, middle
+        return [self.CHAR_H] + left, middle
 
     def _draw_dashboard(self, ctx):
         c = ctx.character
@@ -1679,40 +1680,40 @@ class UI:
     def _draw_character(self, c, rect):
         x, y, w, h = rect
         self.frame(rect)
-        self.text(self.fit(c.name or "—", "title", w - 30), "title", c.class_color, (x + w // 2, y + 10),
+        self.text(self.fit(c.name or "—", "title", w - 30), "title", c.class_color, (x + w // 2, y + 14),
                   anchor="midtop", shadow=True)
         who = " ".join(part for part in (c.class_name, c.spec) if part)
-        self.text(self.fit(f"Niveau {c.level}  ·  {who}", "medium", w - 30), "medium", "text", (x + w // 2, y + 52),
+        self.text(self.fit(f"Niveau {c.level}  ·  {who}", "medium", w - 30), "medium", "text", (x + w // 2, y + 58),
                   anchor="midtop")
         # race · faction · royaume, centrés sous le pseudo (chaque morceau garde sa couleur)
         pieces = [(f"{c.race or '—'}  ·  ", "small", "light_gray"), (c.faction or "—", "small", c.faction_color)]
         if c.realm:
             pieces.append((f"  ·  {c.realm}", "small", "gray"))
-        self.centered_line(pieces, x + w // 2, y + 82, w - 30)
+        self.centered_line(pieces, x + w // 2, y + 92, w - 30)
 
-        self.bar((x + 16, y + 112, w - 32, 18), c.xp_percent, C["xp"], C["xp_back"])
+        self.bar((x + 16, y + 126, w - 32, 18), c.xp_percent, C["xp"], C["xp_back"])
         if c.xp_max:
             text = f"{c.xp:,} / {c.xp_max:,}  ({c.xp_percent:.0f} %)".replace(",", " ")
             if c.rested_xp:
                 text += f"   repos : {c.rested_xp:,}".replace(",", " ")
         else:
             text = "Niveau maximum"
-        self.text(self.fit(text, "small", w - 30), "small", "light_gray", (x + w // 2, y + 134), anchor="midtop")
+        self.text(self.fit(text, "small", w - 30), "small", "light_gray", (x + w // 2, y + 152), anchor="midtop")
 
         # tout le bas du panneau est centré, comme le pseudo
         gold, silver, cop = Character.split_money(c.money)
         self.centered_line([("Or   ", "small", "gray"), (f"{gold:,} or".replace(",", " "), "medium", "gold"),
-                            (f"     {silver} arg  {cop} cu", "small", "light_gray")], x + w // 2, y + 164, w - 30)
+                            (f"     {silver} arg  {cop} cu", "small", "light_gray")], x + w // 2, y + 188, w - 30)
         self.text(self.fit(f"Zone : {c.location or '—'}", "small", w - 32), "small", "light_gray",
-                  (x + w // 2, y + 200), anchor="midtop")
+                  (x + w // 2, y + 226), anchor="midtop")
         if c.played_total:
             self.centered_line([("Temps de jeu   ", "small", "gray"), (format_duration(c.played_total), "medium", "text")],
-                               x + w // 2, y + 234, w - 30)
-            self.text(f"Ce niveau : {format_duration(c.played_level)}", "small", "light_gray", (x + w // 2, y + 266),
+                               x + w // 2, y + 264, w - 30)
+            self.text(f"Ce niveau : {format_duration(c.played_level)}", "small", "light_gray", (x + w // 2, y + 300),
                       anchor="midtop")
         else:
             self.centered_line([("Temps de jeu   ", "small", "gray"),
-                                ("en attente (reçu après la connexion en jeu)", "small", "gray")], x + w // 2, y + 238,
+                                ("en attente (reçu après la connexion en jeu)", "small", "gray")], x + w // 2, y + 268,
                                w - 30)
 
     def _draw_professions(self, craft, rect):

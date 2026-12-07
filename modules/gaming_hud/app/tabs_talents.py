@@ -521,16 +521,18 @@ def _trait_entry(node):
     return next((e for e in entries if e.get("id") == node.get("active")), None) or (entries[0] if entries else {})
 
 
-def draw_trait_part(ui, panel, title, nodes, game):
-    """Une partie de l'arbre Retail : positions du jeu ramenées au cadre, liens, nœuds (choix : octogone)."""
+def draw_trait_part(ui, panel, title, nodes, game, sim=None, part=""):
+    """Une partie de l'arbre Retail : positions du jeu ramenées au cadre, liens, nœuds (choix : octogone).
+    Avec `sim` (trait_sim.TraitSim) : rangs simulés, nœuds ouverts / fermés, clic gauche ajoute, clic droit retire."""
     panel = pygame.Rect(panel)
     _panel(ui, panel)
     ui.screen.blit(paper.vertical_shade(panel.w, panel.h, 255, 255, (16, 15, 19)), panel.topleft)
     ui.screen.blit(paper.vertical_shade(panel.w, 54, 230, 0), panel.topleft)
-    points = trait_points(nodes)
-    ui.title(ui.fit(title, "medium", panel.w - 70), "medium", (panel.x + 14, panel.y + 12))
-    ui.text(str(points), "large", "gold" if points else "light_gray", (panel.right - 14, panel.y + 9),
-            anchor="topright", shadow=True)
+    points = sim.spent(part) if sim else trait_points(nodes)
+    label = f"{points} / {sim.budget.get(part, 0)}" if sim else str(points)
+    num = ui.text(label, "large", "gold" if points else "light_gray", (panel.right - 14, panel.y + 9),
+                  anchor="topright", shadow=True)
+    ui.title(ui.fit(title, "medium", max(40, num.x - panel.x - 24)), "medium", (panel.x + 14, panel.y + 12))
     if not nodes:
         ui.text("—", "medium", "gray", panel.center, anchor="center")
         return {}
@@ -547,7 +549,7 @@ def draw_trait_part(ui, panel, title, nodes, game):
     ox = panel.x + pad + (inner_w - dx * scale) / 2
     oy = panel.y + top + pad + (inner_h - dy * scale) / 2
     cells = {}
-    ranks = {n["id"]: int(n.get("rank") or 0) for n in nodes}
+    ranks = {n["id"]: (sim.ranks[n["id"]] if sim else int(n.get("rank") or 0)) for n in nodes}
     for n in nodes:
         cx = ox + (n.get("x", 0) - min(xs)) * scale
         cy = oy + (n.get("y", 0) - min(ys)) * scale
@@ -563,20 +565,29 @@ def draw_trait_part(ui, panel, title, nodes, game):
     mouse = ui.mouse_pos()
     for n in nodes:
         cell = cells[n["id"]]
-        entry = _trait_entry(n)
+        entry = _trait_entry(dict(n, active=sim.active.get(n["id"])) if sim else n)
         rank, top_rank = ranks[n["id"]], int(n.get("max") or 1)
-        _talent_icon(ui, cell, entry.get("icon"), entry.get("name"), rank, top_rank,
-                     "taken" if rank else "locked", cell.collidepoint(mouse))
+        if sim:
+            blockers = sim.blockers(n["id"])
+            state = "taken" if rank else ("open" if not blockers and sim.left(part) > 0 else "locked")
+        else:
+            blockers, state = [], "taken" if rank else "locked"
+        _talent_icon(ui, cell, entry.get("icon"), entry.get("name"), rank, top_rank, state, cell.collidepoint(mouse))
         if n.get("type") == TRAIT_CHOICE:               # nœud à choix : liseré octogonal
             r, k = cell.inflate(8, 8), 7
             octo = [(r.x + k, r.y), (r.right - k, r.y), (r.right, r.y + k), (r.right, r.bottom - k),
                     (r.right - k, r.bottom), (r.x + k, r.bottom), (r.x, r.bottom - k), (r.x, r.y + k)]
             pygame.draw.polygon(ui.screen, GOLD if rank else (150, 120, 70), octo, 2)
-        ui.tip(cell.inflate(6, 6), lambda n=n: _trait_tip(game, n))
+        if sim:
+            shown = dict(n, rank=rank, active=sim.active.get(n["id"]))
+            ui.tip(cell.inflate(6, 6), lambda n=shown, b=blockers: _trait_tip(game, n, b, True))
+            ui.click2(cell.inflate(6, 6), lambda nid=n["id"]: sim.add(nid), lambda nid=n["id"]: sim.remove(nid))
+        else:
+            ui.tip(cell.inflate(6, 6), lambda n=n: _trait_tip(game, n))
     return cells
 
 
-def _trait_tip(game, node):
+def _trait_tip(game, node, blockers=(), interactive=False):
     rank, top_rank = int(node.get("rank") or 0), int(node.get("max") or 1)
     entries = node.get("entries") or []
     choice = node.get("type") == TRAIT_CHOICE and len(entries) > 1
@@ -590,6 +601,12 @@ def _trait_tip(game, node):
             rows.append((desc, (255, 255, 255), ""))
     if node.get("free"):
         rows.append(("Rang offert par le jeu", C["green"], ""))
+    for reason in blockers:
+        rows.append((reason, C["red"], ""))
+    if interactive and not node.get("free"):
+        rows.append(("Clic gauche : ajouter un point" + ("  ·  sur un choix pris : l'autre talent" if choice else ""),
+                     C["gray"], ""))
+        rows.append(("Clic droit : retirer un point", C["gray"], ""))
     return {"rows": rows, "border": GOLD if rank >= top_rank else GREEN if rank else None}
 
 
@@ -740,10 +757,64 @@ def _sim_state(ui, ctx):
     return sim
 
 
+def _retail_sim(ui, ctx):
+    """Simulateur Retail de l'arbre exporté (refait quand l'export change : autre spé, nouveaux talents)."""
+    import trait_sim
+    tree = ctx.data.talents.get("tree") or {}
+    class_nodes, hero_nodes, spec_nodes, hero_name = split_trait_tree(tree)
+    key = (ctx.character.class_file, ctx.character.spec,
+           tuple((n["id"], n.get("rank"), n.get("active")) for n in tree.get("nodes") or []))
+    held = ui.__dict__.get("_trait_sim")
+    if not held or held[0] != key:
+        sim = trait_sim.TraitSim(tree, {"class": class_nodes, "hero": hero_nodes, "spec": spec_nodes})
+        held = ui.__dict__["_trait_sim"] = (key, sim, (class_nodes, hero_nodes, spec_nodes, hero_name))
+    return held[1], held[2]
+
+
+def draw_retail_simulator(ui, ctx, rect):
+    """Retail : l'arbre du personnage, modifiable (classe, héros actif, spécialisation), avec les règles du jeu."""
+    c, t = ctx.character, ctx.data.talents
+    if not (t.get("tree") or {}).get("nodes"):
+        _message(ui, rect, ["Arbre de talents pas encore exporté.",
+                            "En jeu : /ha save (addon à jour), puis Actualiser."])
+        return
+    sim, (class_nodes, hero_nodes, spec_nodes, hero_name) = _retail_sim(ui, ctx)
+    game = _retail_game(ui)
+    x, y, w, h = rect
+    foot = 44
+    area = pygame.Rect(x, y, w, h - foot - 8)
+    gap = 14
+    hero_w = int(area.w * 0.2) if hero_nodes else 0
+    side = (area.w - hero_w - gap * (2 if hero_nodes else 1)) // 2
+    draw_trait_part(ui, (area.x, area.y, side, area.h), CLASS_NAMES.get(c.class_file.upper(), c.class_name or "Classe"),
+                    class_nodes, game, sim, "class")
+    hx = area.x + side + gap
+    if hero_nodes:
+        draw_trait_part(ui, (hx, area.y, hero_w, area.h), hero_name or "Héros", hero_nodes, game, sim, "hero")
+        hx += hero_w + gap
+    draw_trait_part(ui, (hx, area.y, area.right - hx, area.h), c.spec or "Spécialisation", spec_nodes, game, sim,
+                    "spec")
+    bar = pygame.Rect(x, y + h - foot, w, foot)
+    _panel(ui, bar, 6)
+    ui.screen.blit(paper.vertical_shade(bar.w, bar.h, 255, 255, (18, 17, 20)), bar.topleft)
+    parts = [f"classe {sim.left('class')}", f"spé {sim.left('spec')}"] + ([f"héros {sim.left('hero')}"]
+                                                                          if hero_nodes else [])
+    ui.text("Points restants : " + "  ·  ".join(parts) + ("   (modifié)" if sim.changed() else ""), "small",
+            "green" if sim.changed() else "text", (bar.x + 14, bar.y + 13))
+    ui.pill((bar.right - 200, bar.y + 7, 190, 30), "Tout vider", False, sim.clear)
+    ui.pill((bar.right - 450, bar.y + 7, 240, 30), "Reprendre mes talents", False, sim.reset)
+    if not (t.get("tree") or {}).get("currency"):
+        ui.text("Budget : points dépensés par le personnage (addon à mettre à jour pour le total exact).", "tiny",
+                "orange", (x + 6, bar.y - 4), anchor="bottomleft")
+
+
 def draw_simulator(ui, ctx, rect):
     c = ctx.character
     folder = _folder()
     style = td.STYLE.get(folder)
+    if folder == "_retail_":
+        draw_retail_simulator(ui, ctx, rect)
+        return
     if style not in ("trees", "tiers"):
         _message(ui, rect, ["Simulateur des arbres modernes : pas encore disponible pour cette version.",
                             "Le calculateur en ligne reste accessible depuis l'onglet Talents."])

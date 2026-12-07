@@ -782,13 +782,31 @@ end
 -- Arbre de talents moderne (Retail) : tous les nœuds visibles, avec position, liens, choix et héros
 ---------------------------------------------------------------------------
 function A:CollectTraitTree(configID, treeIDs)
-    local tree = { nodes = {}, heroID = 0, subs = {} }
+    local tree = { nodes = {}, heroID = 0, subs = {}, currency = {}, gates = {} }
     local heroID = C_ClassTalents.GetActiveHeroTalentSpec and try(C_ClassTalents.GetActiveHeroTalentSpec)
     tree.heroID = tonumber(heroID) or 0
     local spellName = (C_Spell and C_Spell.GetSpellName) or GetSpellInfo
     local spellIcon = (C_Spell and C_Spell.GetSpellTexture) or GetSpellTexture
     local seenSubs = {}
     for _, treeID in ipairs(treeIDs) do
+        -- points de l'arbre (classe, spécialisation, héros : une monnaie chacun) et paliers (« N points dépensés
+        -- au-dessus ») : pour le simulateur de WoW Assistant
+        local currencies = C_Traits.GetTreeCurrencyInfo and try(C_Traits.GetTreeCurrencyInfo, configID, treeID, false)
+        for _, cur in ipairs(type(currencies) == "table" and currencies or {}) do
+            if cur.traitCurrencyID then
+                tree.currency[#tree.currency + 1] = { id = cur.traitCurrencyID, max = cur.maxQuantity or 0,
+                                                      spent = cur.spent or 0, left = cur.quantity or 0 }
+            end
+        end
+        local info = C_Traits.GetTreeInfo and try(C_Traits.GetTreeInfo, configID, treeID)
+        for _, gate in ipairs(type(info) == "table" and type(info.gates) == "table" and info.gates or {}) do
+            local cond = gate.conditionID and C_Traits.GetConditionInfo
+                         and try(C_Traits.GetConditionInfo, configID, gate.conditionID)
+            if gate.topLeftNodeID and type(cond) == "table" and (cond.spentAmountRequired or 0) > 0 then
+                tree.gates[#tree.gates + 1] = { node = gate.topLeftNodeID, spent = cond.spentAmountRequired,
+                                                currency = cond.traitCurrencyID or 0 }
+            end
+        end
         local nodeIDs = try(C_Traits.GetTreeNodes, treeID)
         for _, nodeID in ipairs(type(nodeIDs) == "table" and nodeIDs or {}) do
             if #tree.nodes >= 400 then break end
@@ -821,12 +839,15 @@ function A:CollectTraitTree(configID, treeIDs)
                         tree.subs[#tree.subs + 1] = { id = sub, name = info.name or "", active = info.isActive and true or false }
                     end
                 end
+                local costs = C_Traits.GetNodeCost and try(C_Traits.GetNodeCost, configID, nodeID)
+                local cost = type(costs) == "table" and costs[1] or nil
                 tree.nodes[#tree.nodes + 1] = {
                     id = nodeID, x = node.posX or 0, y = node.posY or 0, type = node.type or 0,
                     rank = node.currentRank or node.ranksPurchased or 0, max = node.maxRanks or 1,
                     active = node.activeEntry and node.activeEntry.entryID or 0,
                     entries = entries, edges = edges, sub = sub,
                     free = ((node.ranksIncreased or 0) > 0) or nil,
+                    currency = type(cost) == "table" and cost.ID or nil,
                 }
             end
         end

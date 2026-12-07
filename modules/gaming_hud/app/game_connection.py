@@ -218,7 +218,9 @@ def _normalize_trait_tree(raw):
         if node.get("id"):
             nodes.append(dict(node, entries=_dict_list(node.get("entries")),
                               edges=[e for e in _as_list(node.get("edges")) if isinstance(e, int)]))
-    return {"nodes": nodes, "heroID": raw.get("heroID", 0) or 0, "subs": _dict_list(raw.get("subs"))}
+    return {"nodes": nodes, "heroID": raw.get("heroID", 0) or 0, "subs": _dict_list(raw.get("subs")),
+            "currency": _dict_list(raw.get("currency")),     # points de chaque arbre (simulateur)
+            "gates": _dict_list(raw.get("gates"))}           # paliers : N points dépensés plus haut
 
 
 def _normalize_spellbook(raw):

@@ -508,6 +508,7 @@ modules/
         parchemin.jpg
         pierre.jpg
       theme.py
+      trait_sim.py
       ui.py
       vision.py
       voice.py
@@ -769,6 +770,7 @@ tests/
     test_settings_layout.py
     test_simc.py
     test_talents.py
+    test_trait_sim.py
     test_ui_fixes.py
     test_versions_icons_3d.py
     test_waypoints.py
