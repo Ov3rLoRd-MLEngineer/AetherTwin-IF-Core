@@ -1728,7 +1728,7 @@ class UI:
                 pygame.draw.rect(self.screen, (26, 26, 30), cell, border_radius=8)
                 pygame.draw.rect(self.screen, (80, 70, 50), cell, 1, border_radius=8)
                 icon = pygame.Rect(cell.centerx - 22, cell.y + 8, 44, 44)
-                self.icon("spell", spell, icon, border=C["gold"], fallback=short)
+                self.icon("icon", spell, icon, border=C["gold"], fallback=short)
                 level, maxl = info["level"], info.get("max_level", 0)
                 self.text(self.fit(short, "small", cw - 8), "small", "text", (cell.centerx, cell.y + 54), anchor="midtop")
                 self.text(f"{level}/{maxl}" if maxl else str(level), "tiny", "light_gray", (cell.centerx, cell.y + 71),

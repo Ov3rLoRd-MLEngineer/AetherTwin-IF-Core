@@ -833,20 +833,22 @@ def _recipe_url(recipe):
 
 
 # Métiers : nom court sous l'icône et sort du métier (icône du jeu), français et anglais
+# (mots du nom, nom court, fichier de l'icône du métier dans le jeu : interface/icons/trade_*…) ; les icônes sont
+# lues dans les fichiers de la version installée, sans réseau, et existent dans toutes les versions qui ont le métier
 _PROFESSIONS = (
-    (("alchimie", "alchemy"), "Alchi", 2259), (("forge", "blacksmith"), "Forge", 2018),
-    (("enchantement", "enchant"), "Enchant", 7411), (("ingénierie", "engineering"), "Ingé", 4036),
-    (("herboristerie", "herbalism"), "Bota", 2366), (("travail du cuir", "leatherworking"), "Cuir", 2108),
-    (("minage", "mining"), "Mineur", 2575), (("dépeçage", "skinning"), "Dépeceur", 8613),
-    (("couture", "tailoring"), "Couture", 3908), (("joaillerie", "jewelcrafting"), "Joaill.", 25229),
-    (("calligraphie", "inscription"), "Calli", 45357), (("cuisine", "cooking"), "Cuisine", 2550),
-    (("pêche", "fishing"), "Pêche", 7620), (("secourisme", "first aid"), "Secours", 3273),
-    (("archéologie", "archaeology"), "Archéo", 78670),
+    (("alchimie", "alchemy"), "Alchi", 136240), (("forge", "blacksmith"), "Forge", 136241),
+    (("enchantement", "enchant"), "Enchant", 136244), (("ingénierie", "engineering"), "Ingé", 136243),
+    (("herboristerie", "herbalism"), "Bota", 136246), (("travail du cuir", "leatherworking"), "Cuir", 133611),
+    (("minage", "mining"), "Mineur", 136248), (("dépeçage", "skinning"), "Dépeceur", 134366),
+    (("couture", "tailoring"), "Couture", 136249), (("joaillerie", "jewelcrafting"), "Joaill.", 134071),
+    (("calligraphie", "inscription"), "Calli", 237171), (("cuisine", "cooking"), "Cuisine", 133971),
+    (("pêche", "fishing"), "Pêche", 136245), (("secourisme", "first aid"), "Secours", 135966),
+    (("archéologie", "archaeology"), "Archéo", 441139),
 )
 
 
 def _profession_look(name):
-    """(nom court, sort de l'icône) d'un métier ; le nom lui-même si inconnu."""
+    """(nom court, fichier de l'icône) d'un métier ; le nom lui-même si inconnu."""
     low = name.lower()
     for words, short, spell in _PROFESSIONS:
         if any(word in low for word in words):
@@ -917,6 +919,36 @@ def _draw_recipe_detail(ui, ctx, recipe, rect):
         ui.pill((x + 14, y + h - 42, 190, 30), "Ouvrir sur Wowhead", False, lambda u=url: ui._open_url(u), font="tiny")
 
 
+def _table_recipes(ui, craft, profession):
+    """Versions Classic : toutes les recettes du métier lues dans les tables du jeu (en arrière-plan, une fois).
+    Rend « ready », « loading » ou « none » (Retail : le jeu les liste déjà ; jeu ou tables absents)."""
+    import features
+    folder = features.current_folder()
+    engine = getattr(ui, "engine3d", None)
+    if not profession or folder == "_retail_" or engine is None:
+        return "none"
+    store = ui.__dict__.setdefault("_recipe_tables", {})
+    key = (folder, profession)
+    value = store.get(key, "absent")
+    if value == "absent":
+        store[key] = None
+
+        def run():
+            import recipe_db
+            try:
+                store[key] = recipe_db.profession_recipes(engine.assets(folder), profession, folder)
+            except Exception:                      # tables illisibles : on garde les recettes lues en jeu
+                store[key] = []
+        import threading
+        threading.Thread(target=run, daemon=True, name="recettes-jeu").start()
+        return "loading"
+    if value is None:
+        return "loading"
+    if craft.db_folder != folder or profession not in craft.db_recipes:
+        craft.set_db_recipes(folder, profession, value)
+    return "ready" if value else "none"
+
+
 def draw_professions(ui, ctx, rect):
     x, y, w, h = rect
     craft, inv = ctx.craft, ctx.inventory
@@ -945,7 +977,7 @@ def draw_professions(ui, ctx, rect):
         icon.midtop = (cell.centerx, cell.y + 10)
         if active:
             ui.screen.blit(paper.glow(60, (255, 200, 80), 6, 6), (icon.x - 6, icon.y - 6))
-        ui.icon("spell", spell, icon, border=C["gold"] if active else C["frame"], fallback=short)
+        ui.icon("icon", spell, icon, border=C["gold"] if active else C["frame"], fallback=short)
         ui.text(ui.fit(short, "small", cell_w - 8), "small", "gold" if active else "text", (cell.centerx, cell.y + 76),
                 anchor="midtop")
         info = craft.professions[name]
@@ -961,11 +993,18 @@ def draw_professions(ui, ctx, rect):
         ui.text(selected, "medium", "gold", (x + 16, gy), shadow=True)
         ui.bar((x + 16, gy + 32, 300, 12), 100 * level / maxl if maxl else 0, C["green"], (28, 46, 32))
         ui.text(f"{level}/{maxl}" if maxl else str(level), "small", "light_gray", (x + 424, gy + 28), anchor="topright")
+        tables = _table_recipes(ui, craft, selected)
         recipes_all = craft.recipes_for(selected)
         known = sum(1 for r in recipes_all if r.get("learned") is not False)
         unknown = len(recipes_all) - known
         lines = [f"{known} recette(s) apprise(s)" + (f"  ·  {unknown} non apprise(s)" if unknown else "")]
-        if recipes_all and not unknown:
+        if tables == "loading":
+            lines.append("Lecture de toutes les recettes dans les fichiers du jeu…")
+        elif tables == "ready" and not known:
+            lines.append("Apprises : ouvrez la fenêtre du métier en jeu, puis /ha save.")
+        elif tables == "ready":
+            lines.append("Non apprises : lues dans les fichiers du jeu installé.")
+        elif recipes_all and not unknown:
             lines.append("Non apprises : listées par le jeu sur Retail (addon à jour, fenêtre du métier).")
         for k, line in enumerate(lines):
             ui.text(line, "tiny", "label" if k == 0 else "gray", (x + 16, gy + 54 + k * 18))

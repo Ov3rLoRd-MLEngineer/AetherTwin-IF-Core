@@ -19,6 +19,8 @@ class CraftSystem:
     def __init__(self):
         self.professions = {}
         self.recipes = []
+        self.db_recipes = {}      # métier -> toutes ses recettes lues dans les tables du jeu (versions Classic)
+        self.db_folder = ""
 
     # ------------------------------------------------------------------ métiers
     def load_professions(self, data):
@@ -103,14 +105,30 @@ class CraftSystem:
         after = [r for r in self.recipes if r.get("source") == "game"]
         return before != after
 
+    def set_db_recipes(self, folder, profession_name, recipes):
+        """Recettes du métier lues dans les tables du jeu (recipe_db) pour la version `folder`."""
+        if folder != self.db_folder:
+            self.db_recipes, self.db_folder = {}, folder
+        self.db_recipes[profession_name] = list(recipes or [])
+
     def recipes_for(self, profession_name):
-        """Recettes d'un métier (le nom exporté peut différer légèrement du nom affiché : on tolère l'inclusion)."""
-        exact = [r for r in self.recipes if r["profession"] == profession_name]
-        if exact:
-            return exact
-        low = profession_name.lower()
-        return [r for r in self.recipes
-                if r["profession"].lower() in low or low in r["profession"].lower()]
+        """Recettes d'un métier (le nom exporté peut différer légèrement du nom affiché : on tolère l'inclusion),
+        complétées par celles des tables du jeu que l'addon n'a pas lues (pas encore apprises)."""
+        found = [r for r in self.recipes if r["profession"] == profession_name]
+        if not found:
+            low = profession_name.lower()
+            found = [r for r in self.recipes
+                     if r["profession"].lower() in low or low in r["profession"].lower()]
+        table = self.db_recipes.get(profession_name)
+        if not table:
+            return found
+        by_id = {r["id"]: r for r in table}
+        for recipe in found:                     # recette lue en jeu sans catégorie : palier du maître de métier
+            if not recipe.get("category") and recipe.get("id") in by_id:
+                recipe["category"] = by_id[recipe["id"]]["category"]
+        names = {r["name"] for r in found}
+        known = {r.get("id") for r in found}
+        return found + [r for r in table if r["id"] not in known and r["name"] not in names]
 
     def craft_item(self, recipe_id):
         for recipe in self.recipes:

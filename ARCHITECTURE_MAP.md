@@ -479,6 +479,7 @@ modules/
       profit.py
       quests.py
       README.md
+      recipe_db.py
       recipes.json
       requirements.txt
       routine.py
@@ -759,6 +760,7 @@ tests/
     test_obs_hud.py
     test_orihime.py
     test_profit.py
+    test_recipe_db.py
     test_retail_local.py
     test_routine.py
     test_settings_bnet.py
