@@ -384,8 +384,9 @@ l'environnement.
 
 **Vérifié** (Windows 10, Python 3.11 ; dates dans `PROJECT_STATUS.md`) :
 
-- `pytest` le 27/11/2026 : 1 143 tests réussis, 4 sautés (dont les tests sur GPU réel, ignorés par défaut ;
-  `AETHERTWIN_REAL_OLLAMA=1` pour les lancer). `ruff check .` propre. CI GitHub sous Windows verte sur `main`.
+- `pytest` le 07/12/2026 : 1 481 tests réussis, 17 sautés (dont les tests sur GPU réel, ignorés par défaut ;
+  `AETHERTWIN_REAL_OLLAMA=1` pour les lancer). `ruff check .` propre. Même suite verte sous WSL (Ubuntu 26.04), et
+  CI GitHub verte sous Windows **et** Ubuntu sur `main` (commit `c5f3a81`).
 - Installation à neuf depuis l'archive de la version (`setup.ps1`), puis toute la suite de tests dans la
   copie installée (`scripts/build_release.py --verify`, 25/11/2026).
 - Installation de l'archive sur une partition Windows 11 où seuls Ollama et le jeu étaient installés, donc
@@ -398,12 +399,17 @@ l'environnement.
 - `scantrad`, Professeur, calculatrice, outils des agents et serveurs MCP : essais réels avec `qwen3-27b`
   et `qwen2.5vl:7b`.
 - Moniteur GPU : lecture réelle des deux cartes par `pynvml`.
+- WoW Assistant et ses addons : essais en jeu sur Retail (version découverte, Ov3rLoRd). Les addons passent aussi
+  dans WowDevSandbox, le bac à sable qui simule l'API du jeu : 13 profils Retail, aucune erreur (SIMULÉ, 06/12).
 
 **Pas vérifié :**
 
 - La CI du tag `v0.1.0-concours` est rouge : son workflow lançait Ubuntu avant le portage (et avait une erreur de
-  YAML). Sur `main`, la CI tourne sous Windows **et** Ubuntu depuis le 28/11 (portage essayé d'abord en local
-  sous WSL : Ubuntu 26.04, Python 3.11) ; les quelques tests propres à Windows s'y sautent.
+  YAML). Sur `main`, elle tourne sous Windows et Ubuntu depuis le 28/11 ; les quelques tests propres à Windows
+  s'y sautent.
+- WoW Assistant sur Classic Era, Anniversary, MoP Classic et Forever : vérifié par simulation et par lecture des
+  fichiers du jeu, pas en jeu (essais en jeu limités à Retail depuis le 05/12). Le simulateur de talents Retail
+  n'a été vu que sur un arbre fictif.
 - Inoue par carte et les commandes GPU des modules : testés, pas encore essayés avec un vrai module PyTorch.
 - Les adaptateurs de jeu `log_tail` et `screen_ocr` sur un vrai jeu.
 - Les nœuds `mangastudio` dans un vrai ComfyUI.
@@ -411,13 +417,20 @@ l'environnement.
 
 ## Feuille de route
 
-En cours après le concours (détail dans `PROJECT_STATUS.md`) :
+Prochaines étapes de WoW Assistant, dans cet ordre :
 
+1. version entièrement anglophone (application, addons, README) ;
+2. installateur signé et page de présentation ;
+3. adresse dédiée aux retours, serveur MCP de mail, navigateur maison, envoi volontaire des données de quêtes ;
+4. sortie publique (au plus tard le 15/12/2026).
+
+En cours par ailleurs (détail dans `PROJECT_STATUS.md`) :
+
+- Qwen4-35B-A3B en local avec llama.cpp (table « engram » lue sur le SSD NVMe) ;
 - montage de la troisième carte graphique (achetée) et mesures à 48 Go ; 64 à 128 Go de RAM pour Strata ;
 - relais Cloud ⇄ Local : verser au dépôt le journal d'une bascule réelle ;
 - interface simplifiée pour un ComfyUI local (workflows `.json`, choix des modèles) ;
 - atelier circuits : autres machines, périphériques des microcontrôleurs, jusqu'à un jeu éducatif ;
-- WoW Assistant : essais en jeu des onglets récents ;
 - labos : plusieurs feuilles, cinétique, titrages d'oxydoréduction.
 
 Le laboratoire dont vient le projet est décrit dans [`research/overlord_notes.md`](research/overlord_notes.md).
