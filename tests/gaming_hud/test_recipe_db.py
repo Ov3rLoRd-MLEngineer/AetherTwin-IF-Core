@@ -72,8 +72,8 @@ def test_profession_recipes_from_game_tables() -> None:
 
 
 def test_table_recipes_complete_the_learned_ones() -> None:
-    from craft import CraftSystem
     import recipe_db
+    from craft import CraftSystem
     craft = CraftSystem()
     craft.load_professions([{"name": "Couture", "level": 90, "max": 150}])
     craft.load_game_recipes({"Couture": {"list": [{"id": 7623, "name": "Rouleau d'étoffe de lin", "mats": []}]}})
