@@ -17,7 +17,7 @@ def _refs(page: Path) -> list[str]:
 def test_local_links_and_images_exist() -> None:
     for page in PAGES.values():
         for ref in _refs(page):
-            if ref.startswith(("https://", "#")):
+            if ref.startswith(("https://", "#", "mailto:")):
                 continue
             target = (page.parent / ref.split("#")[0]).resolve()
             if ref.endswith("/"):
