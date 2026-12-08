@@ -1,6 +1,6 @@
 # WoW Assistant
 
-*English version: [README.en.md](README.en.md).*
+*English version: [README.en.md](README.en.md).* · Page de présentation : [`docs/wow-assistant/`](../../../docs/wow-assistant/index.html).
 
 Compagnon Python (Pygame) qui lit les données d'un addon WoW (HermesAssistant) via les SavedVariables.
 Lecture seule : aucune automatisation du jeu.

@@ -1,0 +1,46 @@
+"""Page de présentation de WoW Assistant (docs/wow-assistant) : liens locaux valides, FR et EN en miroir, rien qui
+soit chargé depuis un autre site (ni police, ni script, ni mesure d'audience)."""
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SITE = ROOT / "docs" / "wow-assistant"
+PAGES = {"fr": SITE / "index.html", "en": SITE / "en" / "index.html"}
+
+
+def _refs(page: Path) -> list[str]:
+    return re.findall(r'(?:src|href)="([^"]+)"', page.read_text(encoding="utf-8"))
+
+
+def test_local_links_and_images_exist() -> None:
+    for page in PAGES.values():
+        for ref in _refs(page):
+            if ref.startswith(("https://", "#")):
+                continue
+            target = (page.parent / ref.split("#")[0]).resolve()
+            if ref.endswith("/"):
+                target = target / "index.html"
+            assert target.is_file(), f"{page.relative_to(ROOT)} : {ref}"
+
+
+def test_nothing_is_loaded_from_another_site() -> None:
+    for page in [*PAGES.values(), SITE / "style.css"]:
+        text = page.read_text(encoding="utf-8")
+        assert "<script" not in text and "@import" not in text and "url(http" not in text
+        for tag in re.findall(r"<(?:img|link)[^>]+>", text):
+            assert "https://" not in tag, tag          # seuls les liens cliquables vont ailleurs
+
+
+def test_french_and_english_pages_mirror_each_other() -> None:
+    def shots(page: Path) -> list[str]:
+        return [Path(r).name for r in re.findall(r'<img[^>]+src="([^"]+)"', page.read_text(encoding="utf-8"))]
+
+    fr, en = (PAGES[k].read_text(encoding="utf-8") for k in ("fr", "en"))
+    assert shots(PAGES["fr"]) == shots(PAGES["en"]) and len(shots(PAGES["fr"])) == 9
+    assert fr.count('class="card"') == en.count('class="card"')
+    assert '<html lang="fr">' in fr and '<html lang="en">' in en
+    for text in (fr, en):
+        assert "releases/latest" in text and "Blizzard Entertainment" in text
+    assert "pas encore signé" in fr and "not signed yet" in en

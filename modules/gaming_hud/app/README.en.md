@@ -1,6 +1,6 @@
 # WoW Assistant (English)
 
-*Version française : [README.md](README.md).*
+*Version française : [README.md](README.md).* · Presentation page: [`docs/wow-assistant/en/`](../../../docs/wow-assistant/en/index.html).
 
 A Python (Pygame) companion app for World of Warcraft. It reads the game files and the data written by its addon,
 **HermesAssistant**, through the SavedVariables. **Read-only: it never automates anything in the game.**

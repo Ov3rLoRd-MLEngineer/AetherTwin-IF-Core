@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WoW Assistant — compagnon gratuit et local pour World of Warcraft</title>
+<meta name="description" content="WoW Assistant : application gratuite et locale qui lit vos données de jeu (personnage, sacs, quêtes, métiers, hôtel des ventes, combats) et un coach IA qui tourne sur votre PC. Aucune automatisation du jeu.">
+<link rel="stylesheet" href="style.css">
+<link rel="alternate" hreflang="en" href="en/">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#">WoW <span>Assistant</span></a>
+    <nav>
+      <a href="#fonctions">Fonctions</a>
+      <a href="#captures">Captures</a>
+      <a href="#versions">Versions du jeu</a>
+      <a href="#installer">Installer</a>
+      <a href="#confiance">Vie privée</a>
+    </nav>
+    <a class="lang" href="en/" hreflang="en" lang="en">English</a>
+  </div>
+</header>
+
+<main>
+  <div class="hero wrap">
+    <h1>WoW <span>Assistant</span></h1>
+    <p class="tagline">Un compagnon pour World of Warcraft, gratuit, qui tourne sur votre PC et ne touche jamais au jeu.</p>
+    <p class="sub">Il lit ce que le jeu et ses addons écrivent sur le disque : personnage, sacs, quêtes, métiers,
+      hôtel des ventes, combats. Il l'affiche dans des fenêtres claires ou en overlay au-dessus du jeu, et un coach
+      IA local répond à vos questions avec vos vraies données.</p>
+    <div class="cta">
+      <a class="btn" href="https://github.com/Ov3rLoRd-MLEngineer/AetherTwin-IF-Core/releases/latest">Télécharger pour Windows</a>
+      <a class="btn ghost" href="https://github.com/Ov3rLoRd-MLEngineer/AetherTwin-IF-Core/tree/main/modules/gaming_hud">Code source</a>
+    </div>
+    <div class="badges">
+      <span class="badge">100 % gratuit</span>
+      <span class="badge">Local, sans compte</span>
+      <span class="badge">Aucune automatisation du jeu</span>
+      <span class="badge">Français et anglais</span>
+      <span class="badge">Licence Apache 2.0</span>
+    </div>
+    <a class="shot-hero" href="../captures/wow_assistant/personnage.png">
+      <img src="../captures/wow_assistant/personnage.png" width="1730" height="984"
+           alt="Fenêtre Personnage de WoW Assistant : métiers, quêtes, sacs, équipement et caractéristiques">
+    </a>
+  </div>
+
+  <section id="fonctions">
+    <div class="wrap">
+      <h2>Ce qu'il fait</h2>
+      <div class="grid">
+        <div class="card"><h3>Tout votre personnage</h3>
+          <p>Équipement, caractéristiques, sacs et banques, métiers avec leurs recettes, Hauts Faits, collections,
+            réputations, monnaies : 16 onglets, un par sujet.</p></div>
+        <div class="card"><h3>Quêtes et montée de niveau</h3>
+          <p>Journal des quêtes, prochaine étape conseillée et parcours par zone avec l'addon Aether Quest ;
+            GPS en jeu vers l'objectif.</p></div>
+        <div class="card"><h3>Hôtel des ventes</h3>
+          <p>Prix relevés par vos propres scans, tendances, recettes rentables ; panneau dans l'hôtel des ventes
+            du jeu.</p></div>
+        <div class="card"><h3>Combats</h3>
+          <p>Compteur de dégâts et de soins, bilans détaillés après coup (sorts, cycle, chronologie) et alertes de
+            combat avec l'addon Orihime, voix comprise.</p></div>
+        <div class="card"><h3>Semaine et instances</h3>
+          <p>Routine avant la remise à zéro, verrouillages de donjons et de raids, Grande Chambre forte, pour chaque
+            version du jeu.</p></div>
+        <div class="card"><h3>Coach IA local</h3>
+          <p>Hermes répond avec vos données réelles. Il tourne sur votre PC (Ollama, LM Studio…) : rien n'est
+            envoyé en ligne sauf si vous choisissez vous-même un serveur distant.</p></div>
+        <div class="card"><h3>Overlay en jeu</h3>
+          <p>Touche F9 : les widgets s'affichent au-dessus du jeu (mode fenêtré), les clics passent à travers
+            les zones vides ; mode Focus pendant les combats.</p></div>
+        <div class="card"><h3>Pensé pour durer</h3>
+          <p>Code original, plus de 1 400 tests automatiques, intégration continue sur GitHub, crédits de chaque
+            source dans <code>THIRD_PARTY.md</code>.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="captures">
+    <div class="wrap">
+      <h2>Captures</h2>
+      <div class="gallery">
+        <figure><a href="../captures/wow_assistant/quetes.png"><img loading="lazy" src="../captures/wow_assistant/quetes.png" width="1730" height="984" alt="Journal des quêtes"></a>
+          <figcaption><b>Journal des quêtes</b> — objectifs, texte, donneur et receveur, GPS.</figcaption></figure>
+        <figure><a href="../captures/wow_assistant/talents_classic_era.png"><img loading="lazy" src="../captures/wow_assistant/talents_classic_era.png" width="1730" height="984" alt="Talents de Classic Era"></a>
+          <figcaption><b>Talents</b> — l'arbre de chaque version, lu dans les fichiers du jeu installé (ici Classic Era).</figcaption></figure>
+        <figure><a href="../captures/wow_assistant/hotel_des_ventes.png"><img loading="lazy" src="../captures/wow_assistant/hotel_des_ventes.png" width="1730" height="984" alt="Hôtel des ventes"></a>
+          <figcaption><b>Hôtel des ventes</b> — vos relevés de prix et leur évolution.</figcaption></figure>
+        <figure><a href="../captures/wow_assistant/collections.png"><img loading="lazy" src="../captures/wow_assistant/collections.png" width="1730" height="984" alt="Collections"></a>
+          <figcaption><b>Collections</b> — montures, mascottes, jouets, héritage, apparences, avec un aperçu.</figcaption></figure>
+        <figure><a href="../captures/wow_assistant/bestiaire.png"><img loading="lazy" src="../captures/wow_assistant/bestiaire.png" width="1730" height="984" alt="Bestiaire"></a>
+          <figcaption><b>Bestiaire</b> — créatures rencontrées, leurs aptitudes et leur butin.</figcaption></figure>
+        <figure><a href="../captures/wow_assistant/hauts_faits.png"><img loading="lazy" src="../captures/wow_assistant/hauts_faits.png" width="1730" height="984" alt="Hauts Faits"></a>
+          <figcaption><b>Hauts Faits</b> — par catégorie, avec la progression.</figcaption></figure>
+        <figure><a href="../captures/wow_assistant/semaine.png"><img loading="lazy" src="../captures/wow_assistant/semaine.png" width="1730" height="984" alt="Semaine"></a>
+          <figcaption><b>Semaine</b> — ce qu'il reste à faire avant la remise à zéro.</figcaption></figure>
+        <figure><a href="../captures/wow_assistant/metiers.png"><img loading="lazy" src="../captures/wow_assistant/metiers.png" width="1730" height="984" alt="Métiers"></a>
+          <figcaption><b>Métiers</b> — toutes les recettes, connues ou non.</figcaption></figure>
+      </div>
+    </div>
+  </section>
+
+  <section id="versions">
+    <div class="wrap">
+      <h2>Versions du jeu</h2>
+      <table>
+        <tr><th>Version</th><th>Gérée</th><th>Essayée</th></tr>
+        <tr><td>Retail</td><td>oui</td><td>en jeu (version découverte)</td></tr>
+        <tr><td>Classic Era</td><td>oui</td><td>par simulation et lecture des fichiers du jeu</td></tr>
+        <tr><td>Anniversary / TBC</td><td>oui</td><td>par simulation et lecture des fichiers du jeu</td></tr>
+        <tr><td>Mists of Pandaria Classic</td><td>oui</td><td>par simulation et lecture des fichiers du jeu</td></tr>
+        <tr><td>Forever</td><td>oui</td><td>par simulation et lecture des fichiers du jeu</td></tr>
+      </table>
+      <p style="color:var(--muted)">L'appli n'affiche que ce qui existe dans la version choisie. Les addons
+        (HermesAssistant, Aether Quest, Orihime) sont en anglais sur un client du jeu non français.</p>
+    </div>
+  </section>
+
+  <section id="installer">
+    <div class="wrap">
+      <h2>Installer</h2>
+      <ol class="steps">
+        <li><b>Téléchargez l'installateur</b> depuis la page des versions, et vérifiez au besoin son empreinte
+          SHA-256 publiée à côté.</li>
+        <li><b>Lancez-le</b> : il s'installe pour vous seul, sans droits d'administrateur, avec tout ce qu'il lui
+          faut (pas besoin d'installer Python).</li>
+        <li><b>Cochez la copie des addons</b> si vous le voulez : ils vont dans chaque version du jeu trouvée. Plus
+          tard : Paramètres généraux &gt; Jeu &gt; « Installer / mettre à jour les addons ».</li>
+        <li><b>En jeu, tapez <code>/ha save</code></b> : l'addon écrit vos données, l'appli les affiche.</li>
+      </ol>
+      <p class="note"><b>Installateur pas encore signé.</b> Un certificat de signature gratuit pour projets libres
+        est demandé et en attente. D'ici là, Windows peut afficher « Windows a protégé votre ordinateur » : cliquez
+        sur <i>Informations complémentaires</i> puis <i>Exécuter quand même</i>. Cette mention sera mise à jour
+        une fois le certificat obtenu.</p>
+    </div>
+  </section>
+
+  <section id="confiance">
+    <div class="wrap">
+      <h2>Vie privée et respect du jeu</h2>
+      <div class="grid">
+        <div class="card"><h3>Lecture seule</h3>
+          <p>L'appli lit des fichiers. Les addons n'utilisent que ce que le jeu permet aux addons, ne jouent
+            jamais à votre place et ne parlent qu'à vous, sur aucun canal public.</p></div>
+        <div class="card"><h3>Vos données restent chez vous</h3>
+          <p>Rien n'est envoyé en ligne, sauf ce que vous activez vous-même : un serveur IA distant, ou l'API
+            Battle.net (prix de l'hôtel des ventes) avec votre propre clé.</p></div>
+        <div class="card"><h3>Aucun fichier du jeu livré</h3>
+          <p>Icônes, modèles 3D et tables sont lus dans votre jeu installé ; ils ne sont jamais redistribués.</p></div>
+        <div class="card"><h3>Gratuit pour de bon</h3>
+          <p>Pas de version payante, pas de publicité, pas de compte à créer. Le code est ouvert, sous licence
+            Apache 2.0.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="retours">
+    <div class="wrap">
+      <h2>Un problème, une idée ?</h2>
+      <p style="color:var(--muted)">Ouvrez une demande sur
+        <a href="https://github.com/Ov3rLoRd-MLEngineer/AetherTwin-IF-Core/issues">GitHub</a> : version du jeu,
+        version de l'appli et ce qui s'est passé suffisent. Une adresse dédiée aux retours arrive bientôt.</p>
+      <ul class="plain">
+        <li><a href="https://github.com/Ov3rLoRd-MLEngineer/AetherTwin-IF-Core/blob/main/modules/gaming_hud/app/README.md">Guide complet (README)</a>, fenêtre par fenêtre, avec les limites connues</li>
+        <li><a href="https://github.com/Ov3rLoRd-MLEngineer/AetherTwin-IF-Core/blob/main/THIRD_PARTY.md">Crédits et licences des composants tiers</a></li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>WoW Assistant fait partie du projet AetherTwin, par Ov3rLoRd. Fait avec l'aide de l'IA, assumée : chaque
+      changement passe par des tests et une relecture.</p>
+    <p>World of Warcraft est une marque de Blizzard Entertainment. WoW Assistant est un projet indépendant, ni
+      affilié ni approuvé par Blizzard Entertainment.</p>
+  </div>
+</footer>
+</body>
+</html>

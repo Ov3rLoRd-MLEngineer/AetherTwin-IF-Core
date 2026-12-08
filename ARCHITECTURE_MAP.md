@@ -809,6 +809,7 @@ tests/
   test_build_release.py
   test_contention_demo.py
   test_hub_window.py
+  test_presentation_page.py
   test_relay_orchestrator.py
   test_repo_hygiene.py
   voice/
@@ -868,6 +869,11 @@ docs/
   HARDWARE_FIT.md
   RELEASE.md
   REVUE_JURY.md
+  wow-assistant/
+    en/
+      index.html
+    index.html
+    style.css
 research/
   .gitkeep
   overlord_notes.md

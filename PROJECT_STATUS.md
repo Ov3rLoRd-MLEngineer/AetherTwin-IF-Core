@@ -375,7 +375,11 @@ contexte, la VRAM d'une seule carte de 16 Go. Ollama les répartit donc sur les 
        désinstallation propre ; empreinte SHA-256 publiée à côté. Mention « non signé, certificat en attente »
        déjà dans `modules/gaming_hud/app/README.md` et `README.en.md`, **à mettre à jour** quand la signature
        gratuite pour projets libres (SignPath Foundation, demande à faire par Ov3rLoRd) sera accordée.
-    3. **Page de présentation FR/EN** : `À FAIRE`. Captures existantes, téléchargement, explication de l'alerte
+    3. **Page de présentation FR/EN** : **faite le 08/12** (`FAIT-NON-TESTÉ` en ligne) : `docs/wow-assistant/`
+       (français) et `docs/wow-assistant/en/` (anglais), statique, sans police, script ni ressource d'un autre
+       site ; vérifiée en rendu (Edge sans fenêtre, ordinateur et téléphone) et par `tests/test_presentation_page.py`.
+       À publier par GitHub Pages (réglage du dépôt, à faire par Ov3rLoRd : branche `main`, dossier `/docs`) ;
+       le bouton « Télécharger » pointe vers la dernière Release. Prévu au départ : Captures existantes, téléchargement, explication de l'alerte
        SmartScreen, crédits, points forts (gratuit, local, aucune automatisation du jeu, code original, tests et CI).
     4. **Relecture des licences** : `À FAIRE`. `THIRD_PARTY.md` complet, aucun fichier du jeu redistribué
        (le garde-fou `tests/test_repo_hygiene.py` le vérifie déjà pour les secrets).
