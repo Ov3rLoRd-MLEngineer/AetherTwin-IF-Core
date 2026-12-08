@@ -38,7 +38,7 @@ def test_french_and_english_pages_mirror_each_other() -> None:
         return [Path(r).name for r in re.findall(r'<img[^>]+src="([^"]+)"', page.read_text(encoding="utf-8"))]
 
     fr, en = (PAGES[k].read_text(encoding="utf-8") for k in ("fr", "en"))
-    assert shots(PAGES["fr"]) == shots(PAGES["en"]) and len(shots(PAGES["fr"])) == 9
+    assert shots(PAGES["fr"]) == shots(PAGES["en"]) and len(shots(PAGES["fr"])) == 10
     assert fr.count('class="card"') == en.count('class="card"')
     assert '<html lang="fr">' in fr and '<html lang="en">' in en
     for text in (fr, en):
