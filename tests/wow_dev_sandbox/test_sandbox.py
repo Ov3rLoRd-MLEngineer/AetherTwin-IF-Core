@@ -346,3 +346,22 @@ def test_hermes_addon_does_not_carry_a_bank_to_the_next_character(tmp_path: Path
     db = rt2.lua.globals().HermesAssistantCharDB
     assert db.owner == "Autre-Bac-à-sable" and db.characterBank is None and db.professions is None
     assert db.characterData.name == "Autre" and not rt2.errors
+
+
+def test_hermes_snapshot_refused_in_combat_is_retried_after(tmp_path: Path) -> None:
+    """Combat dans les 2 s qui suivent la connexion : l'instantané refusé est repris à la sortie du combat."""
+    addons = REPO / "modules" / "gaming_hud" / "addon"
+    rt = Runtime(_profile(), [addons], tmp_path / "WTF", wanted=["HermesAssistant"])
+    rt.start()
+    rt.run_for(3)
+    rt.save_variables()
+
+    second = _profile()
+    second["player"].update(name="Autre", guid="Player-9999-0002")
+    rt2 = Runtime(second, [addons], tmp_path / "WTF", wanted=["HermesAssistant"])
+    rt2.start()
+    result = Fight(rt2, {"health": 20000}, tmp_path / "combat.txt", seed=3).run()
+    assert result["secondes"] >= 2 and result["vaincu"]   # le combat couvre l'instantané de la connexion
+    rt2.run_for(6)
+    db = rt2.lua.globals().HermesAssistantCharDB
+    assert db.owner == "Autre-Bac-à-sable" and db.characterData.name == "Autre" and not rt2.errors

@@ -424,9 +424,22 @@ Prochaines étapes de WoW Assistant, dans cet ordre :
 3. adresse dédiée aux retours, serveur MCP de mail, navigateur maison, envoi volontaire des données de quêtes ;
 4. sortie publique (au plus tard le 15/12/2026).
 
+Après la sortie : des réponses vérifiées plutôt qu'inventées. Les essais du 07/12/2026 avec un modèle local
+montrent qu'il estime un compte au lieu de compter, et qu'il se trompe sur les sorts et les statistiques quand on ne
+lui donne pas les données. Pistes, chacune comme outil MCP que l'agent appelle :
+
+- recherche exacte dans les fichiers et les notes (trouver, compter, citer la ligne) ;
+- contexte complet du personnage envoyé à l'assistant : version du jeu, sorts, talents, statistiques ;
+- base de référence du jeu (sorts, objets, quêtes, recettes) avec le lexique français/anglais, tirée des fichiers du
+  jeu installé et de sources dont la licence le permet, toujours citées ;
+- priorités de chaque spécialisation d'après les listes d'actions de SimulationCraft (GPL) ;
+- référence de code vérifiée : fonctions réellement disponibles (bibliothèques Python installées, API Lua de chaque
+  version du jeu) pour lire, traduire et écrire du code sans fonction inventée.
+
 En cours par ailleurs (détail dans `PROJECT_STATUS.md`) :
 
-- Qwen4-35B-A3B en local avec llama.cpp (table « engram » lue sur le SSD NVMe) ;
+- Qwen4-35B-A3B en local avec llama.cpp (table « engram » lue sur le SSD NVMe) : banc Claude Code réussi le
+  07/12/2026 ; en jeu seulement après la troisième carte graphique (la mémoire vive est pleine) ;
 - montage de la troisième carte graphique (achetée) et mesures à 48 Go ; 64 à 128 Go de RAM pour Strata ;
 - relais Cloud ⇄ Local : verser au dépôt le journal d'une bascule réelle ;
 - interface simplifiée pour un ComfyUI local (workflows `.json`, choix des modèles) ;

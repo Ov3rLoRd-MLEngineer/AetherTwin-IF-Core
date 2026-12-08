@@ -2068,7 +2068,10 @@ function A:Snapshot(force)
     -- Jamais pendant un chargement / une déconnexion : les API renvoient alors du vide
     -- et écraseraient les bonnes données déjà enregistrées.
     if not A.worldReady then return false end
-    if InCombatLockdown() and not force then return false end
+    if InCombatLockdown() and not force then
+        A.snapshotAfterCombat = true   -- repris à la sortie du combat (PLAYER_REGEN_ENABLED)
+        return false
+    end
 
     local ok, char = pcall(self.CollectCharacter, self)
     if not ok or not char then return false end
@@ -2370,6 +2373,7 @@ frame:RegisterEvent("ADDON_LOADED")
 frame:RegisterEvent("PLAYER_ENTERING_WORLD")
 frame:RegisterEvent("PLAYER_LEAVING_WORLD")
 frame:RegisterEvent("PLAYER_LOGOUT")
+frame:RegisterEvent("PLAYER_REGEN_ENABLED")
 
 -- Événements facultatifs : certains n'existent pas selon la version du jeu
 local optionalEvents = {
@@ -2426,6 +2430,13 @@ frame:SetScript("OnEvent", function(_, event, arg1, arg2, arg3)
         C_Timer.After(45, function()
             if A.worldReady and not InCombatLockdown() and not IsInInstance() and A:ScansStale() then A:StartScans() end
         end)
+    elseif event == "PLAYER_REGEN_ENABLED" then
+        -- Un instantané refusé pendant le combat (par exemple 2 s après la connexion) est repris ici ;
+        -- sinon les données du personnage précédent restaient jusqu'au prochain événement du jeu.
+        if A.snapshotAfterCombat then
+            A.snapshotAfterCombat = false
+            A:ScheduleSnapshot()
+        end
     elseif event == "BARBER_SHOP_OPEN" or event == "BARBER_SHOP_APPEARANCE_APPLIED" then
         -- seul moment où le jeu donne la personnalisation : retenue pour la vue 3D de l'appli
         C_Timer.After(0.5, function() if A:StoreCustomization() then A:ScheduleSnapshot() end end)
