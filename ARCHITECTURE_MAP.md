@@ -575,6 +575,15 @@ modules/
     module.py
     README.md
     wsl.py
+  mail_mcp/
+    __init__.py
+    agent.py
+    mailbox.py
+    mcp_server.py
+    oauth.py
+    README.md
+    setup.py
+    vault.py
   mangastudio/
     __init__.py
     comfyui_nodes/
@@ -795,6 +804,9 @@ tests/
   linux_wsl/
     __init__.py
     test_linux_wsl.py
+  mail_mcp/
+    __init__.py
+    test_mail_mcp.py
   mangastudio/
     __init__.py
     test_mangastudio.py
@@ -2444,6 +2456,77 @@ Ubuntu sous WSL, pour les agents du Hub : état, commandes, fichiers.
   - `def run(self, command: str, cwd: str=WORKDIR, timeout: float=DEFAULT_TIMEOUT) -> dict[str, Any]`
   - `def read_file(self, path: str, max_bytes: int=200000) -> dict[str, Any]`
   - `def write_file(self, path: str, content: str, append: bool=False) -> dict[str, Any]`
+
+### `modules/mail_mcp/__init__.py`
+
+Serveur MCP de lecture du courrier (IMAP par OAuth) ; aucun envoi.
+
+*(aucun symbole public)*
+
+### `modules/mail_mcp/agent.py`
+
+Outils MCP du courrier : lister, chercher, lire, préparer un brouillon local. Aucun outil d'envoi.
+
+- **`class Context`** — Ce dont les outils ont besoin ; remplaçable dans les tests.
+  - `def accounts(self) -> list[dict[str, str]]`
+  - `def account(self, address: str='') -> dict[str, str]`
+  - `def access_token(self, acc: dict[str, str]) -> str`
+  - `def open(self, address: str='') -> Any`
+- `def imap_date(value: str) -> str` — « 2026-12-01 » ou « 01-Dec-2026 » → « 01-Dec-2026 » (format IMAP).
+- `def call_tool(name: str, args: dict[str, Any], ctx: Context | None=None) -> dict[str, Any]`
+
+### `modules/mail_mcp/mailbox.py`
+
+Lecture seule d'une boîte IMAP : dossiers ouverts par EXAMINE, messages lus par BODY.PEEK (aucun « lu » posé).
+
+- **`class MailError(RuntimeError)`**
+- `def guard(conn: Any) -> Any` — Enveloppe `conn._simple_command` : toute commande hors lecture lève MailError avant l'envoi.
+- `def connect(host: str, address: str, auth: bytes, factory: Callable[[str], Any]=lambda h: imaplib.IMAP4_SSL(h, timeout=30)) -> Any`
+- `def folders(conn: Any) -> list[str]`
+- `def search(conn: Any, folder: str='INBOX', text: str='', sender: str='', subject: str='', since: str='', unseen: bool=False, limit: int=20) -> list[dict[str, Any]]` — Derniers messages correspondant aux critères (les plus récents d'abord), en-têtes seulement.
+- `def headers(conn: Any, uid: str) -> dict[str, Any] | None`
+- `def read(conn: Any, folder: str, uid: str) -> dict[str, Any]` — Un message complet en texte (pièces jointes : nom et taille seulement, jamais ouvertes).
+
+### `modules/mail_mcp/mcp_server.py`
+
+Serveur MCP (stdio) du courrier : lecture seule par IMAP et OAuth, brouillons locaux, aucun envoi.
+
+*(aucun symbole public)*
+
+### `modules/mail_mcp/oauth.py`
+
+Connexion OAuth aux boîtes Gmail et Outlook, sans jamais voir le mot de passe de la boîte.
+
+- **`class OAuthError(RuntimeError)`**
+- `def post_form(url: str, data: dict[str, str]) -> dict[str, Any]` — POST application/x-www-form-urlencoded, réponse JSON (les erreurs OAuth reviennent aussi en JSON).
+- `def provider(name: str) -> dict[str, str]`
+- `def refresh(name: str, client_id: str, refresh_token: str, client_secret: str='', post: Post=post_form) -> dict[str, Any]` — Nouveau jeton d'accès (durée courte) à partir du jeton de renouvellement.
+- `def device_login(client_id: str, show: Callable[[str], None], post: Post=post_form, sleep: Callable[[float], None]=time.sleep) -> dict[str, Any]` — Microsoft : code d'appareil. `show` affiche l'adresse et le code ; renvoie la réponse du jeton.
+- `def pkce_pair() -> tuple[str, str]`
+- `def browser_login(client_id: str, client_secret: str, open_browser: Callable[[str], Any], post: Post=post_form, timeout: float=300) -> dict[str, Any]` — Google : consentement dans le navigateur, retour sur 127.0.0.1 (une requête, puis le serveur s'arrête).
+- `def xoauth2(address: str, access_token: str) -> bytes` — Chaîne d'authentification IMAP XOAUTH2.
+
+### `modules/mail_mcp/setup.py`
+
+Ajouter, lister ou retirer un compte de courrier. La connexion OAuth se fait dans le navigateur de l'utilisateur.
+
+- `def add(provider: str, address: str, client_id: str, data: Path=DATA, vault=None, login=None) -> None`
+- `def remove(address: str, data: Path=DATA, vault=None) -> bool`
+- `def main(argv: list[str] | None=None) -> int`
+
+### `modules/mail_mcp/vault.py`
+
+Coffre des jetons OAuth : Gestionnaire d'identification de Windows (CredWriteW / CredReadW), rien sur le disque.
+
+- **`class VaultError(RuntimeError)`**
+- **`class WindowsVault`** — Lecture, écriture et effacement d'un secret par compte.
+  - `def save(self, account: str, secret: str) -> None`
+  - `def load(self, account: str) -> str | None`
+  - `def delete(self, account: str) -> bool`
+- **`class MemoryVault`** — Coffre en mémoire pour les tests.
+  - `def save(self, account: str, secret: str) -> None`
+  - `def load(self, account: str) -> str | None`
+  - `def delete(self, account: str) -> bool`
 
 ### `modules/mangastudio/__init__.py`
 

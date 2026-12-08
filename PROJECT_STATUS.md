@@ -404,7 +404,11 @@ contexte, la VRAM d'une seule carte de 16 Go. Ollama les répartit donc sur les 
        **anonymisé** (ni nom de personnage, ni royaume, ni identifiant ; seulement quêtes, PNJ, coordonnées,
        version du jeu), montré au joueur avant tout envoi, avec son accord explicite et une licence de
        contribution claire. Chez nous : paquet séparé, jamais mélangé sans mention avec les bases GPL.
-    7. **Serveur MCP mail** : `À FAIRE`. IMAP/SMTP par OAuth (Gmail, Outlook) ; lecture d'abord (lister, lire,
+    7. **Serveur MCP mail** : **fait le 08/12** (`FAIT-TESTÉ` avec un faux serveur IMAP et le vrai coffre de
+       Windows ; `FAIT-NON-TESTÉ` sur une vraie boîte : il faut d'abord qu'Ov3rLoRd crée son identifiant
+       d'application chez Google ou Microsoft). `modules/mail_mcp/` : lecture seule garantie (EXAMINE, BODY.PEEK,
+       toute commande d'écriture refusée avant l'envoi), aucun outil d'envoi, brouillons `.eml` locaux, jeton de
+       renouvellement dans le Gestionnaire d'identification de Windows, aucun mot de passe. Prévu au départ : IMAP/SMTP par OAuth (Gmail, Outlook) ; lecture d'abord (lister, lire,
        chercher), brouillons ensuite ; **aucun envoi sans validation humaine** ; aucun mot de passe stocké
        (jeton OAuth dans le coffre de Windows).
     8. **Navigateur** : `À FAIRE`, le plus gros morceau. WebView2 par Tauri plutôt qu'un moteur maison ; flux RSS,
