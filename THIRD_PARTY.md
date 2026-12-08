@@ -21,6 +21,15 @@ Liste tenue à jour à chaque ajout de dépendance. Licences relevées dans les 
 | Paquet | Version | Licence | Usage |
 |---|---|---|---|
 | anthropic | 2.9.0 | MIT | backend `--backend api` du relais de développement uniquement |
+| pywebview (Windows : moteur WebView2 de Microsoft déjà présent dans Windows) | 6.2.1 | BSD-3-Clause | fenêtres web de WoW Assistant (Open WebUI, vidéo) ; livré par l'installateur |
+| pythonnet (avec `Python.Runtime.dll`) | 3.2.1 | MIT | dépendance Windows de pywebview |
+| clr_loader | 0.3.1 | MIT | dépendance de pythonnet |
+| cffi | 2.1.1 | MIT | dépendance de clr_loader et de sounddevice |
+| pycparser | 3.12 | BSD-3-Clause | dépendance de cffi |
+| bottle | 0.13.5 | MIT | dépendance de pywebview |
+| proxy_tools | 0.1.0 | MIT | dépendance de pywebview |
+| typing_extensions | 4.16.0 | PSF-2.0 | dépendance de pywebview |
+| Bibliothèques WebView2 de Microsoft incluses dans pywebview (`Microsoft.Web.WebView2.Core.dll`, `Microsoft.Web.WebView2.WinForms.dll`, `WebView2Loader.dll`) | — | licence du SDK WebView2 de Microsoft (redistribuable) | livrées telles quelles dans le paquet pywebview, non modifiées |
 
 ## Développement
 
@@ -87,6 +96,13 @@ chaque `.exe` produit). Livrés dans l'installateur, en plus de l'appli et des a
 
 La liste exacte (nom, version, licence) est écrite à la compilation dans `LICENCES_PYTHON.txt`, installé à côté
 de l'appli ; les textes complets restent dans chaque dossier `*.dist-info`. Aucun fichier du jeu n'est livré.
+
+## Page de présentation (`docs/wow-assistant/`)
+
+Textes, mise en page et feuille de style écrits pour le projet (licence du dépôt), sans police, script ni ressource
+d'un autre site. Les captures (`docs/captures/wow_assistant/`) montrent WoW Assistant et nos addons ; certaines laissent
+voir des éléments du jeu (rendu du personnage, icônes, décor), qui restent la propriété de Blizzard Entertainment
+et ne sont montrés qu'à titre d'illustration, avec la mention « non affilié à Blizzard » en bas de page.
 
 ## Outils externes (non distribués avec le projet)
 

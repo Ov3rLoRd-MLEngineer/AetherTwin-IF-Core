@@ -821,6 +821,7 @@ tests/
     test_sandbox.py
 docs/
   .gitkeep
+  .nojekyll
   CANDIDATURE.md
   captures/
     ether_hd2d_jardin.png

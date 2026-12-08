@@ -381,8 +381,13 @@ contexte, la VRAM d'une seule carte de 16 Go. Ollama les répartit donc sur les 
        À publier par GitHub Pages (réglage du dépôt, à faire par Ov3rLoRd : branche `main`, dossier `/docs`) ;
        le bouton « Télécharger » pointe vers la dernière Release. Prévu au départ : Captures existantes, téléchargement, explication de l'alerte
        SmartScreen, crédits, points forts (gratuit, local, aucune automatisation du jeu, code original, tests et CI).
-    4. **Relecture des licences** : `À FAIRE`. `THIRD_PARTY.md` complet, aucun fichier du jeu redistribué
-       (le garde-fou `tests/test_repo_hygiene.py` le vérifie déjà pour les secrets).
+    4. **Relecture des licences** : **faite le 08/12** (`FAIT-TESTÉ` pour la liste, licences lues dans les
+       métadonnées des paquets installés). Ajouts dans `THIRD_PARTY.md` : pywebview (BSD-3-Clause) et ses
+       dépendances Windows livrées par l'installateur (pythonnet, clr_loader, cffi, pycparser, bottle, proxy_tools,
+       typing_extensions), les bibliothèques WebView2 de Microsoft incluses dans pywebview, et une section pour la
+       page de présentation (captures, mention Blizzard). Aucun fichier du jeu suivi dans le dépôt (recherche des
+       formats BLP, M2, DB2, WMO, ADT, sons : aucun ; les 21 textures `.tga` des addons sont dessinées par nos
+       scripts). La liste exacte livrée sera aussi écrite dans `LICENCES_PYTHON.txt` à la compilation.
     5. **Retours des joueurs** : `À FAIRE`. Adresse dédiée (à créer par Ov3rLoRd), modèles d'Issues GitHub
        (bogue, idée, données de quêtes), entrée « Signaler un problème » dans l'appli qui prépare un brouillon
        (version du jeu, version de l'appli, erreurs Lua) que le joueur relit et envoie lui-même.
