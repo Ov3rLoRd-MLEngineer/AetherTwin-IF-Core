@@ -30,7 +30,7 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from tests.test_repo_hygiene import SECRET_PATTERNS, TEXT_SUFFIXES  # noqa: E402
+from tests.test_repo_hygiene import PROJECT_ADDRESSES, SECRET_PATTERNS, TEXT_SUFFIXES  # noqa: E402
 
 PRODUCT = "AetherTwin-IF-Core"
 # Fichiers qui ne doivent jamais partir dans l'archive, même s'ils avaient été commités par erreur.
@@ -73,6 +73,8 @@ def scan_archive(zf: zipfile.ZipFile) -> list[str]:
         text = zf.read(info).decode("utf-8", errors="replace")
         for label, pattern in SECRET_PATTERNS.items():
             for match in pattern.finditer(text):
+                if match.group(0).lower() in PROJECT_ADDRESSES:  # adresse publique du projet, voulue
+                    continue
                 line = text.count("\n", 0, match.start()) + 1
                 findings.append(f"{info.filename}:{line} — {label}")
     return findings
