@@ -170,7 +170,9 @@ AetherWow3D) et restent sur le PC, en cache par version dans `cache/game_referen
 Code source seulement dans le dépôt ; le programme compilé (`target/`) n'est pas versionné. Dépendances Rust
 téléchargées par `cargo` depuis crates.io à la compilation : Tauri 2 et ses bibliothèques (MIT ou Apache-2.0,
 `tauri-apps/tauri`), wry et tao (MIT ou Apache-2.0), webview2-com (MIT), et le moteur WebView2 de Windows déjà
-installé avec le système. Outils de compilation : Rust (rustup, MIT ou Apache-2.0), installés pour l'utilisateur.
+installé avec le système. Outils de compilation, installés pour l'utilisateur et non distribués : Rust (rustup,
+MIT ou Apache-2.0) et llvm-mingw 20261202 (mstorsjo/llvm-mingw : LLVM Apache-2.0 avec exception LLVM, mingw-w64
+ZPL / licences libres), pour `windres` et `dlltool`.
 
 ## Dictionnaire Æther (module `dict_lab`)
 

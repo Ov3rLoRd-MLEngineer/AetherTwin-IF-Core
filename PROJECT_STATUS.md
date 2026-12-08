@@ -431,8 +431,9 @@ contexte, la VRAM d'une seule carte de 16 Go. Ollama les répartit donc sur les 
        MCP `aethertwin_browser`. **Tauri (08/12 au soir)** : Rust installé pour l'utilisateur avec l'accord
        d'Ov3rLoRd (chaîne GNU, sans administrateur) ; fenêtre écrite (`modules/browser/tauri/`, aucune permission
        pour les pages, navigation limitée à http/https/fichier), préférée par `app.py` une fois compilée.
-       Compilation `EN COURS` : il manque le compilateur de ressources Windows (Build Tools de Visual Studio ou
-       llvm-mingw, au choix d'Ov3rLoRd), détails dans `modules/browser/tauri/README.md`.
+       Compilée le 08/12 avec llvm-mingw portable (choix d'Ov3rLoRd) et `rust-lld` : `FAIT-TESTÉ`, fenêtre
+       ouverte par `app.py` sur une adresse web et sur l'accueil local ; marche à suivre dans
+       `modules/browser/tauri/README.md`.
        Restent : onglets, lecture de PDF en texte, interface plus riche. Prévu au départ : le plus gros morceau. WebView2 par Tauri plutôt qu'un moteur maison ; flux RSS,
        favoris importés, lecture de fichiers (images, PDF, vidéo), exposé en MCP. Si le temps manque avant le
        15/12 : une première version (RSS et lecture de pages) et le reste après la sortie.
