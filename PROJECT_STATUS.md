@@ -344,7 +344,14 @@ contexte, la VRAM d'une seule carte de 16 Go. Ollama les répartit donc sur les 
    documentées, index en 5,3 s ; Classic Era 1.15.9 lu aussi). Piste 1 : `verif_grep` et `verif_count`. Piste 2 :
    version exacte du jeu en tête de chaque question à Hermes et dans `wow_character`. Piste 5 : `verif_python_api`
    (environnement installé) et `verif_lua_api` (documentation livrée par le jeu, lue dans ses fichiers), plus
-   `verif_edge_values`. Restent `À FAIRE` : pistes 3 (base de référence et lexique) et 4 (priorités SimulationCraft).
+   `verif_edge_values`. **Pistes 3 et 4 faites le 08/12 au soir** (`FAIT-TESTÉ` par
+   `tests/gaming_hud/test_game_reference.py` et `tests/verif/`, plus un essai réel) : `verif_game_ref` et
+   `verif_lexicon` (noms français des tables du jeu installé : 420 128 sorts, 176 633 objets, 14 289 hauts faits,
+   1 555 monnaies ; noms anglais des données générées par SimulationCraft, build 12.1.7.71319 comme le jeu, reliés
+   par numéro : « Orbe gelé » = « Frozen Orb ») et `verif_rotation` (liste d'actions par défaut de SimulationCraft,
+   chaque action reliée à son sort en français et en anglais, 1,1 s). Fichiers de SimulationCraft téléchargés à la
+   demande, jamais versionnés. Limites dites par les outils : pas de nom anglais pour les objets courants ni les
+   quêtes, pas de liste pour la plupart des soigneurs.
    Prévu au départ après la sortie publique de WoW Assistant. Constats : sans outil, le modèle estime un compte au lieu de compter ; sans
    données, il se trompe sur les sorts, les statistiques et la version du jeu ; dans le code, il oublie des cas
    limites (`NaN`, arrondi, nom vide) plutôt qu'il n'invente des fonctions. Pistes, chacune comme outil MCP :
@@ -421,7 +428,11 @@ contexte, la VRAM d'une seule carte de 16 Go. Ollama les répartit donc sur les 
        `tests/browser/test_browser.py`, sans réseau ; la fenêtre WebView2 elle-même `FAIT-NON-TESTÉ`).
        `modules/browser/` : flux RSS/Atom, lecture de pages en texte sans script, favoris importés depuis un export
        HTML, ouverture d'adresses et de fichiers locaux dans une fenêtre WebView2 (pywebview, déjà livré), serveur
-       MCP `aethertwin_browser`. Rust n'est pas installé : Tauri attend l'accord d'Ov3rLoRd pour le télécharger.
+       MCP `aethertwin_browser`. **Tauri (08/12 au soir)** : Rust installé pour l'utilisateur avec l'accord
+       d'Ov3rLoRd (chaîne GNU, sans administrateur) ; fenêtre écrite (`modules/browser/tauri/`, aucune permission
+       pour les pages, navigation limitée à http/https/fichier), préférée par `app.py` une fois compilée.
+       Compilation `EN COURS` : il manque le compilateur de ressources Windows (Build Tools de Visual Studio ou
+       llvm-mingw, au choix d'Ov3rLoRd), détails dans `modules/browser/tauri/README.md`.
        Restent : onglets, lecture de PDF en texte, interface plus riche. Prévu au départ : le plus gros morceau. WebView2 par Tauri plutôt qu'un moteur maison ; flux RSS,
        favoris importés, lecture de fichiers (images, PDF, vidéo), exposé en MCP. Si le temps manque avant le
        15/12 : une première version (RSS et lecture de pages) et le reste après la sortie.

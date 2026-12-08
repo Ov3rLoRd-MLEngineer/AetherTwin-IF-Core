@@ -149,6 +149,29 @@ Conversion de voix (module `voice`, `convert.py`). Les poids sont téléchargés
 VB-Cable (VB-Audio, donationware) n'est ni fourni ni téléchargé : la page donne le lien du site officiel et vérifie
 seulement s'il est installé.
 
+## Réponses vérifiées : données de SimulationCraft (téléchargées à la demande, hors du dépôt)
+
+Les outils `verif_rotation`, `verif_lexicon` et `verif_game_ref` (module `verif`, code dans
+`modules/gaming_hud/app/simc_data.py` et `game_reference.py`) lisent des fichiers du dépôt public de
+SimulationCraft, téléchargés à la première question dans `modules/gaming_hud/app/cache/simc/` (adresse fixe
+`raw.githubusercontent.com/simulationcraft/simc/midnight/…`, gardés une semaine). Rien n'est versionné ni
+redistribué ; chaque réponse cite le fichier et la licence.
+
+| Élément | Licence | Usage |
+|---|---|---|
+| SimulationCraft, listes d'actions par défaut (`ActionPriorityLists/default/*.simc`) | GPL-3.0 | priorités d'une spécialisation, citées telles quelles |
+| SimulationCraft, données générées `sc_spell_data.inc` et `item_data.inc` (build du jeu écrit en tête) | GPL-3.0 | noms anglais des sorts et de l'équipement, reliés par numéro aux noms français des tables du jeu installé |
+
+Les noms français viennent des tables du jeu installé (lecture seule, définitions WoWDBDefs déjà décrites pour
+AetherWow3D) et restent sur le PC, en cache par version dans `cache/game_reference/`.
+
+## Navigateur : fenêtre Tauri (`modules/browser/tauri/`, à compiler sur le PC)
+
+Code source seulement dans le dépôt ; le programme compilé (`target/`) n'est pas versionné. Dépendances Rust
+téléchargées par `cargo` depuis crates.io à la compilation : Tauri 2 et ses bibliothèques (MIT ou Apache-2.0,
+`tauri-apps/tauri`), wry et tao (MIT ou Apache-2.0), webview2-com (MIT), et le moteur WebView2 de Windows déjà
+installé avec le système. Outils de compilation : Rust (rustup, MIT ou Apache-2.0), installés pour l'utilisateur.
+
 ## Dictionnaire Æther (module `dict_lab`)
 
 Bibliothèques facultatives (`requirements-dict.txt`, `scripts\setup.ps1 -Dict`), ajoutées le 03/12/2026 :

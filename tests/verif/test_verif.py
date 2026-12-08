@@ -60,4 +60,56 @@ def test_tools_never_raise_and_mcp_listing() -> None:
     out = io.StringIO()
     SERVER.serve(io.StringIO(json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}) + "\n"), out)
     names = [t["name"] for t in json.loads(out.getvalue())["result"]["tools"]]
-    assert names == ["verif_grep", "verif_count", "verif_python_api", "verif_lua_api", "verif_edge_values"]
+    assert names == [
+        "verif_grep",
+        "verif_count",
+        "verif_python_api",
+        "verif_lua_api",
+        "verif_edge_values",
+        "verif_game_ref",
+        "verif_lexicon",
+        "verif_rotation",
+    ]
+
+
+def test_game_tools_reference_lexicon_rotation(monkeypatch: pytest.MonkeyPatch) -> None:
+    import simc_data
+
+    class FakeRef:
+        version, flavor = "12.1.7.71319", "retail"
+
+        def search(self, kind, query, limit):
+            return {"found": 1, "results": [{"kind": kind, "id": 133, "fr": "Boule de feu", "en": "Fireball"}]}
+
+        def translate(self, term, limit):
+            return {"found": 1, "kinds": {"spell": {"results": [{"fr": "Orbe gelé", "en": "Frozen Orb"}]}}}
+
+        def names(self, kind):
+            return {84714: "Orbe gelé"}
+
+    monkeypatch.setattr(agent, "_game_path", lambda game="": "F:/jeu/_retail_")
+    monkeypatch.setattr(agent, "_reference", lambda game="": FakeRef())
+    monkeypatch.setattr(
+        simc_data,
+        "rotation",
+        lambda cls, spec: {
+            "file": f"{cls.lower()}_{spec}.simc",
+            "lists": {"default": [{"action": "frozen_orb", "options": {}, "condition": "", "comment": ""}], "aoe": []},
+            "source": {"url": "https://raw.githubusercontent.com/simulationcraft/simc/x"},
+        },
+    )
+    monkeypatch.setattr(simc_data, "english_names", lambda kind: ("12.1.7.71319", {84714: "Frozen Orb"}, {}))
+    names = [t["function"]["name"] for t in agent.TOOL_SPECS]
+    assert {"verif_game_ref", "verif_lexicon", "verif_rotation"} <= set(names)
+    ref = agent.call_tool("verif_game_ref", {"kind": "spell", "query": "boule de feu"})
+    assert ref["ok"] and ref["game"] == "12.1.7.71319" and ref["results"][0]["en"] == "Fireball"
+    assert agent.call_tool("verif_lexicon", {"term": "Frozen Orb"})["found"] == 1
+    rot = agent.call_tool("verif_rotation", {"class": "Mage", "spec": "Givre"})
+    assert rot["ok"] and rot["file"] == "mage_frost.simc" and rot["order"] == ["default", "aoe"]
+    assert rot["lists"]["default"][0]["spell"] == {"id": 84714, "en": "Frozen Orb", "fr": "Orbe gelé"}
+    assert "GPL-3.0" in rot["source"] and "talents" in rot["note"]
+    one = agent.call_tool("verif_rotation", {"class": "mage", "spec": "frost", "list": "aoe"})
+    assert list(one["lists"]) == ["aoe"]
+    bad = agent.call_tool("verif_rotation", {"class": "mage", "spec": "frost", "list": "rien"})
+    assert not bad["ok"] and "liste inconnue" in bad["error"]
+    assert not agent.call_tool("verif_rotation", {"class": "barde", "spec": "x"})["ok"]

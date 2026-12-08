@@ -5,7 +5,11 @@ citent au lieu de laisser le modèle estimer.
   * verif_count       : compte exact dans un texte (caractères, mots, lignes, occurrences) ;
   * verif_python_api  : fonctions réellement présentes dans une bibliothèque Python installée, avec leur signature ;
   * verif_lua_api     : API Lua du jeu documentée par le jeu installé lui-même (Blizzard_APIDocumentationGenerated) ;
-  * verif_edge_values : valeurs limites à essayer avant de déclarer un code juste (NaN, vide, très grand…).
+  * verif_edge_values : valeurs limites à essayer avant de déclarer un code juste (NaN, vide, très grand…) ;
+  * verif_game_ref    : base de référence du jeu installé (sorts, objets, hauts faits, monnaies), noms français
+                        des tables du jeu et noms anglais de SimulationCraft, reliés par numéro ;
+  * verif_lexicon     : lexique français/anglais des sorts et de l'équipement ;
+  * verif_rotation    : priorités d'une spécialisation d'après la liste d'actions par défaut de SimulationCraft.
 
 Les outils ne lèvent jamais : erreur → {"ok": False, "error": …}. Lecture seule partout.
 """
@@ -302,14 +306,46 @@ TOOL_SPECS: list[dict[str, Any]] = [
         {"kind": {"type": "string", "enum": ["all", *EDGE_VALUES]}},
         [],
     ),
+    _spec(
+        "verif_game_ref",
+        "Base de référence du JEU INSTALLÉ : sorts et effets, objets, hauts faits, monnaies. Nom français tiré "
+        "des tables du jeu (version exacte), nom anglais de SimulationCraft pour les sorts et l'équipement, "
+        "numéro. Un numéro cherche directement. Les titres de quêtes n'y sont pas (base d'Aether Quest).",
+        {
+            "kind": {"type": "string", "enum": ["spell", "item", "achievement", "currency"]},
+            "query": {"type": "string", "description": "Nom (français ou anglais, sans souci des accents) ou numéro."},
+            "game": {"type": "string", "description": "Dossier de version, défaut : celui de WoW Assistant."},
+            "limit": {"type": "number"},
+        },
+        ["kind", "query"],
+    ),
+    _spec(
+        "verif_lexicon",
+        "Lexique français/anglais vérifié : un nom de sort ou d'équipement dans l'autre langue, avec les "
+        "numéros. Pour traduire un guide anglais ou répondre avec les noms du client français.",
+        {"term": {"type": "string"}, "game": {"type": "string"}, "limit": {"type": "number"}},
+        ["term"],
+    ),
+    _spec(
+        "verif_rotation",
+        "Priorités d'une spécialisation d'après la liste d'actions par défaut de SimulationCraft (GPL), "
+        "chaque action reliée à son sort (numéro, nom anglais, nom français du jeu installé), avec ses "
+        "conditions et les commentaires des auteurs. À citer ; ne pas inventer de rotation sans elle.",
+        {
+            "class": {"type": "string", "description": "Classe, en français ou en anglais (ex. mage, chaman)."},
+            "spec": {"type": "string", "description": "Spécialisation (ex. givre, frost, maîtrise des bêtes)."},
+            "list": {"type": "string", "description": "Une seule liste (ex. cds, aoe) ; défaut : toutes."},
+            "game": {"type": "string"},
+        },
+        ["class", "spec"],
+    ),
 ]
 
 
-def lua_api(query: str, kind: str = "all", game: str = "", limit: int = 20) -> dict[str, Any]:
+def _game_path(game: str = "") -> str:
+    """Dossier de version du jeu : celui choisi dans WoW Assistant, ou un frère (`_classic_era_`…)."""
     if str(APP_DIR) not in sys.path:
         sys.path.insert(0, str(APP_DIR))
-    import api_docs
-
     from config import WoWConfig
 
     game_path = WoWConfig.WOW_PATH
@@ -324,6 +360,13 @@ def lua_api(query: str, kind: str = "all", game: str = "", limit: int = 20) -> d
         game_path = os.path.join(os.path.dirname(os.path.normpath(game_path)), game)
     if not os.path.isdir(game_path):
         raise FileNotFoundError(f"version du jeu introuvable : {game_path}")
+    return game_path
+
+
+def lua_api(query: str, kind: str = "all", game: str = "", limit: int = 20) -> dict[str, Any]:
+    game_path = _game_path(game)
+    import api_docs
+
     index = api_docs.index_for(game_path)
     hits = api_docs.search(index, query, kind if kind in ("functions", "events", "tables") else "all", limit)
     return {
@@ -339,6 +382,58 @@ def lua_api(query: str, kind: str = "all", game: str = "", limit: int = 20) -> d
             "Classic) n'y figurent pas toujours : ne pas l'affirmer sans autre preuve (code de "
             "l'interface de Blizzard, essai en jeu ou dans WowDevSandbox)."
         ),
+    }
+
+
+_REFERENCES: dict[str, Any] = {}
+
+
+def _reference(game: str = "") -> Any:
+    game_path = _game_path(game)
+    import game_reference
+
+    if game_path not in _REFERENCES:  # les noms restent en mémoire : la deuxième question est immédiate
+        _REFERENCES[game_path] = game_reference.Reference(game_path)
+    return _REFERENCES[game_path]
+
+
+def game_ref(kind: str, query: str, game: str = "", limit: int = 20) -> dict[str, Any]:
+    ref = _reference(game)
+    res = ref.search(kind, query, limit)
+    return {"game": ref.version, "flavor": ref.flavor, **res}
+
+
+def lexicon(term: str, game: str = "", limit: int = 10) -> dict[str, Any]:
+    ref = _reference(game)
+    return {"game": ref.version, **ref.translate(term, limit)}
+
+
+def rotation(cls: str, spec: str, list_name: str = "", game: str = "") -> dict[str, Any]:
+    _game_path(game)
+    import simc_data
+
+    class_file = simc_data.class_token(cls)
+    rot = simc_data.rotation(class_file, simc_data.spec_token(spec))
+    ref = _reference(game)
+    build, english, _meta = simc_data.english_names("spell")
+    simc_data.annotate(rot["lists"], english, ref.names("spell"))
+    lists = rot["lists"]
+    if list_name:
+        if list_name not in lists:
+            raise ValueError(f"liste inconnue : {list_name} (listes : {', '.join(lists)})")
+        lists = {list_name: lists[list_name]}
+    src = rot["source"]
+    return {
+        "file": rot["file"],
+        "order": list(rot["lists"]),
+        "lists": lists,
+        "source": f"SimulationCraft (GPL-3.0), {src.get('url', '')}",
+        "stale": bool(src.get("stale")),
+        "game": ref.version,
+        "spell_data_build": build,
+        "note": "Liste d'actions par défaut de SimulationCraft : priorités pour la simulation, conditions écrites "
+        "dans sa syntaxe (talent.x, buff.y.up, active_enemies…). Elle suppose les talents de la simulation : "
+        "le dire si le personnage en a d'autres. Citer la source.",
     }
 
 
@@ -382,6 +477,31 @@ def call_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
         if name == "verif_edge_values":
             kind = str(args.get("kind") or "all")
             return {"ok": True, "values": EDGE_VALUES if kind == "all" else {kind: EDGE_VALUES[kind]}}
+        if name == "verif_game_ref":
+            return {
+                "ok": True,
+                **game_ref(
+                    str(args["kind"]),
+                    str(args["query"]),
+                    str(args.get("game") or ""),
+                    int(args.get("limit") or 20),
+                ),
+            }
+        if name == "verif_lexicon":
+            return {
+                "ok": True,
+                **lexicon(str(args["term"]), str(args.get("game") or ""), int(args.get("limit") or 10)),
+            }
+        if name == "verif_rotation":
+            return {
+                "ok": True,
+                **rotation(
+                    str(args["class"]),
+                    str(args["spec"]),
+                    str(args.get("list") or ""),
+                    str(args.get("game") or ""),
+                ),
+            }
         return {"ok": False, "error": f"outil inconnu : {name}"}
     except Exception as e:  # les outils ne lèvent jamais
         return {"ok": False, "error": f"{type(e).__name__}: {e}"}

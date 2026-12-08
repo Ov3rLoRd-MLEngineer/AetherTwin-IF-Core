@@ -283,6 +283,18 @@ modules/
     feeds.py
     mcp_server.py
     README.md
+    tauri/
+      .gitignore
+      build.rs
+      capabilities/
+        aucune.json
+      Cargo.toml
+      icons/
+        icon.ico
+      README.md
+      src/
+        main.rs
+      tauri.conf.json
     web.py
   calc_cas/
     __init__.py
@@ -464,6 +476,7 @@ modules/
       focus.py
       game_connection.py
       game_db_icons.py
+      game_reference.py
       gamedata.py
       gameversion.py
       hermes_bridge.py
@@ -501,6 +514,7 @@ modules/
       routine.py
       settings.py
       simc.py
+      simc_data.py
       snapcache.py
       tabs.py
       tabs_bestiary.py
@@ -785,6 +799,7 @@ tests/
     test_empty_model.py
     test_forever.py
     test_game_icons.py
+    test_game_reference.py
     test_gameversion.py
     test_hermes.py
     test_i18n.py
@@ -1381,7 +1396,7 @@ Fenêtre du navigateur (moteur WebView2 de Windows, par pywebview) et sa page d'
 
 - `def home_html(ctx: Context, read_feeds: bool=True) -> str`
 - `def target_url(target: str, ctx: Context) -> str`
-- `def main(argv: list[str] | None=None, start: Any=None) -> int`
+- `def main(argv: list[str] | None=None, start: Any=None, tauri_exe: Path=TAURI_EXE) -> int`
 
 ### `modules/browser/bookmarks.py`
 
@@ -2929,6 +2944,9 @@ Réponses vérifiées plutôt qu'inventées (point 9 de PROJECT_STATUS) : des ou
 - `def count(text: str, needle: str='', regex: bool=False, ignore_case: bool=False) -> dict[str, Any]`
 - `def python_api(name: str) -> dict[str, Any]`
 - `def lua_api(query: str, kind: str='all', game: str='', limit: int=20) -> dict[str, Any]`
+- `def game_ref(kind: str, query: str, game: str='', limit: int=20) -> dict[str, Any]`
+- `def lexicon(term: str, game: str='', limit: int=10) -> dict[str, Any]`
+- `def rotation(cls: str, spec: str, list_name: str='', game: str='') -> dict[str, Any]`
 - `def call_tool(name: str, args: dict[str, Any]) -> dict[str, Any]`
 
 ### `modules/verif/mcp_server.py`
