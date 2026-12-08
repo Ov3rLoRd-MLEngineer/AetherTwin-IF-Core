@@ -1,0 +1,20 @@
+name: "Idée / Idea"
+description: "Une amélioration ou une nouvelle fonction. / An improvement or a new feature."
+title: "[Idée] "
+labels: ["idée"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        WoW Assistant ne joue jamais à ta place : aucune automatisation du jeu (pas de clic, de touche ni d'action envoyée au jeu).
+        WoW Assistant never plays for you: no game automation (no click, key or action sent to the game).
+  - type: textarea
+    id: idee
+    attributes:
+      label: "Ton idée / Your idea"
+    validations:
+      required: true
+  - type: textarea
+    id: pourquoi
+    attributes:
+      label: "À quoi elle servirait / What it would help with"

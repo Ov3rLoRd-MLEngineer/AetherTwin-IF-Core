@@ -3260,6 +3260,18 @@ class UI:
                 job["done"] = True
         threading.Thread(target=work, daemon=True).start()
 
+    def _report_problem(self):
+        """Copie un brouillon de signalement (versions seulement) et ouvre le formulaire des Issues GitHub."""
+        import addon_install
+        import report
+        text = report.draft(addon_install.addon_roots(WoWConfig.WOW_PATH), i18n.language())
+        try:
+            clipboard.set_text(text)
+            self.modal["report_msg"] = ("Brouillon copié : relis-le et colle-le dans le formulaire.", True)
+        except Exception as e:
+            self.modal["report_msg"] = (f"Copie impossible : {e}", False)
+        webbrowser.open(report.ISSUES_URL)
+
     def _settings_game(self, m, x, y, rect):
         self.text("Jeu : emplacement de World of Warcraft", "medium", "gold", (x, y), shadow=True)
         y += 34
@@ -3315,8 +3327,13 @@ class UI:
             text, ok = (("Copie en cours…", True) if busy else job["result"])
             self.text(self.fit(text, "small", rect.w - 48 - 352), "small", "green" if ok else "orange", (x + 352, y + 6))
         y += 40
+        self.pill((x, y, 340, 32), "Signaler un problème", False, self._report_problem)
+        if m.get("report_msg"):
+            text, ok = m["report_msg"]
+            self.text(self.fit(text, "small", rect.w - 48 - 352), "small", "green" if ok else "orange", (x + 352, y + 6))
+        y += 40
         connected = WoWConfig.is_wow_installed()
-        self.text("Dossier actuellement utilisé : " + WoWConfig.WOW_PATH, "tiny", "green" if connected else "red", (x, y))
+        self.text(self.fit(i18n.tr("Dossier actuellement utilisé : ") + WoWConfig.WOW_PATH, "tiny", rect.w - 48), "tiny", "green" if connected else "red", (x, y))
         from tabs_market import bnet_settings
         y += 34
         pygame.draw.line(self.screen, C["header_border"], (x, y), (x + rect.w - 48, y), 1)

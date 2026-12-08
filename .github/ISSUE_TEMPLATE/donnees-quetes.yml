@@ -1,0 +1,40 @@
+name: "Données de quêtes / Quest data"
+description: "Une quête, un PNJ ou une position faux ou manquant dans Aether Quest. / A wrong or missing quest, NPC or position in Aether Quest."
+title: "[Quêtes] "
+labels: ["données de quêtes"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Ce que tu envoies ici est publié sous la licence du dépôt (Apache-2.0), dans un paquet de données à part, jamais mélangé aux bases GPL.
+        Ne copie rien d'un site tiers (bases de données de quêtes, guides) : seulement ce que tu as vu en jeu.
+
+        What you send here is published under the repository licence (Apache-2.0), in a separate data pack, never mixed with the GPL data.
+        Do not copy anything from a third-party site (quest databases, guides): only what you saw in game.
+  - type: input
+    id: quete
+    attributes:
+      label: "Quête (nom et numéro si connu) / Quest (name and ID if known)"
+    validations:
+      required: true
+  - type: dropdown
+    id: version
+    attributes:
+      label: "Version du jeu / Game version"
+      options: ["Retail", "Classic (MoP)", "Classic Era", "Anniversary / TBC", "Autre / Other"]
+    validations:
+      required: true
+  - type: textarea
+    id: quoi
+    attributes:
+      label: "Ce qui est faux ou manquant / What is wrong or missing"
+      description: "PNJ, zone, coordonnées (ex. 45,3 62,1), prérequis... / NPC, zone, coordinates (e.g. 45.3 62.1), prerequisites..."
+    validations:
+      required: true
+  - type: checkboxes
+    id: accord
+    attributes:
+      label: "Accord / Agreement"
+      options:
+        - label: "J'accepte que ces informations soient publiées sous Apache-2.0. / I agree these details are published under Apache-2.0."
+          required: true

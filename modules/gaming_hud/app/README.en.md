@@ -34,6 +34,12 @@ Python. The addons are copied into every game version found: a checkbox in the i
 `AetherQuest_Data` and `Orihime_Regles` are never touched). Without the installer: `python addon_install.py`
 (or `--dry-run` to see what would be copied).
 
+## Reporting a problem
+
+Settings > Game > "Report a problem" copies a draft to the clipboard (app, addon and game versions; no folder
+path, character or account name) and opens the GitHub Issues form: bug, idea or quest data. You read it, complete
+it and send it yourself; the app sends nothing. To see Lua errors in game: `/console scriptErrors 1` then `/reload`.
+
 ## Language
 
 - App: Settings > Game > **Language**: Français or English, applied at once and kept in `settings.json`

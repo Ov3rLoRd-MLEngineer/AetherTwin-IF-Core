@@ -1698,5 +1698,7 @@
  "{0} erreur(s) : {1}": "{0} error(s): {1}",
  "{0} fichier(s) copié(s) dans {1} version(s) du jeu ; en jeu : /reload": "{0} file(s) copied into {1} game version(s); in game: /reload",
  "Addons déjà à jour dans {0} version(s) du jeu.": "Addons already up to date in {0} game version(s).",
- "absent : bouton « Installer / mettre à jour les addons » ci-dessous": "missing: use the “Install / update the addons” button below"
+ "absent : bouton « Installer / mettre à jour les addons » ci-dessous": "missing: use the “Install / update the addons” button below",
+ "Signaler un problème": "Report a problem",
+ "Brouillon copié : relis-le et colle-le dans le formulaire.": "Draft copied: read it and paste it into the form."
 }

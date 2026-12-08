@@ -1,0 +1,39 @@
+name: "Bogue / Bug"
+description: "Quelque chose ne marche pas dans WoW Assistant ou ses addons. / Something is broken in WoW Assistant or its addons."
+title: "[Bogue] "
+labels: ["bogue"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Merci ! Le bouton « Signaler un problème » de l'appli (Réglages > Jeu) copie un brouillon tout prêt : colle-le dans « Brouillon de l'appli ».
+        N'écris ni mot de passe, ni adresse mail, ni nom de compte Battle.net. Le nom du personnage n'est pas utile.
+
+        Thanks! The app's "Report a problem" button (Settings > Game) copies a ready-made draft: paste it into "App draft".
+        Do not write any password, email address or Battle.net account name. The character name is not needed.
+  - type: textarea
+    id: brouillon
+    attributes:
+      label: "Brouillon de l'appli / App draft"
+      description: "Versions de l'appli, des addons et du jeu. / App, addon and game versions."
+      render: text
+  - type: textarea
+    id: quoi
+    attributes:
+      label: "Ce qui s'est passé / What happened"
+      description: "Ce que tu faisais, ce que tu attendais, ce que tu as vu. / What you did, what you expected, what you saw."
+    validations:
+      required: true
+  - type: textarea
+    id: erreur
+    attributes:
+      label: "Message d'erreur Lua / Lua error message"
+      description: "En jeu : /console scriptErrors 1 puis /reload pour afficher les erreurs. / In game: /console scriptErrors 1 then /reload to show errors."
+      render: text
+  - type: dropdown
+    id: version
+    attributes:
+      label: "Version du jeu / Game version"
+      options: ["Retail", "Classic (MoP)", "Classic Era", "Anniversary / TBC", "Autre / Other"]
+    validations:
+      required: true

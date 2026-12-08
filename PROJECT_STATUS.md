@@ -388,9 +388,14 @@ contexte, la VRAM d'une seule carte de 16 Go. Ollama les répartit donc sur les 
        page de présentation (captures, mention Blizzard). Aucun fichier du jeu suivi dans le dépôt (recherche des
        formats BLP, M2, DB2, WMO, ADT, sons : aucun ; les 21 textures `.tga` des addons sont dessinées par nos
        scripts). La liste exacte livrée sera aussi écrite dans `LICENCES_PYTHON.txt` à la compilation.
-    5. **Retours des joueurs** : `À FAIRE`. Adresse dédiée (à créer par Ov3rLoRd), modèles d'Issues GitHub
-       (bogue, idée, données de quêtes), entrée « Signaler un problème » dans l'appli qui prépare un brouillon
-       (version du jeu, version de l'appli, erreurs Lua) que le joueur relit et envoie lui-même.
+    5. **Retours des joueurs** : **fait le 08/12** sauf l'adresse dédiée (à créer par Ov3rLoRd). Modèles d'Issues
+       GitHub bilingues dans `.github/ISSUE_TEMPLATE/` (bogue, idée, données de quêtes avec accord de licence
+       Apache-2.0, Issues vides désactivées) ; bouton « Signaler un problème » (Réglages > Jeu, `report.py`) qui copie
+       un brouillon (versions de l'appli, des addons et du jeu, Windows, langue ; ni chemin, ni nom de personnage ou
+       de compte) et ouvre le formulaire ; le joueur relit et envoie lui-même. Les erreurs Lua ne sont pas lues
+       automatiquement (aucune capture dans l'addon) : le formulaire explique `/console scriptErrors 1`.
+       `FAIT-TESTÉ` par `tests/gaming_hud/test_report.py` (brouillon, formulaires, bouton avec capture) ;
+       formulaires `FAIT-NON-TESTÉ` sur GitHub tant que ce n'est pas poussé. Page et README mis à jour.
     6. **Données de quêtes des joueurs** : `À FAIRE`. Bouton « Préparer mes données de quêtes » : fichier
        **anonymisé** (ni nom de personnage, ni royaume, ni identifiant ; seulement quêtes, PNJ, coordonnées,
        version du jeu), montré au joueur avant tout envoi, avec son accord explicite et une licence de

@@ -37,6 +37,13 @@ Python. Les addons se copient dans chaque version du jeu trouvée : case à coch
 rien n'est supprimé ; `AetherQuest_Data` et `Orihime_Regles` ne sont jamais touchés). Sans installateur :
 `python addon_install.py` (ou `--dry-run` pour voir ce qui serait copié).
 
+## Signaler un problème
+
+Réglages > Jeu > « Signaler un problème » copie un brouillon dans le presse-papier (versions de l'appli,
+des addons et du jeu ; ni chemin de dossier, ni nom de personnage ou de compte) et ouvre le formulaire des Issues
+GitHub : bogue, idée ou données de quêtes. Le joueur relit, complète et envoie lui-même ; l'appli n'envoie rien.
+Pour voir les erreurs Lua en jeu : `/console scriptErrors 1` puis `/reload`.
+
 ## Les fenêtres
 
 Les captures ci-dessous sont prises hors écran, sur une sauvegarde de test ; elles montrent la version Retail, sauf

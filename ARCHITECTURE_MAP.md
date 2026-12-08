@@ -485,6 +485,7 @@ modules/
       README.md
       recipe_db.py
       recipes.json
+      report.py
       requirements.txt
       routine.py
       settings.py
@@ -769,6 +770,7 @@ tests/
     test_orihime.py
     test_profit.py
     test_recipe_db.py
+    test_report.py
     test_retail_local.py
     test_routine.py
     test_settings_bnet.py
@@ -885,6 +887,11 @@ assets/
 logs/
   CHANGELOG_DEV.md
 .github/
+  ISSUE_TEMPLATE/
+    bogue.yml
+    config.yml
+    donnees-quetes.yml
+    idee.yml
   workflows/
     tests.yml
 ```
