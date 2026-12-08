@@ -1,0 +1,19 @@
+[package]
+name = "aethertwin-navigateur"
+version = "0.1.0"
+description = "Fenêtre du navigateur d'AetherTwin (WebView2 par Tauri)"
+license = "Apache-2.0"
+edition = "2021"
+publish = false
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true

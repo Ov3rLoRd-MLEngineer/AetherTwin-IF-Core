@@ -5,11 +5,14 @@
     .venv\\Scripts\\python.exe modules\browser\app.py C:\\…\\photo.png  un fichier local (image, PDF, vidéo)
 
 L'accueil est un fichier HTML écrit dans `data/browser/accueil.html` : textes échappés, aucun script venu d'ailleurs.
+Si la fenêtre Tauri est compilée (`tauri/target/release/aethertwin-navigateur.exe`, voir tauri/README.md), elle est
+préférée à pywebview : même moteur WebView2, sans Python dans la fenêtre.
 """
 
 from __future__ import annotations
 
 import html
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any
@@ -78,11 +81,17 @@ def target_url(target: str, ctx: Context) -> str:
     return web.check_url(target)
 
 
-def main(argv: list[str] | None = None, start: Any = None) -> int:
+TAURI_EXE = Path(__file__).resolve().parent / "tauri" / "target" / "release" / "aethertwin-navigateur.exe"
+
+
+def main(argv: list[str] | None = None, start: Any = None, tauri_exe: Path = TAURI_EXE) -> int:
     argv = sys.argv[1:] if argv is None else argv
     url = target_url(argv[0] if argv else "", Context(DATA))
     if start is not None:
         start(url)
+        return 0
+    if tauri_exe.is_file():
+        subprocess.Popen([str(tauri_exe), url, "--profil", str(DATA / "profil-tauri")])  # noqa: S603
         return 0
     import webview
 

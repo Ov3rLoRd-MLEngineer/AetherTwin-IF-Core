@@ -1,0 +1,6 @@
+{
+  "identifier": "aucune",
+  "description": "Aucune permission : les pages ouvertes (distantes ou locales) n'appellent rien de l'application.",
+  "windows": [],
+  "permissions": []
+}

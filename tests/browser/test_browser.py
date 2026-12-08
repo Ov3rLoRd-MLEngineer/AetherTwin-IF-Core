@@ -141,6 +141,15 @@ def test_open_and_home_page(tmp_path: Path) -> None:
     assert app.main(["https://exemple.test/"], start=started.append) == 0 and started == ["https://exemple.test/"]
 
 
+def test_compiled_tauri_window_is_preferred(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    exe = tmp_path / "aethertwin-navigateur.exe"
+    exe.write_bytes(b"MZ")
+    launched: list[list[str]] = []
+    monkeypatch.setattr(app.subprocess, "Popen", lambda cmd: launched.append(cmd))
+    assert app.main(["https://exemple.test/"], tauri_exe=exe) == 0
+    assert launched == [[str(exe), "https://exemple.test/", "--profil", str(app.DATA / "profil-tauri")]]
+
+
 def test_unknown_tool_and_mcp_listing(tmp_path: Path) -> None:
     assert agent.call_tool("browser_click", {}, _ctx(tmp_path)) == {
         "ok": False,
