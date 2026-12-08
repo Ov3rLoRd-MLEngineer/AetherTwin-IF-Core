@@ -150,7 +150,7 @@ class WoWConfig:
         addon = os.path.join(retail, "Interface", "AddOns", WoWConfig.ADDON_NAME)
         has_addon = os.path.isdir(addon) and os.path.isfile(os.path.join(addon, WoWConfig.ADDON_TOC))
         checks.append(("Addon " + WoWConfig.ADDON_NAME, has_addon,
-                       "installé" if has_addon else "absent : copie le dossier de l'addon dans Interface/AddOns"))
+                       "installé" if has_addon else "absent : bouton « Installer / mettre à jour les addons » ci-dessous"))
         data = None
         if os.path.isdir(account):
             for dirpath, _dirs, files in os.walk(account):

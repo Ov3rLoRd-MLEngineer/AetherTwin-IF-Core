@@ -1691,5 +1691,12 @@
  "Portrait, nom, niveau, expérience, or, zone": "Portrait, name, level, experience, gold, zone",
  "Glisser : tourner · molette : zoom · Ctrl + glisser : déplacer": "Drag: rotate · wheel: zoom · Ctrl + drag: move",
  "icône absente des tables du jeu (icônes en ligne coupées)": "icon missing from the game tables (online icons turned off)",
- "icône absente des fichiers du jeu (icônes en ligne coupées)": "icon missing from the game files (online icons turned off)"
+ "icône absente des fichiers du jeu (icônes en ligne coupées)": "icon missing from the game files (online icons turned off)",
+ "Installer / mettre à jour les addons": "Install / update the addons",
+ "Copie en cours…": "Copying…",
+ "Aucun dossier Interface/AddOns : choisis d'abord le dossier du jeu.": "No Interface/AddOns folder: choose the game folder first.",
+ "{0} erreur(s) : {1}": "{0} error(s): {1}",
+ "{0} fichier(s) copié(s) dans {1} version(s) du jeu ; en jeu : /reload": "{0} file(s) copied into {1} game version(s); in game: /reload",
+ "Addons déjà à jour dans {0} version(s) du jeu.": "Addons already up to date in {0} game version(s).",
+ "absent : bouton « Installer / mettre à jour les addons » ci-dessous": "missing: use the “Install / update the addons” button below"
 }

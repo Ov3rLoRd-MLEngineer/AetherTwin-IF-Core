@@ -28,6 +28,12 @@ has been requested and is **pending**. Until then Windows SmartScreen may show "
 click *More info* > *Run anyway*. Check the file against the SHA-256 checksum published next to it.
 *(This paragraph will be updated once the certificate is granted.)*
 
+The installer puts the app in `%LOCALAPPDATA%\Programs\WoW Assistant`, without administrator rights, with its own
+Python. The addons are copied into every game version found: a checkbox in the installer, or later
+**Settings > Game > "Install / update the addons"** (only changed files are copied; nothing is deleted;
+`AetherQuest_Data` and `Orihime_Regles` are never touched). Without the installer: `python addon_install.py`
+(or `--dry-run` to see what would be copied).
+
 ## Language
 
 - App: Settings > Game > **Language**: Français or English, applied at once and kept in `settings.json`

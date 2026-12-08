@@ -74,6 +74,20 @@ Modèles téléchargés (non versionnés, dans `models/` ou le cache Hugging Fac
 | Whisper `small` (OpenAI), conversion CTranslate2 de faster-whisper | MIT | reconnaissance vocale |
 | Whisper `large-v3-turbo` (OpenAI), conversion CTranslate2 `mobiuslabsgmbh/faster-whisper-large-v3-turbo` | MIT | dictée de WoW Assistant sur la carte graphique |
 
+## Installateur de WoW Assistant (préparé le 08/12/2026, pas encore compilé)
+
+`scripts/build_installer.py` + `installer/WoWAssistant.iss`. Outil : **Inno Setup 6** (Jordan Russell et Martijn
+Laan, licence Inno Setup, gratuite y compris pour un usage commercial ; son programme d'installation est inclus dans
+chaque `.exe` produit). Livrés dans l'installateur, en plus de l'appli et des addons :
+
+| Composant | Licence | Remarque |
+|---|---|---|
+| Python 3.11 « embarqué » 64 bits (archive officielle de python.org) | Python Software Foundation License | interpréteur de l'appli |
+| pygame, pillow, sounddevice (avec PortAudio), pywebview et leurs dépendances | voir « Exécution » et « Optionnelles » ci-dessus | installés depuis leurs roues officielles ; pygame (LGPL-2.1) reste un paquet séparé et remplaçable dans `python/Lib/site-packages` |
+
+La liste exacte (nom, version, licence) est écrite à la compilation dans `LICENCES_PYTHON.txt`, installé à côté
+de l'appli ; les textes complets restent dans chaque dossier `*.dist-info`. Aucun fichier du jeu n'est livré.
+
 ## Outils externes (non distribués avec le projet)
 
 | Outil | Usage |

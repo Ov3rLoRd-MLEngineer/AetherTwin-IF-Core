@@ -362,7 +362,14 @@ contexte, la VRAM d'une seule carte de 16 Go. Ollama les répartit donc sur les 
     d'Ov3rLoRd du 07/12 : retours, données de quêtes, mail et navigateur avant la sortie) :
     1. **Version anglaise** : `FAIT-NON-TESTÉ` (08/12), voir le point 6.8. Reste : un essai sur un vrai client
        anglais, si Ov3rLoRd le veut.
-    2. **Installateur Windows non signé** : `À FAIRE`, **compilé seulement quand Ov3rLoRd le dira**. Outil
+    2. **Installateur Windows non signé** : **préparé le 08/12** (`FAIT-NON-TESTÉ` : jamais compilé, Inno Setup
+       absent du PC), **compilé seulement quand Ov3rLoRd le dira**. Fait : `installer/WoWAssistant.iss` (par
+       utilisateur, sans UAC, français et anglais, addons sur case à cocher), `scripts/build_installer.py` (contenu
+       tiré du commit et contrôlé comme l'archive, Python embarqué, dépendances, `LICENCES_PYTHON.txt`, empreinte) ;
+       `addon_install.py` + bouton « Installer / mettre à jour les addons » (Paramètres > Jeu), **essai réel à
+       blanc** sur les 5 versions de F: (tout « déjà à jour »). Il faudra : Inno Setup et l'archive Python 3.11
+       « embed » (deux téléchargements, avec l'accord d'Ov3rLoRd), puis un essai d'installation sur le PC.
+       Prévu au départ : Outil
        gratuit (Inno Setup ou équivalent) ; Python embarqué et dépendances ; raccourci du bureau ; copie des addons
        dans chaque version du jeu trouvée, sans écraser `AetherQuest_Data` (généré sur le PC du joueur) ;
        désinstallation propre ; empreinte SHA-256 publiée à côté. Mention « non signé, certificat en attente »

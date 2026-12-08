@@ -423,6 +423,7 @@ modules/
     app/
       addon_account.py
       addon_data.py
+      addon_install.py
       aetherwow3d/
         __init__.py
         anim.py
@@ -655,6 +656,7 @@ scripts/
   __init__.py
   addon_leather.py
   aetherquest_data.py
+  build_installer.py
   build_release.py
   contention_demo.py
   extract_ui_strings.py
@@ -739,6 +741,7 @@ tests/
     conftest.py
     test_adapters.py
     test_addon_account.py
+    test_addon_install.py
     test_addon_lua.py
     test_addon_modules.py
     test_aetherquest_data.py
@@ -802,6 +805,7 @@ tests/
     test_scantrad.py
     test_scantrad_module.py
   test_architecture_map.py
+  test_build_installer.py
   test_build_release.py
   test_contention_demo.py
   test_hub_window.py
@@ -3140,6 +3144,20 @@ Paquets de données d'Aether Quest, générés sur VOTRE PC à partir d'une base
 - `def build_routes(model: dict, log_size: int=20) -> list[dict]`
 - `def render_pack(model: dict, routes: list[dict], flavors: list[str], source: str, chunk: int=800, credit: dict | None=None) -> str` — Un fichier Lua chargé par l'addon AetherQuest_Data. Les affectations sont réparties en petites fonctions :
 - `def write_addon(out: Path, name: str, text: str) -> Path`
+- `def main(argv: list[str] | None=None) -> int`
+
+### `scripts/build_installer.py`
+
+Prépare et compile l'installateur Windows de WoW Assistant (Inno Setup 6, gratuit). Non signé pour le moment.
+
+- **`class InstallerError(RuntimeError)`**
+- `def payload_map(ref: str='HEAD') -> dict[str, str]` — {chemin dans le dépôt: chemin dans l'installateur} des fichiers commités à livrer.
+- `def app_version(ref: str='HEAD') -> str` — Version de WoW Assistant : celle de l'addon HermesAssistant (## Version du .toc).
+- `def check(ref: str='HEAD') -> tuple[dict[str, str], list[str]]` — Contenu prévu et problèmes trouvés (liste vide : rien ne bloque).
+- `def patch_pth(python_dir: Path) -> Path` — Le Python embarqué ne voit que les chemins de son fichier ._pth : on y ajoute site-packages et l'appli.
+- `def write_licences(python_dir: Path, out: Path) -> list[str]` — Relevé des paquets livrés dans le Python embarqué (nom, version, licence), lu dans leurs `*.dist-info`.
+- `def find_iscc(given: str | None=None) -> Path | None`
+- `def build(ref: str, python_embed: Path, iscc: str | None=None, log=print) -> Path`
 - `def main(argv: list[str] | None=None) -> int`
 
 ### `scripts/build_release.py`

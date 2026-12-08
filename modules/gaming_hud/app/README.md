@@ -31,6 +31,12 @@ a été demandé et est **en attente**. D'ici là, Windows SmartScreen peut affi
 ordinateur » : cliquer sur *Informations complémentaires* > *Exécuter quand même*. Vérifier le fichier avec
 l'empreinte SHA-256 publiée à côté. *(Ce paragraphe sera mis à jour une fois le certificat obtenu.)*
 
+L'installateur met l'appli dans `%LOCALAPPDATA%\Programs\WoW Assistant`, sans droits d'administrateur, avec son propre
+Python. Les addons se copient dans chaque version du jeu trouvée : case à cocher de l'installateur, ou plus tard
+**Paramètres généraux > Jeu > « Installer / mettre à jour les addons »** (seuls les fichiers changés sont copiés ;
+rien n'est supprimé ; `AetherQuest_Data` et `Orihime_Regles` ne sont jamais touchés). Sans installateur :
+`python addon_install.py` (ou `--dry-run` pour voir ce qui serait copié).
+
 ## Les fenêtres
 
 Les captures ci-dessous sont prises hors écran, sur une sauvegarde de test ; elles montrent la version Retail, sauf

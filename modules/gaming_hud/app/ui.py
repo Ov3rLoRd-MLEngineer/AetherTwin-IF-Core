@@ -3230,6 +3230,36 @@ class UI:
                 m["status"], m["status_ok"] = f"Sélecteur de dossier indisponible ({e}) : colle le chemin dans le champ.", False
         threading.Thread(target=work, daemon=True).start()
 
+    def _game_install_addons(self):
+        """Copie HermesAssistant, AetherQuest et Orihime dans chaque version du jeu (fichiers changés seulement)."""
+        m = self.modal
+        job = {"done": False, "result": ("", True)}
+        m["addons_job"] = job
+
+        def work():
+            try:
+                import addon_install
+                roots = addon_install.addon_roots(WoWConfig.WOW_PATH)
+                if not roots:
+                    job["result"] = ("Aucun dossier Interface/AddOns : choisis d'abord le dossier du jeu.", False)
+                    return
+                steps = addon_install.install(roots)
+                errors = [e for s in steps for e in s["errors"]]
+                copied = sum(len(s["written"]) for s in steps)
+                versions = len(roots)
+                if errors:
+                    job["result"] = (f"{len(errors)} erreur(s) : {errors[0]}", False)
+                elif copied:
+                    job["result"] = (f"{copied} fichier(s) copié(s) dans {versions} version(s) du jeu ; en jeu : /reload", True)
+                else:
+                    job["result"] = (f"Addons déjà à jour dans {versions} version(s) du jeu.", True)
+            except Exception as e:
+                job["result"] = (f"Copie impossible : {e}", False)
+            finally:
+                m["chk_path"] = None              # les vérifications au-dessus sont refaites tout de suite
+                job["done"] = True
+        threading.Thread(target=work, daemon=True).start()
+
     def _settings_game(self, m, x, y, rect):
         self.text("Jeu : emplacement de World of Warcraft", "medium", "gold", (x, y), shadow=True)
         y += 34
@@ -3276,7 +3306,15 @@ class UI:
             self.text(label, "small", "text", (x + 24, y))
             self.text(self.fit(detail, "small", rect.w - 48 - 280), "small", "gray" if ok else "orange", (x + 270, y))
             y += 26
-        y += 10
+        y += 6
+        job = m.get("addons_job")
+        busy = bool(job and not job["done"])
+        self.pill((x, y, 340, 32), "Installer / mettre à jour les addons", False,
+                  (lambda: None) if busy else self._game_install_addons)
+        if job:
+            text, ok = (("Copie en cours…", True) if busy else job["result"])
+            self.text(self.fit(text, "small", rect.w - 48 - 352), "small", "green" if ok else "orange", (x + 352, y + 6))
+        y += 40
         connected = WoWConfig.is_wow_installed()
         self.text("Dossier actuellement utilisé : " + WoWConfig.WOW_PATH, "tiny", "green" if connected else "red", (x, y))
         from tabs_market import bnet_settings
