@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-aller"
+description = "Enables the aller command without any pre-configured scope."
+commands.allow = ["aller"]
+
+[[permission]]
+identifier = "deny-aller"
+description = "Denies the aller command without any pre-configured scope."
+commands.deny = ["aller"]

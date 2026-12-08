@@ -97,7 +97,16 @@ def main(argv: list[str] | None = None, start: Any = None, tauri_exe: Path = TAU
         start(url)
         return 0
     if tauri_exe.is_file():
-        subprocess.Popen([str(tauri_exe), url, "--profil", str(DATA / "profil-tauri")])  # noqa: S603
+        # bouton « Accueil » de la fenêtre : l'accueil local. La fenêtre s'ouvre tout de suite ; les flux sont lus
+        # ensuite et l'accueil réécrit, pour ne pas faire attendre l'ouverture après le réseau.
+        ctx = Context(DATA)
+        home = ctx.data / "accueil.html"
+        if not home.is_file():
+            home.parent.mkdir(parents=True, exist_ok=True)
+            home.write_text(home_html(ctx, read_feeds=False), encoding="utf-8")
+        cmd = [str(tauri_exe), url, "--profil", str(DATA / "profil-tauri"), "--accueil", home.resolve().as_uri()]
+        subprocess.Popen(cmd)  # noqa: S603
+        home.write_text(home_html(ctx), encoding="utf-8")
         return 0
     import webview
 

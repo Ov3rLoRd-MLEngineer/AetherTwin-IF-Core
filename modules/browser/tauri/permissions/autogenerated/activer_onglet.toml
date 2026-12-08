@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-activer-onglet"
+description = "Enables the activer_onglet command without any pre-configured scope."
+commands.allow = ["activer_onglet"]
+
+[[permission]]
+identifier = "deny-activer-onglet"
+description = "Denies the activer_onglet command without any pre-configured scope."
+commands.deny = ["activer_onglet"]

@@ -59,6 +59,7 @@ FastAPI installe aussi `starlette` (BSD-3-Clause) et `pydantic` (MIT).
 |---|---|---|---|
 | pywinpty (Windows) | 3.1.2 | MIT | terminal intégré au Hub (pseudo-console, `core/terminals.py`) |
 | websockets | 17.4 | BSD-3-Clause | WebSocket du terminal intégré (serveur uvicorn) |
+| pypdf (ajouté le 08/12) | 7.3.1 | BSD-3-Clause | texte des PDF pour le navigateur (`modules/browser/pdf.py`, outil `browser_pdf`) |
 | xterm.js (`@xterm/xterm`, copié dans `core/web/xterm.*`) | 6.0.0 | MIT (`core/web/LICENSE.xterm.txt`) | affichage du terminal intégré |
 | `@xterm/addon-fit` (`core/web/xterm-addon-fit.js`) | 0.11.0 | MIT (`core/web/LICENSE.xterm-addon-fit.txt`) | ajuste le terminal à son cadre |
 
@@ -170,7 +171,7 @@ AetherWow3D) et restent sur le PC, en cache par version dans `cache/game_referen
 Code source seulement dans le dépôt ; le programme compilé (`target/`) n'est pas versionné. Dépendances Rust
 téléchargées par `cargo` depuis crates.io à la compilation : Tauri 2 et ses bibliothèques (MIT ou Apache-2.0,
 `tauri-apps/tauri`), wry et tao (MIT ou Apache-2.0), webview2-com (MIT), et le moteur WebView2 de Windows déjà
-installé avec le système. Outils de compilation, installés pour l'utilisateur et non distribués : Rust (rustup,
+installé avec le système ; serde et serde_json (MIT ou Apache-2.0) pour l'état des onglets. Outils de compilation, installés pour l'utilisateur et non distribués : Rust (rustup,
 MIT ou Apache-2.0) et llvm-mingw 20261202 (mstorsjo/llvm-mingw : LLVM Apache-2.0 avec exception LLVM, mingw-w64
 ZPL / licences libres), pour `windres` et `dlltool`.
 

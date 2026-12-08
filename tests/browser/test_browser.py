@@ -147,8 +147,20 @@ def test_compiled_tauri_window_is_preferred(tmp_path: Path, monkeypatch: pytest.
     exe.write_bytes(b"MZ")
     launched: list[list[str]] = []
     monkeypatch.setattr(app.subprocess, "Popen", lambda cmd: launched.append(cmd))
+    monkeypatch.setattr(app, "DATA", tmp_path / "browser")
     assert app.main(["https://exemple.test/"], tauri_exe=exe) == 0
-    assert launched == [[str(exe), "https://exemple.test/", "--profil", str(app.DATA / "profil-tauri")]]
+    home = tmp_path / "browser" / "accueil.html"
+    assert launched == [
+        [
+            str(exe),
+            "https://exemple.test/",
+            "--profil",
+            str(tmp_path / "browser" / "profil-tauri"),
+            "--accueil",
+            home.resolve().as_uri(),
+        ]
+    ]
+    assert "Navigateur d'AetherTwin" in home.read_text(encoding="utf-8")
 
 
 def test_unknown_tool_and_mcp_listing(tmp_path: Path) -> None:
@@ -164,7 +176,82 @@ def test_unknown_tool_and_mcp_listing(tmp_path: Path) -> None:
         "browser_feed_add",
         "browser_feed_read",
         "browser_page",
+        "browser_pdf",
         "browser_bookmarks",
         "browser_bookmarks_import",
         "browser_open",
     ]
+
+
+def make_pdf(pages: list[str], title: str = "") -> bytes:
+    """PDF minimal écrit à la main : une ligne de texte par page (police standard Helvetica)."""
+    objs = ["<< /Type /Catalog /Pages 2 0 R >>", ""]
+    kids = []
+    for text in pages:
+        content = f"BT /F1 12 Tf 72 720 Td ({text}) Tj ET".encode("latin-1") if text else b""
+        page_no, content_no = len(objs) + 1, len(objs) + 2
+        kids.append(f"{page_no} 0 R")
+        objs.append(
+            f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents {content_no} 0 R "
+            f"/Resources << /Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> >> >> >>"
+        )
+        objs.append(f"<< /Length {len(content)} >>\nstream\n" + content.decode("latin-1") + "\nendstream")
+    objs[1] = f"<< /Type /Pages /Kids [{' '.join(kids)}] /Count {len(kids)} >>"
+    objs.append(f"<< /Title ({title}) >>")
+    out, offsets = bytearray(b"%PDF-1.4\n"), []
+    for i, body in enumerate(objs, 1):
+        offsets.append(len(out))
+        out += f"{i} 0 obj\n{body}\nendobj\n".encode("latin-1")
+    xref = len(out)
+    out += f"xref\n0 {len(objs) + 1}\n0000000000 65535 f \n".encode()
+    out += b"".join(f"{o:010d} 00000 n \n".encode() for o in offsets)
+    out += (
+        f"trailer\n<< /Size {len(objs) + 1} /Root 1 0 R /Info {len(objs)} 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode()
+    )
+    return bytes(out)
+
+
+def test_pdf_text_page_by_page(tmp_path: Path) -> None:
+    pytest.importorskip("pypdf")
+    from modules.browser import pdf
+
+    doc = tmp_path / "guide.pdf"
+    doc.write_bytes(make_pdf(["Page un", "Page deux", "Page trois"], "Guide"))
+    out = pdf.read_pdf(str(doc), count=2)
+    assert out["title"] == "Guide" and out["pages_total"] == 3 and out["next_page"] == 3
+    assert [p["text"] for p in out["pages"]] == ["Page un", "Page deux"] and not out["no_text"]
+    rest = pdf.read_pdf(str(doc), first=3)
+    assert rest["pages"] == [{"page": 3, "text": "Page trois", "cut": False}] and rest["next_page"] is None
+    cut = pdf.read_bytes(doc.read_bytes(), max_chars=10)
+    assert [(p["text"], p["cut"]) for p in cut["pages"]] == [("Page un", False), ("Pag", True)]
+    scan = tmp_path / "scan.pdf"
+    scan.write_bytes(make_pdf(["", ""]))
+    assert pdf.read_pdf(str(scan))["no_text"] and "numérisé" in pdf.read_pdf(str(scan))["note"]
+    with pytest.raises(FileNotFoundError):
+        pdf.read_pdf(str(tmp_path / "absent.pdf"))
+
+
+def test_pdf_tool_reads_web_and_local_files(tmp_path: Path) -> None:
+    pytest.importorskip("pypdf")
+    asked: list[str] = []
+    data = make_pdf(["Notes de patch"])
+    ctx = agent.Context(
+        tmp_path / "browser", fake_fetch(PAGES), launcher=[].append, pdf_fetcher=lambda url: asked.append(url) or data
+    )
+    out = agent.call_tool("browser_pdf", {"target": "https://exemple.test/notes.pdf"}, ctx)
+    assert (
+        out["ok"] and out["pdf"]["pages"][0]["text"] == "Notes de patch" and asked == ["https://exemple.test/notes.pdf"]
+    )
+    assert out["pdf"]["source"] == "https://exemple.test/notes.pdf"
+    bad = tmp_path / "faux.pdf"
+    bad.write_bytes(b"pas un pdf")
+    assert agent.call_tool("browser_pdf", {"target": str(bad)}, ctx)["ok"] is False
+    assert agent.call_tool("browser_pdf", {"target": ""}, ctx)["ok"] is False
+
+
+def test_pdf_download_is_refused_when_too_big_or_not_a_pdf(monkeypatch: pytest.MonkeyPatch) -> None:
+    from modules.browser import pdf
+
+    monkeypatch.setattr(pdf.web, "fetch", lambda url, max_bytes, strict: (b"<html>", "text/html", url))
+    with pytest.raises(ValueError, match="pas un PDF"):
+        pdf.fetch_pdf("https://exemple.test/x.pdf")

@@ -60,17 +60,20 @@ def check_url(url: str) -> str:
     return url
 
 
-def fetch(url: str) -> tuple[bytes, str, str]:
-    """(contenu, type MIME, adresse finale après redirections)."""
+def fetch(url: str, max_bytes: int = MAX_BYTES, strict: bool = False) -> tuple[bytes, str, str]:
+    """(contenu, type MIME, adresse finale après redirections). Au-delà de `max_bytes` : coupé, ou refusé si
+    `strict` (fichiers qui ne se lisent qu'entiers, comme les PDF)."""
     url = check_url(url)
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "*/*"})  # noqa: S310
     with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:  # noqa: S310
         final = check_url(resp.geturl())
-        data = resp.read(MAX_BYTES + 1)
+        data = resp.read(max_bytes + 1)
         ctype = resp.headers.get_content_type()
         charset = resp.headers.get_content_charset() or ""
-    if len(data) > MAX_BYTES:
-        data = data[:MAX_BYTES]
+    if len(data) > max_bytes:
+        if strict:
+            raise ValueError(f"fichier trop gros (plus de {max_bytes // (1024 * 1024)} Mo)")
+        data = data[:max_bytes]
     return data, ctype + (f";charset={charset}" if charset else ""), final
 
 

@@ -436,6 +436,12 @@ contexte, la VRAM d'une seule carte de 16 Go. Ollama les répartit donc sur les 
        `modules/browser/tauri/README.md`.
        Page par défaut : le moteur de recherche choisi par Ov3rLoRd, en thème sombre (fenêtre et pages) ; l'accueil
        local (flux, favoris) reste ouvrable par `app.py accueil`.
+       **Onglets, PDF, barre (08/12, suite)** : fenêtre Tauri à onglets (barre locale seule à piloter les onglets,
+       pages sans aucune permission), précédent/suivant/recharger/accueil, barre d'adresse avec recherche, liens
+       `target=_blank` en nouvel onglet : `FAIT-TESTÉ` (6 tests Rust, fenêtre pilotée pour de vrai : nouvel
+       onglet, adresse, précédent, fermeture, agrandissement). Outil `browser_pdf` (pypdf 7.3.1, installé avec
+       l'accord d'Ov3rLoRd) : texte page par page, PDF numérisé signalé : `FAIT-TESTÉ` sur des PDF fabriqués par
+       les tests ; pas encore essayé sur un vrai PDF du web.
     Confort (08/12, demande d'Ov3rLoRd) : « Arrêter le Hub » ouvre une fenêtre qui arrête le Hub et ferme sa
     fenêtre, avec « Fermer aussi le terminal du Hub » et « Se souvenir du choix » (3 clics la première fois, 2
     ensuite) ; plus de question après coup à la croix. WoW Assistant lancé seul : terminal réduit au lancement et

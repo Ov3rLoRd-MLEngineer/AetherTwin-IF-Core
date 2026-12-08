@@ -1,0 +1,13 @@
+{
+  "identifier": "barre",
+  "description": "La barre du navigateur (page locale de l'application) pilote les onglets. Les pages web (webviews onglet-N) ne reçoivent aucune permission : elles n'appellent rien de l'application.",
+  "webviews": ["barre"],
+  "permissions": [
+    "allow-etat",
+    "allow-nouvel-onglet",
+    "allow-fermer-onglet",
+    "allow-activer-onglet",
+    "allow-aller",
+    "allow-page"
+  ]
+}

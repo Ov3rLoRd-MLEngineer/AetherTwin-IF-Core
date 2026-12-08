@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-nouvel-onglet"
+description = "Enables the nouvel_onglet command without any pre-configured scope."
+commands.allow = ["nouvel_onglet"]
+
+[[permission]]
+identifier = "deny-nouvel-onglet"
+description = "Denies the nouvel_onglet command without any pre-configured scope."
+commands.deny = ["nouvel_onglet"]
