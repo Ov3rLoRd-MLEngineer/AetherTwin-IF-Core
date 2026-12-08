@@ -49,6 +49,7 @@ TOOL_SPECS: list[dict[str, Any]] = [
                 "items": {"type": "string"},
                 "description": "Addons à charger (tous par défaut).",
             },
+            "locale": {"type": "string", "description": "Langue du client simulé : frFR (défaut) ou enUS."},
         },
         ["profile"],
     ),
@@ -196,7 +197,9 @@ def call_tool(bench: Bench, name: str, arguments: dict[str, Any] | None) -> dict
             if bench.session is not None:
                 bench.session.close()
                 bench.session = None
-            bench.session = Session(str(args.get("profile", "")), addons=args.get("addons") or None)
+            bench.session = Session(
+                str(args.get("profile", "")), addons=args.get("addons") or None, locale=args.get("locale") or None
+            )
             rep = bench.session.report()
             return {
                 "ok": True,

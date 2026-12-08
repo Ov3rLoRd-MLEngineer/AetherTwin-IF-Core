@@ -648,7 +648,7 @@ local function drawProfile(p, key, e)
                             e.class or false }) do
         if part then who[#who + 1] = part end
     end
-    p.who:SetText(table.concat(who, " "))
+    p.who:SetText(NS.Translate(table.concat(who, " ")))
     p.who:SetTextColor(classRGB(e.classFile))
     -- portrait : modèle 3D si le joueur est à portée, sinon blason de sa classe
     local unit = liveUnit(key)
@@ -695,7 +695,7 @@ local function drawProfile(p, key, e)
         lines[#lines + 1] = NS.Translate("Lieu") .. " : " .. e.lastZone
     end
     if N.inGroup[key] then lines[#lines + 1] = "|cff2e6b2e" .. NS.Translate("Dans votre groupe") .. "|r" end
-    p.details:SetText(table.concat(lines, "\n"))
+    p.details:SetText(NS.Translate(table.concat(lines, "\n")))
     local hist = {}
     for i = #(e.history or {}), math.max(1, #(e.history or {}) - 5), -1 do
         local h = e.history[i]

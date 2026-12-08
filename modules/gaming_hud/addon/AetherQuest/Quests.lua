@@ -438,9 +438,9 @@ local ICONS = {
 local function pinTooltip(self)
     local p = self.pin
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    GameTooltip:AddLine((p.title or ("Quête " .. p.id)) .. (p.lvl and (" [" .. p.lvl .. "]") or ""), 1, 0.82, 0.38)
+    GameTooltip:AddLine(NS.Translate((p.title or ("Quête " .. p.id)) .. (p.lvl and (" [" .. p.lvl .. "]") or "")), 1, 0.82, 0.38)
     local label = (p.kind == "available" and "À prendre") or (p.kind == "turnin" and "À rendre") or "Objectif"
-    GameTooltip:AddLine(label .. (p.text and (" : " .. p.text) or ""), 0.9, 0.9, 0.9, true)
+    GameTooltip:AddLine(NS.Translate(label .. (p.text and (" : " .. p.text) or "")), 0.9, 0.9, 0.9, true)
     GameTooltip:AddLine(NS.Translate("Clic : envoyer au GPS"), 0.6, 0.6, 0.6)
     GameTooltip:Show()
 end
@@ -565,7 +565,7 @@ local function onUnitTooltip(tip)
     unit = plain(unit)
     if not unit or plain(try(UnitIsPlayer, unit)) then return end
     for _, line in ipairs(Q.LinesForMob(plain(try(UnitName, unit)))) do
-        tip:AddLine("|cffffd100!|r " .. line, 0.95, 0.85, 0.6)
+        tip:AddLine(NS.Translate("|cffffd100!|r " .. line), 0.95, 0.85, 0.6)
     end
 end
 

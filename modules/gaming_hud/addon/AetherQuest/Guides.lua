@@ -215,16 +215,16 @@ function G.Show()
         return
     end
     buildWindow()
-    if win.SetTitle then win:SetTitle(g.title or g.id) elseif win.title then win.title:SetText(g.title or g.id) end
+    if win.SetTitle then win:SetTitle(g.title or g.id) elseif win.title then win.title:SetText(NS.Translate(g.title or g.id)) end
     if not step then
         win.step:SetText(string.format("%d / %d", #g.steps, #g.steps))
-        win.text:SetText("Parcours terminé. Bravo !")
+        win.text:SetText(NS.Translate("Parcours terminé. Bravo !"))
         NS.Waypoint.SetGuide(nil)
         win:Show()
         return
     end
-    win.step:SetText(string.format("Étape %d / %d", index, #g.steps))
-    win.text:SetText(G.Describe(step))
+    win.step:SetText(NS.Translate(string.format("Étape %d / %d", index, #g.steps)))
+    win.text:SetText(NS.Translate(G.Describe(step)))
     local spot = step["goto"] or G.QuestSpot(step)
     if spot then
         NS.Waypoint.SetGuide({ map = spot[1] or spot.map, x = spot[2] or spot.x, y = spot[3] or spot.y,

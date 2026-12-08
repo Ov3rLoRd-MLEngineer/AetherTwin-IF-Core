@@ -301,11 +301,11 @@ function P.Refresh()
                 r.value:SetText(T.Money(item.total))
             elseif P.tab == "achats" then
                 r.name:SetText((item.deal and "|TInterface\\RAIDFRAME\\ReadyCheck-Ready:12|t " or "") .. name)
-                r.value:SetText(item.price and T.Money(item.price) or "|cff999999pas vu|r")
+                r.value:SetText(NS.Translate(item.price and T.Money(item.price) or "|cff999999pas vu|r"))
             else
                 local st = AH.Stats(item.id)
                 r.name:SetText(name)
-                r.value:SetText((st and st.price and T.Money(st.price) or "—") .. "  " .. trendText(st))
+                r.value:SetText(NS.Translate((st and st.price and T.Money(st.price) or "—") .. "  " .. trendText(st)))
             end
             r:Show()
         end
@@ -315,7 +315,7 @@ function P.Refresh()
         vendre = "Clic : poser le prix conseillé dans la fenêtre de vente",
         achats = "Clic : chercher dans l'HV — clic droit : retirer de la liste",
     }
-    f.info:SetText(string.format("%s\n|cff999999Page %d / %d — %d objets|r", NS.Translate(hints[P.tab]), P.page, pages, #items))
+    f.info:SetText(NS.Translate(string.format("%s\n|cff999999Page %d / %d — %d objets|r", NS.Translate(hints[P.tab]), P.page, pages, #items)))
     return items
 end
 
@@ -326,14 +326,14 @@ function P.Hover(row)
     GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
     GameTooltip:AddLine(item.name, 1, 0.82, 0.38)
     if st then
-        if st.price then GameTooltip:AddDoubleLine("Actuel", T.Money(st.price) .. string.format(" ×%d", st.qty), 0.8, 0.8, 0.8, 1, 1, 1) end
-        if st.avg then GameTooltip:AddDoubleLine("Moyenne " .. st.days .. " j", T.Money(st.avg), 0.8, 0.8, 0.8, 1, 1, 1) end
-        if st.low then GameTooltip:AddDoubleLine("Plus bas / haut", T.Money(st.low) .. " / " .. T.Money(st.high), 0.8, 0.8, 0.8, 1, 1, 1) end
+        if st.price then GameTooltip:AddDoubleLine(NS.Translate("Actuel"), T.Money(st.price) .. string.format(" ×%d", st.qty), 0.8, 0.8, 0.8, 1, 1, 1) end
+        if st.avg then GameTooltip:AddDoubleLine(NS.Translate("Moyenne " .. st.days .. " j"), T.Money(st.avg), 0.8, 0.8, 0.8, 1, 1, 1) end
+        if st.low then GameTooltip:AddDoubleLine(NS.Translate("Plus bas / haut"), T.Money(st.low) .. " / " .. T.Money(st.high), 0.8, 0.8, 0.8, 1, 1, 1) end
         local price, why, label = AH.Suggest(item.id)
-        if price then GameTooltip:AddDoubleLine("Conseil (" .. label .. ")", T.Money(price), 0.6, 0.9, 1, 1, 1, 1) end
-        if why then GameTooltip:AddLine(why, 0.6, 0.6, 0.6, true) end
+        if price then GameTooltip:AddDoubleLine(NS.Translate("Conseil (" .. label .. ")"), T.Money(price), 0.6, 0.9, 1, 1, 1, 1) end
+        if why then GameTooltip:AddLine(NS.Translate(why), 0.6, 0.6, 0.6, true) end
     end
-    if item.max then GameTooltip:AddDoubleLine("Prix max suivi", T.Money(item.max), 0.8, 0.8, 0.8, 1, 1, 1) end
+    if item.max then GameTooltip:AddDoubleLine(NS.Translate("Prix max suivi"), T.Money(item.max), 0.8, 0.8, 0.8, 1, 1, 1) end
     GameTooltip:Show()
 end
 

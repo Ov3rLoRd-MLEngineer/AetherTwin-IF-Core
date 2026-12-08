@@ -406,7 +406,7 @@ end
 function MT.SetRaidMode(on)
     NS.AccountDB().settings.raidMode = on and true or false
     T.Alert(on and "Mode Raid : chaque combat est gardé avec tout son détail" or "Mode Raid arrêté", true)
-    NS.Log(on and string.format("Mode Raid actif (%d combats déjà gardés). /ha meter raid pour l'arrêter.", #meterDB().raid)
+    NS.Log(on and string.format(NS.Translate("Mode Raid actif (%d combats déjà gardés). /ha meter raid pour l'arrêter."), #meterDB().raid)
         or "Mode Raid arrêté : les combats gardés restent consultables dans l'analyse.")
     MT.dirty = true
     if MT.RefreshRaidIcon then MT.RefreshRaidIcon() end

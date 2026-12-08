@@ -32,7 +32,7 @@ end
 local function header(parent, text, y)
     local fs = T.Title(parent, 13)
     fs:SetPoint("TOPLEFT", 16, y)
-    fs:SetText(text)
+    fs:SetText(NS.Translate(text))
     return fs
 end
 
@@ -54,7 +54,7 @@ local function build()
     portrait:SetTexture(MEDIA .. "portrait")
     local sub = T.Text(win, 11)
     sub:SetPoint("TOP", 0, -32)
-    sub:SetText("Assistant de quêtes — Fuma veille sur votre parcours")
+    sub:SetText(NS.Translate("Assistant de quêtes — Fuma veille sur votre parcours"))
 
     local y = -66
     header(win, "Prochaine étape", y)
@@ -135,7 +135,7 @@ end
 function UI.Refresh()
     if not win or not win:IsShown() then return end
     local P, G, Q = NS.Planner, NS.Guides, NS.Quests
-    win.next:SetText(P and P.Describe() or "Planificateur indisponible.")
+    win.next:SetText(NS.Translate(P and P.Describe() or "Planificateur indisponible."))
     win.plan:SetLabel("Le GPS suit le planificateur : " .. yes(NS.QuestDB().settings.plan))
     local s = questSettings()
     for _, b in ipairs(win.toggles) do
@@ -146,19 +146,19 @@ function UI.Refresh()
     if Q and Q.Store then for _ in pairs(Q.Store().quests) do n = n + 1 end end
     local packs = 0
     if NS.QuestData then for _ in ipairs(NS.QuestData.For(NS.Flavor())) do packs = packs + 1 end end
-    win.quests:SetText(string.format("%d quêtes apprises en jouant (%s), %d paquet(s) de données.", n,
-        tostring(NS.Flavor()), packs))
+    win.quests:SetText(NS.Translate(string.format("%d quêtes apprises en jouant (%s), %d paquet(s) de données.", n,
+        tostring(NS.Flavor()), packs)))
 
     local g, index, step = nil, nil, nil
     if G and G.Current then g, index, step = G.Current() end
     if G and G.recording then
-        win.guide:SetText("Enregistrement en cours : " .. #(G.recording.steps or {}) .. " étape(s). "
-            .. "Jouez normalement ; « Terminer » le range dans la liste.")
+        win.guide:SetText(NS.Translate("Enregistrement en cours : " .. #(G.recording.steps or {}) .. " étape(s). "
+            .. "Jouez normalement ; « Terminer » le range dans la liste."))
     elseif g then
-        win.guide:SetText(string.format("%s — étape %d / %d%s", g.title or g.id, index or 0, #g.steps,
-            (step and G.Describe) and (" : " .. tostring(G.Describe(step))) or ""))
+        win.guide:SetText(NS.Translate(string.format("%s — étape %d / %d%s", g.title or g.id, index or 0, #g.steps,
+            (step and G.Describe) and (" : " .. tostring(G.Describe(step))) or "")))
     else
-        win.guide:SetText("Aucun parcours lancé. Choisissez-en un ci-dessous, ou enregistrez le vôtre.")
+        win.guide:SetText(NS.Translate("Aucun parcours lancé. Choisissez-en un ci-dessous, ou enregistrez le vôtre."))
     end
     for _, b in ipairs({ win.prev, win.nextStep, win.stop }) do b:SetAlpha(g and 1 or 0.45) end
     win.rec:SetLabel((G and G.recording) and "Terminer" or "Enregistrer")
@@ -179,9 +179,9 @@ function UI.Refresh()
         end
     end
     if #list == 0 then
-        win.more:SetText("Aucun parcours pour ce personnage (version du jeu, faction).")
+        win.more:SetText(NS.Translate("Aucun parcours pour ce personnage (version du jeu, faction)."))
     elseif #list > MAX_GUIDES then
-        win.more:SetText(string.format("… et %d autre(s) : /aq parcours pour la liste complète.", #list - MAX_GUIDES))
+        win.more:SetText(string.format(NS.Translate("… et %d autre(s) : /aq parcours pour la liste complète."), #list - MAX_GUIDES))
     else
         win.more:SetText("")
     end

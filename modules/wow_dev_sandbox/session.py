@@ -21,10 +21,12 @@ GAME_SIZE = (1280, 720)
 
 
 class Session:
-    def __init__(self, profile_id: str, size=GAME_SIZE, measure=None, on_chat=None, addons=None):
+    def __init__(self, profile_id: str, size=GAME_SIZE, measure=None, on_chat=None, addons=None, locale=None):
         profile = profiles.find_profile(profile_id)
         if profile is None:
             raise KeyError(f"profil inconnu : {profile_id} (voir la liste des profils)")
+        if locale:  # langue du client simulé (frFR par défaut, enUS pour essayer les traductions des addons)
+            profile = {**profile, "locale": locale}
         self.profile = profile
         self.version = profile["version"]
         self.size = size

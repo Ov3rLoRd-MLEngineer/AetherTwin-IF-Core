@@ -24,7 +24,7 @@ end
 local function header(parent, text, y)
     local fs = T.Title(parent, 13)
     fs:SetPoint("TOPLEFT", 16, y)
-    fs:SetText(text)
+    fs:SetText(NS.Translate(text))
     return fs
 end
 
@@ -64,7 +64,7 @@ local function build()
     portrait:SetTexture(MEDIA .. "portrait")
     local sub = T.Text(win, 11)
     sub:SetPoint("TOP", 0, -32)
-    sub:SetText("Alertes de combat — Inoue garde un œil sur le combat")
+    sub:SetText(NS.Translate("Alertes de combat — Inoue garde un œil sur le combat"))
 
     local y = -66
     header(win, "État", y)
@@ -163,10 +163,10 @@ function UI.Refresh()
         b.test:SetAlpha(available and 1 or 0.5)
     end
     for _, fs in ipairs({ win.pv, win.res }) do
-        fs:SetText(string.format("%s : %d %%", fs.label, s[fs.key] or 0))
+        fs:SetText(NS.Translate(string.format("%s : %d %%", fs.label, s[fs.key] or 0)))
     end
-    win.voice:SetText("Voix : " .. ((O.Voice and O.Voice.Describe()) or "aucun pack installé")
-        .. " — canal " .. tostring(s.soundChannel))
+    win.voice:SetText(NS.Translate("Voix : " .. ((O.Voice and O.Voice.Describe()) or "aucun pack installé")
+        .. " — canal " .. tostring(s.soundChannel)))
 end
 
 function UI.Toggle()

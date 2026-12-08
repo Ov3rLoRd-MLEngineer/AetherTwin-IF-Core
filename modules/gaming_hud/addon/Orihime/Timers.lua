@@ -5,6 +5,7 @@
 --              spells = { { id = 12345, name = "…", first = 12.5, every = 30.2 } } } }
 -- Au début de la rencontre (ENCOUNTER_START), Orihime affiche un compte à rebours et prévient 5 s avant chaque sort.
 local O = OrihimeNS
+local NS = HermesAssistantNS
 if not O then return end
 local T = {}
 O.Timers = T
@@ -61,7 +62,7 @@ function T.Tick()
         end
     end
     local p = ensurePanel()
-    p.text:SetText(table.concat(lines, "\n"))
+    p.text:SetText(NS.Translate(table.concat(lines, "\n")))
     p:Show()
 end
 

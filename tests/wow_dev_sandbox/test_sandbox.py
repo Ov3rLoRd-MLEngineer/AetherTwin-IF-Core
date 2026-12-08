@@ -361,7 +361,26 @@ def test_hermes_snapshot_refused_in_combat_is_retried_after(tmp_path: Path) -> N
     rt2 = Runtime(second, [addons], tmp_path / "WTF", wanted=["HermesAssistant"])
     rt2.start()
     result = Fight(rt2, {"health": 20000}, tmp_path / "combat.txt", seed=3).run()
-    assert result["secondes"] >= 2 and result["vaincu"]   # le combat couvre l'instantané de la connexion
+    assert result["secondes"] >= 2 and result["vaincu"]  # le combat couvre l'instantané de la connexion
     rt2.run_for(6)
     db = rt2.lua.globals().HermesAssistantCharDB
     assert db.owner == "Autre-Bac-à-sable" and db.characterData.name == "Autre" and not rt2.errors
+
+
+@pytest.mark.parametrize("locale", ["frFR", "enUS"])
+def test_addons_follow_the_client_locale(tmp_path: Path, locale: str) -> None:
+    """Client anglais : textes des addons en anglais (phrase entière puis morceaux) ; client français : inchangés."""
+    addons = REPO / "modules" / "gaming_hud" / "addon"
+    prof = {**_profile(), "locale": locale}
+    rt = Runtime(prof, [addons], tmp_path / "WTF", wanted=["HermesAssistant"])
+    rt.start()
+    rt.run_for(1)
+    ns = rt.lua.globals().HermesAssistantNS
+    english = locale == "enUS"
+    assert ns.Translate("Hôtel des ventes") == ("Auction House" if english else "Hôtel des ventes")
+    assert ns.Translate("Personnage : Essai — niveau 90") == (
+        "Character: Essai — level 90" if english else "Personnage : Essai — niveau 90"
+    )
+    wrapped = rt.lua.eval('function(ns) return table.concat(ns.Chat.Wrap("Mode Raid arrêté", 90), "/") end')(ns)
+    assert wrapped == ("Raid mode off" if english else "Mode Raid arrêté")
+    assert ns.Translate(42) == 42 and not rt.errors

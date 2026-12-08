@@ -382,6 +382,7 @@ modules/
         Chat.lua
         HermesAssistant.lua
         HermesAssistant.toc
+        Locale.lua
         Media/
           arrow.tga
           book_bordeaux.tga
@@ -479,6 +480,7 @@ modules/
       paper.py
       profit.py
       quests.py
+      README.en.md
       README.md
       recipe_db.py
       recipes.json

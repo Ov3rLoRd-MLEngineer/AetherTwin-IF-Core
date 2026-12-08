@@ -8,6 +8,7 @@
 ## SavedVariables: HermesAssistantCharDB, HermesAssistantDB
 ## OptionalDeps: Questie
 
+Locale.lua
 HermesAssistant.lua
 Theme.lua
 Chat.lua

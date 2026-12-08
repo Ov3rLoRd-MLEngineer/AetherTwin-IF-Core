@@ -81,16 +81,40 @@ local EN_TEXT = {
     { "activé", "enabled" }
 }
 
-local function Translate(s)
-    if type(s) ~= "string" or type(GetLocale) ~= "function" or GetLocale() == "frFR" then return s end
+-- Anglais : phrase entière (NS.EN_EXACT, Locale.lua), sinon morceaux du plus long au plus court. Résultats en cache
+-- (vidé à 2000 entrées, les compteurs changent sans cesse).
+local EN_FRAGS, EN_CACHE, EN_CACHED = nil, {}, 0
+local function enFragments()
+    local seen, list = {}, {}
+    for fr, en in pairs(NS.EN_EXACT or {}) do
+        if #fr >= 8 or fr:sub(1, 1) == " " or fr:sub(-1) == " " then seen[fr] = true list[#list + 1] = { fr, en } end
+    end
     for _, pair in ipairs(EN_TEXT) do
-        local i, j = s:find(pair[1], 1, true)
-        while i do
-            s = s:sub(1, i - 1) .. pair[2] .. s:sub(j + 1)
-            i, j = s:find(pair[1], i + #pair[2], true)
+        if not seen[pair[1]] then seen[pair[1]] = true list[#list + 1] = pair end
+    end
+    table.sort(list, function(a, b) return #a[1] > #b[1] end)
+    return list
+end
+
+local function Translate(s)
+    if type(s) ~= "string" or s == "" or type(GetLocale) ~= "function" or GetLocale() == "frFR" then return s end
+    local hit = EN_CACHE[s]
+    if hit then return hit end
+    local out = NS.EN_EXACT and NS.EN_EXACT[s]
+    if not out then
+        EN_FRAGS = EN_FRAGS or enFragments()
+        out = s
+        for _, pair in ipairs(EN_FRAGS) do
+            local i, j = out:find(pair[1], 1, true)
+            while i do
+                out = out:sub(1, i - 1) .. pair[2] .. out:sub(j + 1)
+                i, j = out:find(pair[1], i + #pair[2], true)
+            end
         end
     end
-    return s
+    if EN_CACHED >= 2000 then EN_CACHE, EN_CACHED = {}, 0 end
+    EN_CACHE[s], EN_CACHED = out, EN_CACHED + 1
+    return out
 end
 
 local function Log(...)

@@ -1,5 +1,7 @@
 # WoW Assistant
 
+*English version: [README.en.md](README.en.md).*
+
 Compagnon Python (Pygame) qui lit les données d'un addon WoW (HermesAssistant) via les SavedVariables.
 Lecture seule : aucune automatisation du jeu.
 
@@ -21,6 +23,13 @@ qui existe dans cette version.
 
 Les essais en jeu n'ont été faits que sur **Retail** (version découverte). Les autres versions ont été vérifiées par
 simulation et par lecture des fichiers du jeu (voir « Limites connues »).
+
+## Installation
+
+L'installateur Windows (`.exe`) **n'est pas encore signé** : un certificat de signature gratuit pour projets libres
+a été demandé et est **en attente**. D'ici là, Windows SmartScreen peut afficher « Windows a protégé votre
+ordinateur » : cliquer sur *Informations complémentaires* > *Exécuter quand même*. Vérifier le fichier avec
+l'empreinte SHA-256 publiée à côté. *(Ce paragraphe sera mis à jour une fois le certificat obtenu.)*
 
 ## Les fenêtres
 

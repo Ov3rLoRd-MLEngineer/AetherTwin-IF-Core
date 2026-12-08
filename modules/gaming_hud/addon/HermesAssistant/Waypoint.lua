@@ -170,7 +170,7 @@ local function show()
     end
     local more = (kind == "manual" and #queue() > 1) and string.format(" |cff999999(+%d)|r", #queue() - 1) or ""
     local prefix = (kind == "quest" and "|cffffd100!|r ") or (kind == "guide" and "|cff9fd0ff»|r ") or ""
-    arrow.title:SetText(prefix .. (point.title or string.format("%.1f, %.1f", point.x, point.y)) .. more)
+    arrow.title:SetText(NS.Translate(prefix .. (point.title or string.format("%.1f, %.1f", point.x, point.y)) .. more))
     arrow:Show()
     if shownPoint == point then return end
     shownPoint = point

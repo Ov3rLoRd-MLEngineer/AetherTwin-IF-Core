@@ -285,7 +285,12 @@ contexte, la VRAM d'une seule carte de 16 Go. Ollama les répartit donc sur les 
       traduction à l'affichage (`i18n.py`, catalogue `i18n_en.json` de 1 340 textes relevés par
       `scripts/extract_ui_strings.py`, modèles des textes formatés), réponses de l'assistant et de Hermes en
       anglais, messages de l'addon selon la langue du client du jeu ; les données du jeu restent dans la langue
-      du client (test 66).
+      du client (test 66). **08/12** : catalogue de l'application porté à 1 693 textes ; addons traduits
+      (`HermesAssistant/Locale.lua`, 490 textes, phrase entière puis morceaux, mis en cache ; aide du chat traduite
+      avant la coupure des lignes ; fenêtres d'Aether Quest, d'Orihime, du compteur et de l'hôtel des ventes) :
+      **SIMULÉ** sur client anglais du bac à sable (profil `locale`, 0 erreur Lua ; restent en français les mots
+      des commandes et les données du jeu), client français inchangé (test automatique) ; `README.en.md`.
+      Jamais essayé sur un vrai client anglais.
 7. **Strata, moteur secondaire pour les gros modèles « mélange d'experts » (23/11, demande d'Ov3rLoRd)** :
    **FAIT-TESTÉ côté Hub (23/11, en réel)**, à essayer par Ov3rLoRd (test 67). Mesures dans
    `config/hardware_profiles.yaml` : 36 à 48 jetons/s ; sur la RTX 5060 Ti seule (la 5080 reste au jeu) ; mais
@@ -333,6 +338,56 @@ contexte, la VRAM d'une seule carte de 16 Go. Ollama les répartit donc sur les 
    - Limites : le panneau Navigateur de l'application Claude bloque les cadres (`ERR_BLOCKED_BY_CLIENT`) ; la page
      de simulation y a été vérifiée directement, et un lien « Ouvrir en plein écran » est prévu ; à revoir dans
      un vrai navigateur (test 68). Un cours complet prend 1 à 2 min avec `qwen3-27b`.
+9. **Réponses vérifiées plutôt qu'inventées (07-08/12, d'après les essais de Qwen4-35B-A3B)**, `À FAIRE` après la
+   sortie publique de WoW Assistant. Constats : sans outil, le modèle estime un compte au lieu de compter ; sans
+   données, il se trompe sur les sorts, les statistiques et la version du jeu ; dans le code, il oublie des cas
+   limites (`NaN`, arrondi, nom vide) plutôt qu'il n'invente des fonctions. Pistes, chacune comme outil MCP :
+   1. **recherche exacte** dans les fichiers et les notes : trouver, compter, citer la ligne (Hermes et
+      WoW Assistant n'en ont pas ; Claude Code a déjà Grep) ;
+   2. **contexte complet du personnage** envoyé à l'assistant : version du jeu d'abord (absente aujourd'hui du
+      contexte en mode API), puis sorts, talents, statistiques, déjà enregistrés par l'addon ;
+   3. **base de référence du jeu** (sorts, objets, quêtes, recettes, buffs) avec le **lexique français/anglais**,
+      tirée des fichiers du jeu installé (`casc_local.py` lit déjà les tables) et de sources dont la licence le
+      permet, toujours citées. **Pas d'aspiration de Wowhead** : leurs conditions d'utilisation l'interdisent,
+      les citer n'y change rien ;
+   4. **priorités de chaque spécialisation** d'après les listes d'actions de SimulationCraft (GPL), déjà lancé
+      par `simc.py` ;
+   5. **référence de code vérifiée** : fonctions réellement disponibles, tirées de l'environnement (bibliothèques
+      Python installées, documentation de l'API Lua que le jeu fournit pour chaque version), pour lire,
+      traduire et écrire du code sans fonction inventée. Un lexique écrit à la main vieillit mal : la référence
+      doit venir de ce qui est installé. Pour les cas limites : tests sur des entrées tirées au hasard et relecture.
+   Qwen4-35B-A3B : banc Claude Code réussi (07/12, 57 s, 92 jetons/s) ; en jeu seulement après la troisième carte
+   graphique (31 à 34 Go de RAM pris sur 32). Il suffit de changer le modèle dans WoW Assistant.
+10. **Sortie publique de WoW Assistant (planifié le 08/12, au plus tard le 15/12)**, dans cet ordre (ordre
+    d'Ov3rLoRd du 07/12 : retours, données de quêtes, mail et navigateur avant la sortie) :
+    1. **Version anglaise** : `FAIT-NON-TESTÉ` (08/12), voir le point 6.8. Reste : un essai sur un vrai client
+       anglais, si Ov3rLoRd le veut.
+    2. **Installateur Windows non signé** : `À FAIRE`, **compilé seulement quand Ov3rLoRd le dira**. Outil
+       gratuit (Inno Setup ou équivalent) ; Python embarqué et dépendances ; raccourci du bureau ; copie des addons
+       dans chaque version du jeu trouvée, sans écraser `AetherQuest_Data` (généré sur le PC du joueur) ;
+       désinstallation propre ; empreinte SHA-256 publiée à côté. Mention « non signé, certificat en attente »
+       déjà dans `modules/gaming_hud/app/README.md` et `README.en.md`, **à mettre à jour** quand la signature
+       gratuite pour projets libres (SignPath Foundation, demande à faire par Ov3rLoRd) sera accordée.
+    3. **Page de présentation FR/EN** : `À FAIRE`. Captures existantes, téléchargement, explication de l'alerte
+       SmartScreen, crédits, points forts (gratuit, local, aucune automatisation du jeu, code original, tests et CI).
+    4. **Relecture des licences** : `À FAIRE`. `THIRD_PARTY.md` complet, aucun fichier du jeu redistribué
+       (le garde-fou `tests/test_repo_hygiene.py` le vérifie déjà pour les secrets).
+    5. **Retours des joueurs** : `À FAIRE`. Adresse dédiée (à créer par Ov3rLoRd), modèles d'Issues GitHub
+       (bogue, idée, données de quêtes), entrée « Signaler un problème » dans l'appli qui prépare un brouillon
+       (version du jeu, version de l'appli, erreurs Lua) que le joueur relit et envoie lui-même.
+    6. **Données de quêtes des joueurs** : `À FAIRE`. Bouton « Préparer mes données de quêtes » : fichier
+       **anonymisé** (ni nom de personnage, ni royaume, ni identifiant ; seulement quêtes, PNJ, coordonnées,
+       version du jeu), montré au joueur avant tout envoi, avec son accord explicite et une licence de
+       contribution claire. Chez nous : paquet séparé, jamais mélangé sans mention avec les bases GPL.
+    7. **Serveur MCP mail** : `À FAIRE`. IMAP/SMTP par OAuth (Gmail, Outlook) ; lecture d'abord (lister, lire,
+       chercher), brouillons ensuite ; **aucun envoi sans validation humaine** ; aucun mot de passe stocké
+       (jeton OAuth dans le coffre de Windows).
+    8. **Navigateur** : `À FAIRE`, le plus gros morceau. WebView2 par Tauri plutôt qu'un moteur maison ; flux RSS,
+       favoris importés, lecture de fichiers (images, PDF, vidéo), exposé en MCP. Si le temps manque avant le
+       15/12 : une première version (RSS et lecture de pages) et le reste après la sortie.
+    9. **Sortie** : tag et Release GitHub (installateur, archive `.zip`, empreintes), puis proposition de review
+       à JudgeHype par Ov3rLoRd.
+    Le point 9 ci-dessus (réponses vérifiées) vient après la sortie.
 
 ## Problèmes rencontrés et solutions
 

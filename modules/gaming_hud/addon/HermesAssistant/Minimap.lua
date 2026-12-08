@@ -49,7 +49,7 @@ local function showMenu(button)
         T.Border(menu, 0)
         local title = T.Title(menu, 14)
         title:SetPoint("TOP", 0, -8)
-        title:SetText(spec.title)
+        title:SetText(NS.Translate(spec.title))
         menu.items = {}
         menu:SetScript("OnUpdate", function(self)
             -- se ferme quand la souris s'en va (après un court délai) : comme les menus du jeu
@@ -116,7 +116,7 @@ function M.AddButton(spec)
     end)
     b:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-        GameTooltip:AddLine(spec.title, 1, 0.82, 0.38)
+        GameTooltip:AddLine(NS.Translate(spec.title), 1, 0.82, 0.38)
         for _, line in ipairs(spec.tooltip or {}) do GameTooltip:AddLine(NS.Translate(line), 0.9, 0.9, 0.9) end
         GameTooltip:AddLine(NS.Translate("Clic droit : menu"), 0.9, 0.9, 0.9)
         GameTooltip:AddLine(NS.Translate("Glisser : déplacer autour de la minicarte"), 0.6, 0.6, 0.6)

@@ -700,7 +700,7 @@ local function drawReport(page, record)
             NS.Translate("Soins"), MT.Short(record.healing or 0), dur > 0 and MT.Short((record.healing or 0) / dur) or "—",
             record.mode == "blizzard" and NS.Translate("source : compteur du jeu") or NS.Translate("source : journal de combat")),
     }
-    page.lines:SetText(table.concat(lines, "\n"))
+    page.lines:SetText(NS.Translate(table.concat(lines, "\n")))
     local top = players[1] and players[1].d.d or 1
     local width = (page.table:GetWidth() or 600) - 4
     for i, row in ipairs(page.table.rows) do
@@ -731,7 +731,7 @@ end
 function D.Refresh()
     if not win then return end
     local record, total = D.Record()
-    win.fight:SetText(fightLabel(record) .. string.format("  |cff999999(%d/%d)|r", total > 0 and D.state.index or 0, total))
+    win.fight:SetText(NS.Translate(fightLabel(record) .. string.format("  |cff999999(%d/%d)|r", total > 0 and D.state.index or 0, total)))
     local players = D.Players(record, D.state.kind)
     if record and not (D.state.player and record.details and record.details[D.state.player]) then
         local me = record.me

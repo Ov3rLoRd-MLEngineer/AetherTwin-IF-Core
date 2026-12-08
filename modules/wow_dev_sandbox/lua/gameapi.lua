@@ -283,7 +283,7 @@ UiMapPoint = { CreateFromCoordinates = function(mapID, x, y) return { uiMapID = 
 -- Version, royaume, langue
 ---------------------------------------------------------------------------
 function GetBuildInfo() return P.build or "12.0.7", tostring(P.buildNum or 60000), "Dec 1 2026", P.interface or 120007 end
-function GetLocale() return "frFR" end
+function GetLocale() return (WDS_P and WDS_P.locale) or "frFR" end   -- client français sauf profil « locale »
 function GetRealmName() return P.player.realm end
 function GetNormalizedRealmName() return (P.player.realm:gsub("[%s%-']", "")) end
 function GetCurrentRegion() return 3 end

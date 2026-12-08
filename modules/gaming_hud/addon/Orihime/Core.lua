@@ -85,7 +85,7 @@ end
 function O.Show(message, color)
     if not O.Settings().display then return end
     local f = ensureFrame()
-    f.text:SetText("|cff" .. (color or "ffffff") .. message .. "|r")
+    f.text:SetText(NS.Translate("|cff" .. (color or "ffffff") .. message .. "|r"))
     f.until_ = GetTime() + 2.5
     if f.SetAlpha then f:SetAlpha(1) end
     f:Show()

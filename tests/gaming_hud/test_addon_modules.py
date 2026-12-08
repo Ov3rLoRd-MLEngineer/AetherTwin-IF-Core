@@ -240,7 +240,7 @@ def test_toc_targets_every_game_version_and_lists_existing_files() -> None:
     assert {11509, 20506, 50504, 120107, 120105, 16001} <= interfaces
     assert "HermesAssistantDB" in text and "HermesAssistantCharDB" in text
     files = toc_files()
-    assert files[0] == "HermesAssistant.lua" and files[1] == "Theme.lua"        # le socle d'abord
+    assert files[:3] == ["Locale.lua", "HermesAssistant.lua", "Theme.lua"]  # textes anglais, puis le socle
     assert all((ADDON_DIR / f).is_file() for f in files)
     assert set(files) == {p.name for p in ADDON_DIR.glob("*.lua")}
 

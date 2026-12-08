@@ -33,13 +33,17 @@ local function visible(s)
 end
 C.Visible = visible
 
+local function tr(s) return NS.Translate and NS.Translate(s) or s end
+
 -- Découpe un texte en lignes de `width` caractères visibles au plus ; les suites commencent par `indent`.
 function C.Wrap(text, width, indent)
     width, indent = width or C.WIDTH, indent or "   "
     local lines = {}
-    local lead = tostring(text or ""):match("^ *")          -- le retrait voulu au début est gardé
+    text = tostring(text or "")
+    if NS.Translate then text = NS.Translate(text) end      -- traduire avant de couper : les phrases restent entières
+    local lead = text:match("^ *")          -- le retrait voulu au début est gardé
     local line = ""
-    for word in tostring(text or ""):gmatch("[^ \t\n]+") do  -- pas %S : 0xA0 (dans « à ») compterait pour une espace
+    for word in text:gmatch("[^ \t\n]+") do  -- pas %S : 0xA0 (dans « à ») compterait pour une espace
         local candidate = (line == "") and (lead .. word) or (line .. " " .. word)
         if line ~= "" and visible(candidate) > width then
             lines[#lines + 1] = line
@@ -85,7 +89,7 @@ end
 -- En-tête de section : « ── Hermes Assistant · Aide ──── »
 function C.Header(key, title)
     local a = C.addons[key] or { label = key, color = "33ff99" }
-    local text = "|cff" .. a.color .. "── " .. a.label .. (title and (" · " .. title) or "") .. " "
+    local text = "|cff" .. a.color .. "── " .. a.label .. (title and (" · " .. tr(title)) or "") .. " "
     local pad = C.WIDTH - visible(text)
     if pad > 40 then pad = 40 end
     print(text .. string.rep("─", math.max(pad, 4)) .. "|r")
@@ -93,9 +97,9 @@ end
 
 -- Ligne « clé : valeur » alignée, pour les tableaux de bord
 function C.Field(key, label, value, level)
-    local v = tostring(value == nil and "—" or value)
+    local v = tr(tostring(value == nil and "—" or value))
     if level and LEVEL[level] then v = LEVEL[level] .. v .. "|r" end
-    local lines = C.Wrap("  " .. LEVEL.key .. label .. "|r : " .. v, C.WIDTH, "      ")
+    local lines = C.Wrap("  " .. LEVEL.key .. tr(label) .. "|r : " .. v, C.WIDTH, "      ")
     for _, l in ipairs(lines) do print(l) end
 end
 
@@ -187,9 +191,9 @@ function C.Dashboard(key, status)
         if not ok then C.Say(key, "état indisponible : " .. tostring(err), "err") end
     end
     local groups, order = grouped(a)
-    print("  " .. LEVEL.dim .. "Commandes|r")
+    print("  " .. LEVEL.dim .. tr("Commandes") .. "|r")
     for _, g in ipairs(order) do
-        local text = "    " .. LEVEL.key .. g .. "|r : " .. a.slash .. " " .. table.concat(groups[g], " · ")
+        local text = "    " .. LEVEL.key .. tr(g) .. "|r : " .. a.slash .. " " .. table.concat(groups[g], " · ")
         for _, l in ipairs(C.Wrap(text, C.WIDTH, "      ")) do print(l) end
     end
     for _, l in ipairs(C.Wrap("  " .. LEVEL.dim .. "Détail d'une commande : " .. a.slash .. " aide <commande>"
@@ -214,7 +218,7 @@ function C.Help(key, topic)
         C.Header(key, "Aide")
         local groups, order = grouped(a)
         for _, g in ipairs(order) do
-            print("  " .. LEVEL.key .. g .. "|r")
+            print("  " .. LEVEL.key .. tr(g) .. "|r")
             for _, name in ipairs(groups[g]) do
                 local spec = a.commands[name]
                 if topic == "" then
@@ -226,7 +230,7 @@ function C.Help(key, topic)
             end
         end
         if topic == "" then
-            print("  " .. LEVEL.dim .. a.slash .. " aide <commande> pour le détail et des exemples|r")
+            print(tr("  " .. LEVEL.dim .. a.slash .. " aide <commande> pour le détail et des exemples|r"))
         end
         return
     end
