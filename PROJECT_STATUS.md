@@ -396,7 +396,11 @@ contexte, la VRAM d'une seule carte de 16 Go. Ollama les répartit donc sur les 
        automatiquement (aucune capture dans l'addon) : le formulaire explique `/console scriptErrors 1`.
        `FAIT-TESTÉ` par `tests/gaming_hud/test_report.py` (brouillon, formulaires, bouton avec capture) ;
        formulaires `FAIT-NON-TESTÉ` sur GitHub tant que ce n'est pas poussé. Page et README mis à jour.
-    6. **Données de quêtes des joueurs** : `À FAIRE`. Bouton « Préparer mes données de quêtes » : fichier
+    6. **Données de quêtes des joueurs** : **fait le 08/12** (`FAIT-TESTÉ` sur des fichiers d'essai, `quest_export.py`,
+       `tests/gaming_hud/test_quest_export.py` ; pas encore sur une vraie base apprise). Liste blanche comme
+       `Q.ExportLearned`, tables `pack` ignorées, textes contenant un nom de compte, royaume ou personnage retirés,
+       positions arrondies au dixième, comptes fusionnés ; fichier dans `app/exports/` (ignoré par git), dossier
+       ouvert, joint par le joueur au formulaire « Données de quêtes ». Prévu au départ : Bouton « Préparer mes données de quêtes » : fichier
        **anonymisé** (ni nom de personnage, ni royaume, ni identifiant ; seulement quêtes, PNJ, coordonnées,
        version du jeu), montré au joueur avant tout envoi, avec son accord explicite et une licence de
        contribution claire. Chez nous : paquet séparé, jamais mélangé sans mention avec les bases GPL.

@@ -44,6 +44,11 @@ des addons et du jeu ; ni chemin de dossier, ni nom de personnage ou de compte) 
 GitHub : bogue, idée ou données de quêtes. Le joueur relit, complète et envoie lui-même ; l'appli n'envoie rien.
 Pour voir les erreurs Lua en jeu : `/console scriptErrors 1` puis `/reload`.
 
+« Préparer mes données de quêtes » (même page) écrit dans `exports/` un fichier anonymisé de ce qu'Aether Quest a
+appris en jeu : quêtes, PNJ, positions, version du jeu ; ni compte, ni personnage, ni royaume, ni chemin, et rien
+des paquets de données GPL. Le dossier s'ouvre : le joueur relit le fichier et, s'il le souhaite, le joint au
+formulaire « Données de quêtes » (licence Apache-2.0). L'appli n'envoie rien.
+
 ## Les fenêtres
 
 Les captures ci-dessous sont prises hors écran, sur une sauvegarde de test ; elles montrent la version Retail, sauf

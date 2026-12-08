@@ -480,6 +480,7 @@ modules/
       overlay.py
       paper.py
       profit.py
+      quest_export.py
       quests.py
       README.en.md
       README.md
@@ -769,6 +770,7 @@ tests/
     test_obs_hud.py
     test_orihime.py
     test_profit.py
+    test_quest_export.py
     test_recipe_db.py
     test_report.py
     test_retail_local.py

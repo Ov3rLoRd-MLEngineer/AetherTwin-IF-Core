@@ -3272,6 +3272,20 @@ class UI:
             self.modal["report_msg"] = (f"Copie impossible : {e}", False)
         webbrowser.open(report.ISSUES_URL)
 
+    def _export_quests(self):
+        """Écrit le fichier anonymisé de la base apprise d'Aether Quest et ouvre son dossier ; rien n'est envoyé."""
+        import addon_install
+        import quest_export
+        import report
+        try:
+            dirs = quest_export.game_dirs_of(addon_install.addon_roots(WoWConfig.WOW_PATH))
+            path, data = quest_export.write(dirs, app_version=report.app_version())
+            self.modal["quests_msg"] = (quest_export.summary(data) + " : relis le fichier avant de l'envoyer.", True)
+            if hasattr(os, "startfile"):
+                os.startfile(os.path.dirname(path))
+        except Exception as e:
+            self.modal["quests_msg"] = (f"Export impossible : {e}", False)
+
     def _settings_game(self, m, x, y, rect):
         self.text("Jeu : emplacement de World of Warcraft", "medium", "gold", (x, y), shadow=True)
         y += 34
@@ -3330,6 +3344,11 @@ class UI:
         self.pill((x, y, 340, 32), "Signaler un problème", False, self._report_problem)
         if m.get("report_msg"):
             text, ok = m["report_msg"]
+            self.text(self.fit(text, "small", rect.w - 48 - 352), "small", "green" if ok else "orange", (x + 352, y + 6))
+        y += 40
+        self.pill((x, y, 340, 32), "Préparer mes données de quêtes", False, self._export_quests)
+        if m.get("quests_msg"):
+            text, ok = m["quests_msg"]
             self.text(self.fit(text, "small", rect.w - 48 - 352), "small", "green" if ok else "orange", (x + 352, y + 6))
         y += 40
         connected = WoWConfig.is_wow_installed()

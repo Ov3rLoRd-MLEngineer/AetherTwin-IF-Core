@@ -7,9 +7,11 @@ body:
     attributes:
       value: |
         Ce que tu envoies ici est publié sous la licence du dépôt (Apache-2.0), dans un paquet de données à part, jamais mélangé aux bases GPL.
+        Pour beaucoup de quêtes : Réglages > Jeu > « Préparer mes données de quêtes » écrit un fichier anonymisé ; relis-le et joins-le ici.
         Ne copie rien d'un site tiers (bases de données de quêtes, guides) : seulement ce que tu as vu en jeu.
 
         What you send here is published under the repository licence (Apache-2.0), in a separate data pack, never mixed with the GPL data.
+        For many quests: Settings > Game > "Prepare my quest data" writes an anonymised file; read it and attach it here.
         Do not copy anything from a third-party site (quest databases, guides): only what you saw in game.
   - type: input
     id: quete

@@ -40,6 +40,11 @@ Settings > Game > "Report a problem" copies a draft to the clipboard (app, addon
 path, character or account name) and opens the GitHub Issues form: bug, idea or quest data. You read it, complete
 it and send it yourself; the app sends nothing. To see Lua errors in game: `/console scriptErrors 1` then `/reload`.
 
+"Prepare my quest data" (same page) writes an anonymised file to `exports/` with what Aether Quest learned in game:
+quests, NPCs, positions, game version; no account, character, realm or path, and nothing from the GPL data packs.
+The folder opens: you read the file and, if you wish, attach it to the "Quest data" form (Apache-2.0 licence).
+The app sends nothing.
+
 ## Language
 
 - App: Settings > Game > **Language**: Français or English, applied at once and kept in `settings.json`

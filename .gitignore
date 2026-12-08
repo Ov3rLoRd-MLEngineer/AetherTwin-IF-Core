@@ -62,3 +62,4 @@ Thumbs.db
 
 # Aether Quest : paquets générés sur le PC à partir de bases d'émulateur sous GPL (jamais publiés)
 modules/gaming_hud/addon/AetherQuest_Data/
+modules/gaming_hud/app/exports/
