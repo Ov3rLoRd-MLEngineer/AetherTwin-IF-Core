@@ -1,6 +1,7 @@
 """Fenêtre du navigateur (moteur WebView2 de Windows, par pywebview) et sa page d'accueil locale.
 
-    .venv\\Scripts\\python.exe modules\browser\app.py                 accueil : flux suivis, favoris, barre d'adresse
+    .venv\\Scripts\\python.exe modules\browser\app.py                 page par défaut (moteur de recherche, sombre)
+    .venv\\Scripts\\python.exe modules\browser\app.py accueil         accueil local : flux suivis, favoris
     .venv\\Scripts\\python.exe modules\browser\app.py https://…       une adresse
     .venv\\Scripts\\python.exe modules\browser\app.py C:\\…\\photo.png  un fichier local (image, PDF, vidéo)
 
@@ -69,8 +70,13 @@ def home_html(ctx: Context, read_feeds: bool = True) -> str:
     return "".join(parts)
 
 
+DEFAULT_URL = "https://www.google.com/"  # page par défaut choisie par Ov3rLoRd ; thème sombre par la fenêtre
+
+
 def target_url(target: str, ctx: Context) -> str:
     if not target:
+        return DEFAULT_URL
+    if target == "accueil":
         page = ctx.data / "accueil.html"
         page.parent.mkdir(parents=True, exist_ok=True)
         page.write_text(home_html(ctx), encoding="utf-8")

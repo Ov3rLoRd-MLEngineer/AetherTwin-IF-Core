@@ -57,6 +57,8 @@ fn main() {
             let mut window = WebviewWindowBuilder::new(app, "principale", target)
                 .title(TITLE)
                 .inner_size(1280.0, 860.0)
+                // fenêtre et pages en sombre : WebView2 annonce « prefers-color-scheme: dark » aux sites
+                .theme(Some(tauri::Theme::Dark))
                 .on_navigation(allowed)
                 .on_document_title_changed(|window, title| {
                     let shown = if title.trim().is_empty() { TITLE.to_string() } else { format!("{title} — {TITLE}") };

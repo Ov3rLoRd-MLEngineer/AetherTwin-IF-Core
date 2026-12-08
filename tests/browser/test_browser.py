@@ -134,7 +134,8 @@ def test_open_and_home_page(tmp_path: Path) -> None:
     ctx.feeds.add("https://exemple.test/rss", "Nouv<b>elles")
     page = app.home_html(ctx)
     assert "Nouv&lt;b&gt;elles" in page and "Patch 12.2" in page and "<script" not in page
-    url = app.target_url("", ctx)
+    assert app.target_url("", ctx) == app.DEFAULT_URL == "https://www.google.com/"
+    url = app.target_url("accueil", ctx)
     assert url.startswith("file:///") and (tmp_path / "browser" / "accueil.html").is_file()
     assert app.target_url(str(photo), ctx) == photo.resolve().as_uri()
     started: list[str] = []
