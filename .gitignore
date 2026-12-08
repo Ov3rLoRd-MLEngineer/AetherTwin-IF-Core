@@ -7,6 +7,8 @@ __pycache__/
 *.egg-info/
 build/
 dist/
+# sauf les pages de la fenêtre Tauri du navigateur (sources, pas un produit de compilation)
+!modules/browser/tauri/dist/
 
 # Configuration locale et secrets (jamais versionnés)
 config/local.yaml

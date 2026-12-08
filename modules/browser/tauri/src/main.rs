@@ -9,16 +9,26 @@
 //     vérification de l'étiquette dans chaque commande).
 //   - « onglet-N » : les pages web. Aucune commande ne leur est ouverte : elles ne peuvent rien appeler ici.
 // La navigation reste limitée à http, https et fichier ; le reste (javascript:, protocoles d'applications) est refusé.
-// Une page qui ouvre une nouvelle fenêtre (lien « target=_blank », window.open) s'ouvre dans un nouvel onglet.
+// Un lien « target=_blank » s'ouvre dans un nouvel onglet ; une fenêtre surgissante à taille fixée (connexion
+// « Se connecter avec… ») s'ouvre dans sa propre fenêtre, reliée à la page qui l'a ouverte.
+// Historique et téléchargements : journal.rs (gardés sur le PC, dossier `--donnees`). Raccourcis dans les pages :
+// clavier.rs.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use std::path::PathBuf;
 use std::sync::Mutex;
 
+mod clavier;
+mod journal;
+
+use clavier::Raccourci;
+use journal::{Journal, Page};
 use serde::Serialize;
-use tauri::webview::{NewWindowResponse, PageLoadEvent, WebviewBuilder};
+use tauri::webview::{DownloadEvent, NewWindowResponse, PageLoadEvent, WebviewBuilder};
 use tauri::window::WindowBuilder;
-use tauri::{AppHandle, LogicalPosition, LogicalSize, Manager, Rect, Url, Webview, WebviewUrl, WindowEvent};
+use tauri::{
+    AppHandle, LogicalPosition, LogicalSize, Manager, Rect, Url, Webview, WebviewUrl, WebviewWindowBuilder, WindowEvent,
+};
 
 const TITLE: &str = "Navigateur d'AetherTwin";
 const WINDOW: &str = "principale";
@@ -42,6 +52,7 @@ struct Args {
     url: Option<Url>,
     profile: Option<PathBuf>,
     home: Option<Url>,
+    data: Option<PathBuf>,
 }
 
 fn web_url(text: &str) -> Result<Url, String> {
@@ -53,10 +64,12 @@ fn web_url(text: &str) -> Result<Url, String> {
 }
 
 fn parse_args(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
-    let mut out = Args { url: None, profile: None, home: None };
+    let mut out = Args { url: None, profile: None, home: None, data: None };
     while let Some(arg) = args.next() {
         if arg == "--profil" {
             out.profile = Some(PathBuf::from(args.next().ok_or("--profil sans dossier")?));
+        } else if arg == "--donnees" {
+            out.data = Some(PathBuf::from(args.next().ok_or("--donnees sans dossier")?));
         } else if arg == "--accueil" {
             out.home = Some(web_url(&args.next().ok_or("--accueil sans adresse")?)?);
         } else if out.url.is_none() {
@@ -108,6 +121,8 @@ struct Etat {
     next: u32,
     home: Url,
     profile: Option<PathBuf>,
+    journal: Journal,
+    popups: u32,
 }
 
 impl Etat {
@@ -119,6 +134,13 @@ impl Etat {
     fn neighbour(&self, id: u32) -> Option<u32> {
         let i = self.tabs.iter().position(|t| t.id == id)?;
         self.tabs.get(i + 1).or_else(|| i.checked_sub(1).and_then(|j| self.tabs.get(j))).map(|t| t.id)
+    }
+
+    /// Page « Historique » ou « Téléchargements » affichée à cette adresse, s'il y en a une.
+    fn special(&self, url: &str) -> Option<Page> {
+        [Page::Historique, Page::Telechargements].into_iter().find(|&kind| {
+            self.journal.page_path(kind).and_then(|p| Url::from_file_path(p).ok()).is_some_and(|u| u.as_str() == url)
+        })
     }
 }
 
@@ -168,7 +190,14 @@ fn layout(app: &AppHandle) {
 fn state_json(app: &AppHandle) -> serde_json::Value {
     let state = app.state::<Shared>();
     let etat = state.lock().unwrap();
-    serde_json::json!({ "tabs": etat.tabs, "active": etat.active })
+    let special = etat.tabs.iter().find(|t| t.id == etat.active).and_then(|t| etat.special(&t.url)).map(Page::name);
+    serde_json::json!({
+        "tabs": etat.tabs,
+        "active": etat.active,
+        "special": special,
+        "downloads": etat.journal.downloads_running(),
+        "journal": etat.journal.dir.is_some(),
+    })
 }
 
 /// Envoie l'état à la barre et met le titre de la page active dans celui de la fenêtre.
@@ -231,37 +260,225 @@ fn open_tab(app: &AppHandle, url: Url) -> tauri::Result<u32> {
         etat.tabs.push(Tab { id, title: String::new(), url: url.to_string(), loading: true });
         (id, etat.profile.clone())
     };
-    let (on_title, on_load, on_popup) = (app.clone(), app.clone(), app.clone());
+    let (on_title, on_load, on_popup, on_download) = (app.clone(), app.clone(), app.clone(), app.clone());
     let mut builder = WebviewBuilder::new(label(id), WebviewUrl::External(url))
         .on_navigation(allowed)
-        .on_document_title_changed(move |webview, title| update(&on_title, &webview, |t| t.title = title))
+        .on_document_title_changed(move |webview, title| {
+            update(&on_title, &webview, |t| t.title = title.clone());
+            let state = on_title.state::<Shared>();
+            let mut etat = state.lock().unwrap();
+            if let Some(url) = tab_id(&webview).and_then(|id| etat.tab_mut(id)).map(|t| t.url.clone()) {
+                etat.journal.title(&url, &title);
+            }
+        })
         .on_page_load(move |webview, payload| {
             let url = payload.url().to_string();
             let loading = matches!(payload.event(), PageLoadEvent::Started);
+            let mut title = String::new();
             update(&on_load, &webview, |t| {
-                t.url = url;
+                t.url = url.clone();
                 t.loading = loading;
+                title = t.title.clone();
             });
-        })
-        .on_new_window(move |url, _features| {
-            if allowed(&url) {
-                let app = on_popup.clone();
-                tauri::async_runtime::spawn(async move {
-                    let _ = open_tab(&app, url);
-                });
+            if !loading {
+                on_load.state::<Shared>().lock().unwrap().journal.visit(&url, &title, journal::now());
             }
+        })
+        .on_new_window(move |url, features| {
+            if !allowed(&url) {
+                return NewWindowResponse::Deny;
+            }
+            if features.size().is_some() {
+                // fenêtre surgissante (connexion) : sa propre fenêtre, reliée à la page qui l'ouvre
+                if let Some(window) = open_popup(&on_popup, features) {
+                    return NewWindowResponse::Create { window };
+                }
+            }
+            let app = on_popup.clone();
+            tauri::async_runtime::spawn(async move {
+                let _ = open_tab(&app, url);
+            });
             NewWindowResponse::Deny
+        })
+        .on_download(move |_webview, event| {
+            download_event(&on_download, event);
+            true
         });
     if let Some(dir) = profile {
         builder = builder.data_directory(dir);
     }
     let rect = content_rect(app);
-    if let Err(err) = window.add_child(builder, rect.position, rect.size) {
-        app.state::<Shared>().lock().unwrap().tabs.retain(|t| t.id != id);
-        return Err(err);
-    }
+    let webview = match window.add_child(builder, rect.position, rect.size) {
+        Ok(webview) => webview,
+        Err(err) => {
+            app.state::<Shared>().lock().unwrap().tabs.retain(|t| t.id != id);
+            return Err(err);
+        }
+    };
+    let keys = app.clone();
+    clavier::installer(&webview, move |r| shortcut(&keys, r));
     activate(app, id, true);
     Ok(id)
+}
+
+fn open_popup(app: &AppHandle, features: tauri::webview::NewWindowFeatures) -> Option<tauri::WebviewWindow> {
+    let n = {
+        let state = app.state::<Shared>();
+        let mut etat = state.lock().unwrap();
+        etat.popups += 1;
+        etat.popups
+    };
+    WebviewWindowBuilder::new(app, format!("fenetre-{n}"), WebviewUrl::External("about:blank".parse().ok()?))
+        .window_features(features)
+        .title(TITLE)
+        .theme(Some(tauri::Theme::Dark))
+        .on_navigation(allowed)
+        .on_document_title_changed(|window, title| {
+            let shown = if title.trim().is_empty() { TITLE.to_string() } else { format!("{title} — {TITLE}") };
+            let _ = window.set_title(&shown);
+        })
+        .build()
+        .ok()
+}
+
+/// Nom de fichier tiré d'une adresse (dernier morceau du chemin), sans caractère interdit par Windows.
+fn file_name(url: &Url) -> String {
+    let raw = url.path_segments().and_then(|mut s| s.next_back()).unwrap_or("");
+    let decoded = percent_decode(raw);
+    let clean: String = decoded
+        .chars()
+        .map(|c| if c.is_control() || "<>:\"/\\|?*".contains(c) { '_' } else { c })
+        .collect::<String>()
+        .trim_matches(|c: char| c == '.' || c.is_whitespace())
+        .to_string();
+    if clean.is_empty() { "telechargement".into() } else { clean }
+}
+
+fn percent_decode(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' && i + 2 < bytes.len() {
+            if let Some(b) = std::str::from_utf8(&bytes[i + 1..i + 3]).ok().and_then(|h| u8::from_str_radix(h, 16).ok()) {
+                out.push(b);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+fn download_event(app: &AppHandle, event: DownloadEvent<'_>) {
+    {
+        let state = app.state::<Shared>();
+        let mut etat = state.lock().unwrap();
+        match event {
+            DownloadEvent::Requested { url, destination } => {
+                if destination.as_os_str().is_empty() || destination.is_relative() {
+                    if let Ok(dir) = app.path().download_dir() {
+                        *destination = dir.join(file_name(&url));
+                    }
+                }
+                etat.journal.download_started(url.as_str(), &destination.to_string_lossy(), journal::now());
+            }
+            DownloadEvent::Finished { url, path, success } => {
+                let path = path.map(|p| p.to_string_lossy().into_owned());
+                etat.journal.download_finished(url.as_str(), path.as_deref(), success);
+            }
+            _ => {}
+        }
+    }
+    refresh_page(app, Page::Telechargements);
+    push(app);
+}
+
+/// Réécrit une page « Historique »/« Téléchargements » et recharge les onglets qui l'affichent.
+fn refresh_page(app: &AppHandle, kind: Page) {
+    let showing: Vec<u32> = {
+        let state = app.state::<Shared>();
+        let etat = state.lock().unwrap();
+        let ids: Vec<u32> = etat.tabs.iter().filter(|t| etat.special(&t.url) == Some(kind)).map(|t| t.id).collect();
+        if !ids.is_empty() {
+            etat.journal.write_page(kind);
+        }
+        ids
+    };
+    for id in showing {
+        if let Some(webview) = app.get_webview(&label(id)) {
+            let _ = webview.reload();
+        }
+    }
+}
+
+/// Ouvre la page dans un onglet, ou montre (et recharge) celui qui l'affiche déjà.
+fn open_special(app: &AppHandle, kind: Page) -> Result<(), String> {
+    let (path, existing) = {
+        let state = app.state::<Shared>();
+        let etat = state.lock().unwrap();
+        let path = etat.journal.write_page(kind).ok_or("pas de dossier de données (--donnees)")?;
+        let existing = etat.tabs.iter().find(|t| etat.special(&t.url) == Some(kind)).map(|t| t.id);
+        (path, existing)
+    };
+    match existing {
+        Some(id) => {
+            activate(app, id, true);
+            if let Some(webview) = app.get_webview(&label(id)) {
+                let _ = webview.reload();
+            }
+            Ok(())
+        }
+        None => {
+            let url = Url::from_file_path(&path).map_err(|_| "chemin de page illisible".to_string())?;
+            open_tab(app, url).map(|_| ()).map_err(|e| e.to_string())
+        }
+    }
+}
+
+fn cycle(app: &AppHandle, step: isize) {
+    let next = {
+        let state = app.state::<Shared>();
+        let etat = state.lock().unwrap();
+        let n = etat.tabs.len() as isize;
+        let i = etat.tabs.iter().position(|t| t.id == etat.active).unwrap_or(0) as isize;
+        (n > 1).then(|| etat.tabs[((i + step).rem_euclid(n)) as usize].id)
+    };
+    if let Some(id) = next {
+        activate(app, id, true);
+    }
+}
+
+/// Raccourci tapé dans une page : exécuté hors de la boucle principale (créer un onglet l'attendrait).
+fn shortcut(app: &AppHandle, r: Raccourci) {
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        match r {
+            Raccourci::NouvelOnglet => {
+                let _ = open_tab(&app, home(&app));
+            }
+            Raccourci::FermerOnglet => {
+                let id = app.state::<Shared>().lock().unwrap().active;
+                close_tab(&app, id);
+            }
+            Raccourci::Adresse => {
+                if let Some(barre) = app.get_webview(BARRE) {
+                    let _ = barre.set_focus();
+                    let _ = barre.eval("window.focusAdresse && window.focusAdresse()");
+                }
+            }
+            Raccourci::OngletSuivant => cycle(&app, 1),
+            Raccourci::OngletPrecedent => cycle(&app, -1),
+            Raccourci::Historique => {
+                let _ = open_special(&app, Page::Historique);
+            }
+            Raccourci::Telechargements => {
+                let _ = open_special(&app, Page::Telechargements);
+            }
+        }
+    });
 }
 
 fn close_tab(app: &AppHandle, id: u32) {
@@ -365,6 +582,30 @@ async fn page(app: AppHandle, webview: Webview, action: String) -> Result<(), St
     done.map_err(|e| e.to_string())
 }
 
+/// historique, telechargements : la page dans un onglet.
+#[tauri::command]
+async fn ouvrir_page(app: AppHandle, webview: Webview, nom: String) -> Result<(), String> {
+    barre_only(&webview)?;
+    open_special(&app, Page::parse(&nom).ok_or(format!("page inconnue : {nom}"))?)
+}
+
+#[tauri::command]
+async fn effacer_historique(app: AppHandle, webview: Webview) -> Result<(), String> {
+    barre_only(&webview)?;
+    app.state::<Shared>().lock().unwrap().journal.clear_history();
+    refresh_page(&app, Page::Historique);
+    Ok(())
+}
+
+/// Ouvre le dossier Téléchargements de Windows dans l'Explorateur.
+#[tauri::command]
+async fn ouvrir_dossier(app: AppHandle, webview: Webview) -> Result<(), String> {
+    barre_only(&webview)?;
+    let dir = app.path().download_dir().map_err(|e| e.to_string())?;
+    let explorer = std::env::var_os("SystemRoot").map(PathBuf::from).unwrap_or_else(|| "C:\\Windows".into());
+    std::process::Command::new(explorer.join("explorer.exe")).arg(dir).spawn().map(|_| ()).map_err(|e| e.to_string())
+}
+
 fn main() {
     let args = match parse_args(std::env::args().skip(1)) {
         Ok(args) => args,
@@ -375,10 +616,28 @@ fn main() {
     };
     let default = Url::parse(DEFAULT_URL).expect("adresse par défaut valide");
     let start = args.url.clone().unwrap_or_else(|| default.clone());
-    let initial = Etat { tabs: Vec::new(), active: 0, next: 1, home: args.home.clone().unwrap_or(default), profile: args.profile.clone() };
+    let initial = Etat {
+        tabs: Vec::new(),
+        active: 0,
+        next: 1,
+        home: args.home.clone().unwrap_or(default),
+        profile: args.profile.clone(),
+        journal: Journal::load(args.data.clone()),
+        popups: 0,
+    };
     tauri::Builder::default()
         .manage::<Shared>(Mutex::new(initial))
-        .invoke_handler(tauri::generate_handler![etat, nouvel_onglet, fermer_onglet, activer_onglet, aller, page])
+        .invoke_handler(tauri::generate_handler![
+            etat,
+            nouvel_onglet,
+            fermer_onglet,
+            activer_onglet,
+            aller,
+            page,
+            ouvrir_page,
+            effacer_historique,
+            ouvrir_dossier
+        ])
         .setup(move |app| {
             let window = WindowBuilder::new(app, WINDOW)
                 .title(TITLE)
@@ -393,10 +652,11 @@ fn main() {
             let size = window.inner_size()?.to_logical::<f64>(window.scale_factor()?);
             window.add_child(barre, LogicalPosition::new(0.0, 0.0), LogicalSize::new(size.width, BAR))?;
             let handle = app.handle().clone();
-            window.on_window_event(move |event| {
-                if matches!(event, WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. }) {
-                    layout(&handle);
-                }
+            window.on_window_event(move |event| match event {
+                WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } => layout(&handle),
+                // fenêtre principale fermée : les fenêtres de connexion encore ouvertes se ferment avec elle
+                WindowEvent::Destroyed => handle.exit(0),
+                _ => {}
             });
             open_tab(app.handle(), start.clone())?;
             Ok(())
@@ -437,6 +697,33 @@ mod tests {
         assert_eq!(a.home.unwrap().as_str(), "file:///D:/a.html");
         assert!(parse(&["--profil"]).is_err());
         assert!(parse(&["--accueil"]).is_err());
+        assert_eq!(parse(&["--donnees", "D:/d"]).unwrap().data, Some(PathBuf::from("D:/d")));
+    }
+
+    #[test]
+    fn nom_de_fichier_telecharge() {
+        let name = |u: &str| file_name(&Url::parse(u).unwrap());
+        assert_eq!(name("https://e.fr/docs/Notes%20de%20patch.pdf?x=1"), "Notes de patch.pdf");
+        assert_eq!(name("https://e.fr/"), "telechargement");
+        assert_eq!(name("https://e.fr/a%3Cb%3E%2F..%5Cc.txt"), "a_b__.._c.txt");
+        assert_eq!(name("https://e.fr/..."), "telechargement");
+    }
+
+    #[test]
+    fn page_speciale_reconnue() {
+        let dir = std::env::temp_dir().join("aethertwin-special");
+        let etat = Etat {
+            tabs: Vec::new(),
+            active: 0,
+            next: 1,
+            home: Url::parse(DEFAULT_URL).unwrap(),
+            profile: None,
+            journal: Journal { dir: Some(dir.clone()), ..Default::default() },
+            popups: 0,
+        };
+        let url = Url::from_file_path(dir.join("historique.html")).unwrap();
+        assert_eq!(etat.special(url.as_str()), Some(Page::Historique));
+        assert_eq!(etat.special("https://e.fr/historique.html"), None);
     }
 
     #[test]
@@ -471,6 +758,8 @@ mod tests {
             next: 4,
             home: Url::parse(DEFAULT_URL).unwrap(),
             profile: None,
+            journal: Journal::default(),
+            popups: 0,
         };
         assert_eq!(etat.neighbour(2), Some(3));
         assert_eq!(etat.neighbour(3), Some(2));

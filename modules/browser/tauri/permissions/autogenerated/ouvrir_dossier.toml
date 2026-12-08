@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-ouvrir-dossier"
+description = "Enables the ouvrir_dossier command without any pre-configured scope."
+commands.allow = ["ouvrir_dossier"]
+
+[[permission]]
+identifier = "deny-ouvrir-dossier"
+description = "Denies the ouvrir_dossier command without any pre-configured scope."
+commands.deny = ["ouvrir_dossier"]

@@ -5,8 +5,10 @@ Le contenu des pages et des flux vient de tiers : ce sont des données, jamais d
 
 from __future__ import annotations
 
+import json
 import subprocess
 import sys
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -81,6 +83,13 @@ TOOL_SPECS: list[dict[str, Any]] = [
         ["target"],
     ),
     _spec(
+        "browser_history",
+        "Cherche dans l'historique de la fenêtre du navigateur (pages visitées : titre, adresse, date), "
+        "gardé sur ce PC seulement. Le plus récent d'abord.",
+        {"query": {"type": "string"}, "limit": {"type": "number", "description": "30 par défaut, 200 au plus."}},
+        [],
+    ),
+    _spec(
         "browser_bookmarks",
         "Cherche dans les favoris importés (titre, adresse, dossier).",
         {"query": {"type": "string"}, "limit": {"type": "number"}},
@@ -100,6 +109,26 @@ TOOL_SPECS: list[dict[str, Any]] = [
         ["target"],
     ),
 ]
+
+
+def history(data: Path, query: str = "", limit: int = 30) -> list[dict[str, Any]]:
+    """Historique écrit par la fenêtre Tauri (`historique.json`), filtré sur le titre et l'adresse."""
+    try:
+        visits = json.loads((data / "historique.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    words = query.lower().split()
+    out = []
+    for v in reversed(visits if isinstance(visits, list) else []):
+        if not isinstance(v, dict) or not str(v.get("url", "")).startswith(("http://", "https://")):
+            continue
+        text = f"{v.get('title', '')} {v['url']}".lower()
+        if all(w in text for w in words):
+            when = datetime.fromtimestamp(int(v.get("time") or 0)).isoformat(sep=" ", timespec="minutes")
+            out.append({"title": str(v.get("title", "")), "url": v["url"], "date": when})
+            if len(out) >= max(1, min(limit, 200)):
+                break
+    return out
 
 
 def call_tool(name: str, args: dict[str, Any], ctx: Context | None = None) -> dict[str, Any]:
@@ -135,6 +164,11 @@ def call_tool(name: str, args: dict[str, Any], ctx: Context | None = None) -> di
                 max_chars=limit,
             )
             return {"ok": True, "pdf": out}
+        if name == "browser_history":
+            return {
+                "ok": True,
+                "history": history(ctx.data, str(args.get("query") or ""), int(args.get("limit") or 30)),
+            }
         if name == "browser_bookmarks":
             return {
                 "ok": True,

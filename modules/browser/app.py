@@ -105,6 +105,7 @@ def main(argv: list[str] | None = None, start: Any = None, tauri_exe: Path = TAU
             home.parent.mkdir(parents=True, exist_ok=True)
             home.write_text(home_html(ctx, read_feeds=False), encoding="utf-8")
         cmd = [str(tauri_exe), url, "--profil", str(DATA / "profil-tauri"), "--accueil", home.resolve().as_uri()]
+        cmd += ["--donnees", str(DATA)]  # historique et téléchargements (sur ce PC seulement)
         subprocess.Popen(cmd)  # noqa: S603
         home.write_text(home_html(ctx), encoding="utf-8")
         return 0

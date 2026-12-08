@@ -158,6 +158,8 @@ def test_compiled_tauri_window_is_preferred(tmp_path: Path, monkeypatch: pytest.
             str(tmp_path / "browser" / "profil-tauri"),
             "--accueil",
             home.resolve().as_uri(),
+            "--donnees",
+            str(tmp_path / "browser"),
         ]
     ]
     assert "Navigateur d'AetherTwin" in home.read_text(encoding="utf-8")
@@ -177,6 +179,7 @@ def test_unknown_tool_and_mcp_listing(tmp_path: Path) -> None:
         "browser_feed_read",
         "browser_page",
         "browser_pdf",
+        "browser_history",
         "browser_bookmarks",
         "browser_bookmarks_import",
         "browser_open",
@@ -255,3 +258,26 @@ def test_pdf_download_is_refused_when_too_big_or_not_a_pdf(monkeypatch: pytest.M
     monkeypatch.setattr(pdf.web, "fetch", lambda url, max_bytes, strict: (b"<html>", "text/html", url))
     with pytest.raises(ValueError, match="pas un PDF"):
         pdf.fetch_pdf("https://exemple.test/x.pdf")
+
+
+def test_history_written_by_the_window_is_searchable(tmp_path: Path) -> None:
+    ctx = _ctx(tmp_path)
+    assert agent.call_tool("browser_history", {}, ctx) == {"ok": True, "history": []}
+    (tmp_path / "browser").mkdir(parents=True, exist_ok=True)
+    (tmp_path / "browser" / "historique.json").write_text(
+        json.dumps(
+            [
+                {"url": "https://exemple.test/patch", "title": "Notes de patch 12.2", "time": 1_765_000_000},
+                {"url": "file:///D:/accueil.html", "title": "Accueil", "time": 1_765_000_100},
+                {"url": "https://blog.test/", "title": "Blog", "time": 1_765_000_200},
+                "pas une visite",
+            ]
+        ),
+        encoding="utf-8",
+    )
+    out = agent.call_tool("browser_history", {}, ctx)["history"]
+    assert [v["url"] for v in out] == ["https://blog.test/", "https://exemple.test/patch"]
+    hit = agent.call_tool("browser_history", {"query": "PATCH notes"}, ctx)["history"]
+    assert [v["title"] for v in hit] == ["Notes de patch 12.2"] and len(hit[0]["date"]) == 16
+    (tmp_path / "browser" / "historique.json").write_text("{coupé", encoding="utf-8")
+    assert agent.call_tool("browser_history", {}, ctx)["history"] == []

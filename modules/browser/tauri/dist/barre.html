@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Barre du navigateur d'AetherTwin</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; connect-src ipc: http://ipc.localhost">
+<style>
+  :root { --hauteur: 80px; --fond: #121217; --onglet: #1c1c24; --actif: #2a2a35; --texte: #e8e4d8; --pale: #9a968c;
+          --accent: #c9a45c; --bord: #33333f; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: var(--hauteur); overflow: hidden; background: var(--fond); color: var(--texte);
+               font: 13px "Segoe UI", system-ui, sans-serif; user-select: none; }
+  #onglets { display: flex; align-items: flex-end; gap: 2px; height: 36px; padding: 0 6px; overflow: hidden; }
+  .onglet { display: flex; align-items: center; gap: 6px; min-width: 60px; max-width: 220px; flex: 1 1 220px;
+            height: 30px; padding: 0 6px 0 10px; border-radius: 8px 8px 0 0; background: var(--onglet);
+            color: var(--pale); cursor: default; }
+  .onglet:hover { background: #23232d; }
+  .onglet.actif { background: var(--actif); color: var(--texte); }
+  .onglet .titre { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .onglet .charge { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none;
+                    animation: pulse 0.9s ease-in-out infinite alternate; }
+  @keyframes pulse { from { opacity: 0.25; } to { opacity: 1; } }
+  button { font: inherit; color: var(--texte); background: transparent; border: 0; border-radius: 6px; cursor: pointer; }
+  button:hover { background: #3a3a48; }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .onglet .fermer { width: 20px; height: 20px; line-height: 18px; padding: 0; color: var(--pale); flex: none; }
+  .onglet .fermer:hover { color: var(--texte); }
+  #nouveau { width: 28px; height: 28px; margin-bottom: 1px; font-size: 18px; line-height: 26px; padding: 0; flex: none; }
+  #outils { display: flex; align-items: center; gap: 4px; height: 44px; padding: 0 8px; background: var(--actif);
+            border-bottom: 1px solid var(--bord); }
+  #outils button { width: 32px; height: 32px; font-size: 16px; padding: 0; }
+  #outils button:disabled { opacity: 0.35; cursor: default; background: transparent; }
+  #adresse { flex: 1; height: 32px; padding: 0 14px; border: 1px solid var(--bord); border-radius: 16px;
+             background: var(--fond); color: var(--texte); font: inherit; font-size: 14px; user-select: text; }
+  #adresse:focus { border-color: var(--accent); outline: none; }
+  #outils .texte { width: auto; padding: 0 12px; font-size: 13px; border: 1px solid var(--bord); white-space: nowrap; }
+  #outils .texte[hidden] { display: none; }
+  #telechargements { position: relative; }
+  #badge { position: absolute; top: 2px; right: 0; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 8px;
+           background: var(--accent); color: #121217; font-size: 10px; line-height: 15px; font-weight: 700; }
+  #badge[hidden] { display: none; }
+</style>
+</head>
+<body>
+<div id="onglets" role="tablist" aria-label="Onglets"></div>
+<div id="outils">
+  <button id="precedent" title="Page précédente (Alt+←)" aria-label="Page précédente">&#8592;</button>
+  <button id="suivant" title="Page suivante (Alt+→)" aria-label="Page suivante">&#8594;</button>
+  <button id="recharger" title="Recharger (F5)" aria-label="Recharger">&#8635;</button>
+  <button id="accueil" title="Accueil d'AetherTwin" aria-label="Accueil">&#8962;</button>
+  <input id="adresse" type="text" spellcheck="false" autocomplete="off"
+         placeholder="Adresse ou recherche (Ctrl+L)" aria-label="Adresse ou recherche">
+  <button id="effacer" class="texte" hidden>Effacer l'historique</button>
+  <button id="dossier" class="texte" hidden>Ouvrir le dossier</button>
+  <button id="historique" title="Historique (Ctrl+H)" aria-label="Historique">&#128337;</button>
+  <button id="telechargements" title="Téléchargements (Ctrl+J)" aria-label="Téléchargements">&#11015;<span id="badge" hidden></span></button>
+</div>
+<script>
+"use strict";
+// Seule page qui peut appeler les commandes de la fenêtre (capacité « barre »). Elle ne fait qu'afficher l'état
+// envoyé par la fenêtre et transmettre les clics : aucun contenu des pages web ne s'exécute ici.
+const invoke = (cmd, args) => window.__TAURI_INTERNALS__.invoke(cmd, args || {}).catch((e) => console.warn(cmd, e));
+const $ = (id) => document.getElementById(id);
+let etat = { tabs: [], active: 0 };
+let saisie = false; // l'utilisateur tape une adresse : ne pas l'écraser
+
+function actif() { return etat.tabs.find((t) => t.id === etat.active); }
+
+function majOnglets(nouvel) {
+  etat = nouvel;
+  const liste = $("onglets");
+  liste.textContent = "";
+  for (const tab of etat.tabs) {
+    const el = document.createElement("div");
+    el.className = "onglet" + (tab.id === etat.active ? " actif" : "");
+    el.setAttribute("role", "tab");
+    el.setAttribute("aria-selected", String(tab.id === etat.active));
+    el.title = tab.title || tab.url;
+    if (tab.loading) {
+      const point = document.createElement("span");
+      point.className = "charge";
+      el.append(point);
+    }
+    const titre = document.createElement("span");
+    titre.className = "titre";
+    titre.textContent = tab.title || tab.url || "Nouvel onglet";
+    const fermer = document.createElement("button");
+    fermer.className = "fermer";
+    fermer.textContent = "×";
+    fermer.title = "Fermer l'onglet (Ctrl+W)";
+    fermer.setAttribute("aria-label", "Fermer l'onglet");
+    fermer.addEventListener("click", (e) => { e.stopPropagation(); invoke("fermer_onglet", { id: tab.id }); });
+    el.append(titre, fermer);
+    el.addEventListener("mousedown", (e) => {
+      if (e.button === 1) { e.preventDefault(); invoke("fermer_onglet", { id: tab.id }); }
+      else if (e.button === 0) invoke("activer_onglet", { id: tab.id });
+    });
+    liste.append(el);
+  }
+  const plus = document.createElement("button");
+  plus.id = "nouveau";
+  plus.textContent = "+";
+  plus.title = "Nouvel onglet (Ctrl+T)";
+  plus.setAttribute("aria-label", "Nouvel onglet");
+  plus.addEventListener("click", () => invoke("nouvel_onglet"));
+  liste.append(plus);
+  const tab = actif();
+  if (!saisie) $("adresse").value = tab ? tab.url : "";
+  $("recharger").innerHTML = tab && tab.loading ? "&#10005;" : "&#8635;";
+  $("recharger").title = tab && tab.loading ? "Arrêter le chargement (Échap)" : "Recharger (F5)";
+  $("effacer").hidden = etat.special !== "historique";
+  $("dossier").hidden = etat.special !== "telechargements";
+  $("historique").hidden = $("telechargements").hidden = !etat.journal;
+  $("badge").hidden = !etat.downloads;
+  $("badge").textContent = etat.downloads || "";
+  $("telechargements").title = etat.downloads
+    ? etat.downloads + " téléchargement(s) en cours (Ctrl+J)" : "Téléchargements (Ctrl+J)";
+}
+window.majOnglets = majOnglets;
+// Ctrl+L tapé dans une page : la fenêtre donne le focus à la barre puis appelle ceci
+window.focusAdresse = () => { $("adresse").focus(); $("adresse").select(); };
+
+function action(nom) { invoke("page", { action: nom }); }
+$("precedent").addEventListener("click", () => action("precedent"));
+$("suivant").addEventListener("click", () => action("suivant"));
+$("accueil").addEventListener("click", () => action("accueil"));
+$("historique").addEventListener("click", () => invoke("ouvrir_page", { nom: "historique" }));
+$("telechargements").addEventListener("click", () => invoke("ouvrir_page", { nom: "telechargements" }));
+$("dossier").addEventListener("click", () => invoke("ouvrir_dossier"));
+$("effacer").addEventListener("click", () => {
+  if (window.confirm("Effacer tout l'historique de navigation ? (les cookies et connexions restent)")) invoke("effacer_historique");
+});
+$("recharger").addEventListener("click", () => action(actif() && actif().loading ? "arreter" : "recharger"));
+
+const adresse = $("adresse");
+adresse.addEventListener("focus", () => { saisie = true; adresse.select(); });
+adresse.addEventListener("blur", () => { saisie = false; const tab = actif(); adresse.value = tab ? tab.url : ""; });
+adresse.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") {
+    const texte = adresse.value;
+    saisie = false;
+    if (e.altKey) invoke("nouvel_onglet", { texte }); else invoke("aller", { texte });
+    adresse.blur();
+  } else if (e.key === "Escape") {
+    adresse.blur();
+  }
+});
+
+document.addEventListener("keydown", (e) => {
+  const ctrl = e.ctrlKey && !e.altKey;
+  const ids = etat.tabs.map((t) => t.id);
+  const i = ids.indexOf(etat.active);
+  if (ctrl && e.key.toLowerCase() === "t") { e.preventDefault(); invoke("nouvel_onglet"); }
+  else if (ctrl && e.key.toLowerCase() === "w") { e.preventDefault(); invoke("fermer_onglet", { id: etat.active }); }
+  else if (ctrl && e.key.toLowerCase() === "l") { e.preventDefault(); adresse.focus(); }
+  else if (ctrl && e.key.toLowerCase() === "h") { e.preventDefault(); invoke("ouvrir_page", { nom: "historique" }); }
+  else if (ctrl && e.key.toLowerCase() === "j") { e.preventDefault(); invoke("ouvrir_page", { nom: "telechargements" }); }
+  else if (ctrl && e.key === "Tab" && ids.length > 1) {
+    e.preventDefault();
+    invoke("activer_onglet", { id: ids[(i + (e.shiftKey ? ids.length - 1 : 1)) % ids.length] });
+  }
+  else if (e.key === "F5") { e.preventDefault(); action("recharger"); }
+  else if (e.altKey && e.key === "ArrowLeft") { e.preventDefault(); action("precedent"); }
+  else if (e.altKey && e.key === "ArrowRight") { e.preventDefault(); action("suivant"); }
+});
+document.addEventListener("contextmenu", (e) => { if (e.target !== adresse) e.preventDefault(); });
+
+invoke("etat").then((s) => s && majOnglets(s));
+</script>
+</body>
+</html>

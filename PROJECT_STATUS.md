@@ -442,6 +442,12 @@ contexte, la VRAM d'une seule carte de 16 Go. Ollama les répartit donc sur les 
        onglet, adresse, précédent, fermeture, agrandissement). Outil `browser_pdf` (pypdf 7.3.1, installé avec
        l'accord d'Ov3rLoRd) : texte page par page, PDF numérisé signalé : `FAIT-TESTÉ` sur des PDF fabriqués par
        les tests ; pas encore essayé sur un vrai PDF du web.
+       **Historique, téléchargements, raccourcis, fenêtres de connexion (08/12, nuit)** : historique et
+       téléchargements notés sur le PC (`data/browser/`), pages avec recherche, « Effacer l'historique », « Ouvrir
+       le dossier », outil MCP `browser_history` ; raccourcis Ctrl+T/W/L/Tab/H/J aussi dans les pages (WebView2
+       AcceleratorKeyPressed) ; fenêtre surgissante à taille fixée dans sa propre fenêtre reliée à sa page :
+       `FAIT-TESTÉ` (13 tests Rust, essai réel avec une page servie sur 127.0.0.1). Effacement de l'historique à la
+       souris et vraie connexion par fenêtre surgissante `FAIT-NON-TESTÉ`.
     Confort (08/12, demande d'Ov3rLoRd) : « Arrêter le Hub » ouvre une fenêtre qui arrête le Hub et ferme sa
     fenêtre, avec « Fermer aussi le terminal du Hub » et « Se souvenir du choix » (3 clics la première fois, 2
     ensuite) ; plus de question après coup à la croix. WoW Assistant lancé seul : terminal réduit au lancement et

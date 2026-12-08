@@ -8,6 +8,9 @@
     "allow-fermer-onglet",
     "allow-activer-onglet",
     "allow-aller",
-    "allow-page"
+    "allow-page",
+    "allow-ouvrir-page",
+    "allow-effacer-historique",
+    "allow-ouvrir-dossier"
   ]
 }

@@ -7,6 +7,7 @@ Assistant), plus des outils MCP pour qu'un assistant local lise le web **en text
 |---|---|
 | `browser_feeds`, `browser_feed_add`, `browser_feed_read` | flux RSS 2.0 et Atom suivis (`data/browser/feeds.json`) |
 | `browser_page` | une page en texte : titre, texte des blocs, liens (scripts, menus, formulaires et pied de page retirés) |
+| `browser_history` | cherche dans l'historique de la fenêtre à onglets (titre, adresse, date), gardé sur ce PC seulement |
 | `browser_pdf` | texte d'un PDF (fichier local ou adresse), page par page, avec la page suivante à demander ; dit quand le PDF est numérisé (pas de texte) |
 | `browser_bookmarks`, `browser_bookmarks_import` | favoris importés depuis le fichier HTML d'export d'Edge, Chrome ou Firefox |
 | `browser_open` | ouvre une adresse ou un fichier local (image, PDF, vidéo) dans la fenêtre |
@@ -24,5 +25,6 @@ PDF : pypdf (BSD-3-Clause), lecture seule, aucun script du PDF exécuté ; 40 Mo
 un PDF protégé par mot de passe est refusé.
 
 Fenêtre : quand la fenêtre Tauri est compilée (`tauri/README.md`), `app.py` l'ouvre à la place de pywebview,
-avec onglets, précédent/suivant, barre d'adresse (adresse ou recherche) et bouton d'accueil. Sans elle, la
+avec onglets, précédent/suivant, barre d'adresse (adresse ou recherche), bouton d'accueil, historique et
+téléchargements. Sans elle, la
 fenêtre pywebview n'a ni onglets ni boutons (raccourcis de WebView2 : Alt+← et Alt+→).

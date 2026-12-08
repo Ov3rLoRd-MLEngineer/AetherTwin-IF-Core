@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-ouvrir-page"
+description = "Enables the ouvrir_page command without any pre-configured scope."
+commands.allow = ["ouvrir_page"]
+
+[[permission]]
+identifier = "deny-ouvrir-page"
+description = "Denies the ouvrir_page command without any pre-configured scope."
+commands.deny = ["ouvrir_page"]
