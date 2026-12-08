@@ -338,8 +338,14 @@ contexte, la VRAM d'une seule carte de 16 Go. Ollama les répartit donc sur les 
    - Limites : le panneau Navigateur de l'application Claude bloque les cadres (`ERR_BLOCKED_BY_CLIENT`) ; la page
      de simulation y a été vérifiée directement, et un lien « Ouvrir en plein écran » est prévu ; à revoir dans
      un vrai navigateur (test 68). Un cours complet prend 1 à 2 min avec `qwen3-27b`.
-9. **Réponses vérifiées plutôt qu'inventées (07-08/12, d'après les essais de Qwen4-35B-A3B)**, `À FAIRE` après la
-   sortie publique de WoW Assistant. Constats : sans outil, le modèle estime un compte au lieu de compter ; sans
+9. **Réponses vérifiées plutôt qu'inventées (07-08/12, d'après les essais de Qwen4-35B-A3B)** : **pistes 1, 2 et 5
+   faites le 08/12** (`modules/verif/`, serveur MCP `aethertwin_verif`, `FAIT-TESTÉ` par `tests/verif/` et
+   `tests/gaming_hud/test_api_docs.py`, plus un essai réel sur le jeu installé : Retail 12.1.7.71319, 5 983 fonctions
+   documentées, index en 5,3 s ; Classic Era 1.15.9 lu aussi). Piste 1 : `verif_grep` et `verif_count`. Piste 2 :
+   version exacte du jeu en tête de chaque question à Hermes et dans `wow_character`. Piste 5 : `verif_python_api`
+   (environnement installé) et `verif_lua_api` (documentation livrée par le jeu, lue dans ses fichiers), plus
+   `verif_edge_values`. Restent `À FAIRE` : pistes 3 (base de référence et lexique) et 4 (priorités SimulationCraft).
+   Prévu au départ après la sortie publique de WoW Assistant. Constats : sans outil, le modèle estime un compte au lieu de compter ; sans
    données, il se trompe sur les sorts, les statistiques et la version du jeu ; dans le code, il oublie des cas
    limites (`NaN`, arrondi, nom vide) plutôt qu'il n'invente des fonctions. Pistes, chacune comme outil MCP :
    1. **recherche exacte** dans les fichiers et les notes : trouver, compter, citer la ligne (Hermes et

@@ -448,6 +448,7 @@ modules/
         scene.py
         snapshot.py
         view.py
+      api_docs.py
       atomic_io.py
       bestiary.py
       bnet.py
@@ -632,6 +633,11 @@ modules/
     README.md
     testpage.py
     typeset.py
+  verif/
+    __init__.py
+    agent.py
+    mcp_server.py
+    README.md
   voice/
     __init__.py
     agent.py
@@ -769,6 +775,7 @@ tests/
     test_addon_modules.py
     test_aetherquest_data.py
     test_aetherwow3d.py
+    test_api_docs.py
     test_bestiary.py
     test_characters.py
     test_collections_media.py
@@ -840,6 +847,9 @@ tests/
   test_presentation_page.py
   test_relay_orchestrator.py
   test_repo_hygiene.py
+  verif/
+    __init__.py
+    test_verif.py
   voice/
     __init__.py
     test_convert.py
@@ -2903,6 +2913,29 @@ Réincrustation : texte traduit centré dans la bulle, taille ajustée, retours 
 - `def wrap(text: str, font: ImageFont.FreeTypeFont | ImageFont.ImageFont, width: int, draw: ImageDraw.ImageDraw) -> list[str] | None` — Coupe aux espaces pour tenir dans `width`. `None` si un mot seul est trop large.
 - `def fit(text: str, width: int, height: int, load: FontLoader, draw: ImageDraw.ImageDraw, max_size: int=30, min_size: int=8) -> tuple[int, list[str], int]` — Plus grande taille de police qui fait tenir le texte : (taille, lignes, hauteur de ligne).
 - `def make_typesetter(font_path: str='', color: tuple[int, int, int]=(0, 0, 0)) -> Callable[..., np.ndarray]`
+
+### `modules/verif/__init__.py`
+
+Outils de réponses vérifiées : chercher, compter, citer, et API réellement disponibles.
+
+*(aucun symbole public)*
+
+### `modules/verif/agent.py`
+
+Réponses vérifiées plutôt qu'inventées (point 9 de PROJECT_STATUS) : des outils qui comptent, cherchent et
+
+- `def roots() -> list[Path]` — Dossiers où chercher : le dépôt, plus ceux de AETHERTWIN_VERIF_ROOTS (séparés par « ; »).
+- `def grep(pattern: str, path: str='', regex: bool=False, ignore_case: bool=False, glob: str='', max_results: int=50, allowed: list[Path] | None=None) -> dict[str, Any]`
+- `def count(text: str, needle: str='', regex: bool=False, ignore_case: bool=False) -> dict[str, Any]`
+- `def python_api(name: str) -> dict[str, Any]`
+- `def lua_api(query: str, kind: str='all', game: str='', limit: int=20) -> dict[str, Any]`
+- `def call_tool(name: str, args: dict[str, Any]) -> dict[str, Any]`
+
+### `modules/verif/mcp_server.py`
+
+Serveur MCP (stdio) des réponses vérifiées : chercher, compter, citer, API Python et Lua réellement disponibles.
+
+*(aucun symbole public)*
 
 ### `modules/voice/__init__.py`
 

@@ -85,6 +85,15 @@ def tab_title(name, game_path=None):
     return name
 
 
+def version_note(game_path=None):
+    """« Version du jeu : Retail 12.1.5.70961. » : ajouté à chaque question à l'assistant, qui sinon devine."""
+    if game_path is None:
+        from config import WoWConfig
+        game_path = WoWConfig.WOW_PATH
+    build = gameversion.build_info(game_path).get("version", "")
+    return f"Version du jeu : {label(game_path)}" + (f" {build}." if build else " (numéro de version inconnu).")
+
+
 def coach_note(game_path=None):
     """Phrase ajoutée au contexte de l'assistant : la version change les conseils (pas de M+ sur Forever...)."""
     f = flavor(game_path)

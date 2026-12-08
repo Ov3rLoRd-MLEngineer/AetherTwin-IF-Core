@@ -2785,7 +2785,7 @@ class UI:
                                                  "(onglet Personnage) pour choisir l'endpoint API ou l'exécutable.")
             return
         images = self.vision.payload() if self.vision else []
-        note = features.coach_note()
+        note = "\n".join(n for n in (features.version_note(), features.coach_note()) if n)
         m["job"] = self.llm.ask(f"{m['context']}\n\n" + (f"{note}\n\n" if note else "") + f"Question : {message}"
                                 + i18n.answer_note(), images)
         if self.vision:

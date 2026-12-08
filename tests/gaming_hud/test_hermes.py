@@ -333,7 +333,8 @@ def test_chat_with_hermes_sends_history_and_keeps_tools(tmp_path) -> None:
     chat.messages = [{"role": "user", "text": "Salut"}, {"role": "assistant", "text": "Bonjour !"}]
     assert chat.submit("Que faire ?", None, [("image/png", "x")])
     prompt, images, history = fake.asked[0]
-    assert prompt == "Que faire ?" and images == [("image/png", "x")]
+    assert prompt.startswith("Version du jeu : ") and prompt.endswith("\n\nQue faire ?")  # la version d'abord
+    assert images == [("image/png", "x")]
     assert history == [("user", "Salut"), ("assistant", "Bonjour !")]
     job = fake.job
     job.note("tool", "Données : quêtes")

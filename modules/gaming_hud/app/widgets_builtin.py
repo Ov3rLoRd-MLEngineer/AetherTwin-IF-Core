@@ -434,6 +434,8 @@ class ChatState:
             c = ctx.character
             prompt = (f"Contexte joueur : {c.name}, niveau {c.level} {c.class_name} {c.spec}, zone {c.location or 'inconnue'}, "
                       f"niveau d'objet {c.ilvl:g}.\n\n{prompt}")     # le contexte s'ajoute sans rien perdre
+        import features
+        prompt = features.version_note() + "\n\n" + prompt     # la version d'abord : sinon le modèle la devine
         if not self.llm.is_configured():
             self.messages.append({"role": "error", "text": "Assistant non configuré : Paramètres généraux > Assistant IA."})
         elif self.uses_hermes():

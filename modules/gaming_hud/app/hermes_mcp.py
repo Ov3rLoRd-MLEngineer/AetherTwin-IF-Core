@@ -192,6 +192,7 @@ def tool_character(data, args):
         gear.append(entry)
     played = s.get("played") or {}
     return {
+        "version_du_jeu": _game_version(data),
         "personnage": {"nom": c.get("name"), "royaume": c.get("realm"), "niveau": c.get("level"),
                        "race": c.get("race"), "classe": c.get("class"), "spécialisation": c.get("specialization"),
                        "faction": c.get("faction"), "titre": c.get("titleName") or None,
