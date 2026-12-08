@@ -955,5 +955,18 @@
     </div>
   </main>
   <footer>Tout tourne sur cette machine. Rien n'écoute en dehors de 127.0.0.1.</footer>
+
+  <dialog id="stop-dialog" class="stop-dialog">
+    <form method="dialog">
+      <h2>Arrêter le Hub ?</h2>
+      <p class="muted">Les modules et WoW Assistant lancés par le Hub seront fermés, puis la fenêtre du Hub.</p>
+      <label><input type="checkbox" id="stop-terminal"> Fermer aussi le terminal du Hub</label>
+      <label><input type="checkbox" id="stop-remember" checked> Se souvenir du choix</label>
+      <div class="stop-actions">
+        <button value="cancel" type="submit" class="ghost">Annuler</button>
+        <button value="stop" type="submit" class="danger" id="stop-confirm">Arrêter et fermer la fenêtre</button>
+      </div>
+    </form>
+  </dialog>
 </body>
 </html>

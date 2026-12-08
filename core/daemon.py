@@ -50,6 +50,8 @@ from core.module_api import (
 from core.strata import StrataBackend, StrataConfig
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+# code de sortie quand l'utilisateur garde la console du lanceur ouverte (« Lancer AetherTwin.bat » la laisse ouverte)
+EXIT_KEEP_TERMINAL = 3
 DEFAULT_PORT = 5750
 
 
@@ -647,6 +649,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.open:
             open_dashboard(args.port)
     stop = threading.Event()
+    app = None
 
     def loop() -> None:
         while not stop.wait(args.tick_seconds):
@@ -673,7 +676,7 @@ def main(argv: list[str] | None = None) -> int:
         daemon.stop()
         journal.info("Hub arrêté")
         print("Démon arrêté.")
-    return 0
+    return EXIT_KEEP_TERMINAL if getattr(getattr(app, "state", None), "keep_terminal", False) else 0
 
 
 if __name__ == "__main__":

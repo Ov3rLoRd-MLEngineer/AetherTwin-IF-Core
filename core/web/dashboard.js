@@ -235,14 +235,30 @@ for (const [id, path, ask] of [["strata-start", "/strata/start", ""],
   });
 }
 
+// « Arrêter le Hub » : une fenêtre propose de fermer aussi le terminal du Hub, choix retenu si demandé.
+// Première fois : Arrêter, cocher, Arrêter et fermer (3 clics) ; ensuite le choix est déjà coché (2 clics).
 $("hub-stop").addEventListener("click", async () => {
-  if (!confirm("Arrêter le Hub ? Les modules et WoW Assistant lancés par le Hub seront fermés.")) return;
+  const dialog = $("stop-dialog");
   try {
-    await post("/shutdown");
-    $("hub-line").textContent = "Hub arrêté. Relance-le avec le raccourci AetherTwin du bureau.";
+    const prefs = await api("/shutdown/prefs");
+    $("stop-terminal").checked = !!(prefs.remembered && prefs.close_terminal);
+    $("stop-remember").checked = true;
+  } catch { /* le Hub ne répond plus : la fenêtre s'ouvre quand même */ }
+  dialog.returnValue = "";
+  dialog.showModal();
+  $("stop-confirm").focus();
+});
+
+$("stop-dialog").addEventListener("close", async () => {
+  if ($("stop-dialog").returnValue !== "stop") return;
+  try {
+    await post("/shutdown", { close_terminal: $("stop-terminal").checked, remember: $("stop-remember").checked });
   } catch (error) {
     alert(error.message);
+    return;
   }
+  $("hub-line").textContent = "Hub arrêté. Relance-le avec le raccourci AetherTwin du bureau.";
+  window.close();   // fenêtre du Hub ; sinon core.hub_window la ferme dès que le Hub ne répond plus
 });
 
 // ---------- accueil ----------

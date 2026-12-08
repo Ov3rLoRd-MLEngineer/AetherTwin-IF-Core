@@ -58,6 +58,9 @@ class UI:
         self.cur = "app"                  # fenêtre en cours de traitement : "app" ou "overlay"
         self._modals = {}                 # une fenêtre modale par fenêtre (app / overlay)
         self._quit_now = False            # « Oui » dans la confirmation : la boucle principale s'arrête
+        # lancé seul (« Lancer WoW Assistant.bat ») : la fenêtre « Quitter » propose aussi de fermer son terminal
+        self.standalone_console = os.environ.get("AETHERTWIN_WOW_CONSOLE") == "1"
+        self.keep_terminal = False        # code de sortie 3 : le lanceur garde son terminal ouvert
         self._ctx_store = {"overlay": None}
         self.overlay_win = self.overlay_ren = None   # 2e fenêtre SDL (overlay), indépendante de la fenêtre principale
         self.overlay_on = False
@@ -2594,7 +2597,7 @@ class UI:
                     return True
             if self.modal:
                 if self.modal.get("type") == "quit" and event.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
-                    self._quit_now = True
+                    self.confirm_quit()
                 elif event.key == pygame.K_ESCAPE:
                     self.close_modal()
                 return True
@@ -2752,9 +2755,20 @@ class UI:
                 return
             self.focus = None
             self._menu = None
-            self.modal = {"type": "quit", "previous": m}
+            remembered = self.settings.get("quit.close_terminal")
+            self.modal = {"type": "quit", "previous": m, "close_terminal": remembered is True, "remember": True}
         finally:
             self.use(previous)
+
+    def confirm_quit(self):
+        """« Oui » ou Entrée dans la fenêtre « Quitter » : choix du terminal appliqué (et retenu si demandé)."""
+        m = self.modal or {}
+        if self.standalone_console and m.get("type") == "quit":
+            close = bool(m.get("close_terminal"))
+            self.settings.set("quit.close_terminal", close if m.get("remember") else None)
+            self.settings.save()
+            self.keep_terminal = not close
+        self._quit_now = True
 
     def close_modal(self):
         m = self.modal
@@ -2807,15 +2821,33 @@ class UI:
         else:
             self._draw_settings(self.modal)
 
+    def _check(self, rect, label, checked, on_click):
+        """Case à cocher : un carré (plein si coché) et son libellé, cliquables ensemble."""
+        box = pygame.Rect(rect[0], rect[1] + 2, 18, 18)
+        pygame.draw.rect(self.screen, (20, 18, 14), box, border_radius=3)
+        pygame.draw.rect(self.screen, C["gold"], box, 2, border_radius=3)
+        if checked:
+            pygame.draw.rect(self.screen, C["gold"], box.inflate(-8, -8), border_radius=2)
+        self.text(label, "small", "text", (box.right + 10, rect[1] + 1))
+        self.click(pygame.Rect(rect), on_click)
+
     def _draw_quit(self):
-        w, h = 460, 190
+        m = self.modal
+        extra = 74 if self.standalone_console else 0
+        w, h = 460, 190 + extra
         rect = pygame.Rect((self.W - w) // 2, (self.H - h) // 2, w, h)
         self.frame(rect, "WoW Assistant")
         self.text("Quitter WoW Assistant ?", "large", "gold", (rect.centerx, rect.y + 62), anchor="center",
                   shadow=True)
         self.text("Entrée : oui  —  Échap : non", "tiny", "gray", (rect.centerx, rect.y + 92), anchor="center")
+        if self.standalone_console:
+            cx = rect.x + 70
+            self._check((cx, rect.y + 116, w - 140, 24), "Fermer aussi le terminal", m.get("close_terminal"),
+                        lambda: m.update(close_terminal=not m.get("close_terminal")))
+            self._check((cx, rect.y + 146, w - 140, 24), "Se souvenir du choix", m.get("remember"),
+                        lambda: m.update(remember=not m.get("remember")))
         by = rect.bottom - 62
-        self.pill((rect.centerx - 140, by, 130, 38), "Oui", True, lambda: setattr(self, "_quit_now", True))
+        self.pill((rect.centerx - 140, by, 130, 38), "Oui", True, self.confirm_quit)
         self.pill((rect.centerx + 10, by, 130, 38), "Non", False, self.close_modal)
 
     def _draw_compose(self, m):

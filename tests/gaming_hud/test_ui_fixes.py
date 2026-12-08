@@ -64,6 +64,29 @@ def test_quit_confirmation_no_restores_the_previous_window(app) -> None:
     assert app.handle_events([enter]) is False       # Entrée : oui
 
 
+def test_quit_offers_to_close_the_standalone_terminal(app, tmp_path) -> None:
+    """Lancé seul : « Fermer aussi le terminal » et « Se souvenir du choix » ; 3 clics la première fois, 2 ensuite."""
+    app.request_quit()
+    app.draw(app.test_ctx)
+    app.close_modal()
+    app.standalone_console = True
+    app.request_quit()
+    m = app.modal
+    assert m["close_terminal"] is False and m["remember"] is True
+    app.draw(app.test_ctx)
+    pygame.image.save(app.screen, os.environ.get("AT_QUIT_SNAP") or str(tmp_path / "quitter.png"))
+    m["close_terminal"] = True                       # clic sur la case
+    app.confirm_quit()                               # « Oui »
+    assert app._quit_now is True and app.keep_terminal is False
+    assert app.settings.get("quit.close_terminal") is True
+    app._quit_now, app.modal = False, None
+    app.request_quit()
+    assert app.modal["close_terminal"] is True       # retenu : il ne reste que « Oui »
+    app.modal.update(close_terminal=False, remember=False)
+    app.confirm_quit()
+    assert app.keep_terminal is True and app.settings.get("quit.close_terminal") is None
+
+
 def test_closing_the_overlay_window_does_not_quit(app) -> None:
     if not app.open_overlay((900, 500), (0, 0)):
         pytest.skip(f"overlay indisponible en mode headless : {app.overlay_error}")

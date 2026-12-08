@@ -537,7 +537,7 @@ def main():
     vision.stop_watch()
     print("WoW Assistant fermé.")
     pygame.quit()
-    sys.exit()
+    sys.exit(3 if ui.keep_terminal else 0)   # 3 : le lanceur garde son terminal ouvert (choix du joueur)
 
 
 if __name__ == "__main__":

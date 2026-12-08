@@ -74,7 +74,8 @@ def test_closing_the_window_stops_the_hub() -> None:
     states = iter([False, True, True, False, True, False, False])   # apparaît, se ferme un instant, puis pour de bon
     stopped: list[int] = []
     assert hub_window.stop_hub_when_closed(5761, is_open=lambda: next(states), stop=lambda port: stopped.append(port)
-                                           or True, confirm=lambda: True, sleep=lambda s: None) is True
+                                           or True, confirm=lambda: True, sleep=lambda s: None,
+                                           alive=lambda port: True) is True
     assert stopped == [5761]
 
 
@@ -84,8 +85,30 @@ def test_answering_no_keeps_the_hub_and_reopens_the_window() -> None:
     answers, stopped, reopened = iter([False, True]), [], []
     assert hub_window.stop_hub_when_closed(
         5761, is_open=lambda: next(states), stop=lambda port: stopped.append(port) or True,
-        confirm=lambda: next(answers), reopen=lambda port: reopened.append(port) or True, sleep=lambda s: None) is True
+        confirm=lambda: next(answers), reopen=lambda port: reopened.append(port) or True, sleep=lambda s: None,
+        alive=lambda port: True) is True
     assert reopened == [5761] and stopped == [5761]
+
+
+def test_stop_button_closes_the_window_without_asking() -> None:
+    """Hub arrêté par son bouton : la fenêtre encore ouverte est fermée, aucune question, rien d'autre d'arrêté."""
+    alive = iter([True, False, False])
+    closed, asked = [], []
+    assert hub_window.stop_hub_when_closed(
+        5761, is_open=lambda: True, stop=lambda port: pytest.fail("arrêt demandé deux fois"),
+        confirm=lambda: asked.append(1) or True, sleep=lambda s: None, alive=lambda port: next(alive),
+        close=lambda: closed.append(1) or 1) is False
+    assert closed == [1] and asked == []
+
+
+def test_window_closed_after_the_hub_stopped_asks_nothing() -> None:
+    states = iter([True, False, False])
+    asked: list[int] = []
+    assert hub_window.stop_hub_when_closed(
+        5761, is_open=lambda: next(states), stop=lambda port: pytest.fail("Hub déjà arrêté"),
+        confirm=lambda: asked.append(1) or True, sleep=lambda s: None, alive=lambda port: False,
+        close=lambda: pytest.fail("fenêtre déjà fermée")) is False
+    assert asked == []
 
 
 def test_hub_is_left_alone_if_the_window_never_appears() -> None:

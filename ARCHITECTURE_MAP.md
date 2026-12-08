@@ -1138,9 +1138,11 @@ Fenêtre du Hub : `python -m core.hub_window [--port 5750]`.
 - `def wait_for_hub(port: int, timeout_s: float=30.0) -> bool`
 - `def open_window(port: int) -> bool` — Ouvre la fenêtre du Hub ; `False` si elle a dû s'ouvrir dans le navigateur par défaut.
 - `def window_open(profile: Path=PROFILE) -> bool` — Vrai tant qu'un processus du navigateur tourne avec le profil de la fenêtre du Hub (`--user-data-dir`).
+- `def hub_alive(port: int) -> bool`
+- `def close_window(profile: Path=PROFILE) -> int` — Ferme la fenêtre du Hub (processus du navigateur lancés avec son profil) ; rend le nombre de processus.
 - `def stop_hub(port: int) -> bool` — Demande au Hub de s'arrêter (même chose que le bouton « Arrêter le Hub »).
 - `def confirm_stop() -> bool` — Boîte Windows « Arrêter le Hub ? » (Oui / Non), au premier plan. Ailleurs que sous Windows : oui.
-- `def stop_hub_when_closed(port: int, is_open: Callable[[], bool]=window_open, stop: Callable[[int], bool]=stop_hub, confirm: Callable[[], bool]=confirm_stop, reopen: Callable[[int], bool] | None=None, poll_s: float=2.0, appear_s: float=30.0, sleep: Callable[[float], None]=time.sleep) -> bool` — Attend que la fenêtre se ferme, demande confirmation, puis arrête le Hub ; « Non » rouvre la fenêtre et on
+- `def stop_hub_when_closed(port: int, is_open: Callable[[], bool]=window_open, stop: Callable[[int], bool]=stop_hub, confirm: Callable[[], bool]=confirm_stop, reopen: Callable[[int], bool] | None=None, poll_s: float=2.0, appear_s: float=30.0, sleep: Callable[[float], None]=time.sleep, alive: Callable[[int], bool]=hub_alive, close: Callable[[], int]=close_window) -> bool` — Attend que la fenêtre se ferme, demande confirmation, puis arrête le Hub ; « Non » rouvre la fenêtre et on
 - `def spawn(port: int) -> None` — Lance la fenêtre dans un processus à part (appelé par le démon : il ne l'attend pas).
 - `def main(argv: list[str] | None=None) -> int`
 

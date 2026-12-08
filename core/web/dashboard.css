@@ -51,6 +51,12 @@ code { font-family: var(--mono); background: var(--bg); color: var(--accent); bo
        padding: 1px 5px; font-size: 12.5px; }
 .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
 .card { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; background: var(--panel-2); }
+.stop-dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line-2); border-radius: 10px;
+               padding: 18px 22px; min-width: 380px; }
+.stop-dialog::backdrop { background: rgba(0, 0, 0, .55); }
+.stop-dialog h2 { margin: 0 0 6px; }
+.stop-dialog label { display: flex; gap: 8px; align-items: center; margin: 8px 0; cursor: pointer; }
+.stop-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
 .card b { display: block; }
 .bar { height: 8px; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; overflow: hidden; margin: 6px 0; }
 .bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), #8fe3ee); }

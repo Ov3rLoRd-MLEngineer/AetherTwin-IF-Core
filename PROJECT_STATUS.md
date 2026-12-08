@@ -434,6 +434,13 @@ contexte, la VRAM d'une seule carte de 16 Go. Ollama les répartit donc sur les 
        Compilée le 08/12 avec llvm-mingw portable (choix d'Ov3rLoRd) et `rust-lld` : `FAIT-TESTÉ`, fenêtre
        ouverte par `app.py` sur une adresse web et sur l'accueil local ; marche à suivre dans
        `modules/browser/tauri/README.md`.
+       Page par défaut : le moteur de recherche choisi par Ov3rLoRd, en thème sombre (fenêtre et pages) ; l'accueil
+       local (flux, favoris) reste ouvrable par `app.py accueil`.
+    Confort (08/12, demande d'Ov3rLoRd) : « Arrêter le Hub » ouvre une fenêtre qui arrête le Hub et ferme sa
+    fenêtre, avec « Fermer aussi le terminal du Hub » et « Se souvenir du choix » (3 clics la première fois, 2
+    ensuite) ; plus de question après coup à la croix. WoW Assistant lancé seul : terminal réduit au lancement et
+    mêmes cases dans « Quitter ». Consoles des deux lanceurs dans leur propre fenêtre (conhost). `FAIT-TESTÉ` par
+    les tests et un essai réel (Hub de test sur 5760 : code 3 ; WoW Assistant : console réduite, fermeture).
        Restent : onglets, lecture de PDF en texte, interface plus riche. Prévu au départ : le plus gros morceau. WebView2 par Tauri plutôt qu'un moteur maison ; flux RSS,
        favoris importés, lecture de fichiers (images, PDF, vidéo), exposé en MCP. Si le temps manque avant le
        15/12 : une première version (RSS et lecture de pages) et le reste après la sortie.

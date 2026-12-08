@@ -67,6 +67,28 @@ def window_open(profile: Path = PROFILE) -> bool:
     return False
 
 
+def hub_alive(port: int) -> bool:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.settimeout(0.5)
+        return sock.connect_ex(("127.0.0.1", port)) == 0
+
+
+def close_window(profile: Path = PROFILE) -> int:
+    """Ferme la fenêtre du Hub (processus du navigateur lancés avec son profil) ; rend le nombre de processus."""
+    import psutil
+
+    marker = f"--user-data-dir={profile}".lower()
+    closed = 0
+    for proc in psutil.process_iter(["cmdline"]):
+        try:
+            if any(marker == str(arg).lower() for arg in proc.info["cmdline"] or ()):
+                proc.terminate()
+                closed += 1
+        except (psutil.Error, TypeError):
+            continue
+    return closed
+
+
 def stop_hub(port: int) -> bool:
     """Demande au Hub de s'arrêter (même chose que le bouton « Arrêter le Hub »)."""
     request = urllib.request.Request(f"http://127.0.0.1:{port}/shutdown", data=b"", method="POST")
@@ -92,11 +114,15 @@ def confirm_stop() -> bool:
 
 def stop_hub_when_closed(port: int, is_open: Callable[[], bool] = window_open, stop: Callable[[int], bool] = stop_hub,
                          confirm: Callable[[], bool] = confirm_stop, reopen: Callable[[int], bool] | None = None,
-                         poll_s: float = 2.0, appear_s: float = 30.0, sleep: Callable[[float], None] = time.sleep
+                         poll_s: float = 2.0, appear_s: float = 30.0, sleep: Callable[[float], None] = time.sleep,
+                         alive: Callable[[int], bool] = hub_alive, close: Callable[[], int] = close_window
                          ) -> bool:
     """Attend que la fenêtre se ferme, demande confirmation, puis arrête le Hub ; « Non » rouvre la fenêtre et on
     recommence. Deux lectures « fermée » de suite évitent un faux départ (le navigateur relance parfois ses
-    processus) ; si la fenêtre n'apparaît jamais, on ne touche à rien. Vrai si le Hub a été arrêté."""
+    processus) ; si la fenêtre n'apparaît jamais, on ne touche à rien. Vrai si le Hub a été arrêté.
+
+    Hub déjà arrêté (bouton « Arrêter le Hub ») : aucune question ; si la fenêtre est encore ouverte, elle est
+    fermée (deux lectures « Hub absent » de suite, pour ne pas la fermer pendant un redémarrage éclair)."""
     reopen = reopen or open_window
     while True:
         waited = 0.0
@@ -105,10 +131,17 @@ def stop_hub_when_closed(port: int, is_open: Callable[[], bool] = window_open, s
                 return False
             sleep(poll_s)
             waited += poll_s
-        closed = 0
+        closed = gone = 0
         while closed < 2:
             sleep(poll_s)
             closed = closed + 1 if not is_open() else 0
+            gone = gone + 1 if not alive(port) else 0
+            if gone >= 2:
+                if closed < 2:
+                    close()
+                return False
+        if not alive(port):
+            return False
         if confirm():
             return stop(port)
         if not reopen(port):   # repli sur le navigateur : plus de fenêtre à surveiller, le Hub continue

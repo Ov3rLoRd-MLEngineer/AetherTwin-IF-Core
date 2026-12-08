@@ -111,6 +111,7 @@ def multipart_fields(content_type: str, body: bytes) -> dict[str, tuple[bytes, s
 
 # Noms sous lesquels on joint le Hub. « testserver » est le nom utilisé par le client de test de FastAPI.
 TRUSTED_HOSTS = {"127.0.0.1", "localhost", "::1", "testserver"}
+CLOSE_PREFS = REPO_ROOT / "data" / "hub" / "fermeture.json"
 MANGASTUDIO_DIR = REPO_ROOT / "data" / "mangastudio"
 FILE_NAME = re.compile(r"[\w-]+\.(png|jpg|jpeg|webp)")
 MEDIA = {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "webp": "image/webp"}
@@ -538,13 +539,35 @@ def create_app(daemon: Daemon) -> FastAPI:
         glossary.save()
         return glossary_get(series)
 
+    def close_prefs() -> dict[str, Any]:
+        try:
+            data = json.loads(CLOSE_PREFS.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {"remembered": False, "close_terminal": True}
+        return {"remembered": True, "close_terminal": bool(data.get("close_terminal", True))}
+
+    @app.get("/shutdown/prefs")
+    def shutdown_prefs() -> dict[str, Any]:
+        """Choix retenu pour la fenêtre « Arrêter le Hub » (fermer aussi le terminal ?)."""
+        return close_prefs()
+
     @app.post("/shutdown")
-    def shutdown() -> dict[str, Any]:
+    def shutdown(choice: dict[str, Any] | None = None) -> dict[str, Any]:
+        """Arrête le Hub. `close_terminal` : la console du lanceur se ferme (sinon elle reste ouverte) ; sans choix
+        (croix de la fenêtre), le choix retenu s'applique. `remember` : le choix est gardé pour les fois suivantes."""
         stop = getattr(app.state, "shutdown", None)
         if stop is None:
             raise HTTPException(status_code=503, detail="arrêt à distance indisponible")
+        choice = choice if isinstance(choice, dict) else {}
+        close_terminal = bool(choice.get("close_terminal", close_prefs()["close_terminal"]))
+        if choice.get("remember"):
+            CLOSE_PREFS.parent.mkdir(parents=True, exist_ok=True)
+            CLOSE_PREFS.write_text(json.dumps({"close_terminal": close_terminal}), encoding="utf-8")
+        elif "remember" in choice:
+            CLOSE_PREFS.unlink(missing_ok=True)
+        app.state.keep_terminal = not close_terminal
         stop()
-        return {"stopping": True}
+        return {"stopping": True, "close_terminal": close_terminal}
 
     def knowledge_or_503() -> Any:
         if daemon.knowledge is None:

@@ -94,11 +94,29 @@ def test_desktop_app_start_stop_and_notify(tmp_path) -> None:
         daemon.stop()
 
 
-def test_shutdown_button(client) -> None:
+def test_shutdown_button(client, tmp_path, monkeypatch) -> None:
+    import core.api
+    from core import daemon as daemon_module
+
+    monkeypatch.setattr(core.api, "CLOSE_PREFS", tmp_path / "hub" / "fermeture.json")
     assert client.post("/shutdown").status_code == 503  # pas de serveur réel dans les tests
     stopped = []
     client.app.state.shutdown = lambda: stopped.append(True)
-    assert client.post("/shutdown").json() == {"stopping": True} and stopped == [True]
+    # sans choix (croix de la fenêtre) et sans choix retenu : le terminal se ferme, comme avant
+    assert client.get("/shutdown/prefs").json() == {"remembered": False, "close_terminal": True}
+    assert client.post("/shutdown").json() == {"stopping": True, "close_terminal": True} and stopped == [True]
+    assert client.app.state.keep_terminal is False
+    # « garder le terminal » retenu : il s'applique ensuite aussi à l'arrêt par la croix
+    out = client.post("/shutdown", json={"close_terminal": False, "remember": True}).json()
+    assert out["close_terminal"] is False and client.app.state.keep_terminal is True
+    assert client.get("/shutdown/prefs").json() == {"remembered": True, "close_terminal": False}
+    assert client.post("/shutdown").json()["close_terminal"] is False
+    # décoché « se souvenir » : le choix retenu est oublié
+    client.post("/shutdown", json={"close_terminal": True, "remember": False})
+    assert client.get("/shutdown/prefs").json()["remembered"] is False
+    assert daemon_module.EXIT_KEEP_TERMINAL == 3
+    page = client.get("/").text
+    assert 'id="stop-terminal"' in page and 'id="stop-remember" checked' in page
 
 
 def test_glossary_api(client, tmp_path, monkeypatch) -> None:
