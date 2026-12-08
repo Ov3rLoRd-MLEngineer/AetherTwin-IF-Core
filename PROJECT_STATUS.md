@@ -401,7 +401,7 @@ contexte, la VRAM d'une seule carte de 16 Go. Ollama les répartit donc sur les 
        page de présentation (captures, mention Blizzard). Aucun fichier du jeu suivi dans le dépôt (recherche des
        formats BLP, M2, DB2, WMO, ADT, sons : aucun ; les 21 textures `.tga` des addons sont dessinées par nos
        scripts). La liste exacte livrée sera aussi écrite dans `LICENCES_PYTHON.txt` à la compilation.
-    5. **Retours des joueurs** : **fait le 08/12** sauf l'adresse dédiée (à créer par Ov3rLoRd). Modèles d'Issues
+    5. **Retours des joueurs** : **fait le 08/12**, adresse dédiée créée par Ov3rLoRd le 08/12 : aethertwinwowassistant@gmail.com (README, page, formulaires). Modèles d'Issues
        GitHub bilingues dans `.github/ISSUE_TEMPLATE/` (bogue, idée, données de quêtes avec accord de licence
        Apache-2.0, Issues vides désactivées) ; bouton « Signaler un problème » (Réglages > Jeu, `report.py`) qui copie
        un brouillon (versions de l'appli, des addons et du jeu, Windows, langue ; ni chemin, ni nom de personnage ou

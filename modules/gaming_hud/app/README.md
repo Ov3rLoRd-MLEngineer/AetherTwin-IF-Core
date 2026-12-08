@@ -43,6 +43,7 @@ Réglages > Jeu > « Signaler un problème » copie un brouillon dans le presse-
 des addons et du jeu ; ni chemin de dossier, ni nom de personnage ou de compte) et ouvre le formulaire des Issues
 GitHub : bogue, idée ou données de quêtes. Le joueur relit, complète et envoie lui-même ; l'appli n'envoie rien.
 Pour voir les erreurs Lua en jeu : `/console scriptErrors 1` puis `/reload`.
+Sans compte GitHub : écrire à **aethertwinwowassistant@gmail.com** (adresse du projet), en collant le brouillon.
 
 « Préparer mes données de quêtes » (même page) écrit dans `exports/` un fichier anonymisé de ce qu'Aether Quest a
 appris en jeu : quêtes, PNJ, positions, version du jeu ; ni compte, ni personnage, ni royaume, ni chemin, et rien

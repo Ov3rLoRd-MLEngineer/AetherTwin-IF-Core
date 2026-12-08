@@ -26,6 +26,8 @@ SECRET_PATTERNS = {
     "dossier utilisateur Windows": re.compile(r"[A-Za-z]:[\\/]+Users[\\/]+(?!Public\b)[\w.-]+", re.IGNORECASE),
     "adresse e-mail personnelle": re.compile(r"[\w.+-]+@(gmail|outlook|hotmail|yahoo|proton)\.[a-z]{2,}", re.I),
 }
+# adresses publiques du projet, créées pour lui par Ov3rLoRd (retours des joueurs) : les seules permises
+PROJECT_ADDRESSES = {"aethertwinwowassistant@gmail.com"}
 
 
 def tracked_files() -> list[Path]:
@@ -45,6 +47,8 @@ def test_no_secret_or_personal_path_in_tracked_files() -> None:
         text = path.read_text(encoding="utf-8", errors="replace")
         for label, pattern in SECRET_PATTERNS.items():
             for match in pattern.finditer(text):
+                if match.group(0).lower() in PROJECT_ADDRESSES:
+                    continue
                 line = text.count("\n", 0, match.start()) + 1
                 findings.append(f"{path.relative_to(ROOT)}:{line} — {label}")
     assert not findings, "Secrets ou chemins personnels détectés :\n" + "\n".join(findings)

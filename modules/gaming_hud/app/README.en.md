@@ -39,6 +39,7 @@ Python. The addons are copied into every game version found: a checkbox in the i
 Settings > Game > "Report a problem" copies a draft to the clipboard (app, addon and game versions; no folder
 path, character or account name) and opens the GitHub Issues form: bug, idea or quest data. You read it, complete
 it and send it yourself; the app sends nothing. To see Lua errors in game: `/console scriptErrors 1` then `/reload`.
+No GitHub account: write to **aethertwinwowassistant@gmail.com** (project address) and paste the draft.
 
 "Prepare my quest data" (same page) writes an anonymised file to `exports/` with what Aether Quest learned in game:
 quests, NPCs, positions, game version; no account, character, realm or path, and nothing from the GPL data packs.
