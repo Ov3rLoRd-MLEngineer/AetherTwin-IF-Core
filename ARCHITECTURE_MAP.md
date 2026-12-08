@@ -275,6 +275,15 @@ modules/
     module.py
     README.md
     suite.py
+  browser/
+    __init__.py
+    agent.py
+    app.py
+    bookmarks.py
+    feeds.py
+    mcp_server.py
+    README.md
+    web.py
   calc_cas/
     __init__.py
     agent.py
@@ -687,6 +696,9 @@ tests/
   artcraft/
     __init__.py
     test_suite.py
+  browser/
+    __init__.py
+    test_browser.py
   calc_cas/
     __init__.py
     test_agent.py
@@ -1339,6 +1351,65 @@ Suite ArtCraft : catalogue, installation depuis les publications GitHub officiel
   - `def mcp(self, app: Any) -> dict[str, Any]` — Commandes pour brancher le serveur MCP de l'appli (stdio : `<appli>-cli mcp`).
   - `def supports_roots(self, cli: str) -> bool`
   - `def hermes(self, app: Any, register: bool=False) -> dict[str, Any]`
+
+### `modules/browser/__init__.py`
+
+Navigateur d'AetherTwin : flux RSS, lecture de pages, favoris, fenêtre WebView2, outils MCP.
+
+*(aucun symbole public)*
+
+### `modules/browser/agent.py`
+
+Outils MCP du navigateur. Les outils ne lèvent jamais : erreur → {"ok": False, "error": …}.
+
+- **`class Context`**
+- `def call_tool(name: str, args: dict[str, Any], ctx: Context | None=None) -> dict[str, Any]`
+
+### `modules/browser/app.py`
+
+Fenêtre du navigateur (moteur WebView2 de Windows, par pywebview) et sa page d'accueil locale.
+
+- `def home_html(ctx: Context, read_feeds: bool=True) -> str`
+- `def target_url(target: str, ctx: Context) -> str`
+- `def main(argv: list[str] | None=None, start: Any=None) -> int`
+
+### `modules/browser/bookmarks.py`
+
+Favoris : import du fichier HTML d'export des navigateurs (format « Netscape », Edge, Chrome, Firefox),
+
+- `def parse_export(page: str) -> list[dict[str, str]]`
+- **`class Bookmarks`**
+  - `def all(self) -> list[dict[str, str]]`
+  - `def import_file(self, export: Path) -> dict[str, int]`
+  - `def search(self, query: str='', limit: int=30) -> list[dict[str, str]]`
+
+### `modules/browser/feeds.py`
+
+Flux RSS 2.0 et Atom : liste des abonnements (`data/browser/feeds.json`) et lecture des derniers articles.
+
+- `def parse(data: bytes) -> dict[str, Any]` — {"title", "link", "items": [{"title", "link", "date", "summary"}]} ; lève web.WebError si illisible.
+- **`class Feeds`**
+  - `def all(self) -> list[dict[str, str]]`
+  - `def add(self, url: str, title: str='') -> dict[str, str]`
+  - `def remove(self, url: str) -> bool`
+  - `def read(self, url: str, fetcher: web.Fetch=web.fetch, limit: int=20) -> dict[str, Any]`
+
+### `modules/browser/mcp_server.py`
+
+Serveur MCP (stdio) du navigateur : flux RSS, lecture de pages en texte, favoris, ouverture dans WebView2.
+
+*(aucun symbole public)*
+
+### `modules/browser/web.py`
+
+Téléchargement borné d'une page ou d'un flux, et extraction du texte lisible (sans exécuter aucun script).
+
+- **`class WebError(RuntimeError)`**
+- `def check_url(url: str) -> str`
+- `def fetch(url: str) -> tuple[bytes, str, str]` — (contenu, type MIME, adresse finale après redirections).
+- `def decode(data: bytes, ctype: str='') -> str`
+- `def readable(page: str, base: str='') -> dict[str, Any]` — {"title", "text", "links"} d'une page HTML : texte des blocs, sans scripts, menus ni formulaires.
+- `def read_page(url: str, fetcher: Fetch=fetch, max_chars: int=20000) -> dict[str, Any]`
 
 ### `modules/calc_cas/__init__.py`
 

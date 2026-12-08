@@ -411,7 +411,12 @@ contexte, la VRAM d'une seule carte de 16 Go. Ollama les répartit donc sur les 
        renouvellement dans le Gestionnaire d'identification de Windows, aucun mot de passe. Prévu au départ : IMAP/SMTP par OAuth (Gmail, Outlook) ; lecture d'abord (lister, lire,
        chercher), brouillons ensuite ; **aucun envoi sans validation humaine** ; aucun mot de passe stocké
        (jeton OAuth dans le coffre de Windows).
-    8. **Navigateur** : `À FAIRE`, le plus gros morceau. WebView2 par Tauri plutôt qu'un moteur maison ; flux RSS,
+    8. **Navigateur** : **première version faite le 08/12** (`FAIT-TESTÉ` hors fenêtre par
+       `tests/browser/test_browser.py`, sans réseau ; la fenêtre WebView2 elle-même `FAIT-NON-TESTÉ`).
+       `modules/browser/` : flux RSS/Atom, lecture de pages en texte sans script, favoris importés depuis un export
+       HTML, ouverture d'adresses et de fichiers locaux dans une fenêtre WebView2 (pywebview, déjà livré), serveur
+       MCP `aethertwin_browser`. Rust n'est pas installé : Tauri attend l'accord d'Ov3rLoRd pour le télécharger.
+       Restent : onglets, lecture de PDF en texte, interface plus riche. Prévu au départ : le plus gros morceau. WebView2 par Tauri plutôt qu'un moteur maison ; flux RSS,
        favoris importés, lecture de fichiers (images, PDF, vidéo), exposé en MCP. Si le temps manque avant le
        15/12 : une première version (RSS et lecture de pages) et le reste après la sortie.
     9. **Sortie** : tag et Release GitHub (installateur, archive `.zip`, empreintes), puis proposition de review
