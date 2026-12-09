@@ -595,6 +595,16 @@ def test_models_are_listed_from_the_hermes_provider_server(tmp_path, hb) -> None
     assert hb.engine_name("http://127.0.0.1:8092/v1") == "llama.cpp"
 
 
+def test_reasoning_level_is_adapted_to_models_that_refuse_medium(hb) -> None:
+    # Qwen4 refuse « medium » (erreur 500 de son modèle de conversation) : ramené à un niveau qu'il accepte
+    assert hb.effort_for("qwen4:35b-a3b-64k", "medium") == "high"
+    assert hb.effort_for("qwen4", "") == "high"            # Hermes enverrait son « medium » par défaut
+    assert hb.effort_for("qwen4", "minimal") == "low"
+    assert hb.effort_for("qwen4", "xhigh") == "xhigh" and hb.effort_for("qwen4", "low") == "low"
+    assert hb.effort_for("qwen3-coder:30b-a3b-64k", "medium") == "medium"   # les autres modèles : inchangé
+    assert hb.effort_for("qwen3-coder:30b-a3b-64k", "") == ""
+
+
 def test_hermes_tab_model_arrows_cycle_through_the_server_models(hermes_app) -> None:
     import time
 

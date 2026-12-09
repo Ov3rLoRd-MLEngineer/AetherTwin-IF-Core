@@ -40,6 +40,20 @@ SKILL_CATEGORY = "gaming"
 SAFE_TOOLSETS = ("web", "skills", "memory", "session_search", "vision", "todo")
 SESSION_TITLE = "WoW Assistant"
 REASONING = (("low", "Rapide"), ("medium", "Équilibrée"), ("xhigh", "Poussée"), ("hermes", "Hermes"))
+# Modèles dont le modèle de conversation refuse certains niveaux de réflexion (erreur 500 sinon) :
+# Qwen4 n'accepte que xhigh, high, low et off, alors que Hermes envoie « medium » par défaut.
+STRICT_EFFORTS = (("qwen4", ("xhigh", "high", "low", "off")),)
+
+
+def effort_for(model, level):
+    """Niveau de réflexion accepté par ce modèle ("" = laisser Hermes choisir, s'il n'y a pas de piège)."""
+    name = (model or "").lower()
+    for prefix, allowed in STRICT_EFFORTS:
+        if name.startswith(prefix) and level not in allowed:
+            return "high" if level in ("", "medium") else "low"
+    return level
+
+
 FAILED_MARKERS = ("couldn't finish this reply", "Your request was not processed", "Something went wrong")
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
@@ -380,7 +394,8 @@ class HermesClient:
     def reasoning(self):
         """Niveau de réflexion demandé à chaque question ("" = celui de Hermes)."""
         level = self.settings.get("hermes.reasoning", "medium") if self.settings is not None else "medium"
-        return level if level in {k for k, _ in REASONING} - {"hermes"} else ""
+        level = level if level in {k for k, _ in REASONING} - {"hermes"} else ""
+        return effort_for(self.model() or self.info.state.get("model", ""), level)
 
     def model(self):
         """Modèle choisi dans WoW Assistant pour chaque question ("" = celui du config.yaml de Hermes)."""

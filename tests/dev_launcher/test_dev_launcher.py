@@ -68,6 +68,12 @@ def test_llamacpp_models_name_their_engine_and_list_launchers_when_stopped(tmp_p
     assert not stopped["en_ligne"] and stopped["modeles"] == [] and stopped["lanceurs"] == [str(bat)]
     env = launch.route_env("llamacpp", "qwen4", 65536, "http://127.0.0.1:11434", "", "http://127.0.0.1:8092/")
     assert env["ANTHROPIC_BASE_URL"] == "http://127.0.0.1:8092" and env["ANTHROPIC_MODEL"] == "qwen4"
+    from core.module_api import load_manifest
+    from modules.dev_launcher import module as dev
+    for value in ([str(bat)], str(bat)):                       # liste YAML, ou un seul chemin
+        mod = dev.DevLauncherModule(load_manifest(Path(dev.__file__).parent),
+                                    {"data_dir": str(tmp_path), "llamacpp_lanceurs": value})
+        assert mod._launchers() == [str(bat)]
 
 
 # -- lancement

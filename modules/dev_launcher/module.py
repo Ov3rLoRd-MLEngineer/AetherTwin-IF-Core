@@ -211,6 +211,11 @@ class DevLauncherModule(ModuleBase):
                        "etat": relay_check.relay_state(REPO_ROOT)},
         }
 
+    def _launchers(self) -> list[str]:
+        """Lanceurs .bat de llama-server déclarés dans la config (une liste ; un seul chemin accepté aussi)."""
+        value = self.config.get("llamacpp_lanceurs") or []
+        return [str(v) for v in ([value] if isinstance(value, str) else value)]
+
     def _llamacpp_url(self) -> str:
         return str(self._cfg("llamacpp_url", "http://127.0.0.1:8092") or "http://127.0.0.1:8092").rstrip("/")
 
@@ -218,7 +223,7 @@ class DevLauncherModule(ModuleBase):
         legacy = self._cfg("ancien_lanceur")
         return {"ollama": catalog.ollama_models(self._cfg("ollama_url", "http://127.0.0.1:11434")),
                 "llamacpp": catalog.llamacpp_models(self._llamacpp_url(),
-                                                    list(self._cfg("llamacpp_lanceurs", []) or [])),
+                                                    self._launchers()),
                 "omniroute": catalog.omniroute_models(self._cfg("omniroute_url", "http://127.0.0.1:20128"),
                                                       self._cfg("omniroute_cle_env", "OMNIROUTE_API_KEY"),
                                                       Path(legacy) / "liste modèles json.txt" if legacy else None)}

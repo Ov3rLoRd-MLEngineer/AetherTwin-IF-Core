@@ -2666,3 +2666,22 @@ Il a autorisé les téléchargements nécessaires.
   d'accueil (ombre portée sur le titre et les phrases), puis fondue vers le fond sombre sous la capture. Pages FR
   et EN (même feuille de style). Crédit dans THIRD_PARTY.md.
 - **Tests :** `tests/test_presentation_page.py` OK ; rendu vérifié par capture Edge (FR 1600 px, EN 1280 px).
+
+## 2026-12-09 — Qwen4 essayé pour de vrai : lanceurs lus en liste, niveau de réflexion adapté
+
+- **Agent :** Cloud
+- **Fichiers :** `modules/dev_launcher/module.py`, `modules/gaming_hud/app/hermes_bridge.py`,
+  `tests/dev_launcher/test_dev_launcher.py`, `tests/gaming_hud/test_hermes.py`, `logs/CHANGELOG_DEV.md`.
+- **Raison :** demande d'Ov3rLoRd : que la route llama.cpp et Qwen4 soient opérationnels dès maintenant.
+- **Essais réels (FAIT-TESTÉ) :**
+  - llama-server lancé par `start_qwen4_32gb.bat` (128 k de contexte, deux cartes) ; Hub d'essai (port 5760) :
+    service « llama.cpp » en ligne, filtre llama.cpp, qwen4 badgé « llama.cpp », contexte servi 128 k.
+  - Claude Code en mode non interactif sur la route llama.cpp (outils Read et Edit) : bug corrigé dans un fichier en
+    6 à 8 s.
+  - Copie Ollama `qwen4:35b-a3b-64k` : premier chargement 54 s, environ 70 jetons/s.
+  - Hermes (CLI, arguments de WoW Assistant) sur qwen4 : réponse en 13 s.
+- **Corrigé :**
+  - Les lanceurs .bat déclarés étaient lus comme du texte (liste perdue) : `_launchers()` lit la liste (ou un chemin).
+  - Le modèle de conversation de Qwen4 refuse le niveau de réflexion « medium » que Hermes envoie par défaut
+    (erreur 500) : `effort_for()` le ramène à « high » (« minimal » → « low ») pour ce modèle seulement.
+- **Tests :** ruff OK ; `tests/dev_launcher`, `test_hermes.py` OK.
