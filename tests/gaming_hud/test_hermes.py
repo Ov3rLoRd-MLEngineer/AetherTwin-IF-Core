@@ -591,6 +591,8 @@ def test_models_are_listed_from_the_hermes_provider_server(tmp_path, hb) -> None
     names, error = hb.list_models(hb.HermesInfo(str(home)), opener=lambda r, timeout=4: (_ for _ in ()).throw(
         OSError("arrêté")))
     assert names == [] and "11999" in error
+    assert hb.engine_name("http://127.0.0.1:11434/v1") == "Ollama" and hb.engine_name("") == "Ollama"
+    assert hb.engine_name("http://127.0.0.1:8092/v1") == "llama.cpp"
 
 
 def test_hermes_tab_model_arrows_cycle_through_the_server_models(hermes_app) -> None:

@@ -113,12 +113,15 @@ def _draw_model_row(ui, client, st, row):
         state["hermes_note"] = (True, f"Modèle de Hermes : {value or 'celui de son config.yaml'} "
                                       "(dès la prochaine question).")
     ui.text("Modèle :", "tiny", "gray", (x + 16, y + 6))
-    label = chosen or f"celui de Hermes ({st.get('model') or '?'})"
+    label = (f"{chosen} · {hermes_bridge.engine_name(st.get('base_url', ''))}" if chosen
+             else f"celui de Hermes ({st.get('model') or '?'})")
     mid = pygame.Rect(x + 126, y, w - 126 - 46, 26)
     ui.pill((x + 96, y, 26, 26), "‹", False, lambda: step(-1), font="tiny")
     ui.pill(mid, ui.fit(label, "tiny", mid.w - 16), bool(chosen), lambda: step(1), font="tiny")
     ui.pill((x + w - 42, y, 26, 26), "›", False, lambda: step(1), font="tiny")
+    engine = hermes_bridge.engine_name(st.get("base_url", ""))
     rows = [("Modèle utilisé pour chaque question, sans toucher au config.yaml de Hermes.", C["light_gray"], ""),
+            (f"Moteur qui les sert : {engine} ({st.get('base_url') or 'défaut'}).", C["gray"], ""),
             (f"{len(options) - 1} modèle(s) sur le serveur de Hermes ; ‹ › pour changer.", C["gray"], "")]
     if cache["error"] and not cache["names"]:
         rows.append((ui.fit(cache["error"], "tiny", 420), C["orange"], ""))

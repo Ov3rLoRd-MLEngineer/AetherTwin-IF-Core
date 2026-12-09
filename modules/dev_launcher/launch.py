@@ -55,18 +55,21 @@ def windows_terminal() -> str:
     return str(candidate) if os.environ.get("LOCALAPPDATA") and candidate.exists() else ""
 
 
-def route_env(route: str, model: str, context: int, ollama_url: str, omniroute_url: str) -> dict[str, str]:
+def route_env(route: str, model: str, context: int, ollama_url: str, omniroute_url: str,
+              llamacpp_url: str = "http://127.0.0.1:8092") -> dict[str, str]:
     """Variables d'environnement de Claude Code pour la route choisie."""
     if not MODEL_ID.match(model or ""):
         raise LaunchError("identifiant de modèle invalide")
     if route == "ollama":
         base, name = ollama_url.rstrip("/"), model
+    elif route == "llamacpp":
+        base, name = llamacpp_url.rstrip("/"), model     # llama-server sert /v1/messages, comme Ollama
     elif route == "omniroute":
         base = omniroute_url.rstrip("/")
         base = base if base.endswith("/v1") else base + "/v1"
         name = model
     else:
-        raise LaunchError("route inconnue (ollama ou omniroute)")
+        raise LaunchError("route inconnue (ollama, llamacpp ou omniroute)")
     window = max(4096, min(int(context or 0) or 32768, 2_000_000))
     return {
         "ANTHROPIC_BASE_URL": base,

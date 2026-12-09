@@ -2635,3 +2635,21 @@ Il a autorisé les téléchargements nécessaires.
 - **Tests :** ruff OK, `tests/gaming_hud/test_hermes.py` et `test_i18n.py` OK (choix envoyé par l'API et la CLI sans
   toucher au config.yaml, liste du serveur, flèches de l'onglet sans texte coupé, flèches d'animation 3D).
   Suite complète arrêtée à la demande d'Ov3rLoRd : seuls les tests de Hermes, i18n et 3D ont tourné.
+
+## 2026-12-09 — Lanceur de Claude Code : llama.cpp à côté d'Ollama, moteur affiché
+
+- **Agent :** Cloud
+- **Fichiers :** `modules/dev_launcher/catalog.py`, `launch.py`, `module.py`, `core/web/dev.js`, `dashboard.html`,
+  `config/local.example.yaml`, `modules/gaming_hud/app/hermes_bridge.py`, `tabs_hermes.py`, `i18n_en.json`,
+  `tests/dev_launcher/test_dev_launcher.py`, `tests/gaming_hud/test_hermes.py`, `logs/CHANGELOG_DEV.md`.
+- **Raison :** demande d'Ov3rLoRd : garder Qwen4 sur son lanceur llama.cpp réglé (plus rapide qu'Ollama quand le
+  modèle dépasse la VRAM) et savoir quel moteur sert quel modèle.
+- **Fait :**
+  - Route `llamacpp` : `llama-server` (`llamacpp_url`, port 8092 par défaut) lu par `/v1/models` et `/props`
+    (contexte servi) ; Claude Code y est envoyé comme vers Ollama (`/v1/messages`). Arrêté : la ligne de service
+    affiche les lanceurs .bat déclarés (`llamacpp_lanceurs`, config locale) ; rien n'est démarré par le Hub.
+  - Onglet Développement : badge du moteur sur chaque modèle (Ollama, llama.cpp, OmniRoute), groupe et filtre
+    « llama.cpp », ligne « Moteur » du modèle choisi.
+  - Hermes : le nom du moteur (d'après le port de son serveur) suit le modèle choisi, et l'infobulle le rappelle.
+- **Tests :** ruff OK ; `tests/dev_launcher`, `test_hermes.py`, `test_i18n.py` OK. Onglet Développement pas encore
+  regardé dans le Hub ; llama-server non lancé (attente du riser).

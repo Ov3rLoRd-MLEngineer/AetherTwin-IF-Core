@@ -37,6 +37,9 @@ async function devWait(job, box) {
 const kilo = (n) => (n ? (n >= 1000000 ? `${Math.round(n / 100000) / 10} M` : `${Math.round(n / 1024)} k`) : "");
 
 // ---------- services ----------
+const ENGINES = { ollama: "Ollama", llamacpp: "llama.cpp", omniroute: "OmniRoute" };
+const engine = (m) => ENGINES[m.route] || m.route;
+
 function svc(state, title, line) {
   return el("div", { class: `svc ${state}` }, el("b", {}, title), el("span", {}, line));
 }
@@ -48,6 +51,9 @@ function renderServices(state, models) {
     svc(s.ollama.en_ligne ? "on" : "off", "Ollama", s.ollama.en_ligne
       ? `En ligne${models && models.ollama.version ? ` (v${models.ollama.version})` : ""} · ${loaded.length ? `chargé : ${loaded.map((m) => m.id).join(", ")}` : "aucun modèle chargé"}`
       : "Hors ligne : lance Ollama"),
+    s.llamacpp ? svc(s.llamacpp.en_ligne ? "on" : "opt", "llama.cpp (facultatif)", s.llamacpp.en_ligne
+      ? `En ligne · ${models && models.llamacpp ? models.llamacpp.modeles.map((m) => m.id).join(", ") || "aucun modèle" : s.llamacpp.url}`
+      : `Arrêté${models && models.llamacpp && models.llamacpp.lanceurs.length ? ` : lance ${models.llamacpp.lanceurs.map((p) => p.split(/[\\/]/).pop()).join(" ou ")}` : ` (${s.llamacpp.url})`}`) : "",
     svc(s.omniroute.en_ligne ? "on" : "opt", "OmniRoute (facultatif)", s.omniroute.en_ligne
       ? `En ligne · ${o && o.source ? `liste ${o.source}` : "liste indisponible"}${s.omniroute.cle ? "" : " · clé absente"}`
       : "Arrêté : Ollama suffit"),
@@ -59,6 +65,10 @@ function renderServices(state, models) {
 
 // ---------- modèles ----------
 function modelMeta(m) {
+  if (m.route === "llamacpp") {
+    return [m.parametres, m.taille_go ? `${m.taille_go} Go` : "", m.contexte ? `contexte servi ${kilo(m.contexte)}` : "",
+      "réglé par son lanceur .bat"].filter(Boolean).join(" · ");
+  }
   if (m.route === "ollama") {
     const ctx = m.charge && m.contexte ? `contexte servi ${kilo(m.contexte)}`
       : m.contexte_regle ? `contexte ${kilo(m.contexte_regle)}` : "contexte par défaut d'Ollama";
@@ -80,7 +90,7 @@ function renderModels() {
       const badges = el("span", { class: "badges" });
       if (m.charge) badges.append(el("span", { class: "badge live" }, "chargé"));
       for (const cap of m.capacites || []) badges.append(el("span", { class: "badge" }, cap));
-      badges.append(el("span", { class: "badge dev" }, m.route === "ollama" ? "direct" : "OmniRoute"));
+      badges.append(el("span", { class: "badge dev", title: "moteur qui sert ce modèle" }, engine(m)));
       const row = el("button", { type: "button", class: "dev-model", role: "option",
         "aria-selected": String(dev.selected && dev.selected.id === m.id && dev.selected.route === m.route) },
       el("span", { class: "name" }, m.nom), badges, el("span", { class: "meta" }, modelMeta(m)));
@@ -93,10 +103,12 @@ function renderModels() {
 
 function selectModel(m) {
   dev.selected = m;
-  const context = m.route === "ollama" ? (m.contexte || 32768) : Math.min(m.contexte || 200000, 200000);
+  const context = m.route === "ollama" ? (m.contexte || 32768)
+    : m.route === "llamacpp" ? (m.contexte || 65536) : Math.min(m.contexte || 200000, 200000);
   $("dev-context").value = context;
   $("dev-selected").replaceChildren(el("b", {}, m.nom), el("span", {}, modelMeta(m)),
-    el("span", {}, m.route === "ollama" ? "Route : Ollama en direct (aucun routeur)" : "Route : OmniRoute"),
+    el("span", {}, m.route === "ollama" ? "Moteur : Ollama en direct (aucun routeur)"
+      : m.route === "llamacpp" ? "Moteur : llama.cpp (llama-server lancé par son .bat, réglages du lanceur)" : "Route : OmniRoute"),
     m.route === "ollama" ? el("span", {}, "Claude Code est réglé sur ce contexte ; il doit rester au plus celui que sert Ollama "
       + "(num_ctx du modèle, ou 32 k par défaut). Claude Code demande environ 20 k pour lui-même : 64 k ou plus conseillés.") : "",
     m.route === "ollama" && !/-?64k$/.test(m.id) && (m.contexte_regle || 0) < 65536 ? variantButton(m) : "");
@@ -141,7 +153,7 @@ async function loadDev() {
   renderHermes(state.hermes);
   renderRelay(state.relais);
   if (models) {
-    dev.models = [...models.ollama.modeles, ...models.omniroute.modeles];
+    dev.models = [...models.ollama.modeles, ...((models.llamacpp || {}).modeles || []), ...models.omniroute.modeles];
     const note = [];
     if (!models.ollama.en_ligne) note.push("Ollama ne répond pas.");
     if (models.omniroute.erreur) note.push(`OmniRoute : ${models.omniroute.erreur}.`);
@@ -158,7 +170,8 @@ async function loadDev() {
   else renderModels();
   if (dev.prefs.contexte && dev.selected && dev.selected.id === dev.prefs.modele) {
     // Ollama coupe au contexte qu'il sert : une préférence plus grande ne servirait à rien.
-    const served = dev.selected.route === "ollama" ? (dev.selected.contexte || 32768) : Infinity;
+    const served = dev.selected.route === "ollama" ? (dev.selected.contexte || 32768)
+      : dev.selected.route === "llamacpp" && dev.selected.contexte ? dev.selected.contexte : Infinity;
     $("dev-context").value = Math.min(dev.prefs.contexte, served);
   }
   loadTasks();

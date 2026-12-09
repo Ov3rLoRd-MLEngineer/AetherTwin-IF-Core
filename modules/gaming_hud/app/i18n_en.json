@@ -1712,5 +1712,11 @@
  "{0} modèle(s) sur le serveur de Hermes ; ‹ › pour changer.": "{0} model(s) on the Hermes server; ‹ › to switch.",
  "{0} (choisi ici)": "{0} (chosen here)",
  "celui de son config.yaml": "the one in its config.yaml",
- "‹ › : animation précédente ou suivante du modèle.": "‹ ›: previous or next animation of the model."
+ "‹ › : animation précédente ou suivante du modèle.": "‹ ›: previous or next animation of the model.",
+ "Ollama": "Ollama",
+ "LM Studio": "LM Studio",
+ "OmniRoute": "OmniRoute",
+ "serveur local": "local server",
+ "Moteur qui les sert : {0} ({1}).": "Engine serving them: {0} ({1}).",
+ "défaut": "default"
 }

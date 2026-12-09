@@ -48,6 +48,28 @@ def test_ollama_models_read_tags_loaded_and_context(monkeypatch: pytest.MonkeyPa
     assert model["charge"] and model["contexte"] == 32768 and model["contexte_regle"] == 65536
 
 
+def test_llamacpp_models_name_their_engine_and_list_launchers_when_stopped(tmp_path: Path,
+                                                                          monkeypatch: pytest.MonkeyPatch) -> None:
+    answers = {"/v1/models": {"data": [{"id": "qwen4", "meta": {"n_params": 35.1e9, "size": 36_240_000_000}}]},
+               "/props": {"default_generation_settings": {"n_ctx": 262144}, "total_slots": 1}}
+    monkeypatch.setattr(catalog, "_get_json", lambda url, headers=None, timeout=4.0: answers[url[url.index("/", 8):]])
+    bat = tmp_path / "start_qwen4.bat"
+    bat.write_text("@echo off", encoding="utf-8")
+    result = catalog.llamacpp_models("http://127.0.0.1:8092/", [str(bat), str(tmp_path / "absent.bat")])
+    (model,) = result["modeles"]
+    assert result["en_ligne"] and result["lanceurs"] == [str(bat)]
+    assert model["route"] == "llamacpp" and model["fournisseur"] == "llama.cpp (local)" and model["charge"]
+    assert model["contexte"] == 262144 and model["parametres"] == "35.1B"
+
+    def down(url, headers=None, timeout=4.0):
+        raise OSError("connexion refusée")
+    monkeypatch.setattr(catalog, "_get_json", down)
+    stopped = catalog.llamacpp_models("http://127.0.0.1:8092", [str(bat)])
+    assert not stopped["en_ligne"] and stopped["modeles"] == [] and stopped["lanceurs"] == [str(bat)]
+    env = launch.route_env("llamacpp", "qwen4", 65536, "http://127.0.0.1:11434", "", "http://127.0.0.1:8092/")
+    assert env["ANTHROPIC_BASE_URL"] == "http://127.0.0.1:8092" and env["ANTHROPIC_MODEL"] == "qwen4"
+
+
 # -- lancement
 def test_route_env_never_carries_a_real_key() -> None:
     env = launch.route_env("ollama", "qwen3-coder:30b", 65536, "http://127.0.0.1:11434", "http://127.0.0.1:20128")

@@ -1929,11 +1929,12 @@ Pont MCP entre Claude Code local, Hermes Agent et le Hub AetherTwin (transport s
 
 ### `modules/dev_launcher/catalog.py`
 
-Catalogue des modèles pour Claude Code local : Ollama (direct) et OmniRoute (facultatif).
+Catalogue des modèles pour Claude Code local : Ollama (direct), llama.cpp (facultatif) et OmniRoute (facultatif).
 
 - `def service_up(url: str, timeout: float=3.0) -> bool` — Le service répond-il (même par une erreur HTTP : il est lancé) ?
 - `def num_ctx(base: str, name: str, timeout: float=4.0) -> int` — Contexte réglé dans le Modelfile du modèle (`PARAMETER num_ctx`), 0 s'il n'y en a pas.
 - `def ollama_models(base: str, timeout: float=4.0) -> dict[str, Any]` — Modèles installés (et chargés) dans Ollama. Les modèles d'embedding sont écartés.
+- `def llamacpp_models(base: str, launchers: list[str] | None=None, timeout: float=3.0) -> dict[str, Any]` — Modèle(s) servi(s) par un llama-server (un seul en général, sous son alias). Arrêté : la liste des lanceurs
 - `def variant_name(model: str, context: int=65536) -> str` — Nom de la variante : « dépôt:étiquette-64k » (« dépôt:latest » devient « dépôt:64k »).
 - `def create_variant(base: str, model: str, context: int=65536, timeout: float=600.0) -> dict[str, Any]` — Crée dans Ollama une variante du modèle servie avec `context` jetons (aucun poids copié).
 - `def omniroute_models(url: str, key_env: str='OMNIROUTE_API_KEY', fallback: Path | None=None, timeout: float=4.0) -> dict[str, Any]` — Modèles d'OmniRoute : liste en direct avec la clé (variable d'environnement), sinon la liste exportée.
@@ -1966,7 +1967,7 @@ Lancement de Claude Code local : fichier de lancement (.bat), Windows Terminal o
 - **`class LaunchError(ValueError)`** — Modèle, dossier ou mode de lancement refusé.
 - `def claude_command(claude_dir: Path | None) -> list[str]` — Claude Code installé dans le dossier du Claude Code local, sinon celui du PATH, sinon npx.
 - `def windows_terminal() -> str`
-- `def route_env(route: str, model: str, context: int, ollama_url: str, omniroute_url: str) -> dict[str, str]` — Variables d'environnement de Claude Code pour la route choisie.
+- `def route_env(route: str, model: str, context: int, ollama_url: str, omniroute_url: str, llamacpp_url: str='http://127.0.0.1:8092') -> dict[str, str]` — Variables d'environnement de Claude Code pour la route choisie.
 - `def mcp_config(path: Path, role: str='claude', linux: bool | None=None) -> Path` — Configuration MCP passée à Claude Code (`--mcp-config`) : le pont vers Hermes et le Hub, la voix du studio
 - `def batch_script(env: dict[str, str], folder: Path, command: list[str], title: str, mcp: Path | None=None, tools: str='', confirm: bool=False, prompt: str='') -> str` — Contenu du .bat : variables, dossier de travail, puis Claude Code (`prompt` : premier message, facultatif).
 - `def write_launch(launches: Path, script: str, keep: int=30) -> Path` — Écrit le fichier de lancement (dossier du module, ignoré par Git) ; garde les 30 derniers.

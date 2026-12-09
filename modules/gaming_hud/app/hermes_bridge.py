@@ -539,6 +539,13 @@ class HermesClient:
 
 
 NOT_CHAT = ("embed", "rerank", "whisper", "tts")
+ENGINE_PORTS = {"11434": "Ollama", "8092": "llama.cpp", "8080": "llama.cpp", "1234": "LM Studio", "20128": "OmniRoute"}
+
+
+def engine_name(base_url):
+    """Nom du moteur qui sert les modèles de Hermes, d'après le port de son adresse (Ollama par défaut)."""
+    port = re.search(r":(\d+)(?:/|$)", base_url or "")
+    return ENGINE_PORTS.get(port.group(1), "serveur local") if port else "Ollama"
 
 
 def list_models(info, opener=None, timeout=4):

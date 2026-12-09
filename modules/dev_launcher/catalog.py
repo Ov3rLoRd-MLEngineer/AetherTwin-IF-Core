@@ -1,10 +1,12 @@
-"""Catalogue des modèles pour Claude Code local : Ollama (direct) et OmniRoute (facultatif).
+"""Catalogue des modèles pour Claude Code local : Ollama (direct), llama.cpp (facultatif) et OmniRoute (facultatif).
 
 - Ollama sert directement le format de Claude Code (`/v1/messages`) depuis ses versions récentes : c'est la route
   par défaut, sans routeur à installer sur un PC vierge.
 - OmniRoute ajoute ses fournisseurs (Antigravity, Gemini…). Sa liste `/v1/models` demande sa clé : elle est lue
   dans une variable d'environnement (jamais dans le dépôt). Sans clé, la liste exportée à côté de l'ancien lanceur
   (`liste modèles json.txt`) sert de repli.
+- llama.cpp (`llama-server`) sert aussi `/v1/messages` : un modèle réglé à la main (lanceur .bat) que l'on veut
+  garder hors d'Ollama. Chaque modèle porte le nom de son moteur, pour savoir lequel tourne où.
 """
 from __future__ import annotations
 
@@ -89,6 +91,37 @@ def ollama_models(base: str, timeout: float = 4.0) -> dict[str, Any]:
         })
     models.sort(key=lambda m: (not m["charge"], m["id"].lower()))
     return {"en_ligne": True, "version": version, "modeles": models}
+
+
+def llamacpp_models(base: str, launchers: list[str] | None = None, timeout: float = 3.0) -> dict[str, Any]:
+    """Modèle(s) servi(s) par un llama-server (un seul en général, sous son alias). Arrêté : la liste des lanceurs
+    déclarés dans la configuration, pour dire comment le démarrer (rien n'est lancé d'ici)."""
+    base = base.rstrip("/")
+    known = [str(p) for p in (launchers or []) if p and Path(str(p)).is_file()]
+    try:
+        listed = _get_json(f"{base}/v1/models", timeout=timeout)
+    except (urllib.error.URLError, OSError, ValueError) as exc:
+        return {"en_ligne": False, "url": base, "erreur": str(exc)[:200], "lanceurs": known, "modeles": []}
+    try:
+        props = _get_json(f"{base}/props", timeout=timeout)
+    except (urllib.error.URLError, OSError, ValueError):
+        props = {}
+    settings = props.get("default_generation_settings") or {}
+    context = int(settings.get("n_ctx") or props.get("n_ctx") or 0)
+    slots = int(props.get("total_slots") or 1) or 1
+    models = []
+    for item in listed.get("data", []):
+        name = str(item.get("id", ""))
+        if not name or not MODEL_ID.match(name):
+            continue
+        meta = item.get("meta") or {}
+        models.append({
+            "id": name, "nom": name, "route": "llamacpp", "fournisseur": "llama.cpp (local)", "charge": True,
+            "contexte": context // slots if context else None,     # contexte par requête (partagé entre slots)
+            "parametres": f"{meta['n_params'] / 1e9:.1f}B" if meta.get("n_params") else "",
+            "taille_go": _size_gb(meta.get("size")),
+        })
+    return {"en_ligne": True, "url": base, "lanceurs": known, "modeles": models}
 
 
 def variant_name(model: str, context: int = 65536) -> str:

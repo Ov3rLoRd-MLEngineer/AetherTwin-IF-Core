@@ -2,7 +2,7 @@
 
 Commandes (bus, réponse sur `module.dev_launcher.result` avec le même `request_id`) :
     etat             {}                                     services, Claude Code, Hermes, préférences, relais
-    modeles          {}                                     modèles Ollama (direct) et OmniRoute (facultatif)
+    modeles          {}                                     modèles Ollama, llama.cpp et OmniRoute (facultatifs)
     lancer           {"modele", "route", "contexte", "dossier", "mode": "windows" | "hub", "mcp", "outils_essentiels",
                       "confirmer"}   « confirmer » : Claude Code demande avant chaque action
     creer_64k        {"modele"}                             variante Ollama servie avec 64 k de contexte (travail)
@@ -22,6 +22,8 @@ Configuration (section `dev_launcher` de `config/local.yaml`), tout est facultat
     ancien_lanceur: ""            # dossier de l'ancien lanceur (liste des modèles OmniRoute exportée)
     ollama_url: "http://127.0.0.1:11434"
     omniroute_url: "http://127.0.0.1:20128"
+    llamacpp_url: "http://127.0.0.1:8092"     # llama-server (facultatif), lancé à part par son .bat
+    llamacpp_lanceurs: []         # chemins des .bat qui démarrent llama-server (affichés quand il est arrêté)
     omniroute_cle_env: "OMNIROUTE_API_KEY"   # nom de la variable qui contient la clé (jamais la clé)
     dossiers_autorises: []        # vide = <claude_local_dir>/travaux
     modele_taches: ""             # vide = un modèle Ollama servi avec au moins 64 k de contexte
@@ -196,7 +198,9 @@ class DevLauncherModule(ModuleBase):
             "services": {"ollama": {"url": ollama, "en_ligne": catalog.service_up(ollama + "/api/version")},
                          "omniroute": {"url": omni, "en_ligne": catalog.service_up(omni.rstrip("/") + "/"),
                                        "cle": bool(os.environ.get(self._cfg("omniroute_cle_env",
-                                                                            "OMNIROUTE_API_KEY")))}},
+                                                                            "OMNIROUTE_API_KEY")))},
+                         "llamacpp": {"url": self._llamacpp_url(),
+                                      "en_ligne": catalog.service_up(self._llamacpp_url() + "/health")}},
             "claude": {"commande": "npx (téléchargé à chaque lancement)" if claude[0] == "npx" else claude[0],
                        "dossier": str(self.claude_dir or ""), "installe": claude[0] != "npx"},
             "windows_terminal": bool(launch.windows_terminal()),
@@ -207,9 +211,14 @@ class DevLauncherModule(ModuleBase):
                        "etat": relay_check.relay_state(REPO_ROOT)},
         }
 
+    def _llamacpp_url(self) -> str:
+        return str(self._cfg("llamacpp_url", "http://127.0.0.1:8092") or "http://127.0.0.1:8092").rstrip("/")
+
     def models(self) -> dict[str, Any]:
         legacy = self._cfg("ancien_lanceur")
         return {"ollama": catalog.ollama_models(self._cfg("ollama_url", "http://127.0.0.1:11434")),
+                "llamacpp": catalog.llamacpp_models(self._llamacpp_url(),
+                                                    list(self._cfg("llamacpp_lanceurs", []) or [])),
                 "omniroute": catalog.omniroute_models(self._cfg("omniroute_url", "http://127.0.0.1:20128"),
                                                       self._cfg("omniroute_cle_env", "OMNIROUTE_API_KEY"),
                                                       Path(legacy) / "liste modèles json.txt" if legacy else None)}
@@ -224,7 +233,7 @@ class DevLauncherModule(ModuleBase):
         if mode not in ("windows", "hub"):
             raise launch.LaunchError("mode inconnu (windows ou hub)")
         env = launch.route_env(route, model, context, self._cfg("ollama_url", "http://127.0.0.1:11434"),
-                               self._cfg("omniroute_url", "http://127.0.0.1:20128"))
+                               self._cfg("omniroute_url", "http://127.0.0.1:20128"), self._llamacpp_url())
         mcp = launch.mcp_config(self.data / "mcp_claude.json") if payload.get("mcp", True) else None
         title = f"Claude Code · {model}"
         tools = launch.ESSENTIAL_TOOLS if payload.get("outils_essentiels", True) else ""
