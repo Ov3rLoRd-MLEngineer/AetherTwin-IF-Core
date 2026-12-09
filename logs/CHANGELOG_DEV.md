@@ -2701,3 +2701,27 @@ Il a autorisé les téléchargements nécessaires.
     (ornements de 45 px sur la reliure). L'ancien filet sombre intérieur est retiré.
 - **Tests :** ruff OK ; `tests/wow_dev_sandbox` et tests d'addon de `tests/gaming_hud` OK ; captures du bac à sable
   (fenêtre de dégâts, carnet) regardées. SIMULÉ : un coup d'œil en jeu (Retail découverte) reste à faire.
+
+## 2026-12-09 — Onglet « Outils externes » (ex-ArtCraft) : outils de la machine et plan de redéploiement
+
+- **Agent :** Cloud
+- **Fichiers :** `modules/artcraft/outils.py` (nouveau), `module.py`, `README.md`, `core/web/artcraft_tool.js`,
+  `artcraft_tool.css`, `dashboard.html`, `config/local.example.yaml`, `tests/artcraft/test_outils.py` (nouveau),
+  `tests/artcraft/test_suite.py`, `logs/CHANGELOG_DEV.md`.
+- **Raison :** idée d'Ov3rLoRd : renommer l'onglet ArtCraft en « Outils externes » et y ranger, de la même façon,
+  n8n et les autres outils déjà utilisés (IA, Claude, OBS, Battle.net…), légalement, pour faciliter un
+  redéploiement complet.
+- **Fait :**
+  - 15 outils en 5 familles (IA locale, Claude, création et diffusion, jeu, socle) : détection (dossier déclaré,
+    emplacements standard, PATH, paquet du Store), version lue en arrière-plan, Ouvrir (programme, fenêtre de
+    commande, ou onglet Développement pour Claude Code local), Dossier, page officielle, commande npm à copier.
+    Le Hub n'installe rien de ces outils (winget absent de ce Windows 10 ; pas d'automatisation d'installateurs).
+  - Plan de redéploiement : `data/artcraft/redeploiement.md` + `.json` (outils, versions, emplacements, suite
+    ArtCraft, modèles Ollama).
+  - Pastilles à initiales par famille : aucun logo de marque versé au dépôt. Emplacements personnels dans
+    `config/local.yaml` (`artcraft.outils_dossiers`), non versionné.
+  - Hors dépôt : n8n 2.50.8 installé dans `D:\n8n` avec un Node 24 LTS portable (empreinte SHA-256 vérifiée ; un
+    module natif de n8n ne compile pas encore sous Node 26), lanceur `lancer_n8n.bat` (écoute sur 127.0.0.1:5678,
+    télémétrie coupée), raccourci « n8n (local) » sur le bureau.
+- **Tests :** ruff OK ; `tests/artcraft` OK (4 nouveaux tests) ; onglet regardé dans le Hub d'essai (5760) :
+  14 outils sur 15 trouvés avant la fin de l'installation de n8n.

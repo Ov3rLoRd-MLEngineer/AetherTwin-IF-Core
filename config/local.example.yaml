@@ -82,3 +82,11 @@ dev_launcher:
 mangastudio:
   handsegnet_weights: ""   # chemin local des poids (non versionnés)
   footsegnet_weights: ""
+
+# Onglet Outils → Outils externes : emplacements des outils installés hors des dossiers standard de Windows
+# (facultatif ; sinon le PATH et Program Files / AppData sont cherchés).
+# artcraft:
+#   outils_dossiers:
+#     llamacpp: "C:/outils/llama.cpp"
+#     comfyui: "C:/outils/ComfyUI"
+#     n8n: "C:/outils/n8n"

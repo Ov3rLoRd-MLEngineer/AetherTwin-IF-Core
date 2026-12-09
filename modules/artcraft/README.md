@@ -1,7 +1,38 @@
-# artcraft — intégration externe de la suite libre ArtCraft
+# artcraft — outils externes et suite libre ArtCraft
 
-Onglet **Outils → ArtCraft** du Hub : installer, ouvrir et brancher sur un agent (MCP) les dix logiciels libres de
-l'écosystème **ArtCraft**, écrits en Rust par l'équipe ArtCraft (Brandon Thomas et contributeurs).
+Onglet **Outils → Outils externes** du Hub, en deux parties.
+
+## Outils de la machine
+
+Les logiciels qu'on utilise à côté d'AetherTwin, rangés par famille : **IA locale** (Ollama, llama.cpp, ComfyUI,
+Hermes Agent, n8n), **Claude** (application, Claude Code, Claude Code local), **création et diffusion** (OBS Studio,
+NVIDIA Broadcast), **jeu** (Battle.net) et **socle de développement** (Git, Node.js, Python, Visual Studio Code).
+
+> **Intégrations externes.** Ces logiciels appartiennent à leurs auteurs ; ils ne sont ni fournis avec AetherTwin
+> ni affiliés au projet, et aucun de leurs logos n'est versé au dépôt (pastilles à initiales). Le Hub **n'installe
+> rien lui-même** : il dit si chaque outil est là (avec sa version quand l'outil la donne), l'ouvre ou ouvre son
+> dossier, donne sa page de téléchargement officielle et, pour n8n et Claude Code, la commande npm officielle.
+
+- **Plan de redéploiement** : écrit `data/artcraft/redeploiement.md` (et `.json`) avec chaque outil, sa version, son
+  emplacement, comment le réinstaller, la suite ArtCraft et les modèles Ollama (`ollama pull …`, ou « variante créée
+  ici » pour un modèle fait par Modelfile). De quoi remonter une machine neuve dans l'ordre : socle, IA locale,
+  Claude, création, jeu.
+- Les outils installés hors des dossiers standard de Windows se déclarent dans `config/local.yaml` (non versionné) :
+
+```yaml
+artcraft:
+  outils_dossiers:
+    llamacpp: "C:/outils/llama.cpp"
+    comfyui: "C:/outils/ComfyUI"
+    n8n: "C:/outils/n8n"         # dossier qui contient lancer_n8n.bat et node_modules/n8n
+```
+
+- « Claude Code local » ouvre l'onglet Développement (lanceur de Claude Code sur Ollama ou llama.cpp).
+
+## Suite ArtCraft
+
+Installer, ouvrir et brancher sur un agent (MCP) les dix logiciels libres de l'écosystème **ArtCraft**, écrits en
+Rust par l'équipe ArtCraft (Brandon Thomas et contributeurs).
 
 > **Intégration externe.** Ces logiciels ne font pas partie d'AetherTwin et ne sont pas fournis avec lui. Ils sont
 > publiés sous double licence **MIT ou Apache 2.0** sur [github.com/storytold](https://github.com/storytold)

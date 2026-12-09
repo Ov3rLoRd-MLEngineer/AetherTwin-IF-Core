@@ -1,9 +1,10 @@
 "use strict";
-// Onglet « Outils », sous-onglet « ArtCraft » : installer, ouvrir et brancher en MCP les logiciels libres ArtCraft
-// (intégration externe, module modules/artcraft). Dépend de dashboard.js (chargé avant) : $, post, currentSubtab.
+// Onglet « Outils », sous-onglet « Outils externes » : les outils de la machine (IA locale, Claude, création, jeu,
+// socle : détectés, ouverts, page officielle, plan de redéploiement) puis la suite libre ArtCraft (installer, ouvrir,
+// brancher en MCP). Module modules/artcraft. Dépend de dashboard.js (chargé avant) : $, post, currentSubtab.
 
 (function artcraftTool() {
-  const LABEL = "ArtCraft";
+  const LABEL = "Outils externes";
   const icons = new Map();   // appli → URL blob de l'icône officielle
   let loaded = false, timer = 0, current = "", activated = false;
   let queue = Promise.resolve();   // le Hub traite une commande à la fois par module (409 sinon) : on les enchaîne
@@ -122,8 +123,62 @@
     b.hidden = Boolean(state.branche);
   }
 
+  // ---------- outils de la machine ----------
+  const FAMILY_CLASS = { "IA locale": "ia", "Claude": "claude", "Création et diffusion": "creation", "Jeu": "jeu" };
+  function initials(name) {
+    const words = name.replace(/[().]/g, " ").split(/\s+/).filter(Boolean);
+    return (words.length > 1 ? words[0][0] + words[1][0] : name.slice(0, 2)).toUpperCase();
+  }
+  function toolCard(tool) {
+    const node = el("div", "artcraft-card" + (tool.installed ? " installed" : ""));
+    const icon = el("div", "artcraft-icon outil " + (FAMILY_CLASS[tool.family] || "socle"), initials(tool.name));
+    const head = el("div");
+    head.append(el("h4", "", tool.name), el("div", "alt", tool.family));
+    node.append(icon, head, el("p", "role", tool.role));
+    const state = el("div", "state");
+    if (tool.installed) {
+      state.textContent = `Installé${tool.version ? " — " + tool.version : ""}`;
+      state.classList.add("ok");
+      if (tool.dir || tool.exe) state.title = tool.dir || tool.exe;
+    } else state.textContent = "Pas trouvé sur ce PC";
+    node.append(state);
+    const actions = el("div", "actions");
+    if (tool.can_open) actions.append(button("Ouvrir", async () => {
+      const r = await command("outil_ouvrir", { tool: tool.tool });
+      if (r.hub) document.querySelector(`#tabs button[data-tab="${r.hub}"]`)?.click();
+    }));
+    if (tool.installed && tool.dir) actions.append(button("Dossier", () => command("outil_dossier", { tool: tool.tool }), "ghost"));
+    if (tool.npm) actions.append(button("Copier la commande npm", async () => {
+      await navigator.clipboard?.writeText(tool.npm);
+      $("outils-line").textContent = `Copié : ${tool.npm}`;
+    }, "ghost"));
+    node.append(actions);
+    if (tool.page) {
+      const links = el("div", "links"), a = el("a", "", "Page officielle");
+      a.href = tool.page; a.target = "_blank"; a.rel = "noopener";
+      links.append(a);
+      node.append(links);
+    }
+    return node;
+  }
+  async function refreshTools() {
+    try {
+      const tools = await command("outils");
+      const grid = $("outils-grid");
+      grid.replaceChildren();
+      let family = "";
+      for (const tool of tools) {
+        if (tool.family !== family) { family = tool.family; grid.append(el("h3", "artcraft-family", family)); }
+        grid.append(toolCard(tool));
+      }
+      const count = tools.filter((t) => t.installed).length;
+      $("outils-line").textContent = `${count} outil(s) trouvé(s) sur ${tools.length}. Versions lues en arrière-plan : « Actualiser » les complète.`;
+    } catch (e) { $("outils-line").textContent = `Outils externes : ${e.message}`; }
+  }
+
   async function refresh() {
     clearTimeout(timer);
+    refreshTools();
     try {
       const apps = await command("catalog");
       const grid = $("artcraft-grid");
@@ -146,6 +201,17 @@
     refresh();
   }
   $("artcraft-refresh").addEventListener("click", refresh);
+  $("outils-plan").addEventListener("click", async () => {
+    $("outils-plan").disabled = true;
+    try {
+      const r = await command("plan");
+      const pre = $("outils-plan-text");
+      pre.hidden = false;
+      pre.textContent = r.text;
+      $("outils-line").textContent = `Plan écrit : ${r.path}`;
+    } catch (e) { $("outils-line").textContent = e.message; }
+    finally { $("outils-plan").disabled = false; }
+  });
   $("artcraft-icons").addEventListener("click", async () => {
     $("artcraft-icons").disabled = true;
     $("artcraft-line").textContent = "Téléchargement des icônes officielles…";

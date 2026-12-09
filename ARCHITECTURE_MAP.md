@@ -273,6 +273,7 @@ modules/
     __init__.py
     manifest.json
     module.py
+    outils.py
     README.md
     suite.py
   browser/
@@ -732,6 +733,7 @@ tests/
   __init__.py
   artcraft/
     __init__.py
+    test_outils.py
     test_suite.py
   browser/
     __init__.py
@@ -1375,6 +1377,21 @@ Module du Hub : intégration externe de la suite libre ArtCraft (équipe ArtCraf
   - `def health(self) -> Health`
   - `def handle_event(self, event: Event) -> None`
   - `def run(self, command: str, payload: dict[str, Any]) -> Any` — Exécute une commande (aussi appelée directement par les tests).
+
+### `modules/artcraft/outils.py`
+
+Outils externes de la machine : ce qu'on utilise à côté d'AetherTwin (IA locale, Claude, création, jeu, socle).
+
+- `def check_tool(tool: Any) -> str`
+- `def expand(place: str) -> Path`
+- **`class Tools`** — Détection, ouverture et plan de redéploiement des outils externes.
+  - `def locate(self, key: str) -> dict[str, str]` — {"exe": programme, "dir": dossier} ; vide si l'outil n'est pas trouvé.
+  - `def version(self, key: str, found: dict[str, str]) -> str`
+  - `def catalog(self) -> list[dict[str, Any]]`
+  - `def open(self, tool: Any) -> dict[str, Any]`
+  - `def open_folder(self, tool: Any) -> dict[str, Any]`
+  - `def ollama_models(self, url: str='http://127.0.0.1:11434') -> list[str]`
+  - `def plan(self, artcraft: list[dict[str, Any]] | None=None, models: list[str] | None=None) -> dict[str, Any]` — Écrit `redeploiement.md` (et .json) : de quoi tout réinstaller sur une machine neuve, dans l'ordre.
 
 ### `modules/artcraft/suite.py`
 

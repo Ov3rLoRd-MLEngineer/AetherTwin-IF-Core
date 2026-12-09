@@ -1,4 +1,4 @@
-/* Onglet « Outils » → « ArtCraft » : cartes des logiciels libres ArtCraft (intégration externe). */
+/* Onglet « Outils » → « Outils externes » : outils de la machine et suite libre ArtCraft (intégrations externes). */
 .artcraft-note { margin: 4px 0 10px; padding: 10px 12px; border: 1px solid var(--line); border-left: 4px solid var(--warn);
                  border-radius: 8px; background: var(--bg); font-size: 13px; }
 .artcraft-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; margin-top: 8px; }
@@ -24,3 +24,14 @@
 .artcraft-card .links { grid-column: 1 / -1; font-size: 12px; display: flex; gap: 10px; }
 .artcraft-mcp { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 6px; }
 .artcraft-mcp input { font-family: Consolas, monospace; font-size: 13px; }
+/* Outils externes de la machine : pastilles à initiales par famille (aucun logo de marque n'est versé au dépôt). */
+.artcraft-icon.outil.ia { background: #2b8a3e; }
+.artcraft-icon.outil.claude { background: #c2410c; }
+.artcraft-icon.outil.creation { background: #7048e8; }
+.artcraft-icon.outil.jeu { background: #1864ab; }
+.artcraft-icon.outil.socle { background: #495057; }
+.outils-bar { align-items: center; gap: 8px; }
+.outils-bar p { margin: 0; }
+.outils-plan { max-height: 320px; overflow: auto; padding: 10px; border: 1px solid var(--line); border-radius: 8px;
+               background: var(--bg); font: 12px/1.45 Consolas, monospace; white-space: pre-wrap; }
+.outils-suite { margin-top: 22px; }

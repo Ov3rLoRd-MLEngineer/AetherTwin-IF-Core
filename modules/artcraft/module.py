@@ -14,10 +14,16 @@ Commandes (`POST /modules/artcraft/command/<commande>`, ou bus `module.artcraft.
     launch      {"app"}                   ouvre le logiciel
     mcp         {"app"}                   commande du serveur MCP et ligne pour Claude Code
     hermes      {"app", "register"?}      état du branchement Hermes ; register=true le branche
+    outils      {}                        outils externes de la machine (IA locale, Claude, création, jeu, socle)
+    outil_ouvrir  {"tool"}                ouvre l'outil (programme, fenêtre de commande, ou onglet du Hub)
+    outil_dossier {"tool"}                ouvre son dossier dans l'explorateur
+    plan        {}                        écrit data/artcraft/redeploiement.md (+ .json) et renvoie son texte
 
 Configuration (section `artcraft` de `config/local.yaml`), facultative :
 
     data_dir: "data/artcraft"
+    outils_dossiers:                      # emplacements propres à cette machine (outils hors des dossiers standard)
+      llamacpp: "D:/llama.cpp"
 """
 from __future__ import annotations
 
@@ -25,12 +31,15 @@ import base64
 from typing import Any
 
 from core.module_api import Event, Health, ModuleBase
+from modules.artcraft.outils import Tools
 from modules.artcraft.suite import DATA_DIR, REPO_ROOT, Suite
 
 
 class ArtCraftModule(ModuleBase):
     def start(self) -> None:
         self.suite = Suite(REPO_ROOT / str(self.config.get("data_dir") or DATA_DIR))
+        folders = self.config.get("outils_dossiers")
+        self.tools = Tools(self.suite.root, folders if isinstance(folders, dict) else {})
 
     def stop(self) -> None:
         pass
@@ -73,4 +82,12 @@ class ArtCraftModule(ModuleBase):
             return self.suite.mcp(app)
         if command == "hermes":
             return self.suite.hermes(app, bool(payload.get("register")))
+        if command == "outils":
+            return self.tools.catalog()
+        if command == "outil_ouvrir":
+            return self.tools.open(payload.get("tool"))
+        if command == "outil_dossier":
+            return self.tools.open_folder(payload.get("tool"))
+        if command == "plan":
+            return self.tools.plan(self.suite.catalog())
         raise ValueError(f"commande inconnue : {command!r}")

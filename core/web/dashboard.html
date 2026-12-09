@@ -518,15 +518,26 @@
           <button id="linux-hermes" type="button" class="ghost" hidden>Brancher sur Hermes</button>
         </p>
       </section>
-      <section data-sub="ArtCraft" class="artcraft-tool">
+      <section data-sub="Outils externes" class="artcraft-tool">
         <div class="calc-tool-head">
-          <h2>ArtCraft</h2>
-          <span class="muted">suite libre de création et de bureautique · intégration externe</span>
+          <h2>Outils externes</h2>
+          <span class="muted">logiciels utiles à côté d'AetherTwin · intégrations externes</span>
           <span class="grow"></span>
           <a class="guide-link" href="/static/guide.html?g=artcraft" target="_blank" rel="noopener" title="Ouvrir le guide dans une nouvelle fenêtre">📖 Guide</a>
           <button id="artcraft-icons" type="button" class="ghost" title="Télécharger les icônes officielles du kit presse ArtCraft sur ce PC">Icônes officielles</button>
           <button id="artcraft-refresh" type="button" class="ghost">Actualiser</button>
         </div>
+        <p class="artcraft-note"><b>Intégrations externes.</b> Ces logiciels appartiennent à leurs auteurs : ils ne sont ni
+          fournis avec AetherTwin ni affiliés au projet. Le Hub dit s'ils sont là, les ouvre et donne leur page de
+          téléchargement officielle ; il n'installe rien lui-même. Le plan de redéploiement liste tout (versions,
+          emplacements, modèles Ollama) pour réinstaller une machine neuve.</p>
+        <div class="row outils-bar">
+          <p id="outils-line" class="muted grow">…</p>
+          <button id="outils-plan" type="button" class="ghost" title="Écrire data/artcraft/redeploiement.md : outils, versions, emplacements, pages officielles, modèles Ollama">Plan de redéploiement</button>
+        </div>
+        <pre id="outils-plan-text" class="outils-plan" hidden></pre>
+        <div id="outils-grid" class="artcraft-grid"></div>
+        <h3 class="artcraft-family outils-suite">Suite ArtCraft</h3>
         <p class="artcraft-note"><b>Intégration externe.</b> Ces logiciels libres (licence MIT ou Apache 2.0) sont écrits et publiés
           par l'équipe ArtCraft (<a href="https://getartcraft.com" target="_blank" rel="noopener">getartcraft.com</a>,
           <a href="https://github.com/storytold" target="_blank" rel="noopener">github.com/storytold</a>). Ils ne font pas partie

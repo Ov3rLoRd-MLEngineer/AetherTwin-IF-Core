@@ -1,0 +1,313 @@
+"""Outils externes de la machine : ce qu'on utilise à côté d'AetherTwin (IA locale, Claude, création, jeu, socle).
+
+Intégration **externe**, comme la suite ArtCraft : ces logiciels appartiennent à leurs auteurs et ne sont ni fournis
+avec AetherTwin ni affiliés au projet. L'onglet ne télécharge et n'installe **rien** lui-même :
+
+- il dit si chaque outil est là (et sa version, quand l'outil la donne en ligne de commande) ;
+- il l'ouvre, ou ouvre son dossier ;
+- il donne la page de téléchargement officielle (ouverte dans le navigateur) et, pour les outils distribués par npm,
+  la commande officielle à copier ;
+- il écrit un **plan de redéploiement** (`data/artcraft/redeploiement.md`) : outils, versions, emplacements, pages,
+  modèles Ollama, pour tout réinstaller sur une machine neuve.
+
+Les emplacements propres à une machine (`D:/llama.cpp`…) se déclarent dans `config/local.yaml` (non versionné),
+section `artcraft`, clé `outils_dossiers` ; sinon les emplacements standard de Windows et le PATH sont cherchés.
+"""
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import threading
+import time
+import urllib.request
+from pathlib import Path
+from typing import Any
+
+FAMILIES = ("IA locale", "Claude", "Création et diffusion", "Jeu", "Socle de développement")
+NEW_CONSOLE = getattr(subprocess, "CREATE_NEW_CONSOLE", 0)
+DETACHED = (getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)) \
+    if sys.platform == "win32" else 0
+VERSION_TTL = 600
+
+# Chaque outil : nom, rôle, famille, page officielle, puis comment le trouver et l'ouvrir.
+#   which    : commandes cherchées dans le PATH
+#   exe      : fichiers cherchés dans le dossier déclaré et les emplacements standard (relatifs à ces dossiers)
+#   places   : emplacements standard (variables d'environnement Windows permises)
+#   marker   : fichier qui prouve l'installation quand il n'y a pas de programme (ex. ComfyUI/main.py)
+#   open     : "gui" (programme fenêtré), "console" (fenêtre de commande), "folder" (dossier), "hub:<onglet>", None
+#   version  : arguments qui affichent la version (outil en ligne de commande) ; "npm:<paquet>" lit son package.json
+#   npm      : commande d'installation officielle par npm
+TOOLS: dict[str, dict[str, Any]] = {
+    "ollama": {
+        "name": "Ollama", "role": "modèles de langage locaux (serveur du port 11434)", "family": "IA locale",
+        "page": "https://ollama.com/download", "which": ["ollama"],
+        "exe": ["ollama app.exe", "ollama.exe"], "places": ["%LOCALAPPDATA%/Programs/Ollama"],
+        "open": "gui", "version": ["--version"],
+    },
+    "llamacpp": {
+        "name": "llama.cpp", "role": "llama-server : modèles réglés finement (lanceurs .bat)", "family": "IA locale",
+        "page": "https://github.com/ggml-org/llama.cpp/releases", "which": ["llama-server"],
+        "exe": ["llama-server.exe", "*/llama-server.exe"], "places": [], "open": "folder", "version": ["--version"],
+    },
+    "comfyui": {
+        "name": "ComfyUI", "role": "génération d'images locale (FLUX, SDXL)", "family": "IA locale",
+        "page": "https://github.com/comfyanonymous/ComfyUI", "which": [],
+        "exe": [], "marker": ["main.py", "ComfyUI/main.py"], "places": [], "open": "folder",
+    },
+    "hermes": {
+        "name": "Hermes Agent", "role": "agent local : coach de WoW Assistant, pont MCP", "family": "IA locale",
+        "page": "https://github.com/NousResearch/hermes-agent", "which": ["hermes"],
+        "exe": ["bin/hermes.exe", "bin/hermes"], "places": ["%LOCALAPPDATA%/hermes"],
+        "open": "console", "version": ["--version"],
+    },
+    "n8n": {
+        "name": "n8n", "role": "automatisations visuelles sans code (port 5678)", "family": "IA locale",
+        "page": "https://docs.n8n.io/hosting/installation/npm/", "which": [],
+        "exe": ["lancer_n8n.bat"], "marker": ["node_modules/n8n/package.json"], "places": [],
+        "open": "console", "version": "npm:n8n", "npm": "npm install n8n",
+    },
+    "claude_app": {
+        "name": "Claude (application)", "role": "application de bureau : conversations, Code, navigateur",
+        "family": "Claude", "page": "https://claude.ai/download", "which": [],
+        "exe": [], "marker": ["."], "places": ["%LOCALAPPDATA%/AnthropicClaude"], "packages": "Claude_",
+        "open": None,
+    },
+    "claude_code": {
+        "name": "Claude Code", "role": "agent de développement dans le terminal", "family": "Claude",
+        "page": "https://docs.anthropic.com/en/docs/claude-code/setup", "which": ["claude"],
+        "exe": [], "places": [], "open": "console", "version": ["--version"],
+        "npm": "npm install -g @anthropic-ai/claude-code",
+    },
+    "claude_local": {
+        "name": "Claude Code local", "role": "Claude Code sur un modèle local (lanceur du Hub)", "family": "Claude",
+        "page": "", "which": [], "exe": [], "places": [], "open": "hub:developpement", "same_as": "claude_code",
+    },
+    "obs": {
+        "name": "OBS Studio", "role": "enregistrement et diffusion vidéo", "family": "Création et diffusion",
+        "page": "https://obsproject.com/download", "which": [],
+        "exe": ["bin/64bit/obs64.exe"], "places": ["%ProgramFiles%/obs-studio"], "open": "gui",
+    },
+    "broadcast": {
+        "name": "NVIDIA Broadcast", "role": "micro et caméra nettoyés par IA (cartes RTX)",
+        "family": "Création et diffusion",
+        "page": "https://www.nvidia.com/fr-fr/geforce/broadcasting/broadcast-app/", "which": [],
+        "exe": ["NVIDIA Broadcast.exe"], "places": ["%ProgramFiles%/NVIDIA Corporation/NVIDIA Broadcast"],
+        "open": "gui",
+    },
+    "battlenet": {
+        "name": "Battle.net", "role": "lanceur officiel des jeux (WoW et ses versions)", "family": "Jeu",
+        "page": "https://download.battle.net/", "which": [],
+        "exe": ["Battle.net Launcher.exe", "Battle.net.exe"], "places": ["%ProgramFiles(x86)%/Battle.net"],
+        "open": "gui",
+    },
+    "git": {
+        "name": "Git", "role": "historique du code, dépôts GitHub", "family": "Socle de développement",
+        "page": "https://git-scm.com/download/win", "which": ["git"], "exe": [], "places": [],
+        "open": None, "version": ["--version"],
+    },
+    "node": {
+        "name": "Node.js", "role": "moteur de Claude Code, n8n et des outils web", "family": "Socle de développement",
+        "page": "https://nodejs.org/fr/download", "which": ["node"], "exe": [], "places": [],
+        "open": None, "version": ["--version"],
+    },
+    "python": {
+        "name": "Python", "role": "moteur du Hub d'AetherTwin", "family": "Socle de développement",
+        "page": "https://www.python.org/downloads/windows/", "which": ["python"], "exe": [], "places": [],
+        "open": None, "version": ["--version"],
+    },
+    "vscode": {
+        "name": "Visual Studio Code", "role": "éditeur de code", "family": "Socle de développement",
+        "page": "https://code.visualstudio.com/Download", "which": ["code"],
+        "exe": ["Code.exe"],
+        "places": ["%LOCALAPPDATA%/Programs/Microsoft VS Code", "%ProgramFiles%/Microsoft VS Code"],
+        "open": "gui",
+    },
+}
+
+
+def check_tool(tool: Any) -> str:
+    key = str(tool or "").strip().lower()
+    if key not in TOOLS:
+        raise ValueError(f"outil inconnu : {key!r}")
+    return key
+
+
+def expand(place: str) -> Path:
+    return Path(os.path.expandvars(place.replace("/", os.sep)))
+
+
+class Tools:
+    """Détection, ouverture et plan de redéploiement des outils externes."""
+
+    def __init__(self, data_dir: Path, folders: dict[str, Any] | None = None, which=shutil.which,
+                 run=subprocess.run, popen=subprocess.Popen, env: dict[str, str] | None = None) -> None:
+        self.root = data_dir
+        self.folders = {str(k).lower(): str(v) for k, v in (folders or {}).items() if v}
+        self.which, self.run, self.popen = which, run, popen
+        self.env = env if env is not None else os.environ
+        self._versions: dict[str, tuple[float, str]] = {}
+        self._lock = threading.Lock()
+
+    # ---------- détection ----------
+    def _dirs(self, key: str) -> list[Path]:
+        spec = TOOLS[key]
+        dirs = [Path(self.folders[key])] if key in self.folders else []
+        for place in spec.get("places", []):
+            path = expand(place)
+            if "%" not in str(path):        # variable absente sur cette machine : emplacement ignoré
+                dirs.append(path)
+        return dirs
+
+    def locate(self, key: str) -> dict[str, str]:
+        """{"exe": programme, "dir": dossier} ; vide si l'outil n'est pas trouvé."""
+        spec = TOOLS[key]
+        if spec.get("same_as"):
+            found = self.locate(spec["same_as"])
+            return {**found, "dir": self.folders.get(key, found.get("dir", ""))} if found else {}
+        for d in self._dirs(key):
+            if not d.is_dir():
+                continue
+            for pattern in spec.get("exe", []):
+                hit = next(iter(sorted(d.glob(pattern))), None)
+                if hit and hit.is_file():
+                    return {"exe": str(hit), "dir": str(d)}
+            for marker in spec.get("marker", []):
+                if (d / marker).exists():
+                    return {"exe": "", "dir": str(d)}
+        for name in spec.get("which", []):
+            path = self.which(name)
+            if path:
+                return {"exe": str(path), "dir": str(Path(path).parent)}
+        prefix = spec.get("packages")
+        if prefix:      # application du Microsoft Store : son dossier de données existe
+            packages = Path(self.env.get("LOCALAPPDATA", "")) / "Packages"
+            if self.env.get("LOCALAPPDATA") and packages.is_dir() and any(packages.glob(f"{prefix}*")):
+                return {"exe": "", "dir": ""}
+        return {}
+
+    # ---------- versions (lues en arrière-plan, gardées 10 minutes) ----------
+    def version(self, key: str, found: dict[str, str]) -> str:
+        spec = TOOLS[key]
+        how = spec.get("version")
+        if not how or not found:
+            return ""
+        if isinstance(how, str) and how.startswith("npm:"):
+            pkg = Path(found.get("dir", "")) / "node_modules" / how[4:] / "package.json"
+            try:
+                return str(json.loads(pkg.read_text(encoding="utf-8")).get("version", ""))
+            except (OSError, ValueError):
+                return ""
+        exe = found.get("exe") or ""
+        if not exe:
+            return ""
+        with self._lock:
+            cached = self._versions.get(key)
+        if cached and time.time() - cached[0] < VERSION_TTL:
+            return cached[1]
+        threading.Thread(target=self._read_version, args=(key, exe, list(how)), daemon=True).start()
+        return cached[1] if cached else ""
+
+    def _read_version(self, key: str, exe: str, args: list[str]) -> None:
+        if os.path.basename(exe).lower() == "ollama app.exe":
+            exe = str(Path(exe).with_name("ollama.exe"))
+        try:
+            out = self.run([exe, *args], capture_output=True, text=True, timeout=15,  # noqa: S603 — outil installé
+                           encoding="utf-8", errors="replace", creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            text = (out.stdout or out.stderr or "").strip().splitlines()
+            line = next((t for t in text if any(c.isdigit() for c in t)), "")
+        except (OSError, subprocess.SubprocessError, ValueError):
+            line = ""
+        with self._lock:
+            self._versions[key] = (time.time(), line[:80])
+
+    def catalog(self) -> list[dict[str, Any]]:
+        out = []
+        for key, spec in TOOLS.items():
+            found = self.locate(key)
+            opener = spec.get("open")
+            out.append({"tool": key, "name": spec["name"], "role": spec["role"], "family": spec["family"],
+                        "page": spec.get("page", ""), "npm": spec.get("npm", ""),
+                        "installed": bool(found), "exe": found.get("exe", ""), "dir": found.get("dir", ""),
+                        "version": self.version(key, found), "open": opener or "",
+                        "can_open": bool(found) and bool(opener) and (opener != "gui" or bool(found.get("exe")))})
+        return out
+
+    # ---------- ouverture ----------
+    def open(self, tool: Any) -> dict[str, Any]:
+        key = check_tool(tool)
+        spec, found = TOOLS[key], self.locate(key)
+        opener = spec.get("open")
+        if not found:
+            raise ValueError(f"{spec['name']} n'est pas installé")
+        if not opener:
+            raise ValueError(f"{spec['name']} ne s'ouvre pas depuis le Hub")
+        if opener.startswith("hub:"):
+            return {"tool": key, "hub": opener[4:]}
+        exe, folder = found.get("exe", ""), found.get("dir", "")
+        if opener == "folder" or (opener == "console" and not exe):
+            return self.open_folder(key)
+        if opener == "gui":
+            self.popen([exe], cwd=str(Path(exe).parent), creationflags=DETACHED,  # noqa: S603 — programme installé
+                       stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            return {"tool": key, "exe": exe}
+        # console : une fenêtre de commande visible ; un lanceur .bat (n8n) part de son dossier, un agent (Claude
+        # Code, Hermes) du dossier personnel
+        cwd = folder if exe.lower().endswith(".bat") else str(Path.home())
+        self.popen(["cmd.exe", "/k", exe], cwd=cwd, creationflags=NEW_CONSOLE)  # noqa: S603, S607
+        return {"tool": key, "exe": exe, "console": True}
+
+    def open_folder(self, tool: Any) -> dict[str, Any]:
+        key = check_tool(tool)
+        found = self.locate(key)
+        folder = found.get("dir") or (str(Path(found["exe"]).parent) if found.get("exe") else "")
+        if not folder or not Path(folder).is_dir():
+            raise ValueError(f"dossier de {TOOLS[key]['name']} introuvable")
+        self.popen(["explorer.exe", folder], creationflags=DETACHED)  # noqa: S603, S607 — explorateur de Windows
+        return {"tool": key, "dir": folder}
+
+    # ---------- plan de redéploiement ----------
+    def ollama_models(self, url: str = "http://127.0.0.1:11434") -> list[str]:
+        try:
+            with urllib.request.urlopen(f"{url}/api/tags", timeout=3) as r:  # noqa: S310 — serveur local
+                return sorted(m.get("name", "") for m in json.load(r).get("models", []) if m.get("name"))
+        except (OSError, ValueError):
+            return []
+
+    def plan(self, artcraft: list[dict[str, Any]] | None = None, models: list[str] | None = None) -> dict[str, Any]:
+        """Écrit `redeploiement.md` (et .json) : de quoi tout réinstaller sur une machine neuve, dans l'ordre."""
+        tools = self.catalog()
+        models = self.ollama_models() if models is None else models
+        order = ("Socle de développement", "IA locale", "Claude", "Création et diffusion", "Jeu")
+        lines = ["# Plan de redéploiement", "",
+                 f"Écrit par le Hub d'AetherTwin le {time.strftime('%d/%m/%Y à %H:%M')}. Réinstaller dans cet ordre,",
+                 "depuis les pages officielles (rien n'est fourni par AetherTwin). Les emplacements sont ceux de",
+                 "cette machine : à reporter dans `config/local.yaml` (section `artcraft`, `outils_dossiers`).", ""]
+        for family in order:
+            lines += [f"## {family}", "", "| Outil | État | Version | Emplacement | Installation |",
+                      "|---|---|---|---|---|"]
+            for t in (t for t in tools if t["family"] == family):
+                how = f"`{t['npm']}`" if t["npm"] else (f"[page officielle]({t['page']})" if t["page"] else "Hub")
+                where = (t["dir"] or t["exe"]).replace("\\", "/")
+                lines.append(f"| {t['name']} | {'installé' if t['installed'] else 'absent'} | {t['version'] or '—'} "
+                             f"| {where or '—'} | {how} |")
+            lines.append("")
+        if artcraft:
+            lines += ["## Suite ArtCraft", "", "Depuis l'onglet Outils externes (bouton Installer : publication "
+                      "officielle, empreinte vérifiée).", ""]
+            lines += [f"- {a['name']} : {'installé' if a['installed'] else 'absent'}"
+                      f"{' — ' + a['version'] if a.get('version') else ''}" for a in artcraft]
+            lines.append("")
+        lines += ["## Modèles Ollama", ""]
+        lines += [f"- `ollama pull {m}`" if ":" in m and "-64k" not in m else f"- {m} (variante créée ici : "
+                  "Modelfile à refaire)" for m in models] or ["- (Ollama arrêté : liste non lue)"]
+        lines.append("")
+        self.root.mkdir(parents=True, exist_ok=True)
+        md = self.root / "redeploiement.md"
+        md.write_text("\n".join(lines), encoding="utf-8")
+        (self.root / "redeploiement.json").write_text(json.dumps({"outils": tools, "artcraft": artcraft or [],
+                                                                  "modeles_ollama": models}, ensure_ascii=False,
+                                                                 indent=1), encoding="utf-8")
+        return {"path": str(md), "text": "\n".join(lines)}

@@ -204,4 +204,4 @@ def test_manifest_and_ui_wired():
     manifest = json.loads((root / "modules/artcraft/manifest.json").read_text(encoding="utf-8"))
     assert manifest["entry"] == "modules.artcraft.module:ArtCraftModule"
     html = (root / "core/web/dashboard.html").read_text(encoding="utf-8")
-    assert 'data-sub="ArtCraft"' in html and "artcraft_tool.js" in html and "Intégration externe" in html
+    assert 'data-sub="Outils externes"' in html and "artcraft_tool.js" in html and "Intégration externe" in html
