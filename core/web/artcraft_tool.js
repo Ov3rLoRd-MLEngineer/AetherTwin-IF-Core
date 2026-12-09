@@ -6,6 +6,7 @@
 (function artcraftTool() {
   const LABEL = "Outils externes";
   const icons = new Map();   // appli → URL blob de l'icône officielle
+  const toolIcons = new Map();   // outil externe → URL blob de son icône (extraite de ses fichiers installés)
   let loaded = false, timer = 0, current = "", activated = false;
   let queue = Promise.resolve();   // le Hub traite une commande à la fois par module (409 sinon) : on les enchaîne
 
@@ -132,8 +133,15 @@
   function toolCard(tool) {
     const node = el("div", "artcraft-card" + (tool.installed ? " installed" : ""));
     const icon = el("div", "artcraft-icon outil " + (FAMILY_CLASS[tool.family] || "socle"), initials(tool.name));
+    if (tool.icon) toolIconFor(tool.tool).then((url) => {
+      const img = el("img");
+      img.alt = "";
+      img.src = url;
+      icon.classList.add("has-img");
+      icon.replaceChildren(img);
+    }).catch(() => {});
     const head = el("div");
-    head.append(el("h4", "", tool.name), el("div", "alt", tool.family));
+    head.append(el("h4", "", tool.name));
     node.append(icon, head, el("p", "role", tool.role));
     const state = el("div", "state");
     if (tool.installed) {
@@ -161,6 +169,14 @@
     }
     return node;
   }
+  async function toolIconFor(tool) {
+    if (toolIcons.has(tool)) return toolIcons.get(tool);
+    const { png } = await command("outil_icone", { tool });
+    const bytes = Uint8Array.from(atob(png), (c) => c.charCodeAt(0));
+    const url = URL.createObjectURL(new Blob([bytes], { type: "image/png" }));
+    toolIcons.set(tool, url);
+    return url;
+  }
   async function refreshTools() {
     try {
       const tools = await command("outils");
@@ -172,7 +188,8 @@
         grid.append(toolCard(tool));
       }
       const count = tools.filter((t) => t.installed).length;
-      $("outils-line").textContent = `${count} outil(s) trouvé(s) sur ${tools.length}. Versions lues en arrière-plan : « Actualiser » les complète.`;
+      $("outils-line").textContent = `${count} outil(s) trouvé(s) sur ${tools.length}. Versions lues en arrière-plan : « Actualiser » les complète.`
+        + (tools.some((t) => t.installed) && !tools.some((t) => t.icon) ? " Icônes : bouton « Icônes officielles »." : "");
     } catch (e) { $("outils-line").textContent = `Outils externes : ${e.message}`; }
   }
 
@@ -215,10 +232,14 @@
   $("artcraft-icons").addEventListener("click", async () => {
     $("artcraft-icons").disabled = true;
     $("artcraft-line").textContent = "Téléchargement des icônes officielles…";
+    $("outils-line").textContent = "Icônes des outils : lecture dans leurs fichiers installés…";
     try {
+      const own = await command("outils_icones");     // rien n'est téléchargé : icônes livrées avec chaque outil
       const r = await command("icons");
       icons.clear();
+      toolIcons.clear();
       await refresh();
+      if (own.failed.length) $("outils-line").textContent += ` Sans icône : ${own.failed.join(" ; ")}.`;
       if (r.failed.length) $("artcraft-line").textContent += ` Icônes manquantes : ${r.failed.join(" ; ")}`;
     } catch (e) { $("artcraft-line").textContent = e.message; }
     finally { $("artcraft-icons").disabled = false; }

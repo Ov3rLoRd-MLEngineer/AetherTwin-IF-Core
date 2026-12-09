@@ -40,12 +40,15 @@ VERSION_TTL = 600
 #   open     : "gui" (programme fenêtré), "console" (fenêtre de commande), "folder" (dossier), "hub:<onglet>", None
 #   version  : arguments qui affichent la version (outil en ligne de commande) ; "npm:<paquet>" lit son package.json
 #   npm      : commande d'installation officielle par npm
+#   icons    : fichiers d'icône livrés avec l'outil (relatifs à son dossier), essayés avant l'icône du programme
+#   exe_icon : False quand l'icône du programme n'est pas celle de l'outil (lanceur générique)
+#   appx     : paquet du Microsoft Store dont le logo sert d'icône ; icon_of : prendre l'icône d'un autre outil
 TOOLS: dict[str, dict[str, Any]] = {
     "ollama": {
         "name": "Ollama", "role": "modèles de langage locaux (serveur du port 11434)", "family": "IA locale",
         "page": "https://ollama.com/download", "which": ["ollama"],
         "exe": ["ollama app.exe", "ollama.exe"], "places": ["%LOCALAPPDATA%/Programs/Ollama"],
-        "open": "gui", "version": ["--version"],
+        "open": "gui", "version": ["--version"], "icons": ["app.ico"],
     },
     "llamacpp": {
         "name": "llama.cpp", "role": "llama-server : modèles réglés finement (lanceurs .bat)", "family": "IA locale",
@@ -56,34 +59,39 @@ TOOLS: dict[str, dict[str, Any]] = {
         "name": "ComfyUI", "role": "génération d'images locale (FLUX, SDXL)", "family": "IA locale",
         "page": "https://github.com/comfyanonymous/ComfyUI", "which": [],
         "exe": [], "marker": ["main.py", "ComfyUI/main.py"], "places": [], "open": "folder",
+        "icons": [f"{venv}/Lib/site-packages/comfyui_frontend_package/static/assets/favicon.ico"
+                  for venv in (".venv", "ComfyUI/.venv", "venv", "python_embeded")],
     },
     "hermes": {
         "name": "Hermes Agent", "role": "agent local : coach de WoW Assistant, pont MCP", "family": "IA locale",
         "page": "https://github.com/NousResearch/hermes-agent", "which": ["hermes"],
         "exe": ["bin/hermes.exe", "bin/hermes"], "places": ["%LOCALAPPDATA%/hermes"],
         "open": "console", "version": ["--version"],
+        "exe_icon": False,       # son programme porte l'icône générique du lanceur Python, pas celle de Hermes
     },
     "n8n": {
         "name": "n8n", "role": "automatisations visuelles sans code (port 5678)", "family": "IA locale",
         "page": "https://docs.n8n.io/hosting/installation/npm/", "which": [],
         "exe": ["lancer_n8n.bat"], "marker": ["node_modules/n8n/package.json"], "places": [],
         "open": "console", "version": "npm:n8n", "npm": "npm install n8n",
+        "icons": ["node_modules/n8n-editor-ui/dist/favicon.ico"],
     },
     "claude_app": {
         "name": "Claude (application)", "role": "application de bureau : conversations, Code, navigateur",
         "family": "Claude", "page": "https://claude.ai/download", "which": [],
         "exe": [], "marker": ["."], "places": ["%LOCALAPPDATA%/AnthropicClaude"], "packages": "Claude_",
-        "open": None,
+        "open": None, "appx": ("Claude", "assets/Square150x150Logo.scale-200.png"),
     },
     "claude_code": {
         "name": "Claude Code", "role": "agent de développement dans le terminal", "family": "Claude",
         "page": "https://docs.anthropic.com/en/docs/claude-code/setup", "which": ["claude"],
         "exe": [], "places": [], "open": "console", "version": ["--version"],
-        "npm": "npm install -g @anthropic-ai/claude-code",
+        "npm": "npm install -g @anthropic-ai/claude-code", "icon_of": "claude_app",
     },
     "claude_local": {
         "name": "Claude Code local", "role": "Claude Code sur un modèle local (lanceur du Hub)", "family": "Claude",
         "page": "", "which": [], "exe": [], "places": [], "open": "hub:developpement", "same_as": "claude_code",
+        "icon_of": "claude_app",
     },
     "obs": {
         "name": "OBS Studio", "role": "enregistrement et diffusion vidéo", "family": "Création et diffusion",
@@ -106,7 +114,7 @@ TOOLS: dict[str, dict[str, Any]] = {
     "git": {
         "name": "Git", "role": "historique du code, dépôts GitHub", "family": "Socle de développement",
         "page": "https://git-scm.com/download/win", "which": ["git"], "exe": [], "places": [],
-        "open": None, "version": ["--version"],
+        "open": None, "version": ["--version"], "icons": ["../../git-bash.exe", "../git-bash.exe"],
     },
     "node": {
         "name": "Node.js", "role": "moteur de Claude Code, n8n et des outils web", "family": "Socle de développement",
@@ -150,6 +158,7 @@ class Tools:
         self.env = env if env is not None else os.environ
         self._versions: dict[str, tuple[float, str]] = {}
         self._lock = threading.Lock()
+        self.icons_dir: Path | None = None       # icônes extraites (le module y range data/artcraft/icons/outils)
 
     # ---------- détection ----------
     def _dirs(self, key: str) -> list[Path]:
@@ -232,6 +241,7 @@ class Tools:
                         "page": spec.get("page", ""), "npm": spec.get("npm", ""),
                         "installed": bool(found), "exe": found.get("exe", ""), "dir": found.get("dir", ""),
                         "version": self.version(key, found), "open": opener or "",
+                        "icon": bool(self.icons_dir and (self.icons_dir / f"{key}.png").is_file()),
                         "can_open": bool(found) and bool(opener) and (opener != "gui" or bool(found.get("exe")))})
         return out
 
@@ -267,6 +277,58 @@ class Tools:
             raise ValueError(f"dossier de {TOOLS[key]['name']} introuvable")
         self.popen(["explorer.exe", folder], creationflags=DETACHED)  # noqa: S603, S607 — explorateur de Windows
         return {"tool": key, "dir": folder}
+
+    # ---------- icônes officielles (prises dans les fichiers installés, gardées sur ce PC) ----------
+    def _appx_dir(self, name: str) -> Path | None:
+        """Dossier d'installation d'un paquet du Microsoft Store (lu par PowerShell, sans droits particuliers)."""
+        try:
+            out = self.run(["powershell", "-NoProfile", "-Command",  # noqa: S603, S607 — commande fixe
+                            f"(Get-AppxPackage -Name '{name}' | Select-Object -First 1).InstallLocation"],
+                           capture_output=True, text=True, timeout=20, encoding="utf-8", errors="replace",
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            path = (out.stdout or "").strip()
+        except (OSError, subprocess.SubprocessError):
+            return None
+        return Path(path) if path and Path(path).is_dir() else None
+
+    def icon_sources(self, key: str) -> list[Path]:
+        """Fichiers où chercher l'icône de l'outil, du plus fidèle au plus générique."""
+        spec = TOOLS[key]
+        if spec.get("icon_of"):
+            return self.icon_sources(spec["icon_of"])
+        if spec.get("appx"):
+            name, logo = spec["appx"]
+            where = self._appx_dir(name)
+            return [where / logo] if where else []
+        found = self.locate(key)
+        if not found:
+            return []
+        exe, folder = found.get("exe", ""), found.get("dir", "")
+        base = Path(folder) if folder else Path(exe).parent
+        out = [(base / rel).resolve() for rel in spec.get("icons", [])]
+        if exe and exe.lower().endswith(".exe") and spec.get("exe_icon", True):
+            out.append(Path(exe))
+        return out
+
+    def fetch_icons(self, dest: Path) -> dict[str, Any]:
+        """Extrait l'icône de chaque outil installé en PNG 128 px dans `dest` (rien n'est téléchargé)."""
+        from modules.artcraft import icones
+
+        dest.mkdir(parents=True, exist_ok=True)
+        got, failed = [], []
+        for key, spec in TOOLS.items():
+            sources = [p for p in self.icon_sources(key) if p.is_file()]
+            for source in sources:
+                try:
+                    (dest / f"{key}.png").write_bytes(icones.to_png(source))
+                    got.append(key)
+                    break
+                except (OSError, ValueError) as exc:
+                    last = f"{spec['name']} : {exc}"
+            else:
+                if self.locate(key):
+                    failed.append(last if sources else f"{spec['name']} : pas d'icône livrée")
+        return {"icons": got, "failed": failed}
 
     # ---------- plan de redéploiement ----------
     def ollama_models(self, url: str = "http://127.0.0.1:11434") -> list[str]:

@@ -94,3 +94,74 @@ def test_redeploy_plan_lists_tools_versions_and_ollama_models(tmp_path: Path) ->
     assert "`ollama pull qwen3-coder:30b-a3b-q4_K_M`" in text and "qwen4:35b-a3b-64k (variante créée ici" in text
     saved = json.loads((tmp_path / "data" / "redeploiement.json").read_text(encoding="utf-8"))
     assert saved["modeles_ollama"][1] == "qwen4:35b-a3b-64k" and Path(plan["path"]).is_file()
+
+
+# ---------- icônes officielles (prises dans les fichiers installés, rien n'est téléchargé) ----------
+def _ico_bytes(size: int = 48) -> bytes:
+    import io
+
+    from PIL import Image
+
+    img = Image.new("RGBA", (size * 2, size * 2), (0, 0, 0, 0))
+    img.paste((200, 40, 40, 255), (size // 2, size // 2, size * 3 // 2, size * 3 // 2))   # logo entouré de marges
+    out = io.BytesIO()
+    img.save(out, "ICO", sizes=[(size * 2, size * 2)])
+    return out.getvalue()
+
+
+def test_icons_are_square_png_cropped_to_the_logo(tmp_path: Path) -> None:
+    import io
+
+    from PIL import Image
+
+    from modules.artcraft import icones
+
+    png = icones.to_png(_ico_bytes())
+    with Image.open(io.BytesIO(png)) as img:
+        assert img.size == (128, 128) and img.getpixel((64, 64))[3] == 255
+        assert img.getpixel((2, 64))[3] == 255          # marges transparentes retirées : le logo remplit le carré
+    not_pe = tmp_path / "faux.exe"
+    not_pe.write_bytes(b"ceci n'est pas un programme" * 10)
+    with pytest.raises(icones.PEError):
+        icones.to_png(not_pe)
+
+
+@pytest.mark.skipif(__import__("sys").platform != "win32", reason="lit les ressources d'un vrai programme Windows")
+def test_icon_is_read_from_a_real_windows_program() -> None:
+    import sys
+
+    from modules.artcraft import icones
+
+    ico = icones.exe_ico(Path(sys.executable))
+    assert ico is None or ico[:4] == b"\0\0\1\0"        # en-tête d'un fichier .ico
+
+
+def test_fetch_icons_uses_shipped_files_store_logo_and_shared_icons(tmp_path: Path) -> None:
+    ollama = tmp_path / "ollama"
+    ollama.mkdir()
+    (ollama / "ollama.exe").write_bytes(b"MZ")                  # programme sans icône…
+    (ollama / "app.ico").write_bytes(_ico_bytes())               # …mais l'icône livrée à côté
+    store = tmp_path / "Claude_1.0_x64__abc"
+    (store / "assets").mkdir(parents=True)
+    from PIL import Image
+
+    Image.new("RGBA", (300, 300), (217, 119, 87, 255)).save(store / "assets" / "Square150x150Logo.scale-200.png")
+    claude = tmp_path / "npm" / "claude.cmd"
+    claude.parent.mkdir()
+    claude.write_bytes(b"")
+
+    def which(name):
+        return {"ollama": str(ollama / "ollama.exe"), "claude": str(claude)}.get(name)
+
+    tools = make_tools(tmp_path, which=which)
+
+    class PS:
+        stdout, stderr = str(store) + "\n", ""
+    tools.run = lambda cmd, **kw: PS()                            # Get-AppxPackage → dossier du paquet
+    dest = tmp_path / "icones"
+    result = tools.fetch_icons(dest)
+    assert {"ollama", "claude_app", "claude_code", "claude_local"} <= set(result["icons"])
+    assert (dest / "claude_code.png").read_bytes() == (dest / "claude_app.png").read_bytes()
+    tools.icons_dir = dest
+    cat = {t["tool"]: t for t in tools.catalog()}
+    assert cat["ollama"]["icon"] and not cat["obs"]["icon"]

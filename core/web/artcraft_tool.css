@@ -35,3 +35,17 @@
 .outils-plan { max-height: 320px; overflow: auto; padding: 10px; border: 1px solid var(--line); border-radius: 8px;
                background: var(--bg); font: 12px/1.45 Consolas, monospace; white-space: pre-wrap; }
 .outils-suite { margin-top: 22px; }
+/* Mise en page aérée de l'onglet (retour d'Ov3rLoRd : « que ça se marche moins dessus »). */
+.artcraft-tool .calc-tool-head { align-items: center; gap: 10px 14px; margin-bottom: 12px; }
+.artcraft-tool .calc-tool-head h2 { margin: 0; }
+.artcraft-tool .calc-tool-head > .muted { flex-basis: 100%; order: 9; margin-top: -4px; }
+.artcraft-tool .artcraft-note { margin: 0 0 16px; padding: 12px 14px; line-height: 1.55; }
+.artcraft-tool .outils-bar { margin: 0 0 6px; padding: 8px 0; }
+.artcraft-tool .artcraft-grid { gap: 14px; margin-top: 4px; }
+.artcraft-tool .artcraft-family { margin: 22px 0 2px; padding-bottom: 6px; border-bottom: 1px solid var(--line);
+                                  font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.artcraft-tool .artcraft-card { padding: 14px; gap: 8px 12px; }
+.artcraft-tool .artcraft-card .actions { margin-top: 4px; }
+.artcraft-tool .outils-suite { margin: 34px 0 12px; font-size: 17px; letter-spacing: 0; text-transform: none;
+                               color: inherit; }
+.artcraft-tool .outils-plan { margin: 0 0 12px; }

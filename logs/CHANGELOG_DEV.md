@@ -2725,3 +2725,34 @@ Il a autorisé les téléchargements nécessaires.
     télémétrie coupée), raccourci « n8n (local) » sur le bureau.
 - **Tests :** ruff OK ; `tests/artcraft` OK (4 nouveaux tests) ; onglet regardé dans le Hub d'essai (5760) :
   14 outils sur 15 trouvés avant la fin de l'installation de n8n.
+
+## 2026-12-09 — WoW Assistant : lecture d'état protégée par un verrou (CI Ubuntu rouge sur 772f167)
+
+- **Agent :** Cloud
+- **Fichiers :** `modules/gaming_hud/adapters/wow_retail.py`, `logs/CHANGELOG_DEV.md`.
+- **Raison :** CI Ubuntu rouge : `test_busy_port_degrades_the_overlay_not_the_module` (KeyError 'character'),
+  1 échec sur 1 574, vert en local (Windows et WSL).
+- **Cause :** course entre le thread de lecture du module et un appel `read()` : le premier voit le fichier comme
+  nouveau (`refresh()`), le second le voit déjà lu avant que le premier ait rangé le contenu, et renvoie un état
+  vide. Possible aussi en vrai (Hub et overlay qui lisent pendant la boucle).
+- **Fait :** `read_state` fait `refresh` + fusion + copie sous un `threading.Lock`.
+- **Tests :** `tests/gaming_hud/test_obs_hud.py` OK.
+
+## 2026-12-09 — Outils externes : icônes officielles et mise en page aérée
+
+- **Agent :** Cloud
+- **Fichiers :** `modules/artcraft/icones.py` (nouveau), `outils.py`, `module.py`, `core/web/artcraft_tool.js`,
+  `artcraft_tool.css`, `dashboard.html`, `tests/artcraft/test_outils.py`, `logs/CHANGELOG_DEV.md`.
+- **Raison :** demandes d'Ov3rLoRd : étendre le bouton « Icônes officielles » d'ArtCraft aux outils externes, et
+  repositionner l'onglet « que ça se marche moins dessus ».
+- **Fait :**
+  - Icônes prises dans les fichiers déjà installés, rien n'est téléchargé : ressources du programme Windows (lecteur
+    PE en bibliothèque standard, fichier projeté en mémoire), icône livrée à côté (Ollama `app.ico`), favicon de
+    l'interface web (n8n, ComfyUI), logo du paquet Microsoft Store (Claude, partagé avec Claude Code et le
+    lanceur local). Marges transparentes recadrées, PNG 128 px dans `data/artcraft/icons/outils/` (hors dépôt).
+    llama.cpp n'a pas d'icône ; celle du programme de Hermes est le lanceur Python générique : écartée. Les deux
+    gardent leur pastille à initiales.
+  - Mise en page : en-tête sur deux lignes, encadré et barre espacés, familles soulignées en petites capitales,
+    cartes plus aérées, nom de famille plus répété dans chaque carte.
+- **Tests :** ruff OK ; `tests/artcraft` OK (3 nouveaux tests) ; capture Playwright de l'onglet dans le Hub d'essai
+  (5760) : 15 outils sur 15, 13 icônes.

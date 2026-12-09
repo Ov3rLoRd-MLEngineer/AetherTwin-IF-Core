@@ -271,6 +271,7 @@ modules/
   __init__.py
   artcraft/
     __init__.py
+    icones.py
     manifest.json
     module.py
     outils.py
@@ -1367,6 +1368,14 @@ Intégration externe des logiciels libres ArtCraft (installation, lancement, ser
 
 *(aucun symbole public)*
 
+### `modules/artcraft/icones.py`
+
+Icônes officielles des outils externes, prises dans les fichiers déjà installés sur ce PC.
+
+- **`class PEError(ValueError)`**
+- `def exe_ico(path: Path) -> bytes | None` — Fichier .ico du premier groupe d'icônes d'un programme (None s'il n'en a pas).
+- `def to_png(source: Path | bytes, size: int=SIZE) -> bytes` — Image (ico, png, exe) → PNG carré de `size` px, la plus grande image disponible d'abord.
+
 ### `modules/artcraft/module.py`
 
 Module du Hub : intégration externe de la suite libre ArtCraft (équipe ArtCraft, github.com/storytold).
@@ -1390,6 +1399,8 @@ Outils externes de la machine : ce qu'on utilise à côté d'AetherTwin (IA loca
   - `def catalog(self) -> list[dict[str, Any]]`
   - `def open(self, tool: Any) -> dict[str, Any]`
   - `def open_folder(self, tool: Any) -> dict[str, Any]`
+  - `def icon_sources(self, key: str) -> list[Path]` — Fichiers où chercher l'icône de l'outil, du plus fidèle au plus générique.
+  - `def fetch_icons(self, dest: Path) -> dict[str, Any]` — Extrait l'icône de chaque outil installé en PNG 128 px dans `dest` (rien n'est téléchargé).
   - `def ollama_models(self, url: str='http://127.0.0.1:11434') -> list[str]`
   - `def plan(self, artcraft: list[dict[str, Any]] | None=None, models: list[str] | None=None) -> dict[str, Any]` — Écrit `redeploiement.md` (et .json) : de quoi tout réinstaller sur une machine neuve, dans l'ordre.
 

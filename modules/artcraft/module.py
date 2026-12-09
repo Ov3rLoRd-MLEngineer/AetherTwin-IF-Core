@@ -18,6 +18,8 @@ Commandes (`POST /modules/artcraft/command/<commande>`, ou bus `module.artcraft.
     outil_ouvrir  {"tool"}                ouvre l'outil (programme, fenêtre de commande, ou onglet du Hub)
     outil_dossier {"tool"}                ouvre son dossier dans l'explorateur
     plan        {}                        écrit data/artcraft/redeploiement.md (+ .json) et renvoie son texte
+    outils_icones {}                      icônes officielles des outils, prises dans leurs fichiers installés
+    outil_icone {"tool"}                  icône d'un outil en base64 (PNG 128 px)
 
 Configuration (section `artcraft` de `config/local.yaml`), facultative :
 
@@ -31,7 +33,7 @@ import base64
 from typing import Any
 
 from core.module_api import Event, Health, ModuleBase
-from modules.artcraft.outils import Tools
+from modules.artcraft.outils import Tools, check_tool
 from modules.artcraft.suite import DATA_DIR, REPO_ROOT, Suite
 
 
@@ -40,6 +42,8 @@ class ArtCraftModule(ModuleBase):
         self.suite = Suite(REPO_ROOT / str(self.config.get("data_dir") or DATA_DIR))
         folders = self.config.get("outils_dossiers")
         self.tools = Tools(self.suite.root, folders if isinstance(folders, dict) else {})
+        self.tool_icons = self.suite.icons_dir / "outils"
+        self.tools.icons_dir = self.tool_icons
 
     def stop(self) -> None:
         pass
@@ -90,4 +94,12 @@ class ArtCraftModule(ModuleBase):
             return self.tools.open_folder(payload.get("tool"))
         if command == "plan":
             return self.tools.plan(self.suite.catalog())
+        if command == "outils_icones":
+            return self.tools.fetch_icons(self.tool_icons)
+        if command == "outil_icone":
+            tool = check_tool(payload.get("tool"))
+            path = self.tool_icons / f"{tool}.png"
+            if not path.is_file():
+                raise ValueError("icône pas encore extraite")
+            return {"tool": tool, "png": base64.b64encode(path.read_bytes()).decode("ascii")}
         raise ValueError(f"commande inconnue : {command!r}")
