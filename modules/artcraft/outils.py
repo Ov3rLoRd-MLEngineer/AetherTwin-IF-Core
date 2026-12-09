@@ -10,7 +10,7 @@ avec AetherTwin ni affiliés au projet. L'onglet ne télécharge et n'installe *
 - il écrit un **plan de redéploiement** (`data/artcraft/redeploiement.md`) : outils, versions, emplacements, pages,
   modèles Ollama, pour tout réinstaller sur une machine neuve.
 
-Les emplacements propres à une machine (`D:/llama.cpp`…) se déclarent dans `config/local.yaml` (non versionné),
+Les emplacements propres à une machine (`C:/outils/llama.cpp`…) se déclarent dans `config/local.yaml` (non versionné),
 section `artcraft`, clé `outils_dossiers` ; sinon les emplacements standard de Windows et le PATH sont cherchés.
 """
 from __future__ import annotations

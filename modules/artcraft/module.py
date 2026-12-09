@@ -23,7 +23,7 @@ Configuration (section `artcraft` de `config/local.yaml`), facultative :
 
     data_dir: "data/artcraft"
     outils_dossiers:                      # emplacements propres à cette machine (outils hors des dossiers standard)
-      llamacpp: "D:/llama.cpp"
+      llamacpp: "C:/outils/llama.cpp"
 """
 from __future__ import annotations
 
