@@ -371,7 +371,8 @@ def test_markdown_from_hermes_is_shown_as_plain_text() -> None:
 
 # --------------------------------------------------------------------------- onglet Hermes et widgets
 @pytest.fixture
-def hermes_app(app, tmp_path, hb):
+def hermes_app(app, tmp_path, hb, monkeypatch):
+    monkeypatch.setattr(hb, "list_models", lambda info: (["qwen3-coder:30b-a3b-64k", "qwen4:35b-a3b-64k"], ""))
     app.settings.set("llm.mode", "hermes")
     app.llm._hermes = hb.HermesClient(app.settings, hb.HermesInfo(str(fake_home(tmp_path, mcp=True))),
                                       opener=FakeOpener([]))
@@ -554,6 +555,67 @@ def test_reasoning_level_is_sent_on_both_paths(tmp_path, hb) -> None:
     wait(api.ask("?"))
     assert opener.calls[-1][2]["model_options"] == {"reasoning_effort": "low"}
     assert "Réflexion" in hb.explain_error("HTTP 500: Jinja Exception: Unexpected reasoning effort high.")
+
+
+def test_model_chosen_in_the_app_is_sent_on_both_paths_without_touching_config(tmp_path, hb) -> None:
+    home = fake_home(tmp_path, api=False)
+    before = (home / "config.yaml").read_bytes()
+    client = hb.HermesClient(Settings(), hb.HermesInfo(str(home)))
+    assert "-m" not in client.cli_args("?") and client.describe().endswith("qwen3:14b")   # défaut : config.yaml
+    client.settings.set("hermes.model", "qwen4:35b-a3b-64k")
+    args = client.cli_args("?")
+    assert args[args.index("-m") + 1] == "qwen4:35b-a3b-64k" and client.describe().endswith("qwen4:35b-a3b-64k")
+    opener = FakeOpener([("assistant.completed", {"content": "ok"}), ("done", {})])
+    api = hb.HermesClient(Settings({"hermes.model": "gemma4:31b"}), hb.HermesInfo(str(fake_home(tmp_path / "b"))),
+                          opener=opener)
+    wait(api.ask("?"))
+    assert opener.calls[-1][2]["model"] == "gemma4:31b"
+    assert (home / "config.yaml").read_bytes() == before
+
+
+def test_models_are_listed_from_the_hermes_provider_server(tmp_path, hb) -> None:
+    home = fake_home(tmp_path)
+    (home / "config.yaml").write_text("model:\n  default: qwen3:14b\n  provider: ollama\n"
+                                      "  base_url: http://127.0.0.1:11999/v1\n", encoding="utf-8")
+    seen = []
+
+    def opener(request, timeout=4):
+        seen.append(request.full_url)
+        if request.full_url.endswith("/v1/models"):
+            raise OSError("refusé")                                   # vieux serveur : pas d'API OpenAI
+        return FakeResponse(json.dumps({"models": [{"name": "qwen4:35b-a3b-64k"}, {"name": "nomic-embed-text:latest"},
+                                                   {"name": "Gemma4:31b"}]}).encode("utf-8"))
+    names, error = hb.list_models(hb.HermesInfo(str(home)), opener=opener)
+    assert names == ["Gemma4:31b", "qwen4:35b-a3b-64k"] and error == ""        # sans les embeddings
+    assert seen == ["http://127.0.0.1:11999/v1/models", "http://127.0.0.1:11999/api/tags"]
+    names, error = hb.list_models(hb.HermesInfo(str(home)), opener=lambda r, timeout=4: (_ for _ in ()).throw(
+        OSError("arrêté")))
+    assert names == [] and "11999" in error
+
+
+def test_hermes_tab_model_arrows_cycle_through_the_server_models(hermes_app) -> None:
+    import time
+
+    import tabs_hermes
+    app = hermes_app
+    assert tabs_hermes.model_options(["a", "b"], "") == ["", "a", "b"]
+    assert tabs_hermes.model_options(["a"], "gone") == ["", "a", "gone"]        # choix gardé si Ollama est arrêté
+    app.draw(app.test_ctx)
+    end = time.monotonic() + 5
+    while app.state["hermes_models"]["busy"] and time.monotonic() < end:
+        time.sleep(0.01)
+    app.draw(app.test_ctx)
+    arrows = [fn for rect, fn in app._buttons if rect.w == 26 and rect.h == 26]
+    arrows[-1]()                                                                 # ›
+    assert app.settings.get("hermes.model") == "qwen3-coder:30b-a3b-64k"
+    arrows[-1]()
+    assert app.settings.get("hermes.model") == "qwen4:35b-a3b-64k"
+    arrows[0]()                                                                  # ‹
+    assert app.settings.get("hermes.model") == "qwen3-coder:30b-a3b-64k"
+    app.screen.cut.clear()
+    app.draw(app.test_ctx)
+    assert app.screen.cut == []
+    shot(app, "hermes_tab_model")
 
 
 def test_desktop_app_is_launched_detached_from_the_app_console(tmp_path, hb) -> None:

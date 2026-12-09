@@ -358,3 +358,15 @@ def test_real_game_creature_and_character() -> None:
     ch = Characters(assets)
     look = ch.look(1, 0)
     assert ch.scene(look).skeleton.bones
+
+
+def test_animation_arrows_go_back_and_forth_and_wrap() -> None:
+    from aetherwow3d.view import EngineView
+    view = EngineView("inexistant", "inexistant")
+    view.animations = [(0, "Repos"), (4, "Marche"), (5, "Course")]
+    view.animation = 0
+    view.previous_animation()
+    assert view.animation_name() == "Course"                    # ‹ depuis la première : la dernière
+    view.next_animation()
+    view.next_animation()
+    assert view.animation_name() == "Marche"

@@ -75,6 +75,8 @@ game. Only the widgets are visible; clicks go through empty areas. The game must
 
 Settings (Character tab): **Hermes Agent** (recommended) or any OpenAI-compatible server (Ollama, LM Studio,
 Open WebUI...). Everything can run on your own PC; no account or key is needed for local models.
+In the Hermes tab, the ‹ › arrows of the « Model » row pick one of the models on Hermes's server for each question,
+without changing Hermes's own `config.yaml`.
 
 ## Known limits
 

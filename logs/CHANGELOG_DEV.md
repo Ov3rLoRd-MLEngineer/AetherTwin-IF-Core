@@ -2613,3 +2613,25 @@ Il a autorisé les téléchargements nécessaires.
   - Addon recopié dans les 5 versions du jeu.
 - **Tests :** ruff OK, `tests/gaming_hud` OK (essais ajoutés : arbres complets, grimoire, rendu, icônes). En jeu : à
   refaire (/reload en Classic Era ou TBC, puis Actualiser).
+
+## 2026-12-09 — Hermes : choix du modèle dans WoW Assistant
+
+- **Agent :** Cloud
+- **Fichiers :** `modules/gaming_hud/app/hermes_bridge.py`, `tabs_hermes.py`, `i18n_en.json`, `README.md`,
+  `README.en.md`, `ui.py`, `aetherwow3d/view.py`, `tests/gaming_hud/test_hermes.py`, `test_aetherwow3d.py`,
+  `logs/CHANGELOG_DEV.md`.
+- **Raison :** demande d'Ov3rLoRd : changer le modèle de Hermes depuis l'appli (il ne se réglait que dans le
+  `config.yaml` de Hermes, hors de l'appli).
+- **Fait :**
+  - Ligne « Modèle » de l'onglet Hermes avec flèches ‹ › : « celui de Hermes » (son `config.yaml`) puis les modèles du
+    serveur de son fournisseur (`model.base_url`, Ollama par défaut ; `/v1/models` puis `/api/tags`, embeddings
+    exclus), relus en arrière-plan toutes les 30 s.
+  - Le choix (`hermes.model`) part avec chaque question : champ `model` de l'API de session (lu par la passerelle
+    comme modèle demandé pour ce tour), `-m` de la CLI. Le `config.yaml` de Hermes n'est jamais réécrit.
+  - État : « Modèle » affiche le choix « (choisi ici) » et le contexte réglé dans Hermes pour ce modèle.
+  - Vue 3D : flèches ‹ › autour du bouton « Anim. : … » (animation précédente / suivante), même présentation.
+- **À côté (hors dépôt) :** Qwen4-35B-A3B ajouté à Ollama (`qwen4:35b-a3b-64k`, `num_ctx` 65 536, depuis les deux
+  morceaux GGUF de `D:\Modeles`) pour le lanceur de Claude Code et Hermes. Pas chargé : essai réel à faire.
+- **Tests :** ruff OK, `tests/gaming_hud/test_hermes.py` et `test_i18n.py` OK (choix envoyé par l'API et la CLI sans
+  toucher au config.yaml, liste du serveur, flèches de l'onglet sans texte coupé, flèches d'animation 3D).
+  Suite complète arrêtée à la demande d'Ov3rLoRd : seuls les tests de Hermes, i18n et 3D ont tourné.

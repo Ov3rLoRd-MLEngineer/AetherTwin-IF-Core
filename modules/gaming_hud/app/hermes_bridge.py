@@ -243,6 +243,7 @@ class HermesInfo:
         except OSError:
             config = ""
         model = re.search(r"^model:\s*\n(?:\s+.*\n)*?\s+default:\s*['\"]?([^'\"\n]+)", config, re.M)
+        base = re.search(r"^model:\s*\n(?:\s+.*\n)*?\s+base_url:\s*['\"]?([^'\"\s#]+)", config, re.M)
         enabled = env.get("API_SERVER_ENABLED", "").lower() in ("1", "true", "yes", "on")
         self.state = {
             "found": os.path.isdir(home) and (bool(exe) or bool(gateway)),
@@ -250,11 +251,13 @@ class HermesInfo:
             "version": gateway.get("code_version", ""),
             "gateway": gateway.get("gateway_state") == "running" and _pid_alive(gateway.get("pid")),
             "model": model.group(1).strip() if model else "",
+            "base_url": base.group(1).strip().rstrip("/") if base else "",
             "api_enabled": enabled, "api_key": bool(self._key), "api_port": int(port) if port.isdigit() else 8642,
             "api_up": enabled and bool(self._key) and _port_open(port),
             "skill": os.path.isfile(self.skill_path()) and (sync_skill(self) or True),
             "mcp": mcp_registered(config),
             "context": model_context(config, model.group(1).strip() if model else ""),
+            "config": config,                                       # texte, pour le contexte d'un autre modèle
         }
         return self.state
 
@@ -329,7 +332,8 @@ class HermesClient:
         if not st.get("found"):
             return "Hermes Agent introuvable sur ce PC"
         label = {"api": "API de la passerelle", "cli": "CLI (hermes -z)"}.get(mode, "indisponible")
-        return f"Hermes {st.get('version') or ''} · {label}" + (f" · {st['model']}" if st.get("model") else "")
+        model = self.model() or st.get("model")
+        return f"Hermes {st.get('version') or ''} · {label}" + (f" · {model}" if model else "")
 
     def is_configured(self):
         return bool(self.transport())
@@ -378,6 +382,10 @@ class HermesClient:
         level = self.settings.get("hermes.reasoning", "medium") if self.settings is not None else "medium"
         return level if level in {k for k, _ in REASONING} - {"hermes"} else ""
 
+    def model(self):
+        """Modèle choisi dans WoW Assistant pour chaque question ("" = celui du config.yaml de Hermes)."""
+        return str(self.settings.get("hermes.model", "") or "").strip() if self.settings is not None else ""
+
     def _session(self, fresh=False):
         sid = "" if fresh else (self.settings.get("hermes.session_id", "") if self.settings is not None else "")
         if sid:
@@ -403,6 +411,8 @@ class HermesClient:
                 {"type": "image_url", "image_url": {"url": f"data:{mime};base64,{data}"}} for mime, data in images]
         sid = self._session()
         body = {"message": message}
+        if self.model():
+            body["model"] = self.model()           # pour cette question seulement : config.yaml reste intact
         if self.reasoning():
             body["model_options"] = {"reasoning_effort": self.reasoning()}
         try:
@@ -494,6 +504,8 @@ class HermesClient:
         st = self.info.refresh()
         toolsets = list(SAFE_TOOLSETS) + ([f"mcp-{MCP_NAME}"] if st.get("mcp") else [])
         args = [st["exe"], "-z", prompt, "-t", ",".join(toolsets)]
+        if self.model():
+            args += ["-m", self.model()]
         if self.reasoning():
             args += ["--reasoning", self.reasoning()]
         if st.get("skill"):
@@ -524,6 +536,29 @@ class HermesClient:
         if proc.returncode and not text:
             raise RuntimeError((err or b"").decode("utf-8", "replace").strip()[-400:] or f"code {proc.returncode}")
         job.text = text or "(réponse vide)"
+
+
+NOT_CHAT = ("embed", "rerank", "whisper", "tts")
+
+
+def list_models(info, opener=None, timeout=4):
+    """(modèles proposés à Hermes, erreur) : ceux du serveur de son fournisseur (`model.base_url` du config.yaml,
+    Ollama par défaut), sans les modèles d'embeddings. Lecture seule : rien n'est chargé ni modifié."""
+    base = info.refresh().get("base_url") or "http://127.0.0.1:11434/v1"
+    root = base[:-3] if base.endswith("/v1") else base
+    opener = opener or urllib.request.urlopen
+    names, error = [], ""
+    for url, pick in ((base + "/models", lambda d: [m.get("id", "") for m in d.get("data", [])]),
+                      (root + "/api/tags", lambda d: [m.get("name", "") for m in d.get("models", [])])):
+        try:
+            with opener(urllib.request.Request(url, headers={"Accept": "application/json"}), timeout=timeout) as r:
+                names = [n for n in pick(json.loads(r.read().decode("utf-8"))) if n]
+        except (OSError, ValueError, AttributeError) as e:
+            error = f"{base} : {e}"
+        if names:
+            break
+    names = sorted({n for n in names if not any(k in n.lower() for k in NOT_CHAT)}, key=str.lower)
+    return names, ("" if names else error or f"aucun modèle sur {base}")
 
 
 def _tool_label(name, preview):

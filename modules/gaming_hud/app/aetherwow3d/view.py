@@ -188,10 +188,13 @@ class EngineView:
     def reset_view(self):
         self.yaw, self.pitch, self.zoom, self.pan = 0.5, 0.12, 1.0, [0.0, 0.0]
 
-    def next_animation(self):
+    def next_animation(self, step=1):
         if self.animations:
-            self.animation = (self.animation + 1) % len(self.animations)
+            self.animation = (self.animation + step) % len(self.animations)
             self._t0 = time.time()
+
+    def previous_animation(self):
+        self.next_animation(-1)
 
     def animation_name(self):
         return self.animations[self.animation][1] if self.animations else ""

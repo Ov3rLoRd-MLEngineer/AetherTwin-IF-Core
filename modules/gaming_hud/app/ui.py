@@ -2050,11 +2050,14 @@ class UI:
         anim = engine.animation_name() if model else ""
         right = pill[0]
         if anim and len(engine.animations) > 1:
-            rect = (pill[0] - 150, box.y + 3, 144, 22)
+            rect = (pill[0] - 178, box.y + 3, 144, 22)                 # ‹ Anim. : … ›, comme le modèle de Hermes
+            self.pill((rect[0] - 26, rect[1], 22, 22), "‹", False, engine.previous_animation, font="tiny")
             self.pill(rect, self.fit("Anim. : " + anim, "tiny", 136), False, engine.next_animation, font="tiny")
+            self.pill((rect[0] + rect[2] + 4, rect[1], 22, 22), "›", False, engine.next_animation, font="tiny")
             self.tip(pygame.Rect(rect), {"rows": [("Animation", C["gold"], ""),
-                                                  ("Clic : animation suivante du modèle.", C["light_gray"], "")]})
-            right = rect[0]
+                                                  ("‹ › : animation précédente ou suivante du modèle.",
+                                                   C["light_gray"], "")]})
+            right = rect[0] - 26
         hint = ("Glisser : tourner  ·  molette : zoom  ·  Ctrl+glisser : déplacer" if right - box.x >= 420
                 else "Souris · molette · Ctrl")
         self.text(self.fit(hint, "tiny", right - box.x - 16), "tiny", "gray", (box.x + 8, box.y + 7))

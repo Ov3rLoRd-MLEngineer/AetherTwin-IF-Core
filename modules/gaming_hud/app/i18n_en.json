@@ -1703,5 +1703,14 @@
  "absent : bouton « Installer / mettre à jour les addons » ci-dessous": "missing: use the “Install / update the addons” button below",
  "Signaler un problème": "Report a problem",
  "Brouillon copié : relis-le et colle-le dans le formulaire.": "Draft copied: read it and paste it into the form.",
- "Préparer mes données de quêtes": "Prepare my quest data"
+ "Préparer mes données de quêtes": "Prepare my quest data",
+ "aucun modèle sur {0}": "no model on {0}",
+ "Modèle :": "Model:",
+ "celui de Hermes ({0})": "Hermes's own ({0})",
+ "Modèle de Hermes : {0} (dès la prochaine question).": "Hermes model: {0} (from the next question).",
+ "Modèle utilisé pour chaque question, sans toucher au config.yaml de Hermes.": "Model used for each question, without touching Hermes's config.yaml.",
+ "{0} modèle(s) sur le serveur de Hermes ; ‹ › pour changer.": "{0} model(s) on the Hermes server; ‹ › to switch.",
+ "{0} (choisi ici)": "{0} (chosen here)",
+ "celui de son config.yaml": "the one in its config.yaml",
+ "‹ › : animation précédente ou suivante du modèle.": "‹ ›: previous or next animation of the model."
 }

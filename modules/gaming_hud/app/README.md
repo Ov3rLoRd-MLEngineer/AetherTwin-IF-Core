@@ -299,6 +299,9 @@ Boutons « Envoyer à Hermes » : quêtes, montures, mascottes, jouets, apparenc
   csv, log... lu par l'appli et envoyé comme données ; images) ; un lien dans la question est lu par Hermes.
 - **Réflexion** : Rapide / Équilibrée (défaut) / Poussée, envoyée à chaque question ; « Hermes » garde son
   réglage (« high » est refusé par Qwen 3.5 : erreur 500).
+- **Choix du modèle** : flèches ‹ › de la ligne « Modèle », parmi les modèles du serveur de Hermes (Ollama par
+  défaut, embeddings exclus). Le modèle est envoyé avec chaque question (`model` de l'API, `-m` de la CLI) : le
+  `config.yaml` de Hermes n'est pas modifié, et « celui de Hermes » revient à son réglage.
 - **Modèle** : Hermes exige au moins 64 000 jetons de contexte (Hermes > Paramètres > Fournisseurs > Points de
   terminaison > Contexte) ; sinon l'onglet explique l'erreur.
 - **Overlay** : widgets « Assistant (Hermes) » (conversation) et « Coach Hermes » (questions en un clic,

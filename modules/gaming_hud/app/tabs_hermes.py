@@ -43,8 +43,10 @@ def _open_desktop(ui, info):
     ui.state["hermes_note"] = hermes_bridge.open_desktop(info)
 
 
-def _status_rows(st, mode, in_use):
+def _status_rows(st, mode, in_use, chosen=""):
     yes, no, warn = C["green"], C["red"], C["orange"]
+    if chosen and chosen != st.get("model"):           # modèle choisi ici : son contexte, s'il est réglé dans Hermes
+        st = dict(st, model=f"{chosen} (choisi ici)", context=hermes_bridge.model_context(st.get("config", ""), chosen))
     api_text = ("en marche" if st.get("api_up") else
                 "activée, relancez la passerelle" if st.get("api_enabled") and st.get("api_key") else
                 "clé manquante" if st.get("api_enabled") else "désactivée")
@@ -64,6 +66,65 @@ def _status_rows(st, mode, in_use):
     ]
 
 
+MODELS_TTL = 30
+
+
+def available_models(ui, info):
+    """Modèles du serveur de Hermes (Ollama), relus en arrière-plan au plus toutes les 30 s : jamais d'attente
+    réseau pendant le dessin."""
+    state = ui.state
+    cache = state.get("hermes_models") or {"names": [], "error": "", "at": -MODELS_TTL, "busy": False}
+    state["hermes_models"] = cache
+    if not cache["busy"] and time.monotonic() - cache["at"] >= MODELS_TTL:
+        cache["busy"] = True
+
+        def work():
+            try:
+                cache["names"], cache["error"] = hermes_bridge.list_models(info)
+            except Exception as e:                   # serveur arrêté, réponse illisible...
+                cache["error"] = str(e)
+            cache["at"], cache["busy"] = time.monotonic(), False
+        threading.Thread(target=work, daemon=True).start()
+    return cache
+
+
+def model_options(names, chosen):
+    """"" (le modèle du config.yaml de Hermes) puis les modèles du serveur ; le choix en cours reste dans la liste
+    même si le serveur ne le propose plus (Ollama arrêté)."""
+    options = [""] + [n for n in names if n]
+    if chosen and chosen not in options:
+        options.append(chosen)
+    return options
+
+
+def _draw_model_row(ui, client, st, row):
+    x, y, w = row
+    state = ui.state
+    chosen = client.model()
+    cache = available_models(ui, client.info)
+    options = model_options(cache["names"], chosen)
+
+    def step(delta):
+        now = client.model()                        # relu au clic : deux clics avant le prochain dessin avancent bien
+        i = options.index(now) if now in options else 0
+        value = options[(i + delta) % len(options)]
+        ui.settings.set("hermes.model", value)
+        ui.settings.save()
+        state["hermes_note"] = (True, f"Modèle de Hermes : {value or 'celui de son config.yaml'} "
+                                      "(dès la prochaine question).")
+    ui.text("Modèle :", "tiny", "gray", (x + 16, y + 6))
+    label = chosen or f"celui de Hermes ({st.get('model') or '?'})"
+    mid = pygame.Rect(x + 126, y, w - 126 - 46, 26)
+    ui.pill((x + 96, y, 26, 26), "‹", False, lambda: step(-1), font="tiny")
+    ui.pill(mid, ui.fit(label, "tiny", mid.w - 16), bool(chosen), lambda: step(1), font="tiny")
+    ui.pill((x + w - 42, y, 26, 26), "›", False, lambda: step(1), font="tiny")
+    rows = [("Modèle utilisé pour chaque question, sans toucher au config.yaml de Hermes.", C["light_gray"], ""),
+            (f"{len(options) - 1} modèle(s) sur le serveur de Hermes ; ‹ › pour changer.", C["gray"], "")]
+    if cache["error"] and not cache["names"]:
+        rows.append((ui.fit(cache["error"], "tiny", 420), C["orange"], ""))
+    ui.tip(pygame.Rect(x + 16, y, w - 32, 26), {"rows": rows})
+
+
 def _draw_left(ui, chat, rect):
     x, y, w, h = rect
     ui.frame(rect, "Hermes Agent")
@@ -75,7 +136,7 @@ def _draw_left(ui, chat, rect):
     in_use = llm.uses_hermes()
     state = ui.state
     py = y + 46
-    for label, value, color in _status_rows(st, mode, in_use):
+    for label, value, color in _status_rows(st, mode, in_use, client.model()):
         pygame.draw.circle(ui.screen, color, (x + 22, py + 9), 5)
         ui.text(label, "small", "light_gray", (x + 34, py))
         ui.text(ui.fit(value, "small", w - 210), "small", color if color != C["light_gray"] else "text",
@@ -119,7 +180,8 @@ def _draw_left(ui, chat, rect):
     ui.tip(tip_rect, {"rows": [("Auto : l'API si elle tourne, sinon la CLI.", C["light_gray"], ""),
                                ("API : réponse au fil de l'eau, images, autorisations dans l'appli.", C["gray"], ""),
                                ("CLI : sans réglage, ≈ 20 s par question, outils sans danger seulement.", C["gray"], "")]})
-    py += 74
+    _draw_model_row(ui, client, st, (x, reason_y + 32, w))
+    py += 106
 
     ui.text("Mise en place (un clic, sauvegarde automatique) :", "tiny", "gray", (x + 16, py))
     py += 20
