@@ -10,6 +10,7 @@ Il ne lit que des fichiers et n'en écrit aucun.
 from __future__ import annotations
 
 import copy
+import threading
 from typing import Any
 
 from modules.gaming_hud import ensure_app_path
@@ -74,6 +75,9 @@ class WowRetailAdapter:
         self._connection = GameConnection(path or game_path or WoWConfig.WOW_PATH)
         # dernier état connu : sert la règle « une section vide n'écrase jamais une section connue »
         self._last: dict[str, Any] | None = SnapshotCache(cache_path).load() if cache_path else None
+        # le module lit en arrière-plan pendant que le Hub ou l'overlay demandent l'état : sans verrou, un appel
+        # pouvait voir le fichier déjà marqué comme lu avant que l'autre ait rangé son contenu (état vide)
+        self._lock = threading.Lock()
 
     def detect(self) -> bool:
         try:
@@ -83,13 +87,14 @@ class WowRetailAdapter:
 
     def read_state(self) -> dict[str, Any]:
         connection = self._connection
-        try:
-            fresh = connection.refresh()
-        except Exception as exc:  # noqa: BLE001 — une lecture ratée ne doit jamais faire tomber le module
-            fresh, connection.last_error = False, f"{type(exc).__name__}: {exc}"
-        if fresh and connection.snapshot:
-            self._last = self._merge(connection.snapshot, self._last)
-        state: dict[str, Any] = copy.deepcopy(self._last) if self._last else {}
+        with self._lock:
+            try:
+                fresh = connection.refresh()
+            except Exception as exc:  # noqa: BLE001 — une lecture ratée ne doit jamais faire tomber le module
+                fresh, connection.last_error = False, f"{type(exc).__name__}: {exc}"
+            if fresh and connection.snapshot:
+                self._last = self._merge(connection.snapshot, self._last)
+            state: dict[str, Any] = copy.deepcopy(self._last) if self._last else {}
         state[META_KEY] = {
             "adapter": self.id,
             "game": "World of Warcraft (Retail)",
