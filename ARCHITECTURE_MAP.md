@@ -943,6 +943,7 @@ docs/
   wow-assistant/
     en/
       index.html
+    fond-monde.jpg
     index.html
     style.css
 research/

@@ -2653,3 +2653,16 @@ Il a autorisé les téléchargements nécessaires.
   - Hermes : le nom du moteur (d'après le port de son serveur) suit le modèle choisi, et l'infobulle le rappelle.
 - **Tests :** ruff OK ; `tests/dev_launcher`, `test_hermes.py`, `test_i18n.py` OK. Onglet Développement pas encore
   regardé dans le Hub ; llama-server non lancé (attente du riser).
+
+## 2026-12-09 — Page de présentation : fond panorama médiéval
+
+- **Agent :** Cloud
+- **Fichiers :** `docs/wow-assistant/fond-monde.jpg`, `docs/wow-assistant/style.css`, `THIRD_PARTY.md`,
+  `logs/CHANGELOG_DEV.md`.
+- **Raison :** idée d'Ov3rLoRd : un fond médiéval (forêts, champs, collines) fondu avec la page. 18 propositions
+  générées en local avec ComfyUI + FLUX.1 schnell (gardées hors dépôt) ; Ov3rLoRd a choisi la 07 (panorama : « on
+  voit plus le monde »), la 01 en second.
+- **Fait :** image 1920 × 1088 en JPEG (315 Ko) ; posée en haut de page par `body::before`, voilée derrière le texte
+  d'accueil (ombre portée sur le titre et les phrases), puis fondue vers le fond sombre sous la capture. Pages FR
+  et EN (même feuille de style). Crédit dans THIRD_PARTY.md.
+- **Tests :** `tests/test_presentation_page.py` OK ; rendu vérifié par capture Edge (FR 1600 px, EN 1280 px).
