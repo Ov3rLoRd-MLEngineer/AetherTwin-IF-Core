@@ -172,11 +172,15 @@ class Painter:
                         vals = [coord.get(k) for k in range(1, len(coord) + 1)] if isinstance(coord, dict) else coord
                         if len(vals) >= 4:
                             iw, ih = img.get_size()
-                            lf, rr, t, b = vals[0], vals[1], vals[2], vals[3]
+                            lf, rr, t, b = (float(v or 0) for v in vals[:4])
+                            # gauche > droite ou haut > bas : le jeu retourne l'image (coins d'ornement en miroir)
+                            x0, x1, y0, y1 = min(lf, rr), max(lf, rr), min(t, b), max(t, b)
                             sub = pygame.Rect(
-                                int(lf * iw), int(t * ih), max(1, int((rr - lf) * iw)), max(1, int((b - t) * ih))
+                                int(x0 * iw), int(y0 * ih), max(1, round((x1 - x0) * iw)), max(1, round((y1 - y0) * ih))
                             )
                             img = img.subsurface(sub.clip(img.get_rect())) if sub.clip(img.get_rect()).w > 0 else img
+                            if lf > rr or t > b:
+                                img = pygame.transform.flip(img, lf > rr, t > b)
                     img = pygame.transform.smoothscale(img, r.size)
                     vc = item.get("vc")
                     if vc:

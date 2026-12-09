@@ -2685,3 +2685,19 @@ Il a autorisé les téléchargements nécessaires.
   - Le modèle de conversation de Qwen4 refuse le niveau de réflexion « medium » que Hermes envoie par défaut
     (erreur 500) : `effort_for()` le ramène à « high » (« minimal » → « low ») pour ce modèle seulement.
 - **Tests :** ruff OK ; `tests/dev_launcher`, `test_hermes.py` OK.
+
+## 2026-12-09 — Addons : coins dorés en miroir et reliés par un filet
+
+- **Agent :** Cloud
+- **Fichiers :** `modules/gaming_hud/addon/HermesAssistant/Theme.lua`, `Notebook.lua`,
+  `modules/wow_dev_sandbox/render.py`, `logs/CHANGELOG_DEV.md`.
+- **Raison :** retour d'Ov3rLoRd (essai dans WowDevSandbox) : les quatre ornements d'angle avaient tous le même sens ;
+  il voulait aussi un filet du même or qui les relie, sans rien cacher.
+- **Fait :**
+  - Cause : le rendu du bac à sable ignorait les coordonnées inversées de `SetTexCoord` (le jeu, lui, retourne
+    l'image). Il les retourne maintenant (`pygame.transform.flip`).
+  - `T.CornerFrame(frame, size, out, layer)` : les quatre ornements + un filet doré (couleur du métal du thème) posé
+    sur le trait extérieur de l'ornement ; `T.Border` l'utilise (fenêtres, menu de la minicarte), le carnet aussi
+    (ornements de 45 px sur la reliure). L'ancien filet sombre intérieur est retiré.
+- **Tests :** ruff OK ; `tests/wow_dev_sandbox` et tests d'addon de `tests/gaming_hud` OK ; captures du bac à sable
+  (fenêtre de dégâts, carnet) regardées. SIMULÉ : un coup d'œil en jeu (Retail découverte) reste à faire.

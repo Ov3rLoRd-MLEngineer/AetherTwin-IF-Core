@@ -100,34 +100,53 @@ function T.InkTitle(parent, size)
     return fs
 end
 
-local function line(parent, layer)
-    local t = parent:CreateTexture(nil, layer or "BORDER")
-    t:SetColorTexture(T.GOLD_DARK[1], T.GOLD_DARK[2], T.GOLD_DARK[3], 1)
-    return t
-end
+-- Ornements d'angle (une seule texture, retournée par coordonnées pour chaque coin) reliés par un filet du même
+-- or, posé sur le trait extérieur de l'ornement : le cadre entoure la fenêtre sans rien couvrir de son contenu.
+-- size : côté d'un ornement ; out : débord vers l'extérieur ; layer : couche des textures.
+local CORNER_FLIP = {
+    TOPLEFT = { 0, 1, 0, 1 }, TOPRIGHT = { 1, 0, 0, 1 },
+    BOTTOMLEFT = { 0, 1, 1, 0 }, BOTTOMRIGHT = { 1, 0, 1, 0 },
+}
 
--- Bordure dorée fine + ornements d'angle (une seule texture retournée par coordonnées).
-function T.Border(frame, inset)
-    inset = inset or 0
-    local top, bottom, left, right = line(frame), line(frame), line(frame), line(frame)
-    top:SetPoint("TOPLEFT", inset, -inset) top:SetPoint("TOPRIGHT", -inset, -inset) top:SetHeight(2)
-    bottom:SetPoint("BOTTOMLEFT", inset, inset) bottom:SetPoint("BOTTOMRIGHT", -inset, inset) bottom:SetHeight(2)
-    left:SetPoint("TOPLEFT", inset, -inset) left:SetPoint("BOTTOMLEFT", inset, inset) left:SetWidth(2)
-    right:SetPoint("TOPRIGHT", -inset, -inset) right:SetPoint("BOTTOMRIGHT", -inset, inset) right:SetWidth(2)
-    local coords = {
-        TOPLEFT = { 0, 1, 0, 1 }, TOPRIGHT = { 1, 0, 0, 1 },
-        BOTTOMLEFT = { 0, 1, 1, 0 }, BOTTOMRIGHT = { 1, 0, 1, 0 },
-    }
-    for point, c in pairs(coords) do
-        local t = frame:CreateTexture(nil, "ARTWORK")
+function T.CornerFrame(frame, size, out, layer)
+    local c = {}
+    for _, point in ipairs({ "TOPLEFT", "TOPRIGHT", "BOTTOMLEFT", "BOTTOMRIGHT" }) do
+        local t = frame:CreateTexture(nil, layer or "ARTWORK")
         t:SetTexture(NS.media .. "corner.tga")
         T.TintGold(t)
-        t:SetSize(22, 22)
-        t:SetTexCoord(c[1], c[2], c[3], c[4])
-        local dx = point:find("LEFT") and (inset - 3) or (3 - inset)
-        local dy = point:find("TOP") and (3 - inset) or (inset - 3)
-        t:SetPoint(point, dx, dy)
+        t:SetSize(size, size)
+        local f = CORNER_FLIP[point]
+        t:SetTexCoord(f[1], f[2], f[3], f[4])
+        t:SetPoint(point, point:find("LEFT") and -out or out, point:find("TOP") and out or -out)
+        c[point] = t
     end
+    -- trait extérieur de l'ornement : à ~1/16 du bord pour le montant, ~1/10 pour la traverse (dessin de corner.tga)
+    local thick = math.max(1, math.floor(size / 22 + 0.5))
+    local side, head = math.floor(size / 16 + 0.5), math.floor(size / 10 + 0.5)
+    local top = frame:CreateTexture(nil, layer or "ARTWORK")
+    local bottom = frame:CreateTexture(nil, layer or "ARTWORK")
+    local left = frame:CreateTexture(nil, layer or "ARTWORK")
+    local right = frame:CreateTexture(nil, layer or "ARTWORK")
+    for _, l in ipairs({ top, bottom, left, right }) do l:SetColorTexture(T.GOLD[1], T.GOLD[2], T.GOLD[3], 0.95) end
+    top:SetPoint("TOPLEFT", c.TOPLEFT, "TOPRIGHT", 0, -head)
+    top:SetPoint("TOPRIGHT", c.TOPRIGHT, "TOPLEFT", 0, -head)
+    top:SetHeight(thick)
+    bottom:SetPoint("BOTTOMLEFT", c.BOTTOMLEFT, "BOTTOMRIGHT", 0, head)
+    bottom:SetPoint("BOTTOMRIGHT", c.BOTTOMRIGHT, "BOTTOMLEFT", 0, head)
+    bottom:SetHeight(thick)
+    left:SetPoint("TOPLEFT", c.TOPLEFT, "BOTTOMLEFT", side, 0)
+    left:SetPoint("BOTTOMLEFT", c.BOTTOMLEFT, "TOPLEFT", side, 0)
+    left:SetWidth(thick)
+    right:SetPoint("TOPRIGHT", c.TOPRIGHT, "BOTTOMRIGHT", -side, 0)
+    right:SetPoint("BOTTOMRIGHT", c.BOTTOMRIGHT, "TOPRIGHT", -side, 0)
+    right:SetWidth(thick)
+    c.rules = { top = top, bottom = bottom, left = left, right = right }
+    return c
+end
+
+-- Cadre doré des fenêtres : ornements d'angle reliés par le filet (inset : retrait du cadre vers l'intérieur).
+function T.Border(frame, inset)
+    return T.CornerFrame(frame, 22, 3 - (inset or 0))
 end
 
 -- Texture découpée en trois (bouts arrondis gardés, milieu étiré) : boutons de toutes largeurs sans déformer

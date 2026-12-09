@@ -784,16 +784,7 @@ local function build()
     tex:SetTexture(N.LeatherFile())
     f.leather = tex
     -- coins d'ornement de la couverture (teintés selon le métal du thème)
-    local corners = { TOPLEFT = { 0, 1, 0, 1 }, TOPRIGHT = { 1, 0, 0, 1 },
-                      BOTTOMLEFT = { 0, 1, 1, 0 }, BOTTOMRIGHT = { 1, 0, 1, 0 } }
-    for point, c in pairs(corners) do
-        local t = f:CreateTexture(nil, "BORDER")
-        t:SetTexture(NS.media .. "corner.tga")
-        T.TintGold(t)
-        t:SetSize(45, 45)
-        t:SetTexCoord(c[1], c[2], c[3], c[4])
-        t:SetPoint(point, point:find("LEFT") and 2 or -2, point:find("TOP") and -2 or 2)
-    end
+    T.CornerFrame(f, 45, -2, "BORDER")
     local ribbon = f:CreateTexture(nil, "OVERLAY")           -- signet rouge qui dépasse en haut de la reliure
     ribbon:SetTexture(NS.media .. "ribbon.tga")
     ribbon:SetSize(22, 88)
