@@ -46,10 +46,17 @@
       <span class="badge">Français et anglais</span>
       <span class="badge">Licence Apache 2.0</span>
     </div>
-    <a class="shot-hero" href="../captures/wow_assistant/personnage.png">
-      <img src="../captures/wow_assistant/personnage.png" width="1730" height="984"
-           alt="Fenêtre Personnage de WoW Assistant : métiers, quêtes, sacs, équipement et caractéristiques">
-    </a>
+    <div class="sim" data-base="../captures/wow_assistant/sim/">
+      <div class="sim-versions" role="group" aria-label="Version du jeu affichée" hidden>
+        <button type="button" data-v="classic_era" aria-pressed="true">Classic Era</button>
+        <button type="button" data-v="retail" aria-pressed="false">Retail (simulé)</button>
+      </div>
+      <a class="shot-hero" href="../captures/wow_assistant/personnage.png">
+        <img src="../captures/wow_assistant/personnage.png" width="1730" height="984"
+             alt="Fenêtre Personnage de WoW Assistant : métiers, quêtes, sacs, équipement et caractéristiques">
+      </a>
+      <p class="sim-note" hidden>Cliquez sur les onglets en bas de la fenêtre pour naviguer, comme dans l'appli. Classic Era : le personnage Dreådy, lu dans ses vraies sauvegardes (sacs et métiers complétés pour l'exemple). Retail : démonstration simulée, avec Dreådy et son équipement placés dans une vraie sauvegarde Retail, une clé Mythique+ et deux semaines d'historique inventées.</p>
+    </div>
   </div>
 
   <section id="fonctions">
@@ -192,5 +199,7 @@
       ni affilié ni approuvé par ASUS.</p>
   </div>
 </footer>
+<script src="fond.js" defer></script>
+<script src="sim.js" defer></script>
 </body>
 </html>

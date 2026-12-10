@@ -46,10 +46,17 @@
       <span class="badge">English and French</span>
       <span class="badge">Apache 2.0 license</span>
     </div>
-    <a class="shot-hero" href="../../captures/wow_assistant/personnage.png">
-      <img src="../../captures/wow_assistant/personnage.png" width="1730" height="984"
-           alt="WoW Assistant Character window: professions, quests, bags, gear and stats">
-    </a>
+    <div class="sim" data-base="../../captures/wow_assistant/sim/">
+      <div class="sim-versions" role="group" aria-label="Game version shown" hidden>
+        <button type="button" data-v="classic_era" aria-pressed="true">Classic Era</button>
+        <button type="button" data-v="retail" aria-pressed="false">Retail (simulated)</button>
+      </div>
+      <a class="shot-hero" href="../../captures/wow_assistant/personnage.png">
+        <img src="../../captures/wow_assistant/personnage.png" width="1730" height="984"
+             alt="WoW Assistant Character window: professions, quests, bags, gear and stats">
+      </a>
+      <p class="sim-note" hidden>Click the tabs at the bottom of the window to browse, as in the app. Classic Era: the character Dreådy, read from real saved files (bags and professions filled in for the example). Retail: simulated demo, with Dreådy and her gear placed into a real Retail save, plus an invented Mythic+ key and two weeks of history.</p>
+    </div>
     <p style="color:var(--muted);font-size:.9rem;margin-top:10px">Screenshots show the French interface; switch to
       English in Settings &gt; Game &gt; Language.</p>
   </div>
@@ -191,5 +198,7 @@
       project is neither affiliated with nor endorsed by ASUS.</p>
   </div>
 </footer>
+<script src="../fond.js" defer></script>
+<script src="../sim.js" defer></script>
 </body>
 </html>

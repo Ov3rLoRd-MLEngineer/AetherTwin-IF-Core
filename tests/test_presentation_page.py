@@ -28,9 +28,20 @@ def test_local_links_and_images_exist() -> None:
 def test_nothing_is_loaded_from_another_site() -> None:
     for page in [*PAGES.values(), SITE / "style.css"]:
         text = page.read_text(encoding="utf-8")
-        assert "<script" not in text and "@import" not in text and "url(http" not in text
+        assert "@import" not in text and "url(http" not in text
+        for script in re.findall(r"<script[^>]*>(.*?)</script>", text, re.S):
+            assert not script.strip(), "code en ligne"         # seulement des fichiers du site
+        for src in re.findall(r'<script[^>]+src="([^"]+)"', text):
+            assert "//" not in src and (SITE / Path(src).name).exists(), src
         for tag in re.findall(r"<(?:img|link)[^>]+>", text):
             assert "https://" not in tag, tag          # seuls les liens cliquables vont ailleurs
+
+
+def test_scripts_stay_on_the_site() -> None:
+    for js in SITE.glob("*.js"):
+        text = js.read_text(encoding="utf-8")
+        assert "http" not in text, js.name                      # aucune adresse : fetch relatif seulement
+        assert "localStorage" not in text and "cookie" not in text, js.name
 
 
 def test_french_and_english_pages_mirror_each_other() -> None:

@@ -2821,6 +2821,9 @@ class UI:
             self._draw_compose(self.modal)
         elif self.modal["type"] == "characters":
             self._draw_characters(self.modal)
+        elif self.modal["type"] == "guide":
+            import guide
+            guide.draw(self, self.modal)
         else:
             self._draw_settings(self.modal)
 
@@ -3323,6 +3326,8 @@ class UI:
 
     def _settings_game(self, m, x, y, rect):
         self.text("Jeu : emplacement de World of Warcraft", "medium", "gold", (x, y), shadow=True)
+        import guide
+        self.pill((x + rect.w - 48 - 240, y - 4, 240, 32), "Guide de démarrage", False, lambda: guide.open_guide(self))
         y += 34
         for line in ("Choisis le dossier « _retail_ » (celui qui contient WTF et Interface). Le dossier du jeu ou même",
                      "WTF/Account est accepté : l'appli retrouve _retail_. Le changement est appliqué tout de suite."):

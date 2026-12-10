@@ -109,30 +109,29 @@ ul.plain li { margin: 4px 0; }
 footer { border-top: 1px solid var(--line); padding: 28px 0 40px; color: var(--muted); font-size: .9rem; }
 footer p { margin: 6px 0; }
 
-/* --- fond : panorama médiéval (généré en local, FLUX.1 schnell, voir THIRD_PARTY.md), net en haut de page, voilé
-   derrière le texte d'accueil, fondu vers le fond sombre sous la capture */
-body { position: relative; background: var(--bg); }
+/* --- fonds (générés en local, FLUX.1 schnell, voir THIRD_PARTY.md) : deux images fixes derrière la page.
+   Le panorama de jour est plein en haut et s'efface jusqu'à 47,5 % du défilement ; le campement du soir apparaît
+   de 52,5 % jusqu'au bas. fond.js règle --fond-haut et --fond-bas ; sans script, le panorama reste seul. */
+body { position: relative; background: var(--bg); --fond-haut: 1; --fond-bas: 0; }
+body::before, body::after {
+  content: ""; position: fixed; z-index: -1; inset: 0; pointer-events: none;
+  transition: opacity .12s linear; will-change: opacity;
+}
 body::before {
-  content: ""; position: absolute; z-index: -1; top: 0; left: 0; right: 0; height: min(1150px, 100vw * .62);
+  opacity: var(--fond-haut);
   background:
     radial-gradient(ellipse 52% 46% at 50% 36%, rgba(13, 13, 18, .78) 0, rgba(13, 13, 18, .45) 55%, rgba(13, 13, 18, .22) 100%),
     url("fond-monde.jpg") center top / cover no-repeat;
-  -webkit-mask-image: linear-gradient(180deg, #000 0, #000 62%, transparent 100%);
-          mask-image: linear-gradient(180deg, #000 0, #000 62%, transparent 100%);
 }
-/* --- bas de page : le même monde à la nuit tombée (FLUX.1 schnell, voir THIRD_PARTY.md), qui apparaît
-   progressivement par transparence sous les dernières sections, voilé derrière le texte */
 body::after {
-  content: ""; position: absolute; z-index: -1; bottom: 0; left: 0; right: 0; height: min(1100px, 100vw * .62);
+  opacity: var(--fond-bas);
   background:
-    linear-gradient(180deg, rgba(13, 13, 18, .55) 0, rgba(13, 13, 18, .62) 60%, rgba(13, 13, 18, .35) 100%),
+    linear-gradient(180deg, rgba(13, 13, 18, .62) 0, rgba(13, 13, 18, .55) 55%, rgba(13, 13, 18, .3) 100%),
     url("fond-soir.jpg") center bottom / cover no-repeat;
-  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 45%, #000 100%);
-          mask-image: linear-gradient(180deg, transparent 0, #000 45%, #000 100%);
-  pointer-events: none;
 }
+@media (prefers-reduced-motion: reduce) { body::before, body::after { transition: none; } }
 footer { background: linear-gradient(180deg, rgba(13, 13, 18, 0), rgba(13, 13, 18, .35)); }
-footer p, #retours p, #confiance p { text-shadow: 0 1px 8px rgba(0, 0, 0, .85); }
+footer p, main p, main li { text-shadow: 0 1px 8px rgba(0, 0, 0, .85); }
 .hero h1, .hero .tagline, .hero .sub { text-shadow: 0 2px 12px rgba(0, 0, 0, .9), 0 0 3px rgba(0, 0, 0, .9); }
 .hero .sub { color: #d9d4c9; }
 
@@ -140,3 +139,17 @@ footer p, #retours p, #confiance p { text-shadow: 0 1px 8px rgba(0, 0, 0, .85); 
   .top nav { display: none; }
   td:first-child { white-space: normal; }
 }
+
+/* --- simulateur : la capture d'accueil devient cliquable (sim.js), onglets et versions du jeu */
+.sim { max-width: 1180px; margin: 0 auto; }
+.sim .shot-hero { position: relative; }
+.sim-versions { display: flex; justify-content: center; gap: 8px; margin-top: 34px; }
+.sim-versions button { font: inherit; font-size: .9rem; color: var(--muted); background: rgba(13, 13, 18, .7);
+  border: 1px solid var(--line); border-radius: 999px; padding: 6px 16px; cursor: pointer; }
+.sim-versions button[aria-pressed="true"] { color: #f3d27a; border-color: #b8913a; }
+.sim.ready .shot-hero { margin-top: 14px; }
+.sim-hits { position: absolute; inset: 0; pointer-events: none; }
+.sim-hit { position: absolute; pointer-events: auto; background: transparent; border: 0; border-radius: 4px;
+  cursor: pointer; padding: 0; }
+.sim-hit:hover, .sim-hit:focus-visible { background: rgba(243, 210, 122, .14); outline: 1px solid rgba(243, 210, 122, .6); }
+.sim-note { color: var(--muted); font-size: .9rem; text-align: center; margin: 10px auto 0; max-width: 900px; }

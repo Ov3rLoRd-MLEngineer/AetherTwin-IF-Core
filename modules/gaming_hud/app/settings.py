@@ -24,7 +24,7 @@ if os.environ.get("WOW_ASSISTANT_SANDBOX"):
 # Assistant IA (serveurs enregistrés, modèle, Hermes) : recopier le dossier de l'appli écrase son settings.json ;
 # ces réglages vivent donc aussi dans le profil, et le dernier enregistré (n'importe quelle copie) l'emporte.
 SYNCED_KEYS = ("llm.mode", "llm.endpoint", "llm.servers", "llm.model", "llm.api_key", "llm.system_prompt",
-               "hermes.transport", "hermes.reasoning", "hermes.session_id")
+               "hermes.transport", "hermes.reasoning", "hermes.session_id", "hermes.max_tools", "hermes.web_first")
 
 DEFAULTS = {
     "llm": {
@@ -39,8 +39,10 @@ DEFAULTS = {
     },
     # Hermes Agent : auto / api / cli ; session de la conversation ; réflexion demandée au modèle à chaque question
     # (low / medium / xhigh, ou "hermes" = réglage de Hermes). « high » est refusé par le modèle de Qwen 3.5.
-    "hermes": {"transport": "auto", "session_id": "", "reasoning": "medium"},
+    # max_tools / web_first : consigne ajoutée à chaque question (0 = rien, Hermes garde son agent.max_turns)
+    "hermes": {"transport": "auto", "session_id": "", "reasoning": "medium", "max_tools": 0, "web_first": False},
     "online_icons": True,
+    "guide": {"seen": False},                 # guide de démarrage proposé au premier lancement (guide.py)
     "ui": {"language": "fr"},                 # langue de l'interface : "fr" ou "en" (i18n.py)
     "app": {"pos": None},                     # dernière position de la fenêtre principale
     "game": {"path": ""},                     # dossier _retail_ de WoW (vide = détection automatique)

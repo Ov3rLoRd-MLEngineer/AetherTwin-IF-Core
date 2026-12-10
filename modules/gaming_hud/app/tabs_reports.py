@@ -94,7 +94,7 @@ def _draw_detail(ui, rect, report):
         ui.text(_short_num(hit["amount"]), "small", "orange", (x + w - 16, hy), anchor="topright")
         hy += 22
     if report.get("bosses"):
-        bosses = " · ".join(f"{b['name']} {'✓' if b['success'] else '✗'}" for b in report["bosses"])
+        bosses = " · ".join(f"{b['name']} ({'tué' if b['success'] else 'raté'})" for b in report["bosses"])
         ui.text(ui.fit("Boss : " + bosses, "small", w - 32), "small", "light_gray", (x + 16, bottom - 4))
     ui.pill((x + w - 16 - 220, y + h - 44, 220, 30), "Analyser avec Hermes", True, lambda: _analyse(ui, report))
     ui.pill((x + w - 16 - 220 - 160, y + h - 44, 150, 30), "Copier le bilan", False, lambda: _copy(ui, report))

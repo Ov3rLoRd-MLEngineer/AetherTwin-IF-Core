@@ -110,6 +110,9 @@ def main():
     ui.manager = manager
     chat = ChatState(WoWConfig.CHAT_FILE, llm)
     ui.chat = chat
+    if not settings.get("guide.seen", False):          # guide de démarrage, proposé une fois (facultatif)
+        import guide
+        guide.open_guide(ui)
     # captures d'écran (vision) et voix : l'overlay est masqué un instant pendant une capture
     vision = VisionManager(settings, hide=lambda: ui.set_overlay_visible(False),
                            show=lambda: ui.set_overlay_visible(True), game_rect=ov.find_game_rect)

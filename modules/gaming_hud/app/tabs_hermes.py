@@ -183,8 +183,33 @@ def _draw_left(ui, chat, rect):
     ui.tip(tip_rect, {"rows": [("Auto : l'API si elle tourne, sinon la CLI.", C["light_gray"], ""),
                                ("API : réponse au fil de l'eau, images, autorisations dans l'appli.", C["gray"], ""),
                                ("CLI : sans réglage, ≈ 20 s par question, outils sans danger seulement.", C["gray"], "")]})
-    _draw_model_row(ui, client, st, (x, reason_y + 32, w))
-    py += 106
+    tools_y = reason_y + 32
+    ui.text("Recherches :", "tiny", "gray", (x + 16, tools_y + 6))
+    tx = x + 96
+    limit = int(ui.settings.get("hermes.max_tools", 0) or 0)
+    for value in hermes_bridge.TOOL_LIMITS:
+        label = str(value) if value else "Hermes"
+        tw = ui.width(label, "tiny") + 16
+        def set_limit(v=value):
+            ui.settings.set("hermes.max_tools", v)
+            ui.settings.save()
+        ui.pill((tx, tools_y, tw, 26), label, limit == value, set_limit, font="tiny")
+        tx += tw + 4
+    web_first = bool(ui.settings.get("hermes.web_first", False))
+    def toggle_web():
+        ui.settings.set("hermes.web_first", not web_first)
+        ui.settings.save()
+    ui.pill((tx + 8, tools_y, ui.width("Web d'abord", "tiny") + 16, 26), "Web d'abord", web_first, toggle_web,
+            font="tiny")
+    ui.tip(pygame.Rect(x + 16, tools_y, w - 32, 26),
+           {"rows": [("Nombre d'outils (recherches, pages, données du jeu) que Hermes peut utiliser par question.",
+                      C["light_gray"], ""),
+                     ("Plus = réponses mieux sourcées mais plus lentes ; « Web d'abord » cherche sur le web avant les "
+                      "wikis.", C["gray"], ""),
+                     ("C'est une consigne jointe à la question ; la limite stricte reste agent.max_turns dans la "
+                      "config de Hermes.", C["gray"], "")]})
+    _draw_model_row(ui, client, st, (x, tools_y + 32, w))
+    py += 138
 
     ui.text("Mise en place (un clic, sauvegarde automatique) :", "tiny", "gray", (x + 16, py))
     py += 20

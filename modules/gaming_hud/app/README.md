@@ -37,6 +37,26 @@ Python. Les addons se copient dans chaque version du jeu trouvée : case à coch
 rien n'est supprimé ; `AetherQuest_Data` et `Orihime_Regles` ne sont jamais touchés). Sans installateur :
 `python addon_install.py` (ou `--dry-run` pour voir ce qui serait copié).
 
+## Guide de démarrage et choix du modèle
+
+Au premier lancement, un **guide facultatif** (6 pages) explique l'addon, puis l'assistant IA. Il détecte la mémoire
+et la carte graphique **en local** (nvidia-smi, mémoire de Windows ; rien n'est envoyé), conseille un modèle Ollama
+adapté et donne la commande `ollama pull` à taper. On le rouvre dans **Paramètres généraux > Jeu > Guide de démarrage**.
+
+| Machine | Modèle conseillé | Taille |
+|---|---|---|
+| Carte graphique de 20 Go et plus (ou plusieurs cartes) | `qwen3:30b` (mélange d'experts) | 18,6 Go |
+| Carte graphique de 12 à 20 Go | `gpt-oss:20b` ou `qwen3:14b` | 13,8 / 9,3 Go |
+| Carte graphique de 6 à 12 Go | `qwen3:8b` | 5,2 Go |
+| Sans carte graphique, 32 Go de mémoire | `qwen3:30b` sur le processeur | 18,6 Go |
+| Sans carte graphique, 16 Go | `qwen3:4b` | 2,5 Go |
+| Mémoire unifiée (Ryzen AI Max, DGX Spark…) | `qwen3:30b`, `gpt-oss:20b`, `gpt-oss:120b` dès 96 Go | |
+
+**Mesuré le 10/12/2026**, processeur seul (i7-8700K, 6 cœurs, 32 Go, carte graphique désactivée) : le mélange d'experts
+30B-A3B écrit environ 14,5 jetons par seconde, plus vite que `qwen3:4b` (11,8). Seuls 3 milliards de ses paramètres
+travaillent à chaque mot ; il demande en revanche 18 Go de mémoire. Un ordinateur à mémoire unifiée (DGX Spark sous
+Linux ARM) sert de **serveur de modèles** : WoW Assistant tourne sur le PC de jeu et pointe vers son adresse.
+
 ## Signaler un problème
 
 Réglages > Jeu > « Signaler un problème » copie un brouillon dans le presse-papier (versions de l'appli,
@@ -183,6 +203,10 @@ l'addon 1.9.
 
 Coach Hermes Agent : état de la connexion, mise en place (skill, outils de jeu MCP, API), conversation avec
 pièces jointes (captures, fichiers texte), réglage de la réflexion, et base de connaissances où vos corrections font foi.
+Réglage **Recherches** (Hermes, 5, 10, 20, 40) et bouton **Web d'abord** : une consigne jointe à chaque question pour
+le nombre d'outils et l'ordre des recherches (la limite stricte reste `agent.max_turns` dans la config de Hermes). Sur
+le banc Gunnm du 10/12, 20 outils et « web d'abord » ont fait passer qwen4 de 1-2 à 14 recherches web, et sa réponse de
+17 à 18/20.
 
 ### 16. Orihime
 ![Orihime](../../../docs/captures/wow_assistant/orihime.png)

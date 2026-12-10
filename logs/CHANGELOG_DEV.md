@@ -2775,3 +2775,39 @@ Il a autorisé les téléchargements nécessaires.
     branche locale `presse-concours`.
 - **Tests :** capture Playwright de la page servie en local (Edge, 1440 px) : fondu visible sous « Vie privée »,
   pied de page lisible, 3 icônes déclarées.
+
+## 2026-12-10 — Simulateur de la page, guide de démarrage, réglage des recherches de Hermes
+
+- **Agent :** Cloud
+- **Fichiers :**
+  - page : `docs/wow-assistant/{index.html,en/index.html,style.css,fond.js,sim.js}`, `docs/captures/wow_assistant/sim/`
+    (30 captures + 2 manifestes), `personnage.png` ;
+  - appli : `modules/gaming_hud/app/{guide.py (nouveau),hermes_bridge.py,tabs_hermes.py,settings.py,main.py,ui.py,
+    tabs_reports.py,README.md}` ;
+  - tests : `tests/gaming_hud/{test_guide.py (nouveau),test_hermes.py}`.
+- **Raison :** demandes d'Ov3rLoRd. Fondus de fond pilotés par le défilement ; capture d'accueil remplacée par un
+  simulateur cliquable ; aide aux débutants pour choisir et installer un modèle ; limite d'outils réglable.
+- **Fait :**
+  - **Fonds** : panorama de jour plein en haut, effacé à 47,5 % du défilement ; campement du soir de 52,5 % à 100 %
+    (`fond.js`, fonds fixes ; sans script, le panorama reste).
+  - **Simulateur** : les onglets de la capture sont cliquables (`sim.js`).
+    - Classic Era : Dreådy et ses vraies sauvegardes, sacs et métiers complétés.
+    - Retail (SIMULÉ) : Dreådy (personnage, apparence, équipement T0.5 rendu par le moteur 3D avec les fichiers de
+      Classic Era) placé dans une vraie sauvegarde Retail, une clé Mythique+ inventée (faux journal de combat lu par les
+      vrais lecteurs), deux semaines d'historique inventées.
+    - Captures faites hors écran par l'appli.
+  - **Guide de démarrage** (`guide.py`), proposé une fois au lancement et rouvrable dans Paramètres > Jeu :
+    - détection locale de la mémoire et des cartes graphiques (plusieurs cartes NVIDIA additionnées, mémoire unifiée
+      Ryzen AI Max) ;
+    - modèle Ollama conseillé (noms et tailles vérifiés dans le registre d'Ollama) ;
+    - installation pas à pas, autre PC ou service en ligne, voix.
+  - **Hermes** : réglage « Recherches » (5 à 40 outils) et « Web d'abord ». C'est une consigne jointe à la question,
+    car l'API de Hermes n'a pas de limite par question.
+  - **Bilans** : les ✓/✗ (absents de la police) deviennent « tué » / « raté ».
+- **Mesures :**
+  - processeur seul (i7-8700K, `num_gpu` 0) : qwen3:4b 11,8 jetons/s, 30B-A3B 14,5 jetons/s ;
+  - banc Gunnm à 20 outils avec « web d'abord » : qwen4 18/20 (14 recherches web), qwen3-27b 14/20.
+- **Tests :**
+  - `test_guide.py` : conseil par machine, mémoire unifiée, pages, dessin et fermeture ;
+  - `test_hermes.py` : consigne de recherche ;
+  - Playwright (Edge) : 14 et 16 onglets cliquables, changement de version, FR et EN, aucune erreur JavaScript.

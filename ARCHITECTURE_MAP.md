@@ -498,6 +498,7 @@ modules/
       game_reference.py
       gamedata.py
       gameversion.py
+      guide.py
       hermes_bridge.py
       hermes_mcp.py
       hermes_skill/
@@ -821,6 +822,7 @@ tests/
     test_game_icons.py
     test_game_reference.py
     test_gameversion.py
+    test_guide.py
     test_hermes.py
     test_i18n.py
     test_instance_db.py
@@ -935,6 +937,39 @@ docs/
       reputations.png
       sacs.png
       semaine.png
+      sim/
+        classic_era.json
+        classic_era_00.jpg
+        classic_era_01.jpg
+        classic_era_02.jpg
+        classic_era_03.jpg
+        classic_era_04.jpg
+        classic_era_07.jpg
+        classic_era_08.jpg
+        classic_era_09.jpg
+        classic_era_10.jpg
+        classic_era_11.jpg
+        classic_era_12.jpg
+        classic_era_13.jpg
+        classic_era_14.jpg
+        classic_era_15.jpg
+        retail.json
+        retail_00.jpg
+        retail_01.jpg
+        retail_02.jpg
+        retail_03.jpg
+        retail_04.jpg
+        retail_05.jpg
+        retail_06.jpg
+        retail_07.jpg
+        retail_08.jpg
+        retail_09.jpg
+        retail_10.jpg
+        retail_11.jpg
+        retail_12.jpg
+        retail_13.jpg
+        retail_14.jpg
+        retail_15.jpg
       simulateur_retail.png
       talents.png
       talents_classic.png
@@ -952,7 +987,9 @@ docs/
     favicon.svg
     fond-monde.jpg
     fond-soir.jpg
+    fond.js
     index.html
+    sim.js
     style.css
 research/
   .gitkeep

@@ -767,3 +767,13 @@ def test_verify_button_asks_hermes_to_check_and_save(hermes_app) -> None:
     app.chat.submit = lambda text, ctx, images=None: sent.append(text) or True
     verify[-1]()
     assert sent == [chatview.VERIFY_PROMPT] and "wow_knowledge_save" in sent[0]
+
+
+def test_search_guidance_follows_settings():
+    import hermes_bridge as hb
+    assert hb.search_guidance(None) == ""
+    assert hb.search_guidance(Settings()) == ""
+    text = hb.search_guidance(Settings({"hermes.max_tools": 20, "hermes.web_first": True}))
+    assert "au plus 20 appels d'outils" in text and "recherche web" in text and text.endswith("\n\n")
+    assert "recherche web" not in hb.search_guidance(Settings({"hermes.max_tools": 5}))
+    assert hb.search_guidance(Settings({"hermes.max_tools": "x"})) == ""

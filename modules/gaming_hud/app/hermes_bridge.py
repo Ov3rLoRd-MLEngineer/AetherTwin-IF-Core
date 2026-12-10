@@ -354,6 +354,7 @@ class HermesClient:
 
     # ------------------------------------------------------------------ question
     def ask(self, prompt, images=None, history=None):
+        prompt = search_guidance(self.settings) + prompt
         mode = self.transport()
         job = HermesJob(mode)
         if not mode:
@@ -555,6 +556,27 @@ class HermesClient:
 
 NOT_CHAT = ("embed", "rerank", "whisper", "tts")
 ENGINE_PORTS = {"11434": "Ollama", "8092": "llama.cpp", "8080": "llama.cpp", "1234": "LM Studio", "20128": "OmniRoute"}
+
+
+TOOL_LIMITS = (0, 5, 10, 20, 40)   # 0 = pas de consigne : Hermes garde sa limite (agent.max_turns de config.yaml)
+
+
+def search_guidance(settings):
+    """Consigne de recherche placée avant la question : nombre d'outils et web en premier, réglés dans l'onglet.
+
+    L'API de Hermes n'a pas de limite par question ; la limite stricte reste agent.max_turns de sa config."""
+    if settings is None:
+        return ""
+    try:
+        limit = int(settings.get("hermes.max_tools", 0) or 0)
+    except (TypeError, ValueError):
+        limit = 0
+    parts = []
+    if settings.get("hermes.web_first", False):
+        parts.append("commence par une recherche web (forums, articles, guides), puis confirme dans les autres outils")
+    if limit > 0:
+        parts.append(f"utilise au plus {limit} appels d'outils pour cette question, puis réponds avec ce que tu as")
+    return f"[Consigne de recherche : {' ; '.join(parts)}.]\n\n" if parts else ""
 
 
 def engine_name(base_url):
