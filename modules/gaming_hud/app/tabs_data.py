@@ -680,6 +680,9 @@ def _draw_evolution(ui, ctx, rect):
          lambda v: f"{v:,.1f} h".replace(",", " ")),
         ("Points de haut fait", [(e["t"], e["ach_points"]) for e in entries if e.get("ach_points")], C["orange"], lambda v: f"{v:,.0f}".replace(",", " ")),
     ]
+    import features
+    if not features.has("achievements"):        # Classic Era, TBC : pas de hauts faits, le niveau à la place
+        series[3] = ("Niveau", [(e["t"], e["level"]) for e in entries if e.get("level")], C["orange"], lambda v: f"{v:.0f}")
     for i, (title, points, color, fmt) in enumerate(series):
         ui.chart((x + (i % 2) * (cw + 16), y + (i // 2) * (ch + 16), cw, ch), points, color, fmt, title)
 

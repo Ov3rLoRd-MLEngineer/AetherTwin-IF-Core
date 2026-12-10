@@ -1,5 +1,5 @@
 // Simulateur de navigation : la capture d'accueil devient cliquable. Chaque onglet de la barre du bas ouvre la
-// capture de cet onglet (images générées hors écran par l'appli, voir captures/wow_assistant/sim/), pour deux
+// capture de cet onglet (images générées hors écran par l'appli, voir captures/wow_assistant/sim/), pour les
 // versions du jeu. Sans script, la capture fixe reste affichée. Aucune donnée, aucun appel hors du site.
 (function () {
   var box = document.querySelector(".sim");
@@ -57,13 +57,22 @@
     m.tabs.forEach(function (t) { var p = new Image(); p.src = base + t.img; });
   }
 
-  Promise.all([load("classic_era"), load("retail")]).then(function () {
+  // chaque version se charge seule : une version absente cache son bouton, les autres restent
+  var buttons = Array.prototype.slice.call(bar.querySelectorAll("button"));
+  Promise.all(buttons.map(function (b) {
+    return load(b.getAttribute("data-v")).catch(function () { b.hidden = true; });
+  })).then(function () {
+    var first = buttons.filter(function (b) { return sets[b.getAttribute("data-v")]; });
+    if (!first.length) return;                       // images absentes : la capture fixe reste
     bar.hidden = false;
     note.hidden = false;
     box.classList.add("ready");
-    Array.prototype.forEach.call(bar.querySelectorAll("button"), function (b) {
-      b.addEventListener("click", function () { show(b.getAttribute("data-v"), current.tab); });
+    buttons.forEach(function (b) {
+      b.addEventListener("click", function () {
+        var v = b.getAttribute("data-v");
+        if (sets[v]) show(v, current.tab);
+      });
     });
-    show("classic_era", 0);
-  }).catch(function () { /* images absentes : la capture fixe reste */ });
+    show(sets.classic_era ? "classic_era" : first[0].getAttribute("data-v"), 0);
+  });
 })();

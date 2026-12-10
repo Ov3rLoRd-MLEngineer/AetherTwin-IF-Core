@@ -2811,3 +2811,25 @@ Il a autorisé les téléchargements nécessaires.
   - `test_guide.py` : conseil par machine, mémoire unifiée, pages, dessin et fermeture ;
   - `test_hermes.py` : consigne de recherche ;
   - Playwright (Edge) : 14 et 16 onglets cliquables, changement de version, FR et EN, aucune erreur JavaScript.
+
+## 2026-12-10 — Simulateur de la page : les 5 versions, panneaux remplis, liens Contact et À propos
+
+- **Agent :** Cloud
+- **Fichiers :** `docs/wow-assistant/{index.html,en/index.html,style.css,sim.js}`, `docs/captures/wow_assistant/sim/`
+  (76 captures + 5 manifestes), `modules/gaming_hud/app/tabs_data.py`, `logs/CHANGELOG_DEV.md`.
+- **Raison :** demandes d'Ov3rLoRd. Aucun panneau vide dans le simulateur, les 5 versions du jeu, et les sections
+  « Un problème, une idée ? » et pied de page joignables depuis la barre du haut.
+- **Fait :**
+  - **Simulateur** : boutons Retail, WoW Forever, MoP Classic, TBC Anniversary et Classic Era ; une version dont les
+    captures manquent cache son bouton. Chaque version ne montre que les onglets qui existent dans son jeu.
+  - **Contenu SIMULÉ** sur les vraies sauvegardes de chaque version, avec Dreådy :
+    - réputations, monnaies, verrouillages (instances et boss lus dans les tables du jeu), Mythique+ et Grande
+      Chambre forte (Retail) ;
+    - combats de boss par version (Bilans, Bestiaire, timers d'Orihime), alertes et dernières phrases d'Orihime ;
+    - tâches de la semaine, activité récente, session, prix de l'hôtel des ventes ;
+    - Forever et MoP : Dreådy et ses sacs repris de Classic Era, hauts faits et montures en partie obtenus ;
+      TBC : le druide de niveau 70 renommé Dreådy.
+    - Rien n'est écrit dans les fichiers de l'utilisateur : copies temporaires pour la semaine, Orihime et le marché.
+  - **Appli** : en Classic Era et TBC (pas de hauts faits), la 4e courbe de l'historique montre le niveau.
+  - **Barre du haut** : liens « Contact » et « À propos » (FR et EN), marge d'ancre sous l'en-tête fixe.
+- **Tests :** simulateur testé dans Edge (Playwright), FR et EN : 5 versions, onglets cliquables, aucune erreur.

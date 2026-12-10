@@ -23,6 +23,8 @@
       <a href="#versions">Game versions</a>
       <a href="#install">Install</a>
       <a href="#trust">Privacy</a>
+      <a href="#feedback">Contact</a>
+      <a href="#about">About</a>
     </nav>
     <a class="lang" href="../" hreflang="fr" lang="fr">Français</a>
   </div>
@@ -48,14 +50,17 @@
     </div>
     <div class="sim" data-base="../../captures/wow_assistant/sim/">
       <div class="sim-versions" role="group" aria-label="Game version shown" hidden>
+        <button type="button" data-v="retail" aria-pressed="false">Retail</button>
+        <button type="button" data-v="forever" aria-pressed="false">WoW Forever</button>
+        <button type="button" data-v="classic" aria-pressed="false">MoP Classic</button>
+        <button type="button" data-v="anniversary" aria-pressed="false">TBC Anniversary</button>
         <button type="button" data-v="classic_era" aria-pressed="true">Classic Era</button>
-        <button type="button" data-v="retail" aria-pressed="false">Retail (simulated)</button>
       </div>
       <a class="shot-hero" href="../../captures/wow_assistant/personnage.png">
         <img src="../../captures/wow_assistant/personnage.png" width="1730" height="984"
              alt="WoW Assistant Character window: professions, quests, bags, gear and stats">
       </a>
-      <p class="sim-note" hidden>Click the tabs at the bottom of the window to browse, as in the app. Classic Era: the character Dreådy, read from real saved files (bags and professions filled in for the example). Retail: simulated demo, with Dreådy and her gear placed into a real Retail save, plus an invented Mythic+ key and two weeks of history.</p>
+      <p class="sim-note" hidden>Click the tabs at the bottom of the window to browse, as in the app, and pick a version to see what it shows. Partly simulated demo: the real saved files of each version, with the character Dreådy and her gear; reputations, currencies, lockouts, fights, tasks and history are invented for the example, and each version only shows what exists in its game.</p>
     </div>
     <p style="color:var(--muted);font-size:.9rem;margin-top:10px">Screenshots show the French interface; switch to
       English in Settings &gt; Game &gt; Language.</p>
@@ -187,7 +192,7 @@
   </section>
 </main>
 
-<footer>
+<footer id="about">
   <div class="wrap">
     <p>WoW Assistant is part of the AetherTwin project, by Ov3rLoRd. Made with the help of AI, openly: every change
       goes through tests and review.</p>

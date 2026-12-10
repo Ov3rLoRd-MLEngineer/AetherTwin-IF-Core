@@ -938,6 +938,38 @@ docs/
       sacs.png
       semaine.png
       sim/
+        anniversary.json
+        anniversary_00.jpg
+        anniversary_01.jpg
+        anniversary_02.jpg
+        anniversary_03.jpg
+        anniversary_04.jpg
+        anniversary_07.jpg
+        anniversary_08.jpg
+        anniversary_09.jpg
+        anniversary_10.jpg
+        anniversary_11.jpg
+        anniversary_12.jpg
+        anniversary_13.jpg
+        anniversary_14.jpg
+        anniversary_15.jpg
+        classic.json
+        classic_00.jpg
+        classic_01.jpg
+        classic_02.jpg
+        classic_03.jpg
+        classic_04.jpg
+        classic_05.jpg
+        classic_06.jpg
+        classic_07.jpg
+        classic_08.jpg
+        classic_09.jpg
+        classic_10.jpg
+        classic_11.jpg
+        classic_12.jpg
+        classic_13.jpg
+        classic_14.jpg
+        classic_15.jpg
         classic_era.json
         classic_era_00.jpg
         classic_era_01.jpg
@@ -953,6 +985,23 @@ docs/
         classic_era_13.jpg
         classic_era_14.jpg
         classic_era_15.jpg
+        forever.json
+        forever_00.jpg
+        forever_01.jpg
+        forever_02.jpg
+        forever_03.jpg
+        forever_04.jpg
+        forever_05.jpg
+        forever_06.jpg
+        forever_07.jpg
+        forever_08.jpg
+        forever_09.jpg
+        forever_10.jpg
+        forever_11.jpg
+        forever_12.jpg
+        forever_13.jpg
+        forever_14.jpg
+        forever_15.jpg
         retail.json
         retail_00.jpg
         retail_01.jpg
