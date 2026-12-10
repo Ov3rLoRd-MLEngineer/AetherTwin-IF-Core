@@ -2833,3 +2833,17 @@ Il a autorisé les téléchargements nécessaires.
   - **Appli** : en Classic Era et TBC (pas de hauts faits), la 4e courbe de l'historique montre le niveau.
   - **Barre du haut** : liens « Contact » et « À propos » (FR et EN), marge d'ancre sous l'en-tête fixe.
 - **Tests :** simulateur testé dans Edge (Playwright), FR et EN : 5 versions, onglets cliquables, aucune erreur.
+
+## 2026-12-10 — Site : la racine renvoie vers la page ; simulateur : vues 3D toutes chargées
+
+- **Agent :** Cloud
+- **Fichiers :** `docs/index.html` (nouveau), `tests/test_presentation_page.py`, `docs/captures/wow_assistant/sim/`,
+  `logs/CHANGELOG_DEV.md`.
+- **Raison :** signalé par Ov3rLoRd. L'adresse du site affichée par GitHub (la racine) donnait une erreur 404 ; dans le
+  simulateur, le bestiaire n'avait pas de modèle 3D (créatures inventées) et un modèle n'était pas fini de charger.
+- **Fait :**
+  - `docs/index.html` : redirection sans script vers `wow-assistant/`, avec un lien de secours ; test ajouté.
+  - Captures refaites : créatures du bestiaire prises parmi les vraies créatures des tables du jeu (même thème que le
+    raid ou la clé simulés), plus de temps par onglet. Chaque vue 3D (personnage, monture, créature) vérifiée en
+    grand sur les 5 versions.
+- **Tests :** `tests/test_presentation_page.py` (5 tests), simulateur dans Edge.

@@ -1025,6 +1025,7 @@ docs/
       talents_classic_era.png
   DEMO_SCRIPT.md
   HARDWARE_FIT.md
+  index.html
   RELEASE.md
   REVUE_JURY.md
   wow-assistant/

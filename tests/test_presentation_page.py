@@ -55,3 +55,11 @@ def test_french_and_english_pages_mirror_each_other() -> None:
     for text in (fr, en):
         assert "releases/latest" in text and "Blizzard Entertainment" in text
     assert "pas encore signé" in fr and "not signed yet" in en
+
+
+def test_site_root_leads_to_the_page() -> None:
+    """La racine publiée (docs/) renvoie vers la page : sans elle, l'adresse du site donne une erreur 404."""
+    root = (ROOT / "docs" / "index.html").read_text(encoding="utf-8")
+    assert 'http-equiv="refresh" content="0; url=wow-assistant/"' in root
+    assert '<a href="wow-assistant/">' in root
+    assert "<script" not in root and "//" not in root.replace("http-equiv", "")
