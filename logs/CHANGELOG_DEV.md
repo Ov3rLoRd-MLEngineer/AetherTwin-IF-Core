@@ -2756,3 +2756,22 @@ Il a autorisé les téléchargements nécessaires.
     cartes plus aérées, nom de famille plus répété dans chaque carte.
 - **Tests :** ruff OK ; `tests/artcraft` OK (3 nouveaux tests) ; capture Playwright de l'onglet dans le Hub d'essai
   (5760) : 15 outils sur 15, 13 icônes.
+
+## 2026-12-10 — Page de présentation : fond du soir en bas de page, icône d'onglet, mention du concours
+
+- **Agent :** Cloud
+- **Fichiers :** `docs/wow-assistant/style.css`, `index.html`, `en/index.html`, `fond-soir.jpg` (nouveau),
+  `favicon.svg`, `favicon-32.png`, `favicon.ico`, `apple-touch-icon.png` (nouveaux), `THIRD_PARTY.md`,
+  `logs/CHANGELOG_DEV.md`.
+- **Raison :** demandes d'Ov3rLoRd. Le panorama du haut disparaît en descendant : une seconde image apparaît
+  progressivement en bas de page. Le logo s'affiche dans l'onglet. Le concours ASUS est mentionné.
+- **Fait :**
+  - Fond du bas : le même monde à la nuit tombée (campement sur la colline, lumières de la vallée), généré en local
+    (FLUX.1 schnell, RTX 5060 Ti, graine 2703, 6 propositions dans `D:\ComfyUI\essais\fonds_bas`). `body::after`
+    en fondu par masque, voilé derrière le texte.
+  - Icône d'onglet : le logo Yin et Yang (SVG, PNG 32, ICO, 256 pour les téléphones), pages FR et EN.
+  - Pied de page : « Perfectionné pendant l'ASUS Agent Computer Challenge », en texte seulement, avec la mention de
+    marque. Pas de logo ASUS sans accord écrit (conditions du site d'ASUS). Les sources de presse sont dans la
+    branche locale `presse-concours`.
+- **Tests :** capture Playwright de la page servie en local (Edge, 1440 px) : fondu visible sous « Vie privée »,
+  pied de page lisible, 3 icônes déclarées.

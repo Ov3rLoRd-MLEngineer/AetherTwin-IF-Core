@@ -944,9 +944,14 @@ docs/
   RELEASE.md
   REVUE_JURY.md
   wow-assistant/
+    apple-touch-icon.png
     en/
       index.html
+    favicon-32.png
+    favicon.ico
+    favicon.svg
     fond-monde.jpg
+    fond-soir.jpg
     index.html
     style.css
 research/
