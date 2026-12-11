@@ -1,0 +1,17 @@
+## Interface: 11509, 20506, 50504, 120107, 120105, 120100, 120007, 16001
+## Title: Cartographe
+## Notes: Traceur GPS, cartes générées à partir de vos trajets (zones, grottes, instances quand le jeu donne la position), repères appris en jouant
+## Author: Ov3rLoRd
+## Version: 0.1.0
+## IconTexture: Interface\AddOns\Cartographe\Media\icon
+## AddonCompartmentFunc: Cartographe_OnCompartmentClick
+## Dependencies: HermesAssistant
+## SavedVariables: CartographeDB
+
+Core.lua
+Position.lua
+Tracker.lua
+Landmarks.lua
+MapView.lua
+WorldMap.lua
+UI.lua

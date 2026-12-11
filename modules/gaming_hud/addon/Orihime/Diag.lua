@@ -53,7 +53,8 @@ local NEEDS = {
     dissipation = { "auras", secret = "effets des alliés secrets en combat" },
     allie_mort = { "dead" },
     regle = { "cast", secret = "incantations et effets parfois secrets en combat" },
-    timer = { "encounter", note = function(c) return c.timeline and "le jeu a déjà ses timers de boss" or nil end },
+    timer = { "encounter", note = function(c) return c.timeline and "frise du jeu écoutée (/ori frise)" or nil end },
+    avertissement = { "timeline", note = function() return "avertissements du boss : voix et ligne pour Hermes" end },
     fin_combat = {},
 }
 D.NEEDS = NEEDS

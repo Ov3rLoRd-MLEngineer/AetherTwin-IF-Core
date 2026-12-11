@@ -38,6 +38,7 @@ LINES = {
     "allie_mort": ["Un allié est tombé.", "On a perdu quelqu'un."],
     "regle": ["Attention !"],
     "timer": ["Prépare-toi.", "Ça arrive dans cinq secondes."],
+    "avertissement": ["Attention au boss !", "Le boss prépare quelque chose."],
     "fin_combat": ["Combat terminé.", "C'est fini, bien joué."],
 }
 # Mots qui aident Whisper à ranger une réplique enregistrée
@@ -50,6 +51,7 @@ KEYWORDS = {
     "dissipation": ["dissip", "purifi", "malediction", "poison"],
     "allie_mort": ["mort", "tombe", "perdu"],
     "timer": ["prepare", "arrive", "secondes"],
+    "avertissement": ["boss", "attention", "prepare quelque"],
     "fin_combat": ["fini", "termine", "bien joue", "victoire"],
 }
 

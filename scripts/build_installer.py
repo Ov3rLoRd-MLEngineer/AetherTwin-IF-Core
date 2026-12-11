@@ -35,7 +35,7 @@ from scripts.build_release import FORBIDDEN_NAMES, FORBIDDEN_SUFFIXES, git, scan
 
 APP = "modules/gaming_hud/app/"
 ADDON = "modules/gaming_hud/addon/"
-ADDONS = ("HermesAssistant", "AetherQuest", "Orihime")
+ADDONS = ("HermesAssistant", "AetherQuest", "Orihime", "Cartographe")
 EXTRA = {"LICENSE": "LICENSE.txt", "THIRD_PARTY.md": "THIRD_PARTY.md", "core/web/logo.ico": "wowassistant.ico"}
 ISS = ROOT / "installer" / "WoWAssistant.iss"
 OUT = ROOT / "dist" / "installer"

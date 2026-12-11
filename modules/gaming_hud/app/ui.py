@@ -3324,6 +3324,20 @@ class UI:
         except Exception as e:
             self.modal["quests_msg"] = (f"Export impossible : {e}", False)
 
+    def _export_maps(self):
+        """Dessine les cartes du Cartographe (trajets enregistrés en jeu) en SVG et ouvre leur dossier."""
+        import addon_install
+        import carto_export
+        import quest_export
+        try:
+            dirs = quest_export.game_dirs_of(addon_install.addon_roots(WoWConfig.WOW_PATH))
+            folder, count = carto_export.write(dirs)
+            self.modal["maps_msg"] = (carto_export.summary(count), count > 0)
+            if count and hasattr(os, "startfile"):
+                os.startfile(folder)
+        except Exception as e:
+            self.modal["maps_msg"] = (f"Export impossible : {e}", False)
+
     def _settings_game(self, m, x, y, rect):
         self.text("Jeu : emplacement de World of Warcraft", "medium", "gold", (x, y), shadow=True)
         import guide
@@ -3389,6 +3403,11 @@ class UI:
         self.pill((x, y, 340, 32), "Préparer mes données de quêtes", False, self._export_quests)
         if m.get("quests_msg"):
             text, ok = m["quests_msg"]
+            self.text(self.fit(text, "small", rect.w - 48 - 352), "small", "green" if ok else "orange", (x + 352, y + 6))
+        y += 40
+        self.pill((x, y, 340, 32), "Exporter mes cartes (Cartographe)", False, self._export_maps)
+        if m.get("maps_msg"):
+            text, ok = m["maps_msg"]
             self.text(self.fit(text, "small", rect.w - 48 - 352), "small", "green" if ok else "orange", (x + 352, y + 6))
         y += 40
         connected = WoWConfig.is_wow_installed()

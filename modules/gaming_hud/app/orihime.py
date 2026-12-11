@@ -35,7 +35,7 @@ ORI = re.compile(r"\[Ori\] ([a-z_]+)((?: ;[^\r\n]*)?)")
 EVENT_LABELS = {
     "interruption": "interruption", "pv_bas": "PV bas", "ressource_basse": "mana basse", "proc": "proc",
     "aggro": "aggro", "dissipation": "dissipation", "allie_mort": "allié mort", "regle": "alerte perso",
-    "timer": "timer de boss", "fin_combat": "fin de combat",
+    "timer": "timer de boss", "avertissement": "avertissement du boss", "fin_combat": "fin de combat",
 }
 ROLES = {"TANK": "le tank", "HEALER": "le soigneur", "DAMAGER": "un DPS"}
 

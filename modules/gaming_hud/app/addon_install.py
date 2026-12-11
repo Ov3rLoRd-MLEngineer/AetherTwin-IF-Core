@@ -22,7 +22,7 @@ import sys
 from atomic_io import write_atomic
 from orihime import addon_roots
 
-ADDONS = ("HermesAssistant", "AetherQuest", "Orihime")
+ADDONS = ("HermesAssistant", "AetherQuest", "Orihime", "Cartographe")
 NEVER_TOUCH = ("AetherQuest_Data", "Orihime_Regles")
 SOURCE_DIR = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "addon"))
 

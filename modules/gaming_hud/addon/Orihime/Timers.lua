@@ -98,5 +98,7 @@ O.commands.timers = function()
             #(data.spells or {}), data.n or 0))
     end
     if n == 0 then O.Log("Aucun timer appris : WoW Assistant, onglet Orihime, « Apprendre les timers ».") end
-    if O.Diag and O.Diag.Caps().timeline then O.Log("Cette version du jeu affiche déjà ses propres timers de boss.") end
+    if O.Diag and O.Diag.Caps().timeline then
+        O.Log("Cette version du jeu a sa propre frise de boss : Orihime l'écoute (/ori frise).")
+    end
 end

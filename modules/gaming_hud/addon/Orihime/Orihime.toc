@@ -15,4 +15,5 @@ Voice.lua
 Rules.lua
 Alerts.lua
 Timers.lua
+Timeline.lua
 UI.lua

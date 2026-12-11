@@ -419,6 +419,18 @@ modules/
         Planner.lua
         Quests.lua
         UI.lua
+      Cartographe/
+        Cartographe.toc
+        Core.lua
+        Landmarks.lua
+        MapView.lua
+        Media/
+          icon.tga
+          portrait.tga
+        Position.lua
+        Tracker.lua
+        UI.lua
+        WorldMap.lua
       HermesAssistant/
         Auction.lua
         AuctionPanel.lua
@@ -447,6 +459,7 @@ modules/
         Minimap.lua
         Notebook.lua
         Theme.lua
+        Vault.lua
         Waypoint.lua
       Orihime/
         Alerts.lua
@@ -459,6 +472,7 @@ modules/
           portrait.tga
         Orihime.toc
         Rules.lua
+        Timeline.lua
         Timers.lua
         UI.lua
         Voice.lua
@@ -486,6 +500,7 @@ modules/
       atomic_io.py
       bestiary.py
       bnet.py
+      carto_export.py
       casc_local.py
       character.py
       chatview.py
@@ -725,6 +740,7 @@ scripts/
   extract_ui_strings.py
   gen_addon_media.py
   gen_architecture_map.py
+  gen_carto_icon.py
   gen_cat_icons.py
   relay_orchestrator.py
   setup.ps1
@@ -817,6 +833,8 @@ tests/
     test_aetherwow3d.py
     test_api_docs.py
     test_bestiary.py
+    test_carto_export.py
+    test_cartographe.py
     test_characters.py
     test_collections_media.py
     test_combat_report.py
@@ -3615,6 +3633,14 @@ Génère la partie automatique de ARCHITECTURE_MAP.md (arborescence + signatures
 - `def generate() -> str`
 - `def render(current: str) -> str`
 - `def main(argv: list[str] | None=None) -> int`
+
+### `scripts/gen_carto_icon.py`
+
+Logo du Cartographe : une rose des vents sur un parchemin, dessinée par le code.
+
+- `def rose() -> Image.Image` — Rose des vents à huit branches, nord rouge, et un tracé de trajet en pointillé.
+- `def build() -> dict[str, Image.Image]`
+- `def main() -> None`
 
 ### `scripts/gen_cat_icons.py`
 

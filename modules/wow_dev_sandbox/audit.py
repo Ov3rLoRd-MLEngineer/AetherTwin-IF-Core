@@ -518,7 +518,8 @@ def audit_profile(profile_id: str, log: Callable[[str], None] = print, screensho
 
     # interface : ce qui reste visible, puis chaque bouton de la minicarte (clic gauche et droit) à nouveau
     explorer.run()
-    for name in ("HermesAssistantMinimapButton", "AetherQuestMinimapButton", "OrihimeMinimapButton"):
+    for name in ("HermesAssistantMinimapButton", "AetherQuestMinimapButton", "OrihimeMinimapButton",
+                 "CartographeMinimapButton"):
         for button in ("LeftButton", "RightButton"):
             fid = session.rt.find_frame(name)
             if fid is not None:

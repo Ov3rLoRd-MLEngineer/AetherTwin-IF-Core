@@ -2881,3 +2881,21 @@ Il a autorisé les téléchargements nécessaires.
   `hermes mcp test` sur les 10 serveurs ArtCraft ; ruff propre ; suite Windows complète et WSL : voir le commit.
 - **Hors dépôt :** configuration de Hermes (`config.yaml` : chemin WordCraft ; `SOUL.md`), sauvegardes faites ;
   addons HermesAssistant recopiés dans les 5 versions du jeu.
+
+## 2026-12-11 — Cartographe (traceur GPS, nos cartes), frise du jeu dans Orihime, coffre des personnages
+
+- **Agent :** Cloud
+- **Fichiers :** nouvel addon `modules/gaming_hud/addon/Cartographe/` (Core, Position, Tracker, Landmarks, MapView,
+  WorldMap, UI, Media) ; `Orihime/Timeline.lua` (+ Core, Diag, Timers, toc) ; `HermesAssistant/Vault.lua` (+ toc,
+  Waypoint) ; `app/carto_export.py`, `app/ui.py` (bouton « Exporter mes cartes »), `app/orihime.py`,
+  `app/orihime_voice.py`, `addon_install.py`, `report.py`, `scripts/build_installer.py`, `scripts/gen_carto_icon.py`,
+  `wow_dev_sandbox/audit.py` ; tests `test_cartographe.py`, `test_carto_export.py`, `test_addon_modules.py`.
+- **Raison :** demande d'Ov3rLoRd : un vrai traceur GPS que le joueur met en marche (/carto rec), des cartes générées
+  par nos trajets (donjons, raids, toute zone), puis les suites de l'étude des addons (frise Retail, coffre).
+- **Décisions :** le Cartographe ne lit que ce que le jeu donne (C_Map.GetPlayerMapPosition, sinon UnitPosition en
+  mètres du monde) ; là où le jeu ferme la position (beaucoup d'instances), il le dit et ne note rien. Repères appris
+  en jouant (vols via C_TaxiMap, fenêtres de PNJ, récolte par le nom du sort, vignettes Retail), aucun identifiant
+  de sort écrit en dur. Frise d'Orihime : C_EncounterTimeline et ENCOUNTER_WARNING (Retail 12.x), valeurs secrètes
+  ignorées, avertissement non répété à l'écran quand le jeu l'affiche déjà. Export SVG sans nom de personnage.
+- **Tests :** ruff propre ; suite Windows complète EXIT=0 ; wds_audit 51 profils, 0 erreur, 0 avertissement (SIMULÉ).
+  Essai en jeu : À FAIRE (Retail découverte ; position en instance à vérifier avec /carto diag).

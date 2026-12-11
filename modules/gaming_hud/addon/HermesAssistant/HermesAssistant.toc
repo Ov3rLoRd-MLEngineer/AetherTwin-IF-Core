@@ -17,5 +17,6 @@ Notebook.lua
 Waypoint.lua
 Auction.lua
 AuctionPanel.lua
+Vault.lua
 Meter.lua
 MeterDetail.lua

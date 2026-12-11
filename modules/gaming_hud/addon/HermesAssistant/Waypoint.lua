@@ -116,6 +116,9 @@ local function buildArrow()
         if not yards then
             self.tex:SetVertexColor(0.5, 0.5, 0.5)
             self.tex:SetRotation(0)
+            if why == "sur un autre continent" and NS.Carto and NS.Carto.Landmarks then
+                why = why .. " — /carto vol : maître de vol le plus proche"     -- Cartographe installé
+            end
             self.dist:SetText(NS.Translate(why))
             return
         end

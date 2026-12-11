@@ -20,6 +20,8 @@ AQ_DIR = ADDON_DIR.parent / "AetherQuest"
 AQ_TOC = AQ_DIR / "AetherQuest.toc"
 ORI_DIR = ADDON_DIR.parent / "Orihime"
 ORI_TOC = ORI_DIR / "Orihime.toc"
+CARTO_DIR = ADDON_DIR.parent / "Cartographe"
+CARTO_TOC = CARTO_DIR / "Cartographe.toc"
 LOAD = "local f, e = load(...) if f then return f, '' end return false, e"
 
 # --------------------------------------------------------------------------- faux jeu
@@ -80,6 +82,7 @@ function methods:GetVerticalScroll() return 0 end
 function methods:SetRotation(r) self.rotation = r end
 function methods:SetValue(v) self.value = v end
 function methods:CreateTexture() return NEWOBJ("Texture") end
+function methods:CreateLine() return NEWOBJ("Line") end
 function methods:SetTexture(t)
   if self.kind ~= "Texture" then error("SetTexture appelé sur un " .. self.kind) end   -- comme en jeu
   self.texture = t
@@ -200,7 +203,8 @@ def toc_files(toc: Path = TOC) -> list[str]:
             if line.strip().endswith(".lua") and not line.startswith("#")]
 
 
-def load_addon(flavor: str = "classic", extra: str = "", before_aq: str = "", ori: bool = False, after_ori: str = ""):
+def load_addon(flavor: str = "classic", extra: str = "", before_aq: str = "", ori: bool = False, after_ori: str = "",
+               carto: bool = False):
     lua = lupa.LuaRuntime(unpack_returned_tuples=True)
     lua.execute(FAKE)
     lua.execute(flavor_globals(**FLAVORS[flavor]))
@@ -227,6 +231,12 @@ def load_addon(flavor: str = "classic", extra: str = "", before_aq: str = "", or
             chunk("Orihime", o)
         if after_ori:
             lua.execute(after_ori)            # ex. : un pack de voix ou Orihime_Regles, chargés après Orihime
+    if carto:                                 # Cartographe : dépend de Hermes
+        c = lua.table_from({})
+        for name in toc_files(CARTO_TOC):
+            chunk, error = lua.execute(LOAD, (CARTO_DIR / name).read_text(encoding="utf-8"))
+            assert chunk, f"Cartographe/{name} : {error}"
+            chunk("Cartographe", c)
     g.FIRE("ADDON_LOADED", "HermesAssistant")
     g.FIRE("ADDON_LOADED", "AetherQuest")
     g.FIRE("PLAYER_LOGIN")
@@ -1404,6 +1414,61 @@ def test_learned_boss_timers_count_down_and_warn_five_seconds_before() -> None:
     assert len([1 for i in range(1, len(o.history) + 1) if o.history[i].event == "timer"]) == 1
     g.FIRE("ENCOUNTER_END", 1234)
     assert o.Timers.running is None and not g.OrihimeTimersFrame.shown
+
+
+TIMELINE = r"""
+Enum = Enum or {}
+Enum.EncounterTimelineEventSource = { Encounter = 0, Script = 1, EditMode = 2 }
+SECRET = {}
+issecretvalue = function(v) return v == SECRET end
+LEFT = {}
+C_EncounterTimeline = {
+  IsFeatureAvailable = function() return true end, IsFeatureEnabled = function() return true end,
+  GetEventTimeRemaining = function(id) return LEFT[id] end,
+}
+WARN_SHOWN = true
+C_EncounterWarnings = { GetWarningsShown = function() return WARN_SHOWN end }
+"""
+
+
+def test_game_timeline_warns_before_each_spell_and_voices_boss_warnings() -> None:
+    lua, g, ns, o = load_ori("retail", TIMELINE)
+    g.FIRE("ENCOUNTER_START", 2900, "Reine des ombres")
+    g.FIRE("ENCOUNTER_TIMELINE_EVENT_ADDED", lua.eval(
+        "{ id = 7, source = 0, spellName = 'Lame du néant', spellID = 444, duration = 12 }"))
+    g.FIRE("ENCOUNTER_TIMELINE_EVENT_ADDED", lua.eval("{ id = 8, source = 1, spellName = 'à nous', duration = 3 }"))
+    g.FIRE("ENCOUNTER_TIMELINE_EVENT_ADDED", lua.eval("{ id = 9, source = 0, spellName = SECRET, duration = 30 }"))
+    lua.execute("LEFT[7] = 8")
+    g.RUN_TICKERS(1)
+    assert o.history[1] is None or o.history[1].event != "timer"
+    lua.execute("LEFT[7] = 4.2")
+    g.RUN_TICKERS(1)
+    assert o.history[1].event == "timer" and o.history[1].text == "Dans 5 s : Lame du néant"
+    g.RUN_TICKERS(1)
+    assert len([1 for i in range(1, len(o.history) + 1) if o.history[i].event == "timer"]) == 1   # une seule fois
+    assert o.Timeline.events[8] is None                     # nos propres ajouts (source Script) ignorés
+    assert o.Timeline.events[9].name is None and o.Timeline.stats.secret >= 1   # secret : jamais deviné
+    g.FIRE("ENCOUNTER_WARNING", lua.eval("{ text = 'La reine canalise !', isDeadly = true }"))
+    assert o.history[1].event == "avertissement" and o.history[1].text == "La reine canalise !"
+    # le jeu affiche déjà l'avertissement : Orihime ne le répète pas au milieu de l'écran
+    assert "La reine canalise" not in (g.OrihimeAlertFrame.text.text or "")
+    lua.execute("NOW = NOW + 40")
+    g.FIRE("ENCOUNTER_TIMELINE_EVENT_ADDED", lua.eval(
+        "{ id = 10, source = 0, spellName = 'Lame du néant', spellID = 444, duration = 12 }"))
+    g.FIRE("ENCOUNTER_END", 2900, "Reine des ombres", 16, 20, 1)
+    book = g.OrihimeDB.frise[2900]
+    spell = book.spells["s444"]
+    assert (book.kills, book.pulls, spell.first, spell.every, spell.n) == (1, 1, 12, 40, 2)
+    g.SlashCmdList.ORIHIME("frise")
+    assert any("Reine des ombres" in x and "1 victoires" in x for x in g.LOGS.values())
+
+
+def test_timeline_is_skipped_where_the_game_has_none() -> None:
+    lua, g, ns, o = load_ori("classic")
+    g.FIRE("ENCOUNTER_START", 1, "Boss")
+    assert o.Timeline.encounter is None
+    g.SlashCmdList.ORIHIME("frise")
+    assert any("pas de frise" in x for x in g.LOGS.values())
 
 
 # --------------------------------------------------------------------------- fenêtres et boutons de la minicarte

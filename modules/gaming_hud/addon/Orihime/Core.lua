@@ -29,6 +29,7 @@ O.EVENTS = {
     { id = "allie_mort", label = "Allié mort", color = "ff3333", urgent = true },
     { id = "regle", label = "Vos alertes", color = "9fd3ff" },
     { id = "timer", label = "Timers de boss", color = "ffaa55" },
+    { id = "avertissement", label = "Avertissements du boss", color = "ff7744" },
     { id = "fin_combat", label = "Fin de combat", color = "9d9d9d" },
 }
 O.EVENT = {}
@@ -104,7 +105,7 @@ function O.Emit(event, info)
     if not info.force and O.last[key] and now - O.last[key] < (info.cooldown or s.cooldown) then return false end
     O.last[key] = now
     local e = O.EVENT[event] or { label = event, color = "ffffff" }
-    if info.text then O.Show(info.text, info.color or e.color) end
+    if info.text and not info.silent then O.Show(info.text, info.color or e.color) end   -- silent : le jeu l'affiche déjà
     if O.Voice then O.Voice.Play(info.voice or event, e.urgent or info.urgent) end
     if O.Bridge then O.Bridge.Write(event, info) end
     table.insert(O.history, 1, { event = event, text = info.text, t = now })
@@ -127,7 +128,8 @@ if Chat then
     R({ name = "alertes", aliases = { "alerte" }, args = "[nom on|off]", group = "Alertes",
         summary = "la liste des alertes et leur état",
         details = { "Exemple : /ori alerte aggro off — plus d'alerte d'aggro.",
-                    "Noms : interruption, pv_bas, ressource_basse, proc, aggro, dissipation, allie_mort, regle, timer." } })
+                    "Noms : interruption, pv_bas, ressource_basse, proc, aggro, dissipation, allie_mort, regle, timer,",
+                    "avertissement." } })
     R({ name = "seuil", args = "pv|ressource <pourcentage>", group = "Alertes",
         summary = "seuils des alertes PV bas (35 %) et ressource basse (20 %)" })
     R({ name = "interruption", args = "[n°]", group = "Alertes",
@@ -150,6 +152,10 @@ if Chat then
     R({ name = "regles", aliases = { "règles" }, group = "Vos alertes",
         summary = "les alertes écrites dans WoW Assistant (Orihime_Regles)" })
     R({ name = "timers", group = "Vos alertes", summary = "les timers de boss appris de vos journaux de combat" })
+    R({ name = "frise", aliases = { "timeline" }, group = "Vos alertes",
+        summary = "la frise de boss du jeu (Retail) : état et rencontres notées",
+        details = { "Sur Retail, le jeu fournit sa propre frise des sorts de boss : Orihime prévient 5 s avant chacun",
+                    "et donne une voix aux avertissements, sans rien répéter à l'écran." } })
     R({ name = "diag", args = "[canal]", group = "Diagnostic",
         summary = "ce que chaque alerte peut voir sur cette version du jeu" })
     R({ name = "aide", aliases = { "help", "?" }, args = "[commande|tout]", group = "Aide", summary = "l'aide détaillée" })
