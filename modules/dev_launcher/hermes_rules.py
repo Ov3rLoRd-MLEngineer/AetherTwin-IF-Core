@@ -57,8 +57,11 @@ SERVER_RULES: dict[str, str] = {
                        "existant (noms, personnages, cartes, musiques).",
     "aethertwin_dev": "Lanceur de développement d'AetherTwin : regarde l'état avant d'agir.",
 }
-ARTCRAFT = ("Applications ArtCraft (artcraft_*) : découvre les commandes (command_list) et inspecte le document "
-            "avant de le modifier ; regarde le résultat (rendu) avant de dire que c'est fait.")
+ARTCRAFT = ("Applications ArtCraft (artcraft_*) : découvre les commandes (command_list ou list_commands) et "
+            "inspecte le document avant de le modifier ; un nouveau document s'ouvre par new_document (ou doc_new) "
+            "et le texte s'écrit au curseur avec type_text ; enregistre dans le dossier d'échange (seul dossier "
+            "accessible), puis regarde le résultat (rendu) avant de dire que c'est fait. N'affirme jamais qu'une "
+            "action est impossible sans avoir essayé les outils.")
 
 
 def mcp_servers(config_text: str) -> list[str]:

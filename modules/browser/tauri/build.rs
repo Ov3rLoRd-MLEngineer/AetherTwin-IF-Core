@@ -1,9 +1,11 @@
 fn main() {
-    // Commandes de l'application déclarées : chacune ne s'ouvre qu'aux webviews qui la reçoivent par une capacité
-    // (capabilities/barre.json : la barre seulement ; les pages web n'en reçoivent aucune).
+    // Commandes de l'application dÃ©clarÃ©es : chacune ne s'ouvre qu'aux webviews qui la reÃ§oivent par une capacitÃ©
+    // (capabilities/barre.json : la barre seulement ; les pages web n'en reÃ§oivent aucune).
     let commands = &[
         "etat",
         "nouvel_onglet",
+        "rouvrir_onglet",
+        "favori",
         "fermer_onglet",
         "activer_onglet",
         "aller",

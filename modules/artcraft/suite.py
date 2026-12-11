@@ -225,7 +225,7 @@ class Suite:
                 safe_extract(target, folder)
                 target.unlink(missing_ok=True)
                 state[app] = {"version": tag, "kind": "portable", "date": time.strftime("%Y-%m-%d %H:%M")}
-                job.update(step=f"{CATALOG[app][0]} {tag} installé")
+                job.update(step=f"{CATALOG[app][0]} {tag} installé" + self._relink(app))
             else:
                 state[app] = {"version": tag, "kind": "msi", "date": time.strftime("%Y-%m-%d %H:%M")}
                 job.update(step="installateur Windows ouvert : termine l'installation dans sa fenêtre")
@@ -283,6 +283,7 @@ class Suite:
         _exe, cli = self.find_exe(key)
         if not cli:
             raise ValueError(f"outil en ligne de commande {key}-cli introuvable : installe {CATALOG[key][0]} d'abord")
+        cli = str(Path(cli).resolve())   # Hermes et Claude Code lancent l'outil depuis un autre dossier
         # Sans dossier accordé, le serveur sans interface ne peut lire ni écrire aucun fichier : on lui donne le
         # dossier d'échange (lecture et écriture), et seulement lui, si sa version connaît ces options.
         work = (self.root / "echange").resolve()
@@ -306,14 +307,35 @@ class Suite:
         return self._help[cli]
 
     def hermes(self, app: Any, register: bool = False) -> dict[str, Any]:
+        """État du branchement chez Hermes ; `register` le fait, ou corrige un chemin périmé."""
         from modules.dev_launcher import hermes_link
         from modules.genesis_lab.sources import hermes_exe
 
         info = self.mcp(app)
         exe = hermes_exe()
         result: dict[str, Any] = {}
-        if register:
-            result = hermes_link.register_server(exe, info["name"], info["args"], command=info["command"])
         config = hermes_link.hermes_home() / "config.yaml"
         text = config.read_text(encoding="utf-8", errors="replace") if config.is_file() else ""
-        return {**info, **result, "installe": bool(exe), "branche": hermes_link.registered(text, info["name"])}
+        if register:
+            if hermes_link.registered(text, info["name"]):
+                result = hermes_link.refresh_server(exe, info["name"], info["args"], command=info["command"])
+            else:
+                result = hermes_link.register_server(exe, info["name"], info["args"], command=info["command"])
+            text = config.read_text(encoding="utf-8", errors="replace") if config.is_file() else ""
+        branche = hermes_link.registered(text, info["name"])
+        current = hermes_link.server_command(text, info["name"]) if branche else ""
+        a_jour = branche and os.path.normcase(current) == os.path.normcase(info["command"])
+        return {**info, **result, "installe": bool(exe), "branche": branche, "a_jour": a_jour}
+
+    def _relink(self, app: str) -> str:
+        """Après une mise à jour portable : le chemin de l'outil change (dossier à la nouvelle version). Un
+        branchement Hermes existant est corrigé ; jamais bloquant pour l'installation."""
+        try:
+            from modules.dev_launcher import hermes_link
+            from modules.genesis_lab.sources import hermes_exe
+
+            info = self.mcp(app)
+            done = hermes_link.refresh_server(hermes_exe(), info["name"], info["args"], command=info["command"])
+            return " ; branchement Hermes mis à jour" if done.get("mis_a_jour") else ""
+        except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
+            return f" ; branchement Hermes à refaire ({exc})"

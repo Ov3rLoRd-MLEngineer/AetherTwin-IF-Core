@@ -6,9 +6,11 @@ Le moteur de formules et les analyses sont en Python (`formula.py`, `analysis.py
 Commandes (`POST /modules/data_lab/command/<commande>`, ou bus `module.data_lab.cmd.<commande>`) :
 
     recalc      {"cells"}                                   valeurs affichées de toutes les cellules
+                Toute commande à "cells" accepte aussi "sheet" (nom de cette feuille) et "sheets" ({nom: cellules}
+                des autres feuilles du classeur) : les formules lisent alors « Feuil2!A1 » ou « 'Mes ventes'!B2:B9 ».
     functions   {}                                          noms des fonctions connues
-    list {}  ·  load {"name"}  ·  save {"name", "cells", "widths"?, "charts"?}  ·  delete {"name"}
-    import      {"filename", "data" (base64)}               CSV, TSV ou Excel .xlsx → cellules
+    list {}  ·  load {"name"}  ·  save {"name", "cells", "sheet_name"?, "sheets"?, "widths"?, "charts"?}  ·  delete
+    import      {"filename", "data" (base64)}               CSV, TSV ou Excel .xlsx (toutes ses feuilles) → cellules
     export_csv  {"cells", "separator"?}                     texte CSV des valeurs
     sweep       {"cells", "input", "start", "stop", "steps", "outputs", "input2"?, …}
     montecarlo  {"cells", "inputs", "outputs", "runs"?, "threshold"?, "seed"?}
@@ -28,8 +30,8 @@ from typing import Any
 
 from core.module_api import Event, Health, ModuleBase
 from modules.data_lab import agent, analysis
-from modules.data_lab.formula import Err, Sheet, display
-from modules.data_lab.workbooks import DATA_DIR, REPO_ROOT, Store, export_csv, import_file
+from modules.data_lab.formula import Cells, Err, Sheet, display
+from modules.data_lab.workbooks import DATA_DIR, REPO_ROOT, Store, export_csv, import_book
 
 MCP_NAME = "aethertwin_donnees"
 MCP_SCRIPT = REPO_ROOT / "modules" / "data_lab" / "mcp_server.py"
@@ -85,6 +87,8 @@ class DataLabModule(ModuleBase):
     def run(self, command: str, p: dict[str, Any]) -> Any:
         """Exécute une commande (aussi appelée directement par les tests)."""
         cells = p.get("cells") or {}
+        if p.get("sheets") and command != "save":
+            cells = Cells(cells, str(p.get("sheet") or "Feuil1"), p.get("sheets"))
         if command == "recalc":
             return recalc(cells)
         if command == "list":
@@ -92,7 +96,8 @@ class DataLabModule(ModuleBase):
         if command == "load":
             return self.store.load(p.get("name"))
         if command == "save":
-            return self.store.save(p.get("name"), cells, {k: p[k] for k in ("widths", "charts") if k in p})
+            return self.store.save(p.get("name"), cells,
+                                   {k: p[k] for k in ("widths", "charts", "sheet_name", "sheets") if k in p})
         if command == "delete":
             return self.store.delete(p.get("name"))
         if command == "import":
@@ -100,7 +105,7 @@ class DataLabModule(ModuleBase):
                 data = base64.b64decode(str(p.get("data", "")), validate=True)
             except (binascii.Error, ValueError):
                 raise ValueError("fichier illisible (base64 attendu)") from None
-            return {"cells": import_file(str(p.get("filename", "")), data)}
+            return import_book(str(p.get("filename", "")), data)
         if command == "export_csv":
             return {"csv": export_csv(cells, str(p.get("separator") or ";"))}
         if command == "sweep":

@@ -23,6 +23,24 @@ from typing import Any
 MAX_COLS = 52        # A … AZ
 MAX_ROWS = 2000
 REF = re.compile(r"\$?([A-Z]{1,2})\$?(\d{1,4})")
+SHEET_NAME = re.compile(r"[^\W\d][\w .\-]{0,30}")   # Feuil2, Ventes 2026, données_brutes…
+
+
+def clean_sheet_name(name: Any) -> str:
+    text = str(name or "").strip()
+    if not SHEET_NAME.fullmatch(text) or text != text.rstrip("."):
+        raise SheetError(f"nom de feuille invalide : {name!r} (lettre d'abord, puis lettres, chiffres, espaces, _ - .)")
+    return text
+
+
+class Cells(dict):
+    """Cellules d'une feuille qui connaît aussi les autres feuilles de son classeur (références « Feuil2!A1 »)."""
+
+    def __init__(self, cells: dict[str, Any], name: str = "Feuil1", others: dict[str, Any] | None = None) -> None:
+        super().__init__(cells or {})
+        self.name = clean_sheet_name(name or "Feuil1")
+        self.others = {clean_sheet_name(k): dict(v or {}) for k, v in (others or {}).items()
+                       if clean_sheet_name(k).lower() != self.name.lower()}
 
 
 class SheetError(ValueError):
@@ -119,6 +137,7 @@ TOKEN = re.compile(r"""
     (?P<ws>\s+)
   | (?P<num>(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?)
   | (?P<str>"([^"]|"")*")
+  | (?P<xref>('[^'!]{1,31}'|[^\W\d][\w.]{0,30})!\$?[A-Za-z]{1,2}\$?\d{1,4}(:\$?[A-Za-z]{1,2}\$?\d{1,4})?)
   | (?P<range>\$?[A-Za-z]{1,2}\$?\d{1,4}:\$?[A-Za-z]{1,2}\$?\d{1,4})
   | (?P<ref>\$?[A-Za-z]{1,2}\$?\d{1,4}(?![A-Za-z0-9_.(]))
   | (?P<name>[A-Za-z_][A-Za-z0-9_.]*)
@@ -219,6 +238,13 @@ class Parser:
             return ("num", float(text))
         if kind == "str":
             return ("str", text[1:-1].replace('""', '"'))
+        if kind == "xref":
+            sheet, _, target = text.rpartition("!")
+            sheet = clean_sheet_name(sheet.strip("'"))
+            target = target.upper().replace("$", "")
+            for part in target.split(":"):
+                parse_ref(part)
+            return ("xrange" if ":" in target else "xref", sheet, target)
         if kind == "range":
             a, b = text.upper().replace("$", "").split(":")
             parse_ref(a)
@@ -523,7 +549,14 @@ class Sheet:
     """Une feuille : contenus bruts → valeurs. `rng` rend les tirages aléatoires reproductibles."""
 
     def __init__(self, cells: dict[str, Any], overrides: dict[str, Any] | None = None,
-                 rng: random.Random | None = None) -> None:
+                 rng: random.Random | None = None, _book: dict[str, Sheet] | None = None) -> None:
+        self.name = getattr(cells, "name", "Feuil1")
+        others = getattr(cells, "others", {})
+        # toutes les feuilles du classeur partagent ce registre : un cycle entre feuilles se voit aussi
+        self.book: dict[str, Any] = _book if _book is not None else {}
+        self.book[self.name.lower()] = self
+        for k, v in others.items():
+            self.book.setdefault(k.lower(), (k, v))
         self.raw: dict[str, Any] = {}
         for k, v in (cells or {}).items():
             c, r = parse_ref(k)
@@ -534,6 +567,14 @@ class Sheet:
         self.cache: dict[str, Any] = {}
         self.visiting: set[str] = set()
         self.ast: dict[str, Any] = {}
+
+    def sheet(self, name: str) -> Sheet:
+        entry = self.book.get(name.lower())
+        if entry is None:
+            raise Raise(REFE)
+        if isinstance(entry, tuple):   # feuille pas encore ouverte : on la construit à la demande
+            entry = Sheet(Cells(entry[1], entry[0]), rng=self.rng, _book=self.book)
+        return entry
 
     def formula_ast(self, ref: str) -> Any:
         if ref not in self.ast:
@@ -586,6 +627,11 @@ class Sheet:
             return v
         if kind == "range":
             return [self.value(r) for r in range_cells(n[1])]
+        if kind == "xref":
+            return self.sheet(n[1]).value(n[2])
+        if kind == "xrange":
+            other = self.sheet(n[1])
+            return [other.value(r) for r in range_cells(n[2])]
         if kind == "var":
             if x is None:
                 raise Raise(NAME)

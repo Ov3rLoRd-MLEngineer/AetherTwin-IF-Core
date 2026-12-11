@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-favori"
+description = "Enables the favori command without any pre-configured scope."
+commands.allow = ["favori"]
+
+[[permission]]
+identifier = "deny-favori"
+description = "Denies the favori command without any pre-configured scope."
+commands.deny = ["favori"]

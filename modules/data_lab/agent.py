@@ -11,7 +11,7 @@ from typing import Any
 
 from modules.data_lab import analysis
 from modules.data_lab.formula import Raise, Sheet, display, parse_formula, range_cells
-from modules.data_lab.workbooks import Store, clean_cells, table_to_cells
+from modules.data_lab.workbooks import Store, book_cells, clean_cells, table_to_cells
 
 S = {"type": "string"}
 NUM = {"type": "number"}
@@ -54,7 +54,7 @@ TOOL_SPECS: list[dict[str, Any]] = [
 
 
 def _book_cells(store: Store, name: Any) -> dict[str, Any]:
-    return store.load(name)["cells"] if name else {}
+    return book_cells(store.load(name)) if name else {}
 
 
 def call_tool(store: Store, name: str, args: dict[str, Any]) -> dict[str, Any]:
@@ -70,17 +70,19 @@ def call_tool(store: Store, name: str, args: dict[str, Any]) -> dict[str, Any]:
                                 for r in refs if r in cells}}
         elif name in ("data_write_cells", "data_write_table"):
             try:
-                cells = store.load(book)["cells"]
+                loaded = store.load(book)
             except ValueError:
-                cells = {}
+                loaded = {}
+            cells = dict(loaded.get("cells") or {})
+            keep = {k: loaded[k] for k in ("widths", "charts", "sheet_name", "sheets") if k in loaded}
             new = clean_cells(args.get("cells") or {}) if name == "data_write_cells" else \
                 table_to_cells(list(args.get("rows") or []), str(args.get("origin") or "A1"))
             for k, v in (args.get("cells") or {}).items() if name == "data_write_cells" else []:
                 if v in (None, ""):
                     cells.pop(str(k).upper(), None)
             cells.update(new)
-            store.save(book, cells)
-            sheet = Sheet(cells)
+            store.save(book, cells, keep)
+            sheet = Sheet(book_cells({**keep, "cells": cells}))
             result = {"name": book, "written": {r: display(sheet.value(r)) for r in new}}
         elif name == "data_evaluate":
             node = parse_formula(str(args.get("formula", "")))

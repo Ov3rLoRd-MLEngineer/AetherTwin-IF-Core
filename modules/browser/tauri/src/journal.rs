@@ -28,13 +28,34 @@ pub struct Telechargement {
     /// "en cours", "terminé" ou "échec"
     pub state: String,
     pub time: u64,
+    /// octets reçus et taille totale (0 : inconnue), pendant le téléchargement
+    #[serde(default)]
+    pub recu: u64,
+    #[serde(default)]
+    pub total: u64,
 }
+
+/// Favori, au format de `bookmarks.json` (le même fichier que modules/browser/bookmarks.py).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Favori {
+    pub url: String,
+    #[serde(default)]
+    pub title: String,
+    #[serde(default)]
+    pub folder: String,
+}
+
+/// Dossier des favoris ajoutés par l'étoile de la barre.
+pub const DOSSIER_BARRE: &str = "Barre de favoris";
+/// Favoris montrés dans la barre au plus.
+pub const MAX_BARRE: usize = 30;
 
 #[derive(Default)]
 pub struct Journal {
     pub dir: Option<PathBuf>,
     pub visits: Vec<Visite>,
     pub downloads: Vec<Telechargement>,
+    pub favoris: Vec<Favori>,
 }
 
 pub fn now() -> u64 {
@@ -60,6 +81,7 @@ impl Journal {
         if let Some(dir) = &journal.dir {
             journal.visits = read_list(&dir.join("historique.json"));
             journal.downloads = read_list(&dir.join("telechargements.json"));
+            journal.favoris = read_list(&dir.join("bookmarks.json"));
             // un téléchargement « en cours » au moment d'un arrêt n'a jamais fini
             for d in journal.downloads.iter_mut().filter(|d| d.state == "en cours") {
                 d.state = "interrompu".into();
@@ -122,7 +144,14 @@ impl Journal {
     }
 
     pub fn download_started(&mut self, url: &str, path: &str, time: u64) {
-        self.downloads.push(Telechargement { url: url.into(), path: path.into(), state: "en cours".into(), time });
+        self.downloads.push(Telechargement {
+            url: url.into(),
+            path: path.into(),
+            state: "en cours".into(),
+            time,
+            recu: 0,
+            total: 0,
+        });
         let extra = self.downloads.len().saturating_sub(MAX_DOWNLOADS);
         self.downloads.drain(..extra);
         self.save_downloads();
@@ -136,6 +165,64 @@ impl Journal {
             }
             self.save_downloads();
         }
+    }
+
+    /// Octets reçus d'un téléchargement en cours (gardés en mémoire ; écrits avec la fin du téléchargement).
+    pub fn download_progress(&mut self, url: &str, recu: u64, total: u64) -> bool {
+        match self.downloads.iter_mut().rev().find(|d| d.url == url && d.state == "en cours") {
+            Some(d) => {
+                d.recu = recu;
+                d.total = total;
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// Progression globale des téléchargements en cours, en pour cent (rien si aucune taille n'est connue).
+    pub fn downloads_percent(&self) -> Option<u64> {
+        let running = self.downloads.iter().filter(|d| d.state == "en cours" && d.total > 0);
+        let (recu, total) = running.fold((0u64, 0u64), |(r, t), d| (r + d.recu.min(d.total), t + d.total));
+        crate::progression::pourcent(recu, total)
+    }
+
+    /// Favoris de la barre : ceux d'un dossier « barre » (export d'Edge, Chrome ou Firefox, ou ajoutés par
+    /// l'étoile), sinon les premiers favoris importés.
+    pub fn bar_favorites(&self) -> Vec<Favori> {
+        let barre = |f: &&Favori| {
+            let d = f.folder.to_lowercase();
+            d.contains("barre") || d.contains("bar") || d.contains("toolbar")
+        };
+        let mut list: Vec<Favori> = self.favoris.iter().filter(barre).cloned().collect();
+        if list.is_empty() {
+            list = self.favoris.clone();
+        }
+        list.truncate(MAX_BARRE);
+        list
+    }
+
+    pub fn is_favorite(&self, url: &str) -> bool {
+        self.favoris.iter().any(|f| f.url == url)
+    }
+
+    /// Étoile de la barre : ajoute la page aux favoris, ou la retire si elle y est déjà. Renvoie vrai si ajoutée.
+    /// Le fichier est relu juste avant : un import fait entre-temps par l'outil des favoris n'est pas perdu.
+    pub fn toggle_favorite(&mut self, url: &str, title: &str) -> Option<bool> {
+        if !(url.starts_with("http://") || url.starts_with("https://")) {
+            return None;
+        }
+        let dir = self.dir.clone()?;
+        self.favoris = read_list(&dir.join("bookmarks.json"));
+        let added = !self.is_favorite(url);
+        if added {
+            let title = if title.trim().is_empty() { url } else { title.trim() };
+            self.favoris.push(Favori { url: url.into(), title: title.into(), folder: DOSSIER_BARRE.into() });
+        } else {
+            self.favoris.retain(|f| f.url != url);
+        }
+        let _ = std::fs::create_dir_all(&dir);
+        write_list(&dir.join("bookmarks.json"), &self.favoris);
+        Some(added)
     }
 
     pub fn downloads_running(&self) -> usize {
@@ -203,13 +290,16 @@ background:#121217;color:#e8e4d8;border:1px solid #33333f;border-radius:6px;font
 .h{color:#9a968c;width:48px;flex:none}.t{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}\
 a{color:#e8e4d8;text-decoration:none}a:hover{text-decoration:underline}\
 .u{color:#7d7a72;font-size:12px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:40%}\
-.s{width:90px;flex:none;color:#c9a45c}.vide{color:#9a968c}";
+.s{width:120px;flex:none;color:#c9a45c}.vide{color:#9a968c}";
 
 const PAGE_SCRIPT: &str = r#"
 const $ = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
 const jour = (t) => new Date(t * 1000).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 const heure = (t) => new Date(t * 1000).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
 const nom = (p) => p.split(/[\\/]/).pop() || p;
+const taille = (o) => o >= 1e9 ? (o / 1e9).toFixed(1) + " Go" : o >= 1e6 ? (o / 1e6).toFixed(1) + " Mo" : Math.max(1, Math.round(o / 1e3)) + " ko";
+const etat = (e) => e.state !== "en cours" || !e.recu ? e.state
+  : e.total ? e.state + " " + Math.floor(Math.min(e.recu, e.total) * 100 / e.total) + " %" : e.state + " " + taille(e.recu);
 function rendre() {
   const q = document.getElementById("q").value.trim().toLowerCase();
   const liste = document.getElementById("liste");
@@ -226,7 +316,7 @@ function rendre() {
       const a = $("a", "t", e.title || e.url); a.href = e.url; a.title = e.url;
       l.append(a, $("span", "u", new URL(e.url).host));
     } else {
-      l.append($("span", "s", e.state), $("span", "t", nom(e.path) || e.url));
+      l.append($("span", "s", etat(e)), $("span", "t", nom(e.path) || e.url));
       const u = $("span", "u", e.path || e.url); u.title = e.url; l.append(u);
     }
     liste.append(l);
@@ -312,9 +402,33 @@ mod tests {
         assert_eq!(j.downloads[0].state, "terminé");
         assert_eq!(j.downloads[0].path, "C:/Users/x/Downloads/a (1).pdf");
         assert_eq!(j.downloads_running(), 1);
+        assert_eq!(j.downloads_percent(), None);
+        assert!(j.download_progress("https://e.fr/b.zip", 250, 1000));
+        assert!(!j.download_progress("https://e.fr/a.pdf", 1, 1)); // déjà fini
+        assert_eq!(j.downloads_percent(), Some(25));
         // arrêt pendant le second : il revient « interrompu »
         let again = Journal::load(Some(dir.clone()));
         assert_eq!(again.downloads[1].state, "interrompu");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn favoris_de_la_barre() {
+        let dir = temp("fav");
+        let mut j = Journal::load(Some(dir.clone()));
+        assert!(j.bar_favorites().is_empty());
+        // fichier écrit par l'import des favoris (bookmarks.py), sans dossier « barre »
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("bookmarks.json"), r#"[{"url": "https://a.fr/", "title": "A", "folder": "Jeux"}]"#).unwrap();
+        assert_eq!(j.toggle_favorite("https://b.fr/", " B "), Some(true));
+        assert_eq!(j.favoris.len(), 2, "l'import fait entre-temps est gardé");
+        assert_eq!(j.bar_favorites().len(), 1);
+        assert_eq!(j.bar_favorites()[0].title, "B");
+        assert!(j.is_favorite("https://b.fr/"));
+        assert_eq!(j.toggle_favorite("https://b.fr/", ""), Some(false));
+        assert_eq!(j.bar_favorites()[0].url, "https://a.fr/", "sans dossier barre : les premiers favoris");
+        assert_eq!(j.toggle_favorite("file:///D:/accueil.html", ""), None);
+        assert_eq!(Journal::load(Some(dir.clone())).favoris.len(), 1);
         let _ = std::fs::remove_dir_all(dir);
     }
 

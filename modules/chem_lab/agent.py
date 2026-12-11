@@ -46,6 +46,15 @@ TOOL_SPECS: list[dict[str, Any]] = [
            "v_analyte_ml": {"type": "number"}, "c_titrant": {"type": "number", "description": "mol/L"},
            "pka": NUM, "points": {"type": "integer", "description": "points de la courbe (41 par défaut ici)."}},
           ["analyte", "c_analyte", "v_analyte_ml", "c_titrant"]),
+    _spec("chem_polyacid", "Acide polyprotique (H3PO4, H2CO3, H2SO3, H2C2O4, H2S, C6H8O7 ou pKa donnés) : pH exact "
+          "et part de chaque forme ; avec c_titrant et v_analyte_ml, simule aussi son titrage par NaOH "
+          "(volumes et pH des équivalences, sauts visibles ou non, demi-équivalences).",
+          {"concentration": {"type": "number", "description": "mol/L"},
+           "acid": {"type": "string", "description": "formule d'un acide connu, ex. H3PO4"},
+           "pkas": {"type": "array", "items": {"type": "number"},
+                    "description": "pKa croissants, si l'acide n'est pas connu"},
+           "v_analyte_ml": NUM, "c_titrant": {"type": "number", "description": "mol/L de NaOH (titrage)"}},
+          ["concentration"]),
     _spec("chem_dilution", "C1·V1 = C2·V2 : donne trois grandeurs sur quatre, la quatrième est calculée.",
           {"c1": NUM, "v1": NUM, "c2": NUM, "v2": NUM}, []),
     _spec("chem_preparation", "Masse de solide à peser pour préparer un volume de solution à une concentration.",
@@ -73,6 +82,12 @@ def call_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
             result = solutions.titration(str(args.get("analyte")), args.get("c_analyte"), args.get("v_analyte_ml"),
                                          args.get("c_titrant"), args.get("pka"), points=int(args.get("points") or 41))
             result = {k: v for k, v in result.items() if k != "all_indicators"}
+        elif name == "chem_polyacid":
+            result = solutions.polyprotic_ph(args.get("concentration"), args.get("acid"), args.get("pkas"))
+            if args.get("c_titrant") and args.get("v_analyte_ml"):
+                t = solutions.polyprotic_titration(args.get("concentration"), args.get("v_analyte_ml"),
+                                                   args.get("c_titrant"), args.get("acid"), args.get("pkas"), points=41)
+                result["titration"] = {k: v for k, v in t.items() if k != "all_indicators"}
         elif name == "chem_dilution":
             result = solutions.dilution(args.get("c1"), args.get("v1"), args.get("c2"), args.get("v2"))
         elif name == "chem_preparation":

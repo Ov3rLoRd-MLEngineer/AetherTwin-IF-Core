@@ -298,10 +298,28 @@
   // ==================== titrage ====================
   const T = { data: null, v: 0, playing: false, raf: 0, indicators: [] };
   fillCouples($("ti-preset"), "ti-pka");
+  let POLY = null;   // acides polyprotiques connus (module chem_lab)
+  async function fillPoly() {
+    if (!POLY) POLY = await call("polyacids");
+    const select = $("ti-preset");
+    select.replaceChildren();
+    for (const [f, a] of Object.entries(POLY)) {
+      const o = el("option", "", `${f} — ${a.name}`); o.value = f; select.append(o);
+    }
+    const other = el("option", "", "autre (pKa ci-dessous)"); other.value = ""; select.append(other);
+    select.onchange = () => { if (select.value) $("ti-pkas").value = POLY[select.value].pkas.map((x) => String(x).replace(".", ",")).join(" ; "); };
+    select.onchange();
+  }
   function kindChanged() {
     const k = $("ti-kind").value;
-    $("ti-pka").disabled = $("ti-preset").disabled = !k.endsWith("faible");
-    $("ti-titrant-label").textContent = k.startsWith("acide") ? "C de la soude NaOH (mol/L)" : "C de l'acide HCl (mol/L)";
+    const poly = k === "polyacide";
+    document.querySelectorAll("#ti-form .poly").forEach((n) => { n.hidden = !poly; });
+    $("ti-pka").hidden = poly; $("ti-pka").previousElementSibling.hidden = poly;
+    if (poly) { fillPoly().catch((e) => fail($("ti-out"), e)); }
+    else if ($("ti-preset").onchange) { $("ti-preset").onchange = null; $("ti-preset").replaceChildren(); fillCouples($("ti-preset"), "ti-pka"); }
+    $("ti-pka").disabled = !k.endsWith("faible");
+    $("ti-preset").disabled = !(k.endsWith("faible") || poly);
+    $("ti-titrant-label").textContent = k.startsWith("acide") || poly ? "C de la soude NaOH (mol/L)" : "C de l'acide HCl (mol/L)";
     if (k === "base_faible" && Number($("ti-pka").value) < 7) $("ti-pka").value = 9.25;
     if (k === "acide_faible" && Number($("ti-pka").value) > 7) $("ti-pka").value = 4.76;
   }
@@ -364,6 +382,17 @@
     g.fillStyle = css("--second");
     g.fillText(`équivalence : ${fmt(T.data.v_eq_ml, 2)} mL, pH ${fmt(T.data.ph_eq, 2)}`, Math.min(X(T.data.v_eq_ml) + 6, w - 230), TOP + 14);
     if (T.data.analyte.endsWith("faible")) g.fillText(`½ équiv. : pH = ${fmt(T.data.ph_half, 2)} = pKa`, X(T.data.v_half_ml) + 6, TOP + 30);
+    if (T.data.equivalences) {   // acide polyprotique : une ligne par équivalence, pâle si le saut ne se voit pas
+      g.setLineDash([5, 4]);
+      T.data.equivalences.slice(1).forEach((e, i) => {
+        g.strokeStyle = css("--second"); g.globalAlpha = e.visible ? 1 : 0.4;
+        g.beginPath(); g.moveTo(X(e.v_ml), TOP); g.lineTo(X(e.v_ml), h - B); g.stroke();
+        g.fillStyle = css("--second");
+        g.fillText(`${e.n}e équiv. : ${fmt(e.v_ml, 2)} mL, pH ${fmt(e.ph, 2)}${e.visible ? "" : " (pas de saut)"}`, Math.min(X(e.v_ml) + 6, w - 260), TOP + 30 + 16 * i);
+        g.globalAlpha = 1;
+      });
+      g.setLineDash([]);
+    }
     // courbe complète en pâle, partie déjà versée en couleur
     g.lineWidth = 1.5; g.strokeStyle = css("--line-2");
     g.beginPath(); T.data.curve.forEach(([v, p], i) => (i ? g.lineTo(X(v), Y(p)) : g.moveTo(X(v), Y(p)))); g.stroke();
@@ -434,8 +463,18 @@
     ev.preventDefault();
     const kind = $("ti-kind").value;
     try {
-      T.data = await call("titration", { analyte: kind, c_analyte: Number($("ti-ca").value), v_analyte_ml: Number($("ti-va").value),
-        c_titrant: Number($("ti-ct").value), pka: kind.endsWith("faible") ? Number($("ti-pka").value) : null });
+      if (kind === "polyacide") {
+        const pkas = $("ti-pkas").value.split(/[;\s]+/).filter(Boolean).map((x) => Number(x.replace(",", ".")));
+        const r = await call("polytitration", { c_analyte: Number($("ti-ca").value), v_analyte_ml: Number($("ti-va").value),
+          c_titrant: Number($("ti-ct").value), acid: $("ti-preset").value || null, pkas: $("ti-preset").value ? null : pkas });
+        const e1 = r.equivalences[0], h1 = r.half_equivalences[0];
+        const near = r.curve.filter(([v]) => Math.abs(v - e1.v_ml) <= e1.v_ml * 0.03).map(([, p]) => p);
+        T.data = { ...r, analyte: "polyacide", v_eq_ml: e1.v_ml, ph_eq: e1.ph, v_half_ml: h1.v_ml, ph_half: h1.ph,
+          jump: [Math.min(...near), Math.max(...near)], indicators: e1.indicators };
+      } else {
+        T.data = await call("titration", { analyte: kind, c_analyte: Number($("ti-ca").value), v_analyte_ml: Number($("ti-va").value),
+          c_titrant: Number($("ti-ct").value), pka: kind.endsWith("faible") ? Number($("ti-pka").value) : null });
+      }
       T.v = 0; T.playing = false; $("ti-play").textContent = "▶ Verser";
       if (!T.indicators.length) {
         T.indicators = T.data.all_indicators;
@@ -445,10 +484,19 @@
       const out = $("ti-out");
       const chips = el("div", "indic");
       for (const n of T.data.indicators) chips.append(el("span", "", n));
-      out.replaceChildren(
-        el("div", "result", `Véq = ${fmt(T.data.v_eq_ml, 2)} mL · pHéq = ${fmt(T.data.ph_eq, 2)}`),
-        el("div", "muted", `pH initial ${fmt(T.data.ph_start, 2)} · saut de pH ${fmt(T.data.jump[0], 1)} → ${fmt(T.data.jump[1], 1)} autour de l'équivalence`),
-        el("h3", "", "Indicateurs adaptés"), chips);
+      if (T.data.equivalences) {
+        const rows = T.data.equivalences.map((e) => el("div", e.visible ? "result" : "muted",
+          `${e.n === 1 ? "1re" : e.n + "e"} équivalence : ${fmt(e.v_ml, 2)} mL · pH ${fmt(e.ph, 2)}` +
+          (e.visible ? ` · ${e.indicators.join(", ") || "aucun indicateur usuel"}` : " · saut trop faible pour être vu")));
+        const halves = T.data.half_equivalences.map((x) => `pH ${fmt(x.ph, 2)} (pKa${x.n} = ${fmt(x.pka, 2)})`).join(" · ");
+        out.replaceChildren(el("div", "muted", `${T.data.acid} · pH initial ${fmt(T.data.ph_start, 2)}`), ...rows,
+          el("div", "muted", `Demi-équivalences : ${halves}`));
+      } else {
+        out.replaceChildren(
+          el("div", "result", `Véq = ${fmt(T.data.v_eq_ml, 2)} mL · pHéq = ${fmt(T.data.ph_eq, 2)}`),
+          el("div", "muted", `pH initial ${fmt(T.data.ph_start, 2)} · saut de pH ${fmt(T.data.jump[0], 1)} → ${fmt(T.data.jump[1], 1)} autour de l'équivalence`),
+          el("h3", "", "Indicateurs adaptés"), chips);
+      }
       update();
       status("Titrage simulé : fais glisser le curseur ou clique « Verser ».");
     } catch (e) { fail($("ti-out"), e); }

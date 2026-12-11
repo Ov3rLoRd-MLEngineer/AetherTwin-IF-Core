@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-rouvrir-onglet"
+description = "Enables the rouvrir_onglet command without any pre-configured scope."
+commands.allow = ["rouvrir_onglet"]
+
+[[permission]]
+identifier = "deny-rouvrir-onglet"
+description = "Denies the rouvrir_onglet command without any pre-configured scope."
+commands.deny = ["rouvrir_onglet"]

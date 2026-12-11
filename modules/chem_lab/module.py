@@ -12,6 +12,9 @@ Commandes (`POST /modules/chem_lab/command/<commande>`, ou bus `module.chem_lab.
     ph           {"kind", "concentration", "pka"?}              pH exact
     buffer       {"acid", "base", "pka"}                        tampon
     titration    {"analyte", "c_analyte", "v_analyte_ml", "c_titrant", "pka"?}   courbe simulée
+    polyacid     {"concentration", "acid"? | "pkas"?}           acide polyprotique : pH exact et formes
+    distribution {"acid"? | "pkas"?}                            diagramme de répartition selon le pH
+    polytitration {"c_analyte", "v_analyte_ml", "c_titrant", "acid"? | "pkas"?}  titrage à plusieurs équivalences
     dilution     {"c1"?, "v1"?, "c2"?, "v2"?}                   C1V1 = C2V2
     preparation  {"formula", "concentration", "volume_L", "purity_percent"?}
     tools {}  ·  tool {"name", "arguments"}                     outils des agents (mêmes que le serveur MCP)
@@ -84,6 +87,15 @@ class ChemLabModule(ModuleBase):
         if command == "titration":
             return solutions.titration(str(p.get("analyte")), p.get("c_analyte"), p.get("v_analyte_ml"),
                                        p.get("c_titrant"), p.get("pka"), p.get("v_max_ml"))
+        if command == "polyacid":
+            return solutions.polyprotic_ph(p.get("concentration"), p.get("acid"), p.get("pkas"))
+        if command == "distribution":
+            return solutions.distribution(p.get("acid"), p.get("pkas"))
+        if command == "polytitration":
+            return solutions.polyprotic_titration(p.get("c_analyte"), p.get("v_analyte_ml"), p.get("c_titrant"),
+                                                  p.get("acid"), p.get("pkas"), p.get("v_max_ml"))
+        if command == "polyacids":
+            return solutions.POLYACIDS
         if command == "dilution":
             return solutions.dilution(p.get("c1"), p.get("v1"), p.get("c2"), p.get("v2"))
         if command == "preparation":

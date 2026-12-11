@@ -48,7 +48,99 @@
     cells: {}, values: {}, rows: 200, tds: [], heads: [], rowHeads: [],
     cur: { c: 0, r: 0 }, anchor: { c: 0, r: 0 }, editing: null, undo: [], dirty: false,
     clip: null, gs: null, sweep: null, drag: false,
+    sheets: [{ name: "Feuil1", cells: {}, undo: [] }], si: 0,   // feuilles du classeur ; S.cells = feuille active
   };
+  // ---------- feuilles ----------
+  const SHEET_RE = /^[\p{L}_][\p{L}\p{N}_ .-]{0,30}$/u;   // \w de JS ignore les accents
+  function syncSheet() { S.sheets[S.si].cells = S.cells; S.sheets[S.si].undo = S.undo; }
+  function otherSheets() {
+    syncSheet();
+    const out = {};
+    S.sheets.forEach((s, i) => { if (i !== S.si) out[s.name] = s.cells; });
+    return out;
+  }
+  function bookPayload() {   // pour l'enregistrement : première feuille + les suivantes
+    syncSheet();
+    const [first, ...rest] = S.sheets;
+    return { cells: first.cells, sheet_name: first.name, sheets: Object.fromEntries(rest.map((s) => [s.name, s.cells])) };
+  }
+  function setSheets(list) {   // list : [{name, cells}]
+    S.sheets = list.map((s) => ({ name: s.name, cells: { ...s.cells }, undo: [] }));
+    S.si = 0;
+  }
+  const quoteSheet = (n) => (/^[\p{L}_][\p{L}\p{N}_.]*$/u.test(n) ? n : `'${n}'`);
+  function renameInFormulas(oldName, newName) {
+    const esc = oldName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const re = new RegExp(`(^|[^\\p{L}\\p{N}_.'])(?:'${esc}'|${esc})!`, "giu");
+    for (const s of S.sheets) for (const [ref, raw] of Object.entries(s.cells)) {
+      if (typeof raw === "string" && raw.startsWith("=")) {
+        s.cells[ref] = raw.split('"').map((part, i) => (i % 2 ? part : part.replace(re, (all, pre) => `${pre}${quoteSheet(newName)}!`))).join('"');
+      }
+    }
+  }
+  function drawSheetTabs() {
+    const bar = $("sheet-tabs");
+    bar.replaceChildren();
+    S.sheets.forEach((s, i) => {
+      const b = el("button", "", s.name);
+      b.type = "button"; b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(i === S.si));
+      b.title = "Clic : ouvrir · double-clic : renommer · clic droit : supprimer";
+      b.addEventListener("click", () => switchSheet(i));
+      b.addEventListener("dblclick", () => renameSheet(i));
+      b.addEventListener("contextmenu", (e) => { e.preventDefault(); deleteSheet(i); });
+      bar.append(b);
+    });
+    const add = el("button", "add", "+");
+    add.type = "button"; add.title = "Nouvelle feuille (les formules la lisent par « Feuil2!A1 »)";
+    add.addEventListener("click", addSheet);
+    bar.append(add);
+  }
+  function switchSheet(i) {
+    if (i === S.si || !S.sheets[i]) return;
+    if (S.editing) commitEdit();
+    syncSheet();
+    S.si = i; S.cells = S.sheets[i].cells; S.undo = S.sheets[i].undo; S.values = {};
+    let maxR = 0;
+    for (const ref of Object.keys(S.cells)) { const p = parseRef(ref); if (p) maxR = Math.max(maxR, p.r); }
+    ensureRows(maxR + 20);
+    clearFilter();
+    // on ne reconstruit pas les onglets : un double-clic (renommer) doit retomber sur le même bouton
+    $("sheet-tabs").querySelectorAll("button[role=tab]").forEach((b, j) => b.setAttribute("aria-selected", String(j === i)));
+    paintValues(); recalc(); select(0, 0);
+    status(`Feuille « ${S.sheets[i].name} ».`);
+  }
+  function addSheet() {
+    let n = S.sheets.length + 1;
+    while (S.sheets.some((s) => s.name.toLowerCase() === `feuil${n}`)) n += 1;
+    if (S.sheets.length >= 32) { status("32 feuilles au plus.", true); return; }
+    syncSheet();
+    S.sheets.push({ name: `Feuil${n}`, cells: {}, undo: [] });
+    S.dirty = true; saveDraft();
+    switchSheet(S.sheets.length - 1);
+    drawSheetTabs();
+  }
+  function renameSheet(i) {
+    const old = S.sheets[i].name;
+    const name = (prompt("Nouveau nom de la feuille :", old) || "").trim();
+    if (!name || name === old) return;
+    if (!SHEET_RE.test(name)) { status("Nom de feuille : une lettre d'abord, puis lettres, chiffres, espaces, _ - . (31 au plus).", true); return; }
+    if (S.sheets.some((s, j) => j !== i && s.name.toLowerCase() === name.toLowerCase())) { status(`Une feuille s'appelle déjà « ${name} ».`, true); return; }
+    syncSheet();
+    S.sheets[i].name = name;
+    renameInFormulas(old, name);
+    S.cells = S.sheets[S.si].cells;
+    S.dirty = true; saveDraft(); drawSheetTabs(); recalc();
+    status(`Feuille renommée : ${name} (formules mises à jour).`);
+  }
+  function deleteSheet(i) {
+    if (S.sheets.length < 2) { status("Un classeur garde au moins une feuille.", true); return; }
+    if (!confirm(`Supprimer la feuille « ${S.sheets[i].name} » et son contenu ?`)) return;
+    syncSheet();
+    S.sheets.splice(i, 1);
+    const next = Math.min(i, S.sheets.length - 1);
+    S.si = next; S.cells = S.sheets[next].cells; S.undo = S.sheets[next].undo; S.values = {};
+    S.dirty = true; saveDraft(); drawSheetTabs(); recalc(); select(0, 0);
+  }
 
   // ---------- Hub ----------
   let activated = false, queue = Promise.resolve();
@@ -72,6 +164,7 @@
     return reply.result;
   }
   function call(command, payload = {}) {
+    if (payload.cells === S.cells && S.sheets.length > 1) payload = { ...payload, sheet: S.sheets[S.si].name, sheets: otherSheets() };
     const run = queue.then(() => send(command, payload));
     queue = run.catch(() => {});
     return run;
@@ -197,7 +290,7 @@
   let draftTimer = 0;
   function saveDraft() {
     clearTimeout(draftTimer);
-    draftTimer = setTimeout(() => local.set("draft", { name: $("book-name").value, cells: S.cells }), 400);
+    draftTimer = setTimeout(() => { syncSheet(); local.set("draft", { name: $("book-name").value, cells: S.cells, sheets: S.sheets.map((s) => ({ name: s.name, cells: s.cells })), si: S.si }); }, 400);
   }
   function numAt(ref) { const v = S.values[ref]; return v && v[1] === "n" ? Number(v[0]) : null; }
 
@@ -384,14 +477,19 @@
   }
   async function save() {
     try {
-      const r = await call("save", { name: $("book-name").value.trim(), cells: S.cells });
+      const r = await call("save", { name: $("book-name").value.trim(), ...bookPayload() });
       S.dirty = false;
       status(`Enregistré : ${r.name} (${r.cells} cellules).`);
       refreshList();
     } catch (e) { status(e.message, true); }
   }
-  function loadCells(cells, name) {
-    S.cells = { ...cells }; S.undo = []; S.values = {};
+  function bookSheets(b) {   // réponse de load / import → [{name, cells}]
+    return [{ name: b.sheet_name || "Feuil1", cells: b.cells || {} }, ...Object.entries(b.sheets || {}).map(([name, cells]) => ({ name, cells }))];
+  }
+  function loadCells(cells, name, sheets = null) {
+    setSheets(sheets || [{ name: "Feuil1", cells }]);
+    S.cells = S.sheets[0].cells; S.undo = S.sheets[0].undo; S.values = {};
+    drawSheetTabs();
     if (name) $("book-name").value = name;
     let maxR = 0;
     for (const ref of Object.keys(S.cells)) { const p = parseRef(ref); if (p) maxR = Math.max(maxR, p.r); }
@@ -404,7 +502,11 @@
     const name = $("book-list").value;
     if (!name) return;
     if (S.dirty && !confirm("Des modifications ne sont pas enregistrées. Ouvrir quand même ?")) { $("book-list").value = ""; return; }
-    try { const b = await call("load", { name }); loadCells(b.cells, b.name); S.dirty = false; status(`Ouvert : ${b.name}.`); }
+    try {
+      const b = await call("load", { name }); const sh = bookSheets(b);
+      loadCells(b.cells, b.name, sh); S.dirty = false;
+      status(`Ouvert : ${b.name}${sh.length > 1 ? ` (${sh.length} feuilles)` : ""}.`);
+    }
     catch (e) { status(e.message, true); }
     $("book-list").value = "";
   });
@@ -421,9 +523,10 @@
       let bin = "";
       for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
       const r = await call("import", { filename: file.name, data: btoa(bin) });
-      loadCells(r.cells, file.name.replace(/\.[^.]+$/, "").replace(/[^\w .-]/g, "_").slice(0, 60));
+      const sh = bookSheets(r);
+      loadCells(r.cells, file.name.replace(/\.[^.]+$/, "").replace(/[^\w .-]/g, "_").slice(0, 60), sh);
       S.dirty = true;
-      status(`Importé : ${file.name} (${Object.keys(r.cells).length} cellules). Pense à enregistrer.`);
+      status(`Importé : ${file.name} (${sh.length > 1 ? `${sh.length} feuilles, ` : ""}${Object.keys(r.cells).length} cellules sur la première). Pense à enregistrer.`);
     } catch (e) { status(e.message, true); }
   });
   $("btn-export").addEventListener("click", async () => {
@@ -752,7 +855,11 @@
     $("fit-deg").disabled = true;
     addMcRow();
     const draft = local.get("draft", null);
-    if (draft && draft.cells && Object.keys(draft.cells).length) { loadCells(draft.cells, draft.name); status("Brouillon restauré (pense à enregistrer)."); }
+    if (draft && draft.sheets && draft.sheets.length) {
+      loadCells(draft.sheets[0].cells, draft.name, draft.sheets);
+      if (draft.si) switchSheet(Math.min(draft.si, S.sheets.length - 1));
+      status("Brouillon restauré (pense à enregistrer).");
+    } else if (draft && draft.cells && Object.keys(draft.cells).length) { loadCells(draft.cells, draft.name); status("Brouillon restauré (pense à enregistrer)."); }
     else { loadCells(EXAMPLES["Prêt immobilier (Monte-Carlo, valeur cible)"](), "pret"); status("Exemple chargé : prêt immobilier. Menu « Exemples » pour d'autres."); }
     S.dirty = false;
     show(lastPlot);

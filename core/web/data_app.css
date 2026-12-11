@@ -97,3 +97,9 @@ table.t td:first-child, table.t th:first-child { text-align: left; }
 .mc-row button { padding: 0 4px; }
 .help p { line-height: 1.5; }
 .fn-list { font-family: var(--mono); font-size: 11.5px; color: var(--muted); line-height: 1.7; }
+
+/* onglets des feuilles (bas de la grille) */
+.sheet-tabs { position: sticky; bottom: 0; left: 0; display: flex; gap: 2px; align-items: stretch; padding: 4px 6px 0; background: var(--panel, #1b1f27); border-top: 1px solid var(--line); z-index: 4; width: max-content; min-width: 100%; box-sizing: border-box; }
+.sheet-tabs button { border: 1px solid var(--line); border-bottom: none; border-radius: 6px 6px 0 0; background: transparent; color: var(--muted); padding: 4px 12px; font: inherit; font-size: 12px; cursor: pointer; }
+.sheet-tabs button[aria-selected="true"] { background: var(--cell); color: var(--text, inherit); font-weight: 600; }
+.sheet-tabs button.add { border-style: dashed; padding: 4px 9px; }

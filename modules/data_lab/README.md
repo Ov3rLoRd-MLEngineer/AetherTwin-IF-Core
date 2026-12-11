@@ -22,7 +22,14 @@ affiche la grille, les graphiques et les résultats. Rien ne sort du PC.
   de l'explorateur, les formules suivent leurs références relatives. **Ctrl+D** / **Ctrl+R** recopient vers le
   bas / à droite, **Figer en valeurs** remplace des formules par leur résultat, **Ctrl+Z** annule.
 - Classeurs enregistrés sur ce PC (`data/data_lab/workbooks`), brouillon gardé dans la fenêtre. **Importer** un
-  CSV (séparateur deviné) ou un classeur Excel `.xlsx` (première feuille, formules comprises) ; **Exporter CSV**.
+  CSV (séparateur deviné) ou un classeur Excel `.xlsx` (toutes ses feuilles, formules comprises) ; **Exporter
+  CSV** (feuille affichée).
+- **Plusieurs feuilles par classeur (11/12/2026)** : onglets sous la grille (« + » ajoute, double-clic renomme,
+  clic droit supprime). Les formules lisent une autre feuille par `Feuil2!A1`, `'Mes ventes'!B2:B9` ou
+  `SOMME(Données!A1:A20)` ; un cycle entre feuilles donne `#CYCLE!`, une feuille absente `#REF!`. Renommer une
+  feuille met à jour les formules qui la citent. Les outils des agents lisent toutes les feuilles et écrivent
+  dans la première ; jusqu'à 32 feuilles. Vérifié dans la page (ajout, renommage accentué, enregistrement,
+  réouverture) et par `tests/data_lab/test_sheets.py`.
 
 ## Les outils (panneau de droite)
 
@@ -50,5 +57,5 @@ calculs. Commande Hub `hermes_register` pour Hermes Agent ; pour Claude Code :
 
     claude mcp add --scope user donnees -- <python du Hub> -I modules/data_lab/mcp_server.py
 
-En cours : plusieurs feuilles par classeur, mise en forme des cellules, questions en français à un modèle local
+En cours : mise en forme des cellules, questions en français à un modèle local
 depuis la fenêtre, solveur d'optimisation à plusieurs variables.

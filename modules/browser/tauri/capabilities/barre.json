@@ -5,6 +5,8 @@
   "permissions": [
     "allow-etat",
     "allow-nouvel-onglet",
+    "allow-rouvrir-onglet",
+    "allow-favori",
     "allow-fermer-onglet",
     "allow-activer-onglet",
     "allow-aller",

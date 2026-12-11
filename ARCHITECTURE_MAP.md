@@ -303,16 +303,19 @@ modules/
           aller.toml
           effacer_historique.toml
           etat.toml
+          favori.toml
           fermer_onglet.toml
           nouvel_onglet.toml
           ouvrir_dossier.toml
           ouvrir_page.toml
           page.toml
+          rouvrir_onglet.toml
       README.md
       src/
         clavier.rs
         journal.rs
         main.rs
+        progression.rs
       tauri.conf.json
     web.py
   calc_cas/
@@ -757,6 +760,7 @@ tests/
   chem_lab/
     __init__.py
     test_chem.py
+    test_solutions_poly.py
   circuit_lab/
     __init__.py
     asm_check.js
@@ -793,6 +797,7 @@ tests/
   data_lab/
     __init__.py
     test_data.py
+    test_sheets.py
   dev_launcher/
     __init__.py
     test_dev_launcher.py
@@ -1515,7 +1520,7 @@ Suite ArtCraft : catalogue, installation depuis les publications GitHub officiel
   - `def launch(self, app: Any) -> dict[str, Any]`
   - `def mcp(self, app: Any) -> dict[str, Any]` — Commandes pour brancher le serveur MCP de l'appli (stdio : `<appli>-cli mcp`).
   - `def supports_roots(self, cli: str) -> bool`
-  - `def hermes(self, app: Any, register: bool=False) -> dict[str, Any]`
+  - `def hermes(self, app: Any, register: bool=False) -> dict[str, Any]` — État du branchement chez Hermes ; `register` le fait, ou corrige un chemin périmé.
 
 ### `modules/browser/__init__.py`
 
@@ -1860,11 +1865,15 @@ Module du Hub : labo de chimie (tableau périodique, équations, stœchiométrie
 Solutions aqueuses à 25 °C : pH exact, dilutions, préparation, titrages acido-basiques simulés.
 
 - **`class SolutionError(ValueError)`**
-- `def ph_of(acids: list[tuple[float, float]]=(), bases: list[tuple[float, float]]=(), cations: float=0.0, anions: float=0.0) -> float` — pH d'un mélange. acids : [(C, pKa)] couples HA/A⁻ apportés sous forme HA ; bases : [(C, pKa)] couples BH⁺/B
+- `def fractions(h: float, pkas: list[float]) -> list[float]` — Fractions molaires α_0 (HnA) … α_n (A^n-) d'un acide polyprotique à [H3O+] = h.
+- `def ph_of(acids: list[tuple[float, float]]=(), bases: list[tuple[float, float]]=(), cations: float=0.0, anions: float=0.0, polyacids: list[tuple[float, list[float]]]=()) -> float` — pH d'un mélange. acids : [(C, pKa)] couples HA/A⁻ apportés sous forme HA ; bases : [(C, pKa)] couples BH⁺/B
 - `def solution_ph(kind: str, concentration: float, pka: float | None=None) -> dict[str, Any]`
 - `def buffer_ph(acid_c: float, base_c: float, pka: float) -> dict[str, Any]` — Tampon HA / A⁻ (A⁻ apporté avec Na⁺) : pH exact et valeur de Henderson-Hasselbalch pour comparer.
 - `def dilution(c1: Any=None, v1: Any=None, c2: Any=None, v2: Any=None) -> dict[str, Any]` — C1·V1 = C2·V2 : laisse vide la grandeur cherchée (une seule).
 - `def preparation(formula: str, concentration: float, volume_l: float, purity_percent: float=100.0) -> dict[str, Any]` — Masse de solide à peser pour préparer V litres à C mol/L.
+- `def polyprotic_ph(concentration: float, acid: Any=None, pkas: Any=None) -> dict[str, Any]` — pH exact d'un acide polyprotique HnA dans l'eau, et la part de chacune de ses formes.
+- `def distribution(acid: Any=None, pkas: Any=None, points: int=141) -> dict[str, Any]` — Diagramme de répartition : fraction de chaque forme selon le pH (0 à 14).
+- `def polyprotic_titration(c_analyte: float, v_analyte_ml: float, c_titrant: float, acid: Any=None, pkas: Any=None, v_max_ml: float | None=None, points: int=241) -> dict[str, Any]` — Titrage d'un acide polyprotique par la soude : courbe, volume de chaque équivalence et pH, demi-équivalences
 - `def titration(analyte: str, c_analyte: float, v_analyte_ml: float, c_titrant: float, pka: float | None=None, v_max_ml: float | None=None, points: int=241) -> dict[str, Any]` — Courbe de titrage pH = f(V versé). Analyte : acide (fort/faible) titré par la soude, ou base (forte/faible)
 
 ### `modules/circuit_lab/__init__.py`
@@ -1940,6 +1949,8 @@ Fenêtre de bureau du explorateur de données : `python -m modules.data_lab.app`
 
 Moteur de formules du tableur : analyse, évaluation paresseuse, dépendances et cycles. Aucun `eval` Python.
 
+- `def clean_sheet_name(name: Any) -> str`
+- **`class Cells(dict)`** — Cellules d'une feuille qui connaît aussi les autres feuilles de son classeur (références « Feuil2!A1 »).
 - **`class SheetError(ValueError)`**
 - **`class Err`**
 - **`class Raise(Exception)`** — Arrête une évaluation avec une erreur de tableur.
@@ -1973,6 +1984,7 @@ Moteur de formules du tableur : analyse, évaluation paresseuse, dépendances et
 - `def criterion(crit: Any) -> Callable[[Any], bool]` — Critère de NB.SI / SOMME.SI : « >5 », « <>0 », « =abc », « abc », 3.
 - `def fn(*names: str, lazy: bool=False) -> Callable[[Callable[..., Any]], Callable[..., Any]]`
 - **`class Sheet`** — Une feuille : contenus bruts → valeurs. `rng` rend les tirages aléatoires reproductibles.
+  - `def sheet(self, name: str) -> Sheet`
   - `def formula_ast(self, ref: str) -> Any`
   - `def value(self, ref: str) -> Any`
   - `def eval(self, n: tuple, x: float | None) -> Any`
@@ -2008,6 +2020,7 @@ Classeurs de l'explorateur : enregistrement local (JSON), import CSV et Excel (.
 
 - `def clean_name(name: Any) -> str`
 - `def clean_cells(cells: Any) -> dict[str, str]`
+- `def clean_sheets(sheets: Any, first: str='Feuil1') -> dict[str, dict[str, str]]` — Feuilles suivantes {nom: cellules} : noms valides, sans doublon (casse ignorée) ni la première.
 - **`class Store`**
   - `def path(self, name: Any) -> Path`
   - `def list(self) -> list[dict[str, Any]]`
@@ -2016,7 +2029,10 @@ Classeurs de l'explorateur : enregistrement local (JSON), import CSV et Excel (.
   - `def delete(self, name: Any) -> dict[str, Any]`
 - `def table_to_cells(rows: list[list[Any]], origin: str='A1') -> dict[str, str]`
 - `def import_csv(data: bytes) -> dict[str, str]`
-- `def import_xlsx(data: bytes) -> dict[str, str]`
+- `def import_xlsx(data: bytes) -> dict[str, str]` — Première feuille seulement (compatibilité) ; `import_xlsx_book` lit tout le classeur.
+- `def import_xlsx_book(data: bytes) -> list[tuple[str, dict[str, str]]]` — Toutes les feuilles d'un .xlsx : [(nom, cellules)] dans l'ordre (32 au plus).
+- `def import_book(filename: str, data: bytes) -> dict[str, Any]` — Comme `import_file`, mais un .xlsx garde toutes ses feuilles : {"cells", "sheet_name", "sheets"}.
+- `def book_cells(book: dict[str, Any]) -> Any` — Cellules de la première feuille d'un classeur chargé, avec ses autres feuilles (formules « Feuil2!A1 »).
 - `def import_file(filename: str, data: bytes) -> dict[str, str]`
 - `def export_csv(cells: dict[str, Any], separator: str=';') -> str`
 
@@ -2070,6 +2086,8 @@ Lien avec Hermes Agent : pont MCP déclaré chez Hermes, questions posées à He
 - `def backup(path: Path) -> str`
 - `def register(exe: str, runner: Callable[..., Any]=subprocess.run) -> dict[str, Any]` — Déclare le pont chez Hermes avec sa propre commande, config.yaml sauvegardé avant.
 - `def register_server(exe: str, name: str, args: list[str], runner: Callable[..., Any]=subprocess.run, command: str='') -> dict[str, Any]` — Déclare un serveur MCP stdio (lancé par le Python du Hub) chez Hermes, config.yaml sauvegardé avant.
+- `def server_command(config_text: str, name: str) -> str` — Programme lancé pour ce serveur (ligne `command:` de sa section dans config.yaml), ou "".
+- `def refresh_server(exe: str, name: str, args: list[str], runner: Callable[..., Any]=subprocess.run, command: str='') -> dict[str, Any]` — Serveur déjà déclaré dont le programme a changé de place (ex. mise à jour d'ArtCraft dans un dossier
 - `def rules() -> dict[str, Any]` — Met à jour les consignes permanentes des outils dans SOUL.md (voir `hermes_rules`) ; jamais bloquant.
 
 ### `modules/dev_launcher/hermes_rules.py`

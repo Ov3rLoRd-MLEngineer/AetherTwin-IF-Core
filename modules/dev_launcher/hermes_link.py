@@ -93,6 +93,51 @@ def register_server(exe: str, name: str, args: list[str],
     return {"pont": True, "deja": False, "sauvegarde": saved, **rules()}
 
 
+def server_command(config_text: str, name: str) -> str:
+    """Programme lancé pour ce serveur (ligne `command:` de sa section dans config.yaml), ou ""."""
+    inside = section = False
+    for line in config_text.splitlines():
+        if re.match(r"^mcp_servers\s*:", line):
+            inside = True
+            continue
+        if inside and line and not line[0].isspace() and not line.lstrip().startswith("#"):
+            inside = False
+        if not inside:
+            continue
+        head = re.match(r"^(\s+)([A-Za-z0-9_]+)\s*:\s*$", line)
+        if head and len(head.group(1)) <= 2:
+            section = head.group(2) == name
+            continue
+        found = re.match(r"^\s+command\s*:\s*(.+?)\s*$", line)
+        if section and found:
+            return found.group(1).strip("'\"")
+    return ""
+
+
+def refresh_server(exe: str, name: str, args: list[str],
+                   runner: Callable[..., Any] = subprocess.run, command: str = "") -> dict[str, Any]:
+    """Serveur déjà déclaré dont le programme a changé de place (ex. mise à jour d'ArtCraft dans un dossier
+    portant la nouvelle version) : retiré puis redéclaré avec le bon chemin. Rien n'est fait s'il est à jour
+    ou s'il n'a jamais été déclaré (le branchement reste un choix de l'utilisateur)."""
+    config = hermes_home() / "config.yaml"
+    text = config.read_text(encoding="utf-8", errors="replace") if config.is_file() else ""
+    if not registered(text, name):
+        return {"branche": False, "mis_a_jour": False}
+    current = server_command(text, name)
+    if not command or os.path.normcase(current) == os.path.normcase(command):
+        return {"branche": True, "mis_a_jour": False}
+    if not exe:
+        raise ValueError("Hermes Agent introuvable sur ce PC")
+    saved = backup(config)
+    runner([exe, "mcp", "remove", name], input="y\n", capture_output=True, text=True, encoding="utf-8",
+           errors="replace", timeout=120, creationflags=NO_WINDOW)
+    after = config.read_text(encoding="utf-8", errors="replace") if config.is_file() else ""
+    if registered(after, name):
+        raise ValueError(f"échec de « hermes mcp remove {name} »")
+    result = register_server(exe, name, args, runner, command=command)
+    return {**result, "branche": True, "mis_a_jour": True, "ancien": current, "sauvegarde": saved}
+
+
 def rules() -> dict[str, Any]:
     """Met à jour les consignes permanentes des outils dans SOUL.md (voir `hermes_rules`) ; jamais bloquant."""
     from modules.dev_launcher import hermes_rules

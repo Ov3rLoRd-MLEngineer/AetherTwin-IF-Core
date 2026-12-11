@@ -11,15 +11,17 @@
 // La navigation reste limitée à http, https et fichier ; le reste (javascript:, protocoles d'applications) est refusé.
 // Un lien « target=_blank » s'ouvre dans un nouvel onglet ; une fenêtre surgissante à taille fixée (connexion
 // « Se connecter avec… ») s'ouvre dans sa propre fenêtre, reliée à la page qui l'a ouverte.
-// Historique et téléchargements : journal.rs (gardés sur le PC, dossier `--donnees`). Raccourcis dans les pages :
-// clavier.rs.
+// Historique, téléchargements et favoris : journal.rs (gardés sur le PC, dossier `--donnees`) ; progression des
+// téléchargements : progression.rs. Raccourcis dans les pages : clavier.rs. Ctrl+Maj+T rouvre les onglets fermés.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use std::path::PathBuf;
 use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 mod clavier;
 mod journal;
+mod progression;
 
 use clavier::Raccourci;
 use journal::{Journal, Page};
@@ -34,8 +36,12 @@ const TITLE: &str = "Navigateur d'AetherTwin";
 const WINDOW: &str = "principale";
 const BARRE: &str = "barre";
 const TAB_PREFIX: &str = "onglet-";
-/// Hauteur de la barre (onglets + boutons et adresse), en pixels logiques ; égale à `--hauteur` de barre.html.
-const BAR: f64 = 80.0;
+/// Hauteur de la barre (onglets, boutons et adresse, favoris), en pixels logiques ; égale à `--hauteur` de barre.html.
+const BAR: f64 = 108.0;
+/// Onglets fermés que Ctrl+Maj+T peut rouvrir, au plus.
+const MAX_FERMES: usize = 25;
+/// Délai minimal entre deux mises à jour de la progression d'un téléchargement à l'écran.
+const PROGRESSION: Duration = Duration::from_millis(1500);
 const DEFAULT_URL: &str = "https://www.google.com/";
 const SEARCH: &str = "https://www.google.com/search";
 
@@ -123,9 +129,27 @@ struct Etat {
     profile: Option<PathBuf>,
     journal: Journal,
     popups: u32,
+    /// adresses des onglets fermés, la plus récente à la fin
+    fermes: Vec<String>,
+    /// dernière mise à jour de la progression à l'écran
+    progression: Option<Instant>,
 }
 
 impl Etat {
+    fn new(home: Url, profile: Option<PathBuf>, journal: Journal) -> Etat {
+        Etat { tabs: Vec::new(), active: 0, next: 1, home, profile, journal, popups: 0, fermes: Vec::new(), progression: None }
+    }
+
+    /// Onglet fermé : son adresse est gardée pour Ctrl+Maj+T (pas les pages du journal ni « about: »).
+    fn remember_closed(&mut self, url: &str) {
+        if self.special(url).is_some() || !(url.starts_with("http") || url.starts_with("file:")) {
+            return;
+        }
+        self.fermes.push(url.to_string());
+        let extra = self.fermes.len().saturating_sub(MAX_FERMES);
+        self.fermes.drain(..extra);
+    }
+
     fn tab_mut(&mut self, id: u32) -> Option<&mut Tab> {
         self.tabs.iter_mut().find(|t| t.id == id)
     }
@@ -190,13 +214,19 @@ fn layout(app: &AppHandle) {
 fn state_json(app: &AppHandle) -> serde_json::Value {
     let state = app.state::<Shared>();
     let etat = state.lock().unwrap();
-    let special = etat.tabs.iter().find(|t| t.id == etat.active).and_then(|t| etat.special(&t.url)).map(Page::name);
+    let current = etat.tabs.iter().find(|t| t.id == etat.active);
+    let special = current.and_then(|t| etat.special(&t.url)).map(Page::name);
+    let favori = current.is_some_and(|t| etat.journal.is_favorite(&t.url));
     serde_json::json!({
         "tabs": etat.tabs,
         "active": etat.active,
         "special": special,
         "downloads": etat.journal.downloads_running(),
+        "progression": etat.journal.downloads_percent(),
         "journal": etat.journal.dir.is_some(),
+        "favoris": etat.journal.bar_favorites(),
+        "favori": favori,
+        "fermes": etat.fermes.len(),
     })
 }
 
@@ -260,7 +290,7 @@ fn open_tab(app: &AppHandle, url: Url) -> tauri::Result<u32> {
         etat.tabs.push(Tab { id, title: String::new(), url: url.to_string(), loading: true });
         (id, etat.profile.clone())
     };
-    let (on_title, on_load, on_popup, on_download) = (app.clone(), app.clone(), app.clone(), app.clone());
+    let (on_title, on_load, on_popup, on_download, on_bytes) = (app.clone(), app.clone(), app.clone(), app.clone(), app.clone());
     let mut builder = WebviewBuilder::new(label(id), WebviewUrl::External(url))
         .on_navigation(allowed)
         .on_document_title_changed(move |webview, title| {
@@ -317,6 +347,7 @@ fn open_tab(app: &AppHandle, url: Url) -> tauri::Result<u32> {
     };
     let keys = app.clone();
     clavier::installer(&webview, move |r| shortcut(&keys, r));
+    progression::installer(&webview, move |url, recu, total| download_progress(&on_bytes, &url, recu, total));
     activate(app, id, true);
     Ok(id)
 }
@@ -396,6 +427,27 @@ fn download_event(app: &AppHandle, event: DownloadEvent<'_>) {
     push(app);
 }
 
+/// Octets reçus : gardés à chaque événement, montrés (badge, page des téléchargements) au plus toutes les 1,5 s.
+fn download_progress(app: &AppHandle, url: &str, recu: u64, total: u64) {
+    let show = {
+        let state = app.state::<Shared>();
+        let mut etat = state.lock().unwrap();
+        let known = etat.journal.download_progress(url, recu, total);
+        let due = etat.progression.is_none_or(|t| t.elapsed() >= PROGRESSION);
+        if known && due {
+            etat.progression = Some(Instant::now());
+        }
+        known && due
+    };
+    if show {
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move {
+            refresh_page(&app, Page::Telechargements);
+            push(&app);
+        });
+    }
+}
+
 /// Réécrit une page « Historique »/« Téléchargements » et recharge les onglets qui l'affichent.
 fn refresh_page(app: &AppHandle, kind: Page) {
     let showing: Vec<u32> = {
@@ -459,6 +511,12 @@ fn shortcut(app: &AppHandle, r: Raccourci) {
             Raccourci::NouvelOnglet => {
                 let _ = open_tab(&app, home(&app));
             }
+            Raccourci::RouvrirOnglet => {
+                let _ = reopen(&app);
+            }
+            Raccourci::Favori => {
+                let _ = toggle_favorite(&app);
+            }
             Raccourci::FermerOnglet => {
                 let id = app.state::<Shared>().lock().unwrap().active;
                 close_tab(&app, id);
@@ -486,6 +544,9 @@ fn close_tab(app: &AppHandle, id: u32) {
         let state = app.state::<Shared>();
         let mut etat = state.lock().unwrap();
         let next = etat.neighbour(id);
+        if let Some(url) = etat.tabs.iter().find(|t| t.id == id).map(|t| t.url.clone()) {
+            etat.remember_closed(&url);
+        }
         etat.tabs.retain(|t| t.id != id);
         (next, etat.active == id, etat.tabs.is_empty())
     };
@@ -501,6 +562,25 @@ fn close_tab(app: &AppHandle, id: u32) {
     } else {
         push(app);
     }
+}
+
+/// Rouvre le dernier onglet fermé (Ctrl+Maj+T).
+fn reopen(app: &AppHandle) -> Result<(), String> {
+    let url = app.state::<Shared>().lock().unwrap().fermes.pop().ok_or("aucun onglet fermé à rouvrir")?;
+    let url = Url::parse(&url).map_err(|e| e.to_string())?;
+    open_tab(app, url).map(|_| ()).map_err(|e| e.to_string())
+}
+
+/// Étoile (Ctrl+D) : la page affichée entre dans la barre de favoris, ou en sort si elle y est.
+fn toggle_favorite(app: &AppHandle) -> Result<bool, String> {
+    let added = {
+        let state = app.state::<Shared>();
+        let mut etat = state.lock().unwrap();
+        let tab = etat.tabs.iter().find(|t| t.id == etat.active).cloned().ok_or("aucun onglet")?;
+        etat.journal.toggle_favorite(&tab.url, &tab.title).ok_or("seule une page web peut aller dans les favoris")?
+    };
+    push(app);
+    Ok(added)
 }
 
 fn active_tab(app: &AppHandle) -> Option<Webview> {
@@ -533,6 +613,18 @@ async fn nouvel_onglet(app: AppHandle, webview: Webview, texte: Option<String>) 
     barre_only(&webview)?;
     let url = resolve(texte.as_deref().unwrap_or(""), &home(&app));
     open_tab(&app, url).map(|_| ()).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn rouvrir_onglet(app: AppHandle, webview: Webview) -> Result<(), String> {
+    barre_only(&webview)?;
+    reopen(&app)
+}
+
+#[tauri::command]
+async fn favori(app: AppHandle, webview: Webview) -> Result<bool, String> {
+    barre_only(&webview)?;
+    toggle_favorite(&app)
 }
 
 #[tauri::command]
@@ -616,20 +708,14 @@ fn main() {
     };
     let default = Url::parse(DEFAULT_URL).expect("adresse par défaut valide");
     let start = args.url.clone().unwrap_or_else(|| default.clone());
-    let initial = Etat {
-        tabs: Vec::new(),
-        active: 0,
-        next: 1,
-        home: args.home.clone().unwrap_or(default),
-        profile: args.profile.clone(),
-        journal: Journal::load(args.data.clone()),
-        popups: 0,
-    };
+    let initial = Etat::new(args.home.clone().unwrap_or(default), args.profile.clone(), Journal::load(args.data.clone()));
     tauri::Builder::default()
         .manage::<Shared>(Mutex::new(initial))
         .invoke_handler(tauri::generate_handler![
             etat,
             nouvel_onglet,
+            rouvrir_onglet,
+            favori,
             fermer_onglet,
             activer_onglet,
             aller,
@@ -712,15 +798,7 @@ mod tests {
     #[test]
     fn page_speciale_reconnue() {
         let dir = std::env::temp_dir().join("aethertwin-special");
-        let etat = Etat {
-            tabs: Vec::new(),
-            active: 0,
-            next: 1,
-            home: Url::parse(DEFAULT_URL).unwrap(),
-            profile: None,
-            journal: Journal { dir: Some(dir.clone()), ..Default::default() },
-            popups: 0,
-        };
+        let etat = Etat::new(Url::parse(DEFAULT_URL).unwrap(), None, Journal { dir: Some(dir.clone()), ..Default::default() });
         let url = Url::from_file_path(dir.join("historique.html")).unwrap();
         assert_eq!(etat.special(url.as_str()), Some(Page::Historique));
         assert_eq!(etat.special("https://e.fr/historique.html"), None);
@@ -752,18 +830,26 @@ mod tests {
     #[test]
     fn voisin_quand_un_onglet_se_ferme() {
         let tab = |id| Tab { id, title: String::new(), url: String::new(), loading: false };
-        let etat = Etat {
-            tabs: vec![tab(1), tab(2), tab(3)],
-            active: 2,
-            next: 4,
-            home: Url::parse(DEFAULT_URL).unwrap(),
-            profile: None,
-            journal: Journal::default(),
-            popups: 0,
-        };
+        let mut etat = Etat::new(Url::parse(DEFAULT_URL).unwrap(), None, Journal::default());
+        etat.tabs = vec![tab(1), tab(2), tab(3)];
+        etat.active = 2;
         assert_eq!(etat.neighbour(2), Some(3));
         assert_eq!(etat.neighbour(3), Some(2));
         assert_eq!(etat.neighbour(1), Some(2));
         assert_eq!(etat.neighbour(9), None);
+    }
+
+    #[test]
+    fn onglets_fermes_a_rouvrir() {
+        let mut etat = Etat::new(Url::parse(DEFAULT_URL).unwrap(), None, Journal::default());
+        etat.remember_closed("https://a.fr/");
+        etat.remember_closed("about:blank");
+        etat.remember_closed("file:///D:/accueil.html");
+        assert_eq!(etat.fermes, ["https://a.fr/", "file:///D:/accueil.html"]);
+        for i in 0..40 {
+            etat.remember_closed(&format!("https://e.fr/{i}"));
+        }
+        assert_eq!(etat.fermes.len(), MAX_FERMES);
+        assert_eq!(etat.fermes.last().unwrap(), "https://e.fr/39");
     }
 }

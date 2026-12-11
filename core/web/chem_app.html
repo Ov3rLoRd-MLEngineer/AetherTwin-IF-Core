@@ -154,9 +154,11 @@
               <option value="acide_fort">acide fort</option>
               <option value="base_faible">base faible</option>
               <option value="base_forte">base forte</option>
+              <option value="polyacide">acide polyprotique (H3PO4…)</option>
             </select>
             <label>Couple</label><select id="ti-preset"></select>
             <label>pKa</label><input id="ti-pka" class="field num" type="number" step="any" value="4.76">
+            <label class="poly" hidden>pKa (croissants)</label><input id="ti-pkas" class="field poly" type="text" value="2,15 ; 7,20 ; 12,35" hidden>
             <label>C analyte (mol/L)</label><input id="ti-ca" class="field num" type="number" step="any" min="0" value="0.1">
             <label>V analyte (mL)</label><input id="ti-va" class="field num" type="number" step="any" min="0" value="20">
             <label id="ti-titrant-label">C de la soude (mol/L)</label><input id="ti-ct" class="field num" type="number" step="any" min="0" value="0.1">

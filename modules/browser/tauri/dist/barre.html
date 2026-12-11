@@ -5,7 +5,7 @@
 <title>Barre du navigateur d'AetherTwin</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; connect-src ipc: http://ipc.localhost">
 <style>
-  :root { --hauteur: 80px; --fond: #121217; --onglet: #1c1c24; --actif: #2a2a35; --texte: #e8e4d8; --pale: #9a968c;
+  :root { --hauteur: 108px; --fond: #121217; --onglet: #1c1c24; --actif: #2a2a35; --texte: #e8e4d8; --pale: #9a968c;
           --accent: #c9a45c; --bord: #33333f; color-scheme: dark; }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: var(--hauteur); overflow: hidden; background: var(--fond); color: var(--texte);
@@ -39,6 +39,13 @@
   #badge { position: absolute; top: 2px; right: 0; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 8px;
            background: var(--accent); color: #121217; font-size: 10px; line-height: 15px; font-weight: 700; }
   #badge[hidden] { display: none; }
+  #etoile.actif { color: var(--accent); }
+  #favoris { display: flex; align-items: center; gap: 2px; height: 28px; padding: 0 8px; overflow: hidden;
+             background: var(--actif); border-bottom: 1px solid var(--bord); }
+  #favoris button { max-width: 180px; height: 22px; padding: 0 8px; font-size: 12px; color: var(--pale);
+                    overflow: hidden; white-space: nowrap; text-overflow: ellipsis; flex: none; }
+  #favoris button:hover { color: var(--texte); }
+  #favoris .vide { color: var(--pale); font-size: 12px; padding: 0 4px; }
 </style>
 </head>
 <body>
@@ -52,9 +59,11 @@
          placeholder="Adresse ou recherche (Ctrl+L)" aria-label="Adresse ou recherche">
   <button id="effacer" class="texte" hidden>Effacer l'historique</button>
   <button id="dossier" class="texte" hidden>Ouvrir le dossier</button>
+  <button id="etoile" title="Ajouter à la barre de favoris (Ctrl+D)" aria-label="Favori">&#9734;</button>
   <button id="historique" title="Historique (Ctrl+H)" aria-label="Historique">&#128337;</button>
   <button id="telechargements" title="Téléchargements (Ctrl+J)" aria-label="Téléchargements">&#11015;<span id="badge" hidden></span></button>
 </div>
+<div id="favoris" aria-label="Barre de favoris"></div>
 <script>
 "use strict";
 // Seule page qui peut appeler les commandes de la fenêtre (capacité « barre »). Elle ne fait qu'afficher l'état
@@ -111,10 +120,43 @@ function majOnglets(nouvel) {
   $("effacer").hidden = etat.special !== "historique";
   $("dossier").hidden = etat.special !== "telechargements";
   $("historique").hidden = $("telechargements").hidden = !etat.journal;
+  const pct = etat.progression === null || etat.progression === undefined ? "" : etat.progression + " %";
   $("badge").hidden = !etat.downloads;
-  $("badge").textContent = etat.downloads || "";
+  $("badge").textContent = etat.downloads ? (pct || etat.downloads) : "";
   $("telechargements").title = etat.downloads
-    ? etat.downloads + " téléchargement(s) en cours (Ctrl+J)" : "Téléchargements (Ctrl+J)";
+    ? etat.downloads + " téléchargement(s) en cours" + (pct ? ", " + pct : "") + " (Ctrl+J)" : "Téléchargements (Ctrl+J)";
+  const page = tab && /^https?:/.test(tab.url);
+  $("etoile").hidden = !etat.journal;
+  $("etoile").disabled = !page;
+  $("etoile").classList.toggle("actif", !!etat.favori);
+  $("etoile").innerHTML = etat.favori ? "&#9733;" : "&#9734;";
+  $("etoile").title = etat.favori ? "Retirer de la barre de favoris (Ctrl+D)" : "Ajouter à la barre de favoris (Ctrl+D)";
+  majFavoris(etat.favoris || []);
+}
+
+// Barre de favoris : clic = ouvrir ici, clic du milieu ou Ctrl+clic = nouvel onglet. Les adresses viennent du
+// fichier des favoris ; seules http et https sont ouvertes (la fenêtre refuse le reste de toute façon).
+function majFavoris(liste) {
+  const barre = $("favoris");
+  barre.textContent = "";
+  if (!liste.length) {
+    const vide = document.createElement("span");
+    vide.className = "vide";
+    vide.textContent = etat.journal ? "Aucun favori : l'étoile ☆ ajoute la page affichée (Ctrl+D)." : "";
+    barre.append(vide);
+    return;
+  }
+  for (const f of liste) {
+    if (!/^https?:/.test(f.url)) continue;
+    const b = document.createElement("button");
+    b.textContent = f.title || f.url;
+    b.title = f.url;
+    b.addEventListener("mousedown", (e) => {
+      if (e.button === 1 || (e.button === 0 && e.ctrlKey)) { e.preventDefault(); invoke("nouvel_onglet", { texte: f.url }); }
+      else if (e.button === 0) invoke("aller", { texte: f.url });
+    });
+    barre.append(b);
+  }
 }
 window.majOnglets = majOnglets;
 // Ctrl+L tapé dans une page : la fenêtre donne le focus à la barre puis appelle ceci
@@ -127,6 +169,7 @@ $("accueil").addEventListener("click", () => action("accueil"));
 $("historique").addEventListener("click", () => invoke("ouvrir_page", { nom: "historique" }));
 $("telechargements").addEventListener("click", () => invoke("ouvrir_page", { nom: "telechargements" }));
 $("dossier").addEventListener("click", () => invoke("ouvrir_dossier"));
+$("etoile").addEventListener("click", () => invoke("favori"));
 $("effacer").addEventListener("click", () => {
   if (window.confirm("Effacer tout l'historique de navigation ? (les cookies et connexions restent)")) invoke("effacer_historique");
 });
@@ -150,7 +193,9 @@ document.addEventListener("keydown", (e) => {
   const ctrl = e.ctrlKey && !e.altKey;
   const ids = etat.tabs.map((t) => t.id);
   const i = ids.indexOf(etat.active);
-  if (ctrl && e.key.toLowerCase() === "t") { e.preventDefault(); invoke("nouvel_onglet"); }
+  if (ctrl && e.shiftKey && e.key.toLowerCase() === "t") { e.preventDefault(); invoke("rouvrir_onglet"); }
+  else if (ctrl && e.key.toLowerCase() === "t") { e.preventDefault(); invoke("nouvel_onglet"); }
+  else if (ctrl && e.key.toLowerCase() === "d") { e.preventDefault(); invoke("favori"); }
   else if (ctrl && e.key.toLowerCase() === "w") { e.preventDefault(); invoke("fermer_onglet", { id: etat.active }); }
   else if (ctrl && e.key.toLowerCase() === "l") { e.preventDefault(); adresse.focus(); }
   else if (ctrl && e.key.toLowerCase() === "h") { e.preventDefault(); invoke("ouvrir_page", { nom: "historique" }); }

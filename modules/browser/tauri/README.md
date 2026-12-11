@@ -14,12 +14,21 @@ avec… ») s'ouvre dans sa propre fenêtre, reliée à la page qui l'a ouverte.
 fichiers téléchargés sont notés dans `data/browser/historique.json` et `telechargements.json`, sur ce PC
 seulement (3 000 visites et 300 téléchargements au plus). Chaque liste s'ouvre dans un onglet, avec recherche ;
 la barre propose alors « Effacer l'historique » (les cookies et connexions restent) ou « Ouvrir le dossier »
-(Téléchargements de Windows, où vont les fichiers). Pendant un téléchargement, un compteur s'affiche sur le bouton.
+(Téléchargements de Windows, où vont les fichiers). Pendant un téléchargement, le bouton affiche le pourcentage
+(lu dans WebView2 : octets reçus sur la taille annoncée), la page « Téléchargements » aussi.
+
+**Favoris et onglets fermés (11/12)** : une barre de favoris sous l'adresse montre ceux d'un dossier « barre »
+(export d'Edge, Chrome ou Firefox importé par `browser_bookmarks_import`), sinon les premiers favoris. L'étoile
+(Ctrl+D) ajoute la page affichée au dossier « Barre de favoris » de `data/browser/bookmarks.json`, ou l'en retire.
+Clic : ouvrir ici ; clic du milieu ou Ctrl+clic : nouvel onglet. Ctrl+Maj+T rouvre les derniers onglets fermés
+(25 au plus, pendant la session).
 L'assistant peut chercher dans l'historique (outil MCP `browser_history`).
 
 | Raccourci (dans la barre comme dans les pages) | Effet |
 |---|---|
 | Ctrl+T, Ctrl+W | nouvel onglet, fermer l'onglet (clic du milieu sur un onglet aussi) |
+| Ctrl+Maj+T | rouvrir le dernier onglet fermé |
+| Ctrl+D | ajouter la page à la barre de favoris, ou l'en retirer |
 | Ctrl+L | barre d'adresse ; Alt+Entrée ouvre l'adresse dans un nouvel onglet |
 | Ctrl+Tab, Ctrl+Maj+Tab | onglet suivant, précédent |
 | Ctrl+H, Ctrl+J | historique, téléchargements |
@@ -43,9 +52,8 @@ Sécurité :
 
     aethertwin-navigateur.exe [<adresse>] [--profil <dossier>] [--accueil <adresse>] [--donnees <dossier>]
 
-Limites : pas de barre de progression des téléchargements (WebView2 ne la transmet pas ici : « en cours », puis
-« terminé » ou « échec ») ; Ctrl+Maj+T (rouvrir un onglet fermé) et les favoris dans la barre ne sont pas encore
-faits.
+Limites : la progression ne s'affiche que si le site annonce la taille du fichier (sinon les octets reçus) ; les
+onglets fermés ne sont pas gardés d'une session à l'autre.
 
 ## Compiler
 
@@ -71,3 +79,7 @@ dans Téléchargements, noté « terminé »), Ctrl+J et Ctrl+H tapés dans une 
 onglet, fenêtre surgissante ouverte à sa taille dans sa propre fenêtre et refermée avec la fenêtre principale ;
 13 tests Rust. Pas encore essayé : « Effacer l'historique » à la souris (fenêtre de confirmation), une vraie
 connexion par fenêtre surgissante, favoris et flux en usage réel.
+**FAIT-TESTÉ (11/12)** : 16 tests Rust, puis la fenêtre pilotée au clavier avec une page servie sur 127.0.0.1 :
+favori importé affiché dans la barre, Ctrl+D (étoile dorée, favori écrit dans `bookmarks.json` à côté de
+l'import), Ctrl+W puis Ctrl+Maj+T (la page revient dans un nouvel onglet), fichier de 12 Mo servi lentement
+(badge « 45 % » pendant le téléchargement, noté « terminé » avec 12 000 000 octets reçus), Ctrl+J.

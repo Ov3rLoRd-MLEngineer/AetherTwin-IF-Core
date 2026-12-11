@@ -1,4 +1,5 @@
-// Raccourcis du navigateur quand une page web a le focus (Ctrl+T, Ctrl+W, Ctrl+L, Ctrl+Tab, Ctrl+H, Ctrl+J).
+// Raccourcis du navigateur quand une page web a le focus (Ctrl+T, Ctrl+Maj+T, Ctrl+W, Ctrl+L, Ctrl+Tab, Ctrl+H,
+// Ctrl+J, Ctrl+D).
 //
 // Ils passent par l'événement AcceleratorKeyPressed de WebView2, déclenché par le clavier lui-même avant la page :
 // une page ne peut ni les simuler (aucune commande ne lui est ouverte) ni les bloquer.
@@ -6,12 +7,14 @@
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Raccourci {
     NouvelOnglet,
+    RouvrirOnglet,
     FermerOnglet,
     Adresse,
     OngletSuivant,
     OngletPrecedent,
     Historique,
     Telechargements,
+    Favori,
 }
 
 /// Touche (code virtuel Windows) + Ctrl/Maj → raccourci du navigateur, ou rien (la touche va à la page).
@@ -21,6 +24,8 @@ pub fn raccourci(vk: u32, ctrl: bool, shift: bool) -> Option<Raccourci> {
     }
     Some(match (vk, shift) {
         (0x54, false) => Raccourci::NouvelOnglet,    // T
+        (0x54, true) => Raccourci::RouvrirOnglet,    // Maj+T
+        (0x44, false) => Raccourci::Favori,          // D
         (0x57, false) => Raccourci::FermerOnglet,    // W
         (0x4C, false) => Raccourci::Adresse,         // L
         (0x09, false) => Raccourci::OngletSuivant,   // Tab
@@ -83,6 +88,7 @@ mod tests {
         assert_eq!(raccourci(0x09, true, true), Some(Raccourci::OngletPrecedent));
         assert_eq!(raccourci(0x54, false, false), None);
         assert_eq!(raccourci(0x43, true, false), None); // Ctrl+C reste à la page
-        assert_eq!(raccourci(0x54, true, true), None); // Ctrl+Maj+T : pas encore
+        assert_eq!(raccourci(0x54, true, true), Some(Raccourci::RouvrirOnglet));
+        assert_eq!(raccourci(0x44, true, false), Some(Raccourci::Favori));
     }
 }

@@ -42,4 +42,12 @@ pour le brancher sur Hermes Agent ; pour Claude Code :
 
     claude mcp add --scope user chimie -- <python du Hub> -I modules/chem_lab/mcp_server.py
 
-En cours : acides polyprotiques (H3PO4…), cinétique et équilibres en phase gaz, titrages d'oxydoréduction.
+**Acides polyprotiques (11/12/2026)** : H3PO4, H2CO3, H2SO3, acide oxalique, H2S, acide citrique, ou pKa
+donnés. pH exact (même équation d'électroneutralité, la charge moyenne de l'acide venant des fractions α_i de ses
+formes), part de chaque forme, diagramme de répartition (commande `distribution`) et titrage par la soude à
+plusieurs équivalences : volume et pH de chacune, saut visible ou non (le 3e d'H3PO4 ne se voit pas dans l'eau),
+demi-équivalences (pH = pKa), indicateurs adaptés. Commandes `polyacid`, `distribution`, `polytitration`,
+`polyacids` ; outil des agents `chem_polyacid` ; dans la page : Titrage simulé > « acide polyprotique ».
+Vérifié : H3PO4 0,1 mol/L → pH 1,63 ; 1re équivalence à pH 4,7 ≈ (pKa1 + pKa2) / 2.
+
+En cours : cinétique et équilibres en phase gaz, titrages d'oxydoréduction.

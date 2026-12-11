@@ -7,6 +7,8 @@ l'électroneutralité
 
 par dichotomie sur log h (fonction monotone, une seule racine). Un acide fort est un couple de pKa très bas,
 une base forte apporte des cations (Na⁺), etc. Les titrages enchaînent ce calcul volume après volume.
+Un acide polyprotique HnA (H3PO4, H2CO3, acide citrique…) apporte C·n̄ charges négatives, n̄ étant la charge moyenne
+de ses formes tirée des fractions molaires α_i = h^(n-i)·Ka1…Kai / D : même équation, toujours exacte.
 """
 from __future__ import annotations
 
@@ -33,6 +35,17 @@ KINDS = {
 }
 
 
+# Acides polyprotiques courants, pKa à 25 °C (valeurs usuelles des tables, force ionique nulle).
+POLYACIDS = {
+    "H3PO4": {"name": "acide phosphorique", "pkas": [2.15, 7.20, 12.35]},
+    "H2CO3": {"name": "acide carbonique (CO2 dissous)", "pkas": [6.35, 10.33]},
+    "H2SO3": {"name": "acide sulfureux", "pkas": [1.85, 7.20]},
+    "H2C2O4": {"name": "acide oxalique", "pkas": [1.25, 4.27]},
+    "H2S": {"name": "sulfure d'hydrogène", "pkas": [7.0, 12.9]},
+    "C6H8O7": {"name": "acide citrique", "pkas": [3.13, 4.76, 6.40]},
+}
+
+
 class SolutionError(ValueError):
     pass
 
@@ -47,15 +60,33 @@ def _num(name: str, value: Any, positive: bool = True) -> float:
     return v
 
 
+def fractions(h: float, pkas: list[float]) -> list[float]:
+    """Fractions molaires α_0 (HnA) … α_n (A^n-) d'un acide polyprotique à [H3O+] = h."""
+    n = len(pkas)
+    terms, prod = [], 1.0
+    for i in range(n + 1):
+        if i:
+            prod *= 10 ** -pkas[i - 1]
+        terms.append(prod * h ** (n - i))
+    total = sum(terms)
+    return [t / total for t in terms]
+
+
+def _mean_charge(h: float, pkas: list[float]) -> float:
+    return sum(i * a for i, a in enumerate(fractions(h, pkas)))
+
+
 def ph_of(acids: list[tuple[float, float]] = (), bases: list[tuple[float, float]] = (),
-          cations: float = 0.0, anions: float = 0.0) -> float:
+          cations: float = 0.0, anions: float = 0.0, polyacids: list[tuple[float, list[float]]] = ()) -> float:
     """pH d'un mélange. acids : [(C, pKa)] couples HA/A⁻ apportés sous forme HA ; bases : [(C, pKa)] couples BH⁺/B
-    apportés sous forme B ; cations / anions : ions forts spectateurs (Na⁺, Cl⁻…) en mol/L."""
+    apportés sous forme B ; cations / anions : ions forts spectateurs (Na⁺, Cl⁻…) en mol/L ; polyacids :
+    [(C, [pKa1, pKa2…])] acides polyprotiques apportés sous forme HnA."""
 
     def excess(log_h: float) -> float:
         h = 10 ** log_h
         positive = h + cations + sum(c * h / (h + 10 ** -pk) for c, pk in bases)
         negative = KW / h + anions + sum(c * 10 ** -pk / (h + 10 ** -pk) for c, pk in acids)
+        negative += sum(c * _mean_charge(h, pks) for c, pks in polyacids)
         return positive - negative
 
     lo, hi = -16.0, 2.0
@@ -136,6 +167,82 @@ def preparation(formula: str, concentration: float, volume_l: float, purity_perc
         raise SolutionError("pureté au plus 100 %")
     n = c * v
     return {"formula": formula, "molar_mass": mm, "mol": n, "mass_g": n * mm / p}
+
+
+def _pkas(acid: Any = None, pkas: Any = None) -> tuple[str, list[float]]:
+    """(nom, pKa croissants) d'après un acide connu (« H3PO4 »…) ou une liste de pKa donnée."""
+    if pkas not in (None, "", []):
+        try:
+            items = pkas if isinstance(pkas, (list, tuple)) else str(pkas).replace(";", " ").split()
+            values = [float(x) for x in items]
+        except (TypeError, ValueError):
+            raise SolutionError("pKa : liste de nombres attendue (ex. [2.15, 7.20, 12.35])") from None
+        if not 1 <= len(values) <= 6 or any(not math.isfinite(v) for v in values):
+            raise SolutionError("de 1 à 6 pKa")
+        if values != sorted(values):
+            raise SolutionError("les pKa d'un acide polyprotique sont croissants (pKa1 < pKa2 < …)")
+        return str(acid or "acide"), values
+    key = str(acid or "").replace(" ", "")
+    if key not in POLYACIDS:
+        raise SolutionError(f"acide inconnu : {acid!r} ({', '.join(POLYACIDS)}) ; ou donne ses pKa")
+    return POLYACIDS[key]["name"] + f" ({key})", list(POLYACIDS[key]["pkas"])
+
+
+def polyprotic_ph(concentration: float, acid: Any = None, pkas: Any = None) -> dict[str, Any]:
+    """pH exact d'un acide polyprotique HnA dans l'eau, et la part de chacune de ses formes."""
+    c = _num("concentration", concentration)
+    name, pks = _pkas(acid, pkas)
+    ph = ph_of(polyacids=[(c, pks)])
+    h = 10 ** -ph
+    n = len(pks)
+    species = [f"H{n - i}A" if n - i > 1 else ("HA" if n - i == 1 else "A") for i in range(n + 1)]
+    species = [s + ("" if i == 0 else f"{'' if i == 1 else i}-") for i, s in enumerate(species)]
+    return {"acid": name, "pkas": pks, "concentration": c, "ph": round(ph, 3), "h3o": h, "oh": KW / h,
+            "species": [{"form": f, "fraction": round(a, 6), "mol_l": c * a}
+                        for f, a in zip(species, fractions(h, pks), strict=True)]}
+
+
+def distribution(acid: Any = None, pkas: Any = None, points: int = 141) -> dict[str, Any]:
+    """Diagramme de répartition : fraction de chaque forme selon le pH (0 à 14)."""
+    name, pks = _pkas(acid, pkas)
+    points = max(15, min(int(points), 1401))
+    rows = []
+    for i in range(points):
+        ph = 14 * i / (points - 1)
+        rows.append([round(ph, 3), *(round(a, 5) for a in fractions(10 ** -ph, pks))])
+    return {"acid": name, "pkas": pks, "curve": rows}
+
+
+def polyprotic_titration(c_analyte: float, v_analyte_ml: float, c_titrant: float, acid: Any = None,
+                         pkas: Any = None, v_max_ml: float | None = None, points: int = 241) -> dict[str, Any]:
+    """Titrage d'un acide polyprotique par la soude : courbe, volume de chaque équivalence et pH, demi-équivalences
+    (pH ≈ pKa quand les acidités sont bien séparées). Un saut n'est visible que si deux pKa s'écartent d'environ 4 :
+    le dernier d'H3PO4 (12,35) ne donne pas de saut dans l'eau, ce que la courbe montre."""
+    ca, va, ct = _num("C analyte", c_analyte), _num("V analyte", v_analyte_ml) / 1000, _num("C titrant", c_titrant)
+    name, pks = _pkas(acid, pkas)
+    v_eq1 = ca * va / ct
+    n = len(pks)
+    v_max = (_num("V max", v_max_ml) / 1000) if v_max_ml else (n + 0.5) * v_eq1
+    points = max(21, min(int(points), 2001))
+
+    def ph_at(v: float) -> float:
+        total = va + v
+        return ph_of(polyacids=[(ca * va / total, pks)], cations=ct * v / total)
+
+    curve = [[round(v_max * i / (points - 1) * 1000, 4), round(ph_at(v_max * i / (points - 1)), 4)]
+             for i in range(points)]
+    eqs = []
+    for k in range(1, n + 1):
+        v = k * v_eq1
+        before, after = ph_at(v * 0.97), ph_at(v * 1.03)
+        ph_eq = ph_at(v)
+        eqs.append({"n": k, "v_ml": round(v * 1000, 4), "ph": round(ph_eq, 3),
+                    "jump": round(after - before, 2), "visible": after - before >= 1.0, "in_range": v <= v_max,
+                    "indicators": [i["name"] for i in INDICATORS if i["low"] <= ph_eq <= i["high"]]})
+    halves = [{"n": k + 1, "v_ml": round((k + 0.5) * v_eq1 * 1000, 4), "ph": round(ph_at((k + 0.5) * v_eq1), 3),
+               "pka": pks[k]} for k in range(n)]
+    return {"acid": name, "pkas": pks, "titrant": "NaOH", "curve": curve, "equivalences": eqs,
+            "half_equivalences": halves, "ph_start": round(ph_at(0.0), 3), "all_indicators": INDICATORS}
 
 
 def titration(analyte: str, c_analyte: float, v_analyte_ml: float, c_titrant: float,

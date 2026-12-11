@@ -39,6 +39,8 @@ ADDONS = ("HermesAssistant", "AetherQuest", "Orihime")
 EXTRA = {"LICENSE": "LICENSE.txt", "THIRD_PARTY.md": "THIRD_PARTY.md", "core/web/logo.ico": "wowassistant.ico"}
 ISS = ROOT / "installer" / "WoWAssistant.iss"
 OUT = ROOT / "dist" / "installer"
+# Dépendances en pur Python publiées seulement en source (proxy_tools, requis par pywebview).
+PURE_SDIST = ("proxy_tools",)
 ISCC_CANDIDATES = (r"C:\Program Files (x86)\Inno Setup 6\ISCC.exe", r"C:\Program Files\Inno Setup 6\ISCC.exe")
 
 
@@ -157,7 +159,11 @@ def build(ref: str, python_embed: Path, iscc: str | None = None, log=print) -> P
         zf.extractall(python_dir)
     patch_pth(python_dir)
     log("Dépendances (roues Windows 64 bits, Python 3.11)…")
+    wheelhouse = OUT / "wheelhouse"           # paquets en pur Python publiés sans roue : roue construite ici
+    subprocess.run([sys.executable, "-m", "pip", "wheel", "--quiet", "--no-deps", "-w", str(wheelhouse),
+                    *PURE_SDIST], check=True)
     subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--only-binary=:all:",
+                    "--find-links", str(wheelhouse),
                     "--platform", "win_amd64", "--python-version", "3.11", "--implementation", "cp",
                     "--target", str(python_dir / "Lib" / "site-packages"),
                     "-r", str(payload / "app" / "requirements.txt")], check=True)

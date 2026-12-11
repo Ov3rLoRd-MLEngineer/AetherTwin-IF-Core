@@ -93,6 +93,7 @@ def test_install_portable_verified(monkeypatch, tmp_path):
     name = "gridcraft-0.1.0-windows-x64-portable.zip"
     sums = f"{hashlib.sha256(data).hexdigest()}  {name}\n{'0' * 64}  autre.msi\n"
     fake_net(monkeypatch, release("gridcraft", data, sums))
+    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "hermes"))   # jamais la vraie configuration d'Hermes
     suite = S.Suite(tmp_path)
     job = run_install(suite, "gridcraft")
     assert job["error"] == "" and not job["running"]
@@ -197,6 +198,43 @@ def test_hermes_register_uses_external_command(monkeypatch, tmp_path):
                                 command="C:/x/gridcraft-cli.exe")
     assert calls[0][calls[0].index("--command") + 1] == "C:/x/gridcraft-cli.exe"
     assert calls[0][-1] == "mcp"
+
+
+def test_hermes_refresh_fixes_stale_path(monkeypatch, tmp_path):
+    """Après une mise à jour portable, le dossier porte la nouvelle version : le serveur déclaré est corrigé."""
+    from modules.dev_launcher import hermes_link
+
+    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    cfg = tmp_path / "config.yaml"
+    old = "D:\\a\\wordcraft-0.18.1\\wordcraft-cli.exe"
+    new = "D:\\a\\wordcraft-0.19.1\\wordcraft-cli.exe"
+    cfg.write_text("model: x\nmcp_servers:\n  rea:\n    command: rea.exe\n  artcraft_wordcraft:\n"
+                   f"    command: {old}\n    args:\n      - mcp\n    enabled: true\nautre: 1\n", encoding="utf-8")
+    assert hermes_link.server_command(cfg.read_text(encoding="utf-8"), "artcraft_wordcraft") == old
+    assert hermes_link.server_command(cfg.read_text(encoding="utf-8"), "rea") == "rea.exe"
+    calls = []
+
+    class Done:
+        returncode = 0
+        stdout = stderr = ""
+
+    def runner(cmd, **kw):
+        calls.append(cmd[1:3])
+        if cmd[2] == "remove":
+            cfg.write_text("model: x\nmcp_servers:\n  rea:\n    command: rea.exe\nautre: 1\n", encoding="utf-8")
+        else:
+            cfg.write_text(cfg.read_text(encoding="utf-8").replace(
+                "autre: 1", f"  artcraft_wordcraft:\n    command: {new}\nautre: 1").replace(
+                "rea.exe\n  artcraft", "rea.exe\n  artcraft"), encoding="utf-8")
+        return Done()
+
+    same = hermes_link.refresh_server("hermes.exe", "artcraft_wordcraft", ["mcp"], runner=runner, command=old)
+    assert same == {"branche": True, "mis_a_jour": False} and not calls
+    done = hermes_link.refresh_server("hermes.exe", "artcraft_wordcraft", ["mcp"], runner=runner, command=new)
+    assert done["mis_a_jour"] and done["ancien"] == old and done["sauvegarde"]
+    assert calls == [["mcp", "remove"], ["mcp", "add"]]
+    absent = hermes_link.refresh_server("hermes.exe", "artcraft_photocraft", ["mcp"], runner=runner, command=new)
+    assert absent == {"branche": False, "mis_a_jour": False}
 
 
 def test_manifest_and_ui_wired():

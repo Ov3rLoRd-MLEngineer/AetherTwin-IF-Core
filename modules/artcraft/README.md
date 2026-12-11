@@ -86,6 +86,14 @@ Chaque logiciel livre un outil en ligne de commande `<logiciel>-cli` dont la com
 - **Claude Code** : bouton **MCP**, puis copier la ligne `claude mcp add --scope user <logiciel> -- "<chemin>\<logiciel>-cli.exe" mcp …`
   (`--scope user` : le serveur est visible depuis n'importe quel dossier, pas seulement celui où la ligne est lancée).
 - **Hermes Agent** : bouton **Brancher sur Hermes** (serveur nommé `artcraft_<logiciel>`).
+  Une mise à jour portable change le dossier du logiciel (il porte le numéro de version) : un branchement Hermes
+  existant est alors corrigé tout seul (`config.yaml` sauvegardé avant), et **Brancher sur Hermes** corrige aussi un
+  chemin périmé. Côté Claude Code, recopier la nouvelle ligne du bouton **MCP** (après `claude mcp remove <logiciel>
+  --scope user`).
+  Essai réel (11/12/2026) : les 10 logiciels branchés chez Hermes répondent à `hermes mcp test`, et la chaîne
+  WordCraft nouveau document → texte → enregistrement `.docx` dans le dossier d'échange marche en appel MCP direct.
+  Limite constatée : avec le modèle local `qwen3-coder:30b`, Hermes a une fois annoncé un fichier enregistré qui
+  n'existait pas ; ses consignes lui demandent de vérifier le résultat, mais il faut garder un œil dessus.
 
 ## Commandes du module
 
