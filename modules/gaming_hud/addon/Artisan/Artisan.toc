@@ -1,0 +1,14 @@
+## Interface: 11509, 20506, 50504, 120107, 120105, 120100, 120007, 16001
+## Title: Artisan
+## Notes: Livre de fabrication du compte : qui fabrique quoi, composants possédés, coût et marge aux prix de l'HV, liste d'achats
+## Author: Ov3rLoRd
+## Version: 0.1.0
+## IconTexture: Interface\AddOns\Artisan\Media\icon
+## AddonCompartmentFunc: Artisan_OnCompartmentClick
+## Dependencies: HermesAssistant
+## SavedVariables: ArtisanDB
+
+Core.lua
+Book.lua
+Tooltip.lua
+UI.lua

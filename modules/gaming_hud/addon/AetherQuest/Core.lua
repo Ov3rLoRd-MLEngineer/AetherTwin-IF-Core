@@ -66,6 +66,8 @@ if Chat then
         group = "Parcours", summary = "lance, suit ou enregistre un parcours de montée de niveau",
         details = { "/aq parcours : la liste ; /aq parcours 2 : lance le n° 2.",
                     "/aq parcours rec Mon parcours : enregistre le vôtre en jouant ; /aq parcours fin : termine." } })
+    R({ name = "fenetre", aliases = { "fenêtre", "window" }, group = "Aide", summary = "la fenêtre des quêtes et parcours" })
+    R({ name = "icone", aliases = { "icon", "icône" }, group = "Aide", summary = "cache ou remontre l'icône de la minicarte" })
     R({ name = "aide", aliases = { "help", "?" }, args = "[commande|tout]", group = "Aide",
         summary = "l'aide détaillée" })
 end
@@ -74,7 +76,8 @@ function AQ.Command(msg)
     msg = (msg or ""):gsub("^%s+", ""):gsub("%s+$", "")
     local word, rest = msg:match("^(%S*)%s*(.*)$")
     word = (word or ""):lower()
-    if Chat and (word == "aide" or word == "help" or word == "?") then Chat.Help("aq", rest) return end
+    if Chat and Chat.Canonical then word = Chat.Canonical("aq", word) end     -- alias et mots communs (icon, help…)
+    if Chat and word == "aide" then Chat.Help("aq", rest) return end
     local fn = AQ.commands[word]
     if fn then
         local ok, err = pcall(fn, rest or "")

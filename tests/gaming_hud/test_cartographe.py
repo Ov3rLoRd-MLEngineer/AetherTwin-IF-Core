@@ -90,7 +90,7 @@ def test_instance_without_position_is_reported_and_world_position_is_used_when_g
     assert len(trace.segments) == 0 and trace.closed["Mines de la Mort"] == 4   # rien inventé
     assert "ferme la position" in say(g)
     g.SlashCmdList.CARTOGRAPHE("diag")
-    assert "fermée par le jeu" in say(g) and "Instance : oui" in say(g)
+    assert "fermée par le jeu" in say(g) and "Dans une instance (party" in say(g)
     # là où le jeu donne la position du monde (mètres), le Cartographe dessine sa propre carte de l'instance
     lua.execute("WORLD_POS = { x = -120, y = 340, inst = 36 }")
     g.RUN_TICKERS(1)
@@ -213,3 +213,50 @@ def test_vault_counts_every_character_and_shows_it_in_item_tooltips() -> None:
     assert any("Étoffe de lin (52)" in str(x) for x in g.LOGS.values())
     g.SlashCmdList.HERMESASSISTANT("coffre oublier Lyra")
     assert v.Owners(2589)[1] == 40
+
+
+# --------------------------------------------------------------------------- mêmes mots dans tous les addons
+def test_common_words_lead_to_the_same_command_in_every_addon() -> None:
+    lua, g, ns = load_addon("retail", GAME, ori=True, carto=True)
+    chat = ns.Chat
+    for key in ("ha", "aq", "ori", "carto"):
+        for word in ("icon", "icone", "icône", "ICON"):
+            assert chat.Canonical(key, word) == "icone", (key, word)
+        for word in ("help", "?", "aide"):
+            assert chat.Canonical(key, word) == "aide", (key, word)
+    for key in ("aq", "ori"):
+        for word in ("window", "fenêtre", "fenetre"):
+            assert chat.Canonical(key, word) == "fenetre"
+    assert chat.Canonical("carto", "window") == "carte" and chat.Canonical("carto", "enregistrer") == "rec"
+    assert chat.Canonical("ha", "debug") == "diag" and chat.Canonical("ha", "sync") == "save"
+    assert chat.Canonical("ha", "compteur") == "meter" and chat.Canonical("ori", "timeline") == "frise"
+    g.SlashCmdList.CARTOGRAPHE("icon")                         # « icon » cache l'icône, comme « icone »
+    assert g.CartographeDB.settings.minimap.hidden is True
+    for slash in ("HERMESASSISTANT", "AETHERQUEST", "ORIHIME", "CARTOGRAPHE"):
+        g.SlashCmdList[slash]("help")
+    assert not any("inconnue" in str(x).lower() for x in g.LOGS.values())
+
+
+def test_english_client_sees_no_french_sentence() -> None:
+    from tests.gaming_hud.test_addon_modules import TIMELINE
+    english = "GetLocale = function() return 'enUS' end"
+    lua, g, ns = load_addon("retail", GAME + TIMELINE + english, ori=True, carto=True)
+    lua.execute("C_Map.GetMapInfo = function() return { name = 'Elwynn Forest' } end")   # noms donnés par le jeu
+    carto = g.SlashCmdList.CARTOGRAPHE
+    for cmd in ("", "aide tout", "rec Test", "note Porte", "stop", "trajets", "diag", "exploration on", "coord",
+                "reperes", "reperes carte", "vol", "trajets oublier 9", "zzz"):
+        carto(cmd)
+    lua.execute("POS = nil INSTANCE = 'party' GetInstanceInfo = function() return 'Deadmines', 'party', 1, '', 5, 0,"
+                " false, 36 end")
+    carto("rec Donjon")
+    g.RUN_TICKERS(2)
+    carto("diag")
+    carto("stop")
+    g.SlashCmdList.ORIHIME("frise")
+    g.SlashCmdList.ORIHIME("aide frise")
+    for cmd in ("coffre", "coffre lin", "coffre off", "aide coffre"):
+        g.SlashCmdList.HERMESASSISTANT(cmd)
+    text = "\n".join(str(v) for v in g.LOGS.values())
+    leftovers = [line for line in text.splitlines()
+                 if re.search(r"[éèêàùçô«»]|\b(trajet|repère|vous|pour|aucun)\b", line, re.I)]
+    assert leftovers == []

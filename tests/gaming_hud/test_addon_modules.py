@@ -22,6 +22,8 @@ ORI_DIR = ADDON_DIR.parent / "Orihime"
 ORI_TOC = ORI_DIR / "Orihime.toc"
 CARTO_DIR = ADDON_DIR.parent / "Cartographe"
 CARTO_TOC = CARTO_DIR / "Cartographe.toc"
+ART_DIR = ADDON_DIR.parent / "Artisan"
+ART_TOC = ART_DIR / "Artisan.toc"
 LOAD = "local f, e = load(...) if f then return f, '' end return false, e"
 
 # --------------------------------------------------------------------------- faux jeu
@@ -204,7 +206,7 @@ def toc_files(toc: Path = TOC) -> list[str]:
 
 
 def load_addon(flavor: str = "classic", extra: str = "", before_aq: str = "", ori: bool = False, after_ori: str = "",
-               carto: bool = False):
+               carto: bool = False, art: bool = False):
     lua = lupa.LuaRuntime(unpack_returned_tuples=True)
     lua.execute(FAKE)
     lua.execute(flavor_globals(**FLAVORS[flavor]))
@@ -237,6 +239,12 @@ def load_addon(flavor: str = "classic", extra: str = "", before_aq: str = "", or
             chunk, error = lua.execute(LOAD, (CARTO_DIR / name).read_text(encoding="utf-8"))
             assert chunk, f"Cartographe/{name} : {error}"
             chunk("Cartographe", c)
+    if art:                                   # Artisan : dépend de Hermes
+        t = lua.table_from({})
+        for name in toc_files(ART_TOC):
+            chunk, error = lua.execute(LOAD, (ART_DIR / name).read_text(encoding="utf-8"))
+            assert chunk, f"Artisan/{name} : {error}"
+            chunk("Artisan", t)
     g.FIRE("ADDON_LOADED", "HermesAssistant")
     g.FIRE("ADDON_LOADED", "AetherQuest")
     g.FIRE("PLAYER_LOGIN")
@@ -287,7 +295,7 @@ def test_every_file_loads_on_every_version(flavor: str) -> None:
     assert ns.Meter.mode == expected
     listens = any(f.events["COMBAT_LOG_EVENT_UNFILTERED"] for f in g.FRAMES.values())
     assert listens is (expected == "cleu")       # Midnight : écouter le journal de combat est interdit
-    for command in ("note", "carnet", "gps", "hv", "meter", "icon", "quetes", "parcours"):
+    for command in ("note", "carnet", "gps", "hv", "meter", "icone", "quetes", "parcours"):
         assert ns.commands[command] is not None
     assert g.SlashCmdList.AETHERQUEST is not None and ns.Planner is not None
     assert g.HermesAssistantMinimapButton is not None

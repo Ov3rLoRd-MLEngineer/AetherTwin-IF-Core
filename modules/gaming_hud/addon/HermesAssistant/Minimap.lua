@@ -169,7 +169,7 @@ function M.Create()
     if M.button then return end
     M.button = M.AddButton({
         name = "HermesAssistantMinimapButton", title = "Hermes Assistant", icon = NS.media .. "icon.tga",
-        tint = true, angle = 200, settings = settings, menu = hermesMenu, hiddenHint = "/ha icon",
+        tint = true, angle = 200, settings = settings, menu = hermesMenu, hiddenHint = "/ha icone",
         onLeft = function() if NS.Notebook then NS.Notebook.Toggle() end end,
         tooltip = { "Clic gauche : carnet des rencontres" },
     })
@@ -181,7 +181,7 @@ function HermesAssistant_OnCompartmentClick(_, button)
     elseif NS.Notebook then NS.Notebook.Toggle() end
 end
 
-NS.commands.icon = function() M.Toggle(M.button) end
+NS.commands.icone = function() M.Toggle(M.button) end
 
 local f = CreateFrame("Frame")
 f:RegisterEvent("PLAYER_LOGIN")

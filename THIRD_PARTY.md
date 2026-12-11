@@ -227,3 +227,8 @@ Chaque réponse du dictionnaire cite sa source.
   Étanchéité : tout ce qui vient d'un paquet est marqué en jeu ; la base apprise (`AetherQuestDB`) en est nettoyée à
   chaque déconnexion et la seule sortie prévue (`NS.Quests.ExportLearned`, future base communautaire) ne copie,
   champ par champ, que ce que le jeu a montré au joueur.
+- Base communautaire d'Aether Quest (`modules/gaming_hud/community/aetherquest/`, `AetherQuest/Communaute.lua`) :
+  données vues en jeu et envoyées par les joueurs eux-mêmes, sous Apache-2.0 ; citée en jeu (« Communauté Aether
+  Quest »), revérifiée par `scripts/aq_community.py`, jamais mélangée aux bases GPL ni à la base apprise.
+- Icônes du Cartographe et de l'Artisan (`Cartographe/Media/`, `Artisan/Media/`) : dessinées par
+  `scripts/gen_addon_icons.py` (rose des vents, enclume), formes simples, aucune image reprise.

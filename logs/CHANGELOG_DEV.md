@@ -2899,3 +2899,32 @@ Il a autorisé les téléchargements nécessaires.
   ignorées, avertissement non répété à l'écran quand le jeu l'affiche déjà. Export SVG sans nom de personnage.
 - **Tests :** ruff propre ; suite Windows complète EXIT=0 ; wds_audit 51 profils, 0 erreur, 0 avertissement (SIMULÉ).
   Essai en jeu : À FAIRE (Retail découverte ; position en instance à vérifier avec /carto diag).
+
+## 2026-12-11 — Artisan, base communautaire d'Aether Quest, textes anglais, mêmes commandes partout
+
+- **Agent :** Cloud
+- **Fichiers :** nouvel addon `modules/gaming_hud/addon/Artisan/` (Core, Book, Tooltip, UI, Media) ;
+  `scripts/aq_community.py`, `modules/gaming_hud/community/aetherquest/README.md`, `AetherQuest/Communaute.lua`
+  (+ toc) ; `HermesAssistant/Chat.lua` (`Chat.Canonical`), `HermesAssistant.lua`, `Minimap.lua`, `Locale.lua`
+  (+230 textes anglais) ; dispatcheurs d'Aether Quest, Orihime, Cartographe ; messages oui/non reformulés ;
+  `scripts/gen_carto_icon.py` renommé `gen_addon_icons.py` (+ enclume) ; listes d'addons de l'appli, audit du bac
+  à sable ; `THIRD_PARTY.md` ; tests `test_artisan.py`, `test_aq_community.py`, `test_cartographe.py`.
+- **Raison :** suite demandée par Ov3rLoRd : artisan, base communautaire, textes anglais, et uniformiser les
+  commandes (/ha icon contre /aq icone…).
+- **Décisions :**
+  - Commandes : le nom français reste la référence ; `icon`/`icône`, `help`/`?`, `window`/`fenêtre`,
+    `debug`/`diag` mènent au même endroit dans les 5 addons (`/ha icon` devient `/ha icone`, `/ha debug`
+    devient `/ha diag`, anciens noms acceptés). `Canonical` ne met en minuscules que A–Z : `string.lower`
+    dépend de la langue du système et abîmait « ê ».
+  - Artisan : rien n'est fabriqué ni acheté. Il recopie les recettes apprises que Hermes lit déjà. Composants
+    possédés : coffre des personnages. Coût et marge : prix relevés par le joueur, après la part de l'HV (5 %).
+    Les manquants vont dans la liste d'achats de Hermes, sur ordre du joueur.
+  - Base communautaire : contributions Apache-2.0 revérifiées par la liste blanche de l'export. Correction au
+    passage : en JSON les numéros d'objectif sont du texte, ils étaient perdus. Le paquet est une source à part,
+    citée, marquée comme paquet (jamais dans la base apprise), découpée en fonctions de 1 500 quêtes (limite
+    des constantes Lua).
+- **Tests :**
+  - ruff propre ; suite Windows complète EXIT=0 ;
+  - wds_audit 51 profils, 0 erreur, 0 avertissement (SIMULÉ) ;
+  - 230 textes anglais contrôlés par deux tests « client anglais ».
+  - Essai en jeu : À FAIRE.

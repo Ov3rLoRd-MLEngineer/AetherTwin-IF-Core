@@ -71,8 +71,8 @@ C.commands.diag = function()
     local p, reason, zone = P.Get()
     local inside, kind, instanceID = instanceInfo()
     C.Log("Ici : " .. P.Describe())
-    C.Log(string.format("Instance : %s%s", inside and "oui" or "non",
-        inside and string.format(" (%s, n° %s)", tostring(kind), tostring(instanceID)) or ""))
+    C.Log(inside and string.format("Dans une instance (%s, n° %s)", tostring(kind), tostring(instanceID))
+        or "Hors instance")
     local api = {}
     api[#api + 1] = "carte " .. ((C_Map and C_Map.GetPlayerMapPosition) and "oui" or "non")
     api[#api + 1] = "monde " .. (UnitPosition and "oui" or "non")

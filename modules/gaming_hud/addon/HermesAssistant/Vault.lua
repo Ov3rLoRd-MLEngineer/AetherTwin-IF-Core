@@ -162,7 +162,7 @@ NS.commands.coffre = function(arg)
     local s = NS.AccountDB().settings
     if word == "off" or word == "on" then
         s.vault = word == "on"
-        NS.Log("Coffre des personnages : " .. (s.vault and "oui" or "non") .. ".")
+        NS.Log(s.vault and "Coffre des personnages activé." or "Coffre des personnages arrêté.")
         return
     end
     if word == "oublier" then

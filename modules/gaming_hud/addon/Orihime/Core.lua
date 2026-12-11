@@ -158,6 +158,8 @@ if Chat then
                     "et donne une voix aux avertissements, sans rien répéter à l'écran." } })
     R({ name = "diag", args = "[canal]", group = "Diagnostic",
         summary = "ce que chaque alerte peut voir sur cette version du jeu" })
+    R({ name = "fenetre", aliases = { "fenêtre", "window" }, group = "Aide", summary = "la fenêtre des réglages d'Orihime" })
+    R({ name = "icone", aliases = { "icon", "icône" }, group = "Aide", summary = "cache ou remontre l'icône de la minicarte" })
     R({ name = "aide", aliases = { "help", "?" }, args = "[commande|tout]", group = "Aide", summary = "l'aide détaillée" })
 end
 
@@ -228,7 +230,8 @@ function O.Command(msg)
     msg = (msg or ""):gsub("^%s+", ""):gsub("%s+$", "")
     local word, rest = msg:match("^(%S*)%s*(.*)$")
     word = (word or ""):lower()
-    if Chat and (word == "aide" or word == "help" or word == "?") then Chat.Help("ori", rest) return end
+    if Chat and Chat.Canonical then word = Chat.Canonical("ori", word) end     -- alias et mots communs (icon, help…)
+    if Chat and word == "aide" then Chat.Help("ori", rest) return end
     local fn = O.commands[word]
     if fn then
         local ok, err = pcall(fn, rest or "")

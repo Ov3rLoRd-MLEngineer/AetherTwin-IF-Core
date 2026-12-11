@@ -72,7 +72,7 @@ if Chat then
     R({ name = "trajets", aliases = { "traces" }, args = "[oublier <n°>]", group = "Traceur",
         summary = "la liste des trajets enregistrés",
         details = { "/carto trajets oublier 3 : supprime le trajet n° 3 (définitif)." } })
-    R({ name = "carte", aliases = { "fenetre", "fenêtre", "map" }, group = "Cartes",
+    R({ name = "carte", aliases = { "fenetre", "fenêtre", "window", "map" }, group = "Cartes",
         summary = "ouvre la fenêtre des cartes générées" })
     R({ name = "exploration", args = "on|off", group = "Cartes",
         summary = "note en continu les endroits parcourus, même sans trajet en cours" })
@@ -85,7 +85,7 @@ if Chat then
     R({ name = "vol", aliases = { "taxi" }, group = "Repères",
         summary = "le GPS va au maître de vol connu le plus proche (utile quand la cible est loin)" })
     R({ name = "diag", group = "Aide", summary = "ce que le jeu donne ici : position sur la carte, du monde, ou rien" })
-    R({ name = "icone", aliases = { "icône" }, group = "Aide", summary = "cache ou remontre l'icône de la minicarte" })
+    R({ name = "icone", aliases = { "icon", "icône" }, group = "Aide", summary = "cache ou remontre l'icône de la minicarte" })
     R({ name = "aide", aliases = { "help", "?" }, args = "[commande|tout]", group = "Aide", summary = "l'aide détaillée" })
 end
 
@@ -93,11 +93,8 @@ function C.Command(msg)
     msg = (msg or ""):gsub("^%s+", ""):gsub("%s+$", "")
     local word, rest = msg:match("^(%S*)%s*(.*)$")
     word = (word or ""):lower()
-    if Chat and (word == "aide" or word == "help" or word == "?") then Chat.Help("carto", rest) return end
-    local aliases = { enregistrer = "rec", start = "rec", fin = "stop", traces = "trajets", fenetre = "carte",
-                      ["fenêtre"] = "carte", map = "carte", coords = "coord", ["repères"] = "reperes", poi = "reperes",
-                      taxi = "vol", ["icône"] = "icone" }
-    word = aliases[word] or word
+    if Chat and Chat.Canonical then word = Chat.Canonical("carto", word) end   -- alias et mots communs (icon, help…)
+    if Chat and word == "aide" then Chat.Help("carto", rest) return end
     local fn = C.commands[word]
     if fn then
         local ok, err = pcall(fn, rest or "")

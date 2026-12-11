@@ -12,7 +12,7 @@ liseré doré, croix rouge) :
 | **Parcours** (addon **Aether Quest**) : étapes « aller / prendre / finir / rendre / niveau », lecteur qui avance seul, enregistreur de vos propres parcours, parcours par zone générés sur votre PC | parcours optimisés type guides (gratuits ici) | `/aq parcours`, `/aq parcours rec [nom]`, `/aq parcours fin` |
 | **Hôtel des ventes** : scan complet, prix et historique, infobulles ; panneau Prix / Vendre / Liste d'achats, prix conseillé selon une stratégie | Auctionator | bouton « Scanner (Hermes) », panneau à droite de l'HV, `/ha hv`, `/ha hv achats` |
 | **Compteur de dégâts et de soins** + **analyse du combat** : par joueur, camembert et tableau des sorts (utilisations, critiques, ratés, parés, esquivés), cycle en « partition » avec les icônes du jeu, rapport complet, export ; **mode Raid** (crâne) : tous les combats gardés avec leur détail | Recount, Details, sites d'analyse de raid (dans le jeu, rien n'est envoyé) | `/ha meter`, `/ha meter details`, `/ha meter raid`, `/ha meter reset` |
-| **Icône de la minicarte** (logo AetherTwin), déplaçable tout autour | — | `/ha icon` (cacher / remontrer) |
+| **Icône de la minicarte** (logo AetherTwin), déplaçable tout autour | — | `/ha icone` (cacher / remontrer) |
 | **Fenêtre Aether Quest** (visage de Fuma, son icône près de la minicarte) : prochaine étape et bouton GPS, affichage des quêtes sur la carte / minicarte / GPS, parcours à lancer, avancer, arrêter ou enregistrer | — | clic gauche sur Fuma, `/aq fenetre`, `/aq icone` |
 | **Fenêtre Orihime** (visage d'Inoue, son icône près de la minicarte) : active / pause, mode raid, lien Hermes, une bascule et un essai par alerte, seuils PV et ressource, voix, diagnostic | — | clic gauche sur Inoue, `/ori fenetre`, `/ori icone` |
 

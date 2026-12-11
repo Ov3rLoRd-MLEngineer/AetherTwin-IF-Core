@@ -167,12 +167,12 @@ C.commands.reperes = function(arg)
         local s = C.Settings()
         s.mapPins = C.OnOff(rest, s.mapPins)
         if C.WorldMap then C.WorldMap.Refresh() end
-        C.Log("Repères sur la carte du monde : " .. (s.mapPins and "oui" or "non") .. ".")
+        C.Log(s.mapPins and "Repères affichés sur la carte du monde." or "Repères masqués sur la carte du monde.")
         return
     end
     if word == "on" or word == "off" then
         C.Settings().landmarks = word == "on"
-        C.Log("Apprentissage des repères : " .. (word == "on" and "oui" or "non") .. ".")
+        C.Log(word == "on" and "Les repères s'apprennent en jouant." or "Apprentissage des repères arrêté.")
         return
     end
     local kind = word ~= "" and (L.ALIASES[word] or word) or nil

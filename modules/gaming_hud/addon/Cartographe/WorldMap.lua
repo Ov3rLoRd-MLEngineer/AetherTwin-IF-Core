@@ -120,7 +120,8 @@ C.commands.coord = function(arg)
     s.coords = C.OnOff(arg, s.coords)
     ensureLabel()
     M.Refresh()
-    C.Log("Coordonnées sur la carte du monde : " .. (s.coords and "oui" or "non") .. ". Ici : " .. C.Position.Describe())
+    C.Log(s.coords and "Coordonnées affichées sur la carte du monde." or "Coordonnées masquées sur la carte du monde.")
+    C.Log("Ici : " .. C.Position.Describe())
 end
 
 local ev = CreateFrame("Frame")

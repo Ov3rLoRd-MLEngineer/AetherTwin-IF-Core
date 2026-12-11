@@ -264,7 +264,7 @@ Hôtel des ventes · Bilans (combats) · Bestiaire · Hermes (coach)
   analyses complètes, découpées pour ne pas gêner le jeu (automatiques ~45 s après la connexion si > 3 jours)
 - `/ha auto <minutes>` / `/ha auto off` : /reload automatique prudent
 - `/ha combatlog on|off` : journal de combat (pour le mode Focus)
-- `/ha debug` : diagnostic
+- `/ha diag` : diagnostic (ancien nom `/ha debug` toujours accepté)
 
 ## Overlay et widgets (nouveau)
 Bouton « Mode overlay » (onglet Personnage) ou raccourci global **F9** : fenêtre sans bordure, transparente, au premier plan.

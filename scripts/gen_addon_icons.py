@@ -1,10 +1,10 @@
-"""Logo du Cartographe : une rose des vents sur un parchemin, dessinée par le code.
+"""Logos du Cartographe (rose des vents) et de l'Artisan (enclume et marteau), dessinés par le code.
 
-    .venv\\Scripts\\python.exe scripts\\gen_carto_icon.py [--apercu <dossier>]
+    .venv\\Scripts\\python.exe scripts\\gen_addon_icons.py [--apercu <dossier>]
 
 Même anneau doré que Hermes Assistant, Orihime et Aether Quest (`gen_cat_icons.ring_icon`). Formes simples
 (polygones, cercles), rien n'est repris d'une image existante. Écrit des TGA 32 bits non compressés :
-`modules/gaming_hud/addon/Cartographe/Media/icon.tga` (64×64) et `portrait.tga` (128×128).
+`modules/gaming_hud/addon/<Cartographe|Artisan>/Media/icon.tga` (64×64) et `portrait.tga` (128×128).
 """
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from gen_cat_icons import LINE, ring_icon, write  # noqa: E402
 
 S = 512
-OUT = ROOT / "modules" / "gaming_hud" / "addon" / "Cartographe" / "Media"
+ADDONS = ROOT / "modules" / "gaming_hud" / "addon"
 
 
 def rose() -> Image.Image:
@@ -54,23 +54,45 @@ def rose() -> Image.Image:
     return img
 
 
-def build() -> dict[str, Image.Image]:
-    face = rose()
-    parchment = SimpleNamespace(backdrop=((240, 226, 190), (196, 168, 118)))
-    return {"icon": ring_icon(face, parchment), "portrait": face.resize((128, 128), Image.LANCZOS)}
+def anvil() -> Image.Image:
+    """Enclume vue de profil, marteau penché au-dessus, trois étincelles."""
+    img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    steel, dark = (150, 156, 170, 255), (74, 78, 92, 255)
+    d.polygon([(90, 270), (420, 270), (400, 310), (330, 320), (300, 360), (340, 420), (170, 420), (210, 360),
+               (180, 320), (130, 310)], fill=steel, outline=LINE)
+    d.polygon([(90, 270), (40, 262), (60, 290), (130, 310)], fill=dark, outline=LINE)          # bec
+    d.line((120, 280, 400, 280), fill=(210, 214, 226, 255), width=8)                              # reflet
+    d.rectangle((160, 420, 350, 450), fill=dark, outline=LINE, width=6)                          # socle
+    d.line((300, 110, 210, 250), fill=(120, 76, 40, 255), width=26)                               # manche
+    d.line((300, 110, 210, 250), fill=LINE, width=4)
+    d.polygon([(250, 70), (370, 140), (340, 190), (220, 120)], fill=(200, 170, 80, 255), outline=LINE)  # tête
+    for (x, y, r) in ((150, 220, 14), (110, 190, 9), (190, 180, 8)):
+        d.polygon([(x, y - r * 2), (x + r, y), (x, y + r * 2), (x - r, y)], fill=(255, 210, 90, 255))
+    return img
+
+
+def build() -> dict[str, dict[str, Image.Image]]:
+    out = {}
+    for addon, face, backdrop in (("Cartographe", rose(), ((240, 226, 190), (196, 168, 118))),
+                                  ("Artisan", anvil(), ((206, 184, 240), (82, 56, 120)))):
+        bg = SimpleNamespace(backdrop=backdrop)
+        out[addon] = {"icon": ring_icon(face, bg), "portrait": face.resize((128, 128), Image.LANCZOS)}
+    return out
 
 
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--apercu", type=Path, help="dossier où écrire des PNG agrandis")
     args = parser.parse_args()
-    for kind, img in build().items():
-        path = OUT / f"{kind}.tga"
-        write(img, path)
-        print(path.relative_to(ROOT), img.size)
-        if args.apercu:
-            args.apercu.mkdir(parents=True, exist_ok=True)
-            img.resize((256, 256), Image.LANCZOS).save(args.apercu / f"carto_{kind}.png")
+    for addon, imgs in build().items():
+        for kind, img in imgs.items():
+            path = ADDONS / addon / "Media" / f"{kind}.tga"
+            write(img, path)
+            print(path.relative_to(ROOT), img.size)
+            if args.apercu:
+                args.apercu.mkdir(parents=True, exist_ok=True)
+                img.resize((256, 256), Image.LANCZOS).save(args.apercu / f"{addon}_{kind}.png")
 
 
 if __name__ == "__main__":

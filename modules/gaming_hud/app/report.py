@@ -13,7 +13,7 @@ import gameversion
 from snapcache import version_label
 
 ISSUES_URL = "https://github.com/Ov3rLoRd-MLEngineer/AetherTwin-IF-Core/issues/new/choose"
-ADDONS = ("HermesAssistant", "AetherQuest", "Orihime", "Cartographe")
+ADDONS = ("HermesAssistant", "AetherQuest", "Orihime", "Cartographe", "Artisan")
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 

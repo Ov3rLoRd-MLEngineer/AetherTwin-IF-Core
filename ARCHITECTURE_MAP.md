@@ -409,6 +409,7 @@ modules/
     addon/
       AetherQuest/
         AetherQuest.toc
+        Communaute.lua
         Core.lua
         Data.lua
         Guides.lua
@@ -418,6 +419,15 @@ modules/
           portrait.tga
         Planner.lua
         Quests.lua
+        UI.lua
+      Artisan/
+        Artisan.toc
+        Book.lua
+        Core.lua
+        Media/
+          icon.tga
+          portrait.tga
+        Tooltip.lua
         UI.lua
       Cartographe/
         Cartographe.toc
@@ -588,6 +598,9 @@ modules/
       widgets_builtin.py
       wowhead.py
       wowhead_links.json
+    community/
+      aetherquest/
+        README.md
     manifest.json
     module.py
     obs_control.py
@@ -734,13 +747,14 @@ scripts/
   __init__.py
   addon_leather.py
   aetherquest_data.py
+  aq_community.py
   build_installer.py
   build_release.py
   contention_demo.py
   extract_ui_strings.py
+  gen_addon_icons.py
   gen_addon_media.py
   gen_architecture_map.py
-  gen_carto_icon.py
   gen_cat_icons.py
   relay_orchestrator.py
   setup.ps1
@@ -832,6 +846,8 @@ tests/
     test_aetherquest_data.py
     test_aetherwow3d.py
     test_api_docs.py
+    test_aq_community.py
+    test_artisan.py
     test_bestiary.py
     test_carto_export.py
     test_cartographe.py
@@ -3553,6 +3569,18 @@ Paquets de données d'Aether Quest, générés sur VOTRE PC à partir d'une base
 - `def write_addon(out: Path, name: str, text: str) -> Path`
 - `def main(argv: list[str] | None=None) -> int`
 
+### `scripts/aq_community.py`
+
+Base communautaire d'Aether Quest : fusion des données de quêtes envoyées par les joueurs, puis paquet de l'addon.
+
+- **`class Refus(ValueError)`** — Contribution refusée (format, licence, taille).
+- `def load_store(flavor: str) -> dict`
+- `def save_store(flavor: str, data: dict) -> Path`
+- `def read_contribution(path: Path) -> tuple[str, dict]`
+- `def add(paths: list[Path]) -> dict` — Ajoute les contributions ; renvoie {version: (quêtes nouvelles, quêtes complétées)}.
+- `def build(min_seen: int=1) -> tuple[Path, dict]` — Écrit Communaute.lua ; renvoie (chemin, {version: nombre de quêtes}).
+- `def main() -> None`
+
 ### `scripts/build_installer.py`
 
 Prépare et compile l'installateur Windows de WoW Assistant (Inno Setup 6, gratuit). Non signé pour le moment.
@@ -3598,6 +3626,15 @@ Relève les textes d'interface de WoW Assistant (français) pour le catalogue de
 
 - `def strings()`
 
+### `scripts/gen_addon_icons.py`
+
+Logos du Cartographe (rose des vents) et de l'Artisan (enclume et marteau), dessinés par le code.
+
+- `def rose() -> Image.Image` — Rose des vents à huit branches, nord rouge, et un tracé de trajet en pointillé.
+- `def anvil() -> Image.Image` — Enclume vue de profil, marteau penché au-dessus, trois étincelles.
+- `def build() -> dict[str, dict[str, Image.Image]]`
+- `def main() -> None`
+
 ### `scripts/gen_addon_media.py`
 
 Textures de l'addon HermesAssistant (en jeu), dessinées par le code : rien n'est repris des fichiers du jeu.
@@ -3633,14 +3670,6 @@ Génère la partie automatique de ARCHITECTURE_MAP.md (arborescence + signatures
 - `def generate() -> str`
 - `def render(current: str) -> str`
 - `def main(argv: list[str] | None=None) -> int`
-
-### `scripts/gen_carto_icon.py`
-
-Logo du Cartographe : une rose des vents sur un parchemin, dessinée par le code.
-
-- `def rose() -> Image.Image` — Rose des vents à huit branches, nord rouge, et un tracé de trajet en pointillé.
-- `def build() -> dict[str, Image.Image]`
-- `def main() -> None`
 
 ### `scripts/gen_cat_icons.py`
 

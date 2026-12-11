@@ -178,8 +178,9 @@ O.commands.frise = function()
         O.Log("Cette version du jeu n'a pas de frise de rencontre : Orihime utilise vos timers appris (/ori timers).")
         return
     end
-    O.Log(string.format("Frise du jeu : %s, %s. Orihime prévient %d s avant chaque sort et donne une voix aux avertissements.",
-        available and "disponible" or "indisponible", enabled and "affichée" or "masquée dans les options du jeu", L.WARN))
+    O.Log(available and "La frise du jeu est disponible ici." or "La frise du jeu n'est pas disponible ici.")
+    O.Log(enabled and "La frise est affichée dans le jeu." or "La frise est masquée dans les options du jeu.")
+    O.Log(string.format("Orihime prévient %d s avant chaque sort et donne une voix aux avertissements.", L.WARN))
     local n = 0
     for id, book in pairs(O.DB().frise or {}) do
         n = n + 1

@@ -208,7 +208,7 @@ end
 C.commands.exploration = function(arg)
     local on = C.OnOff(arg, C.Settings().exploration)
     T.SetExploration(on)
-    C.Log("Exploration continue : " .. (on and "oui (chaque endroit parcouru est noté)" or "non") .. ".")
+    C.Log(on and "Exploration continue : chaque endroit parcouru est noté." or "Exploration continue arrêtée.")
 end
 C.commands.trajets = function(arg)
     local db = C.DB()

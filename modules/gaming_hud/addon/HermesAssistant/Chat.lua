@@ -117,6 +117,23 @@ function C.Register(key, spec)
     return spec
 end
 
+-- Mêmes mots dans tous nos addons : le nom français est la référence, les autres formes y mènent.
+C.COMMON = { icon = "icone", ["icône"] = "icone", help = "aide", ["?"] = "aide", window = "fenetre",
+             ["fenêtre"] = "fenetre", debug = "diag", diagnostic = "diag" }
+
+-- Nom de référence d'une commande tapée (alias déclarés à l'enregistrement, puis mots communs), sinon le mot tel quel
+-- (minuscules de A à Z seulement : string.lower dépend de la langue du système et peut abîmer « ê »)
+function C.Canonical(key, word)
+    word = (word or ""):gsub("[A-Z]", string.lower)
+    local a = C.addons[key]
+    if not a or word == "" then return word end
+    local spec = a.commands[word]
+    if spec then return spec.name end
+    local common = C.COMMON[word]
+    spec = common and a.commands[common]
+    return spec and spec.name or word
+end
+
 function C.Find(key, word)
     local a = C.addons[key]
     return a and word and a.commands[word:lower()] or nil
@@ -288,7 +305,7 @@ R({ name = "auto", args = "<minutes>|off", group = "Données",
                 "/ha auto off pour l'arrêter." } })
 R({ name = "scan", args = "[hauts faits|montures|mascottes|transmog]", group = "Données",
     summary = "analyse les collections, découpée pour ne pas gêner le jeu" })
-R({ name = "debug", group = "Données", summary = "ce que l'addon voit du personnage (diagnostic)" })
+R({ name = "diag", aliases = { "debug" }, group = "Données", summary = "ce que l'addon voit du personnage (diagnostic)" })
 R({ name = "combatlog", args = "on|off", group = "Combat",
     summary = "le journal de combat du jeu (dossier Logs) pour le mode Focus de l'appli" })
 R({ name = "meter", aliases = { "compteur" }, args = "[raid|reset|details]", group = "Combat",
@@ -308,7 +325,7 @@ R({ name = "carnet", args = "[auto groupe|bg on|off] [cuir <n°>] [blason]", gro
 R({ name = "hv", args = "[scan|auto|achats|panneau]", group = "Hôtel des ventes",
     summary = "prix de l'hôtel des ventes (scan en jeu, sans clé API), scan automatique, liste d'achats, panneau" })
 R({ name = "theme", args = "[or|bronze|argent]", group = "Apparence", summary = "métal des cadres et titres" })
-R({ name = "icon", group = "Apparence", summary = "montre ou cache l'icône de la minicarte" })
+R({ name = "icone", aliases = { "icon", "icône" }, group = "Apparence", summary = "montre ou cache l'icône de la minicarte" })
 R({ name = "silence", group = "Apparence",
     summary = "masque (ou rétablit) la ligne affichée au chargement de chaque addon" })
 R({ name = "aide", aliases = { "help", "?" }, args = "[commande|tout]", group = "Aide",
@@ -323,9 +340,6 @@ NS.commands.silence = function()
         or "Lignes de chargement rétablies.", "ok")
 end
 NS.commands.aide = function(arg) C.Help("ha", arg) end
-NS.commands.help = NS.commands.aide
-NS.commands["?"] = NS.commands.aide
-NS.commands.compteur = function(arg) if NS.commands.meter then NS.commands.meter(arg) end end
 
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("PLAYER_LOGIN")

@@ -2522,8 +2522,9 @@ SlashCmdList["HERMESASSISTANT"] = function(msg)
     msg = strtrim(msg or "")
     local cmd, arg = msg:match("^(%S*)%s*(.-)$")
     cmd = (cmd or ""):lower()
+    if NS.Chat and NS.Chat.Canonical then cmd = NS.Chat.Canonical("ha", cmd) end   -- alias et mots communs
 
-    if cmd == "save" or cmd == "sync" then
+    if cmd == "save" then
         for key in pairs(A.dirty) do A.dirty[key] = true end
         pcall(RequestRaidInfo)
         A:Snapshot(true)
@@ -2598,7 +2599,7 @@ SlashCmdList["HERMESASSISTANT"] = function(msg)
             Log("Point de route impossible sur cette carte.")
         end
 
-    elseif cmd == "debug" then
+    elseif cmd == "diag" then
         A:Snapshot(true)
         local db = DB()
         Log("Spécialisation : '" .. tostring(A:GetSpecName()) .. "'")
