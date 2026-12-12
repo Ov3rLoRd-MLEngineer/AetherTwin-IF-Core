@@ -2963,3 +2963,26 @@ Il a autorisé les téléchargements nécessaires.
   `.data` (pypng / qrcode / pywin32 / pillow_heif) « utilisé par un autre processus ». C'est probablement
   l'analyse de l'antivirus. Hermes tourne sur le code 1.0.2 avec les anciennes dépendances. À refaire par
   Ov3rLoRd : `hermes update`, ou `hermes pm install`, puis `hermes gateway restart`.
+
+## 2026-12-12 — Refonte visuelle du Hub (passes 1 à 5, branche ui-refonte fusionnée)
+
+- **Agent :** Cloud
+- **Fichiers :** `core/web/tokens.css` (nouveau), `core/web/dashboard.css`, `<link>` de tokens.css dans les 11 pages
+  `core/web/*.html`.
+- **Raison :** Ov3rLoRd a demandé de sortir du « look généré par IA » : une identité d'outil d'ingénierie
+  local, sobre, lisible et hiérarchisée. Méthode demandée : Opus spécifie et relit, Qwen 4 local (Claude Code
+  sur Ollama) écrit le code, puis ruff et pytest après chaque passe.
+- **Changements :**
+  - jetons communs : couleurs des deux thèmes, 5 tailles de texte, espacements de 4 à 32 px, 2 rayons, ombres ;
+  - dashboard.css passe entièrement sur ces jetons ;
+  - Accueil : l'état de charge en tête, les autres sections ouvertes séparées par un filet, des titres en petites
+    capitales et les pourcentages en police à chasse fixe ;
+  - onglets et sous-onglets plats soulignés ;
+  - l'orange est réservé aux alertes (encadrés d'information neutres, onglet Développement en cyan) ;
+  - cartes de l'onglet Outils neutres, avec un filet vert seulement pour « installé ».
+- **Tests :**
+  - ruff propre, suite complète verte après chaque passe ;
+  - script de contrôle : les 241 sélecteurs et 107 règles de mise en page de dashboard.css sont inchangés ;
+  - captures en thème sombre et clair sur un Hub de test (port 5760).
+- **Reste :** les feuilles de style des studios (calculatrice, pixel, audio, chimie…) gardent leurs propres
+  couleurs ; icônes au trait à faire avec ArtCraft.
