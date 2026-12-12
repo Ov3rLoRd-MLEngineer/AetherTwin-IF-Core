@@ -54,6 +54,8 @@ TOOLS: dict[str, dict[str, Any]] = {
         "name": "llama.cpp", "role": "llama-server : modèles réglés finement (lanceurs .bat)", "family": "IA locale",
         "page": "https://github.com/ggml-org/llama.cpp/releases", "which": ["llama-server"],
         "exe": ["llama-server.exe", "*/llama-server.exe"], "places": [], "open": "folder", "version": ["--version"],
+        # aucune icône à côté du programme : on prend celle de son interface web, rangée (compressée) dans le serveur
+        "embedded": ["llama-server-impl.dll", "llama-server.exe"],
     },
     "comfyui": {
         "name": "ComfyUI", "role": "génération d'images locale (FLUX, SDXL)", "family": "IA locale",
@@ -63,11 +65,14 @@ TOOLS: dict[str, dict[str, Any]] = {
                   for venv in (".venv", "ComfyUI/.venv", "venv", "python_embeded")],
     },
     "hermes": {
-        "name": "Hermes Agent", "role": "agent local : coach de WoW Assistant, pont MCP", "family": "IA locale",
+        "name": "Hermes Agent", "role": "agent local de Nous Research : coach de WoW Assistant, pont MCP",
+        "family": "IA locale",
         "page": "https://github.com/NousResearch/hermes-agent", "which": ["hermes"],
         "exe": ["bin/hermes.exe", "bin/hermes"], "places": ["%LOCALAPPDATA%/hermes"],
         "open": "console", "version": ["--version"],
         "exe_icon": False,       # son programme porte l'icône générique du lanceur Python, pas celle de Hermes
+        "icons": ["hermes-agent/apps/desktop/assets/icon.png", "hermes-agent/apps/desktop/assets/icon.ico",
+                  "hermes-agent/web/public/favicon.ico"],
     },
     "n8n": {
         "name": "n8n", "role": "automatisations visuelles sans code (port 5678)", "family": "IA locale",
@@ -306,6 +311,7 @@ class Tools:
         exe, folder = found.get("exe", ""), found.get("dir", "")
         base = Path(folder) if folder else Path(exe).parent
         out = [(base / rel).resolve() for rel in spec.get("icons", [])]
+        out += [(Path(exe).parent / rel).resolve() for rel in spec.get("embedded", []) if exe]
         if exe and exe.lower().endswith(".exe") and spec.get("exe_icon", True):
             out.append(Path(exe))
         return out
@@ -320,6 +326,11 @@ class Tools:
             sources = [p for p in self.icon_sources(key) if p.is_file()]
             for source in sources:
                 try:
+                    if source.name in spec.get("embedded", []):
+                        ico = icones.web_favicon(source)
+                        if ico is None:
+                            raise ValueError("pas d'icône dans son interface web")
+                        source = ico
                     (dest / f"{key}.png").write_bytes(icones.to_png(source))
                     got.append(key)
                     break

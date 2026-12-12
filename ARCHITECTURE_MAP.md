@@ -1505,6 +1505,7 @@ Icônes officielles des outils externes, prises dans les fichiers déjà install
 
 - **`class PEError(ValueError)`**
 - `def exe_ico(path: Path) -> bytes | None` — Fichier .ico du premier groupe d'icônes d'un programme (None s'il n'en a pas).
+- `def web_favicon(path: Path, limit: int=64 * 1024 * 1024) -> bytes | None` — Icône d'une interface web rangée dans un programme (fichiers compressés en gzip, comme llama-server).
 - `def to_png(source: Path | bytes, size: int=SIZE) -> bytes` — Image (ico, png, exe) → PNG carré de `size` px, la plus grande image disponible d'abord.
 
 ### `modules/artcraft/module.py`

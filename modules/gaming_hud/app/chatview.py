@@ -118,12 +118,44 @@ def draw_transcript(ui, chat, area, key, last_only=False, empty=""):
     ui.scroll_end()
 
 
+def prompt_h(chat):
+    """Place à réserver sous la conversation : autorisation ou question de Hermes en attente du joueur."""
+    job = chat.job
+    return APPROVAL_H if job is not None and (getattr(job, "approval", None) or getattr(job, "clarify", None)) else 0
+
+
+def draw_clarify(ui, chat, rect, ask):
+    """Question de Hermes (Hermes 1.0) : un clic sur un choix, ou une réponse libre écrite dans la saisie."""
+    x, y, w, _h = rect
+    box = pygame.Rect(x, y, w, APPROVAL_H - 6)
+    pygame.draw.rect(ui.screen, (20, 34, 44), box, border_radius=6)
+    pygame.draw.rect(ui.screen, C["blue"], box, 1, border_radius=6)
+    ui.text("Hermes vous pose une question", "small", "blue", (x + 10, y + 6))
+    ui.text(ui.fit(ask.get("question") or "", "tiny", w - 20), "tiny", "light_gray", (x + 10, y + 28))
+    choices = ask.get("choices") or []
+    if not choices:
+        ui.text("Écrivez votre réponse dans la saisie puis Envoyer.", "tiny", "gray", (x + 10, y + 48))
+        return APPROVAL_H
+    ui.text("Un clic sur un choix, ou votre propre réponse dans la saisie.", "tiny", "gray", (x + 10, y + 46))
+    px = x + 10
+    for choice in choices:
+        label = ui.fit(choice, "tiny", 200)
+        pw = ui.width(label, "tiny") + 20
+        if px + pw > x + w - 10:
+            break
+        ui.pill((px, y + 70, pw, 24), label, False, lambda c=choice: chat.answer(c), font="tiny")
+        px += pw + 6
+    return APPROVAL_H
+
+
 def draw_approval(ui, chat, rect):
-    """Demande d'autorisation de Hermes (commande sensible) : rien n'est accordé sans un clic du joueur."""
+    """Demande d'autorisation de Hermes (commande sensible) : rien n'est accordé sans un clic du joueur.
+    Dessine aussi une question de Hermes en attente (même place)."""
     job = chat.job
     pending = getattr(job, "approval", None) if job is not None else None
     if not pending:
-        return 0
+        ask = getattr(job, "clarify", None) if job is not None else None
+        return draw_clarify(ui, chat, rect, ask) if ask else 0
     x, y, w, _h = rect
     box = pygame.Rect(x, y, w, APPROVAL_H - 6)
     pygame.draw.rect(ui.screen, (44, 34, 20), box, border_radius=6)

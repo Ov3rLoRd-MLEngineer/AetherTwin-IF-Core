@@ -303,6 +303,7 @@ class HermesJob:
         self.error = ""
         self.events = []          # [(heure, genre, texte)] : outils, réflexion, autorisations
         self.approval = None      # {"run_id", "command", "description", "choices"} en attente du joueur
+        self.clarify = None       # question de Hermes au joueur {"run_id", "question", "choices", ...} (Hermes 1.0)
         self.session_id = ""
         self.run_id = ""
         self.started = time.time()
@@ -316,6 +317,8 @@ class HermesJob:
     def status(self):
         if self.approval:
             return "En attente de votre autorisation"
+        if self.clarify:
+            return "Hermes vous pose une question"
         if self.events and self.events[-1][1] in ("tool", "start"):
             return self.events[-1][2]
         return "Hermes réfléchit…" if not self.text else "Hermes répond…"
@@ -463,11 +466,19 @@ class HermesClient:
             job.note("think", "Réflexion…")
         elif name == "assistant.commentary":
             job.note("comment", p.get("text", "")[:200])
-        elif name == "approval.request":
-            job.approval = {"run_id": p.get("run_id") or job.run_id, "request_id": p.get("request_id"),
+        elif name == "approval.request" or (name.startswith("control.") and p.get("kind") == "approval"):
+            # Hermes 1.0 (passerelle « authority ») nomme la demande prompt_id et la date d'une execution_generation
+            job.approval = {"run_id": p.get("run_id") or job.run_id,
+                            "request_id": p.get("request_id") or p.get("prompt_id"),
+                            "generation": p.get("execution_generation"),
                             "command": p.get("command") or "", "description": p.get("description") or "",
                             "choices": p.get("choices") or ["once", "deny"]}
             job.note("approval", "Autorisation demandée : " + (p.get("description") or p.get("command") or "")[:160])
+        elif name == "clarify.request":
+            job.clarify = {"run_id": p.get("run_id") or job.run_id, "request_id": p.get("prompt_id"),
+                           "generation": p.get("execution_generation"), "question": p.get("question") or "",
+                           "choices": [str(c) for c in p.get("choices") or []][:6]}
+            job.note("clarify", "Question de Hermes : " + (p.get("question") or "")[:160])
         elif name in ("run.failed", "error"):
             detail = str(p.get("message") or p.get("error") or "")
             if not detail:                          # Hermes n'a rien dit : son journal d'erreurs, lui, sait
@@ -482,18 +493,69 @@ class HermesClient:
         pending = job.approval
         if not pending:
             return False
-        body = {"choice": choice}
-        if pending.get("request_id"):
-            body["request_id"] = pending["request_id"]
         try:
-            with self._request("POST", f"/v1/runs/{pending['run_id']}/approval", body) as r:
-                r.read()
+            self._send_approval(pending, choice)
         except (urllib.error.URLError, OSError) as e:
             job.note("fail", f"Autorisation non transmise : {e}")
             return False
         job.note("approval", {"deny": "Refusé."}.get(choice, "Autorisé (" + choice + ")."))
         job.approval = None
         return True
+
+    def answer(self, job, text):
+        """Réponse du joueur à une question de Hermes (outil clarify de Hermes 1.0)."""
+        pending = job.clarify
+        if not pending or not str(text).strip():
+            return False
+        try:
+            self._send_approval(pending, str(text).strip(), kind="clarify")
+        except (urllib.error.URLError, OSError) as e:
+            job.note("fail", f"Réponse non transmise : {e}")
+            return False
+        job.note("clarify", "Répondu : " + str(text).strip()[:120])
+        job.clarify = None
+        return True
+
+    def steer(self, job, text):
+        """Précision ajoutée pendant que Hermes travaille (Hermes 1.0 : /v1/runs/{id}/steer), sans attendre la fin."""
+        if job.transport != "api" or not job.run_id or job.done or not str(text).strip():
+            return False
+        try:
+            with self._request("POST", f"/v1/runs/{job.run_id}/steer", {"input": str(text).strip()}) as r:
+                r.read()
+        except (urllib.error.URLError, OSError):
+            return False                         # réponse déjà finie ou Hermes trop ancien : la question attendra
+        job.note("comment", "Précision envoyée : " + str(text).strip()[:120])
+        return True
+
+    def _send_approval(self, pending, choice, kind="approval"):
+        """Envoie la réponse ; si Hermes la refuse (400/409 : demande « authority » de Hermes 1.0 sans son numéro
+        d'exécution), relit la demande en attente (`pending_controls`) et renvoie exactement son identité."""
+        path = f"/v1/runs/{pending['run_id']}/{kind}"
+        field = "choice" if kind == "approval" else "answer"
+
+        def body(request_id, generation):
+            if isinstance(generation, int) and not isinstance(generation, bool) and request_id:
+                return {"request_id": request_id, "execution_generation": generation, field: choice}
+            return {field: choice, **({"request_id": request_id} if request_id else {})}
+
+        try:
+            with self._request("POST", path, body(pending.get("request_id"), pending.get("generation"))) as r:
+                r.read()
+            return
+        except urllib.error.HTTPError as e:
+            if e.code not in (400, 409):
+                raise
+            first = e
+        with self._request("GET", f"/v1/runs/{pending['run_id']}") as r:
+            run = json.loads(r.read().decode("utf-8") or "{}")
+        asks = [c for c in run.get("pending_controls") or [] if c.get("kind", "approval") == kind]
+        if not asks:
+            raise first
+        ask = next((c for c in asks if c.get("prompt_id") == pending.get("request_id")), asks[0])
+        generation = ask.get("execution_generation", run.get("execution_generation"))
+        with self._request("POST", path, body(ask.get("prompt_id") or ask.get("request_id"), generation)) as r:
+            r.read()
 
     def stop(self, job):
         job.stopped = True
@@ -579,6 +641,12 @@ def search_guidance(settings):
     return f"[Consigne de recherche : {' ; '.join(parts)}.]\n\n" if parts else ""
 
 
+def is_v1(version):
+    """Hermes 1.0 ou plus : questions au joueur (clarify) et précisions pendant une réponse (steer)."""
+    m = re.match(r"\s*v?(\d+)", str(version or ""))
+    return bool(m) and 1 <= int(m.group(1)) < 100          # les anciennes versions datées (2026.9.24) : non
+
+
 def engine_name(base_url):
     """Nom du moteur qui sert les modèles de Hermes, d'après le port de son adresse (Ollama par défaut)."""
     port = re.search(r":(\d+)(?:/|$)", base_url or "")
@@ -621,8 +689,11 @@ def _tool_label(name, preview):
               "wow_auction_prices": "Données : hôtel des ventes", "wow_waypoints": "Données : points de route",
               "wow_damage_meter": "Données : compteur", "wow_orihime": "Données : Orihime",
               "wow_orihime_propose": "Orihime : proposition d'alerte",
-              "terminal": "Commande", "browser_navigate": "Navigateur"}
+              "terminal": "Commande", "browser_navigate": "Navigateur",
+              "tool_search": "Cherche le bon outil", "tool_describe": "Lit le mode d'emploi d'un outil"}
     label = labels.get(name, name)
+    if name in ("tool_search", "tool_describe"):    # Hermes 1.0 : aperçu en anglais, inutile au joueur
+        return label
     preview = re.sub(r"\s+", " ", str(preview or "")).strip()
     return f"{label} : {preview[:90]}" if preview else label
 

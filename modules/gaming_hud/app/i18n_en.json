@@ -1718,5 +1718,19 @@
  "OmniRoute": "OmniRoute",
  "serveur local": "local server",
  "Moteur qui les sert : {0} ({1}).": "Engine serving them: {0} ({1}).",
- "défaut": "default"
+ "défaut": "default",
+ "Hermes vous pose une question": "Hermes is asking you a question",
+ "Écrivez votre réponse dans la saisie puis Envoyer.": "Type your answer in the input box, then Send.",
+ "Un clic sur un choix, ou votre propre réponse dans la saisie.": "Click a choice, or type your own answer in the input box.",
+ "Questions et précisions": "Questions and follow-ups",
+ "oui (Hermes 1.0)": "yes (Hermes 1.0)",
+ "avec Hermes 1.0 et l'API": "with Hermes 1.0 and the API",
+ "Question de Hermes : ": "Hermes asks: ",
+ "Répondu : ": "Answered: ",
+ "Réponse non transmise : ": "Answer not sent: ",
+ "Précision envoyée : ": "Follow-up sent: ",
+ "(réponse à Hermes) ": "(answer to Hermes) ",
+ "(précision) ": "(follow-up) ",
+ "Cherche le bon outil": "Looking for the right tool",
+ "Lit le mode d'emploi d'un outil": "Reading a tool's instructions"
 }

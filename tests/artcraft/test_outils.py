@@ -165,3 +165,29 @@ def test_fetch_icons_uses_shipped_files_store_logo_and_shared_icons(tmp_path: Pa
     tools.icons_dir = dest
     cat = {t["tool"]: t for t in tools.catalog()}
     assert cat["ollama"]["icon"] and not cat["obs"]["icon"]
+
+
+def test_llama_server_icon_is_read_from_its_bundled_web_interface(tmp_path: Path) -> None:
+    import gzip
+    import io
+
+    from PIL import Image
+
+    def ico(color) -> bytes:
+        out = io.BytesIO()
+        Image.new("RGBA", (48, 48), color).save(out, "ICO", sizes=[(48, 48)])
+        return out.getvalue()
+
+    big = io.BytesIO()
+    Image.new("RGBA", (256, 256), (255, 200, 0, 255)).save(big, "ICO", sizes=[(256, 256)])
+    llama = tmp_path / "llama"
+    llama.mkdir()
+    (llama / "llama-server.exe").write_bytes(b"MZ")
+    (llama / "llama-server-impl.dll").write_bytes(           # autre icône (256 px), variante sombre, puis la claire
+        b"MZ" + gzip.compress(big.getvalue()) + gzip.compress(ico((17, 17, 17, 255)))
+        + gzip.compress(ico((250, 250, 250, 255))))
+    tools = make_tools(tmp_path, which=lambda name: str(llama / "llama-server.exe") if name == "llama-server" else None)
+    result = tools.fetch_icons(tmp_path / "icones")
+    assert "llamacpp" in result["icons"]
+    with Image.open(tmp_path / "icones" / "llamacpp.png") as img:
+        assert img.convert("RGBA").getpixel((64, 64))[:3] == (250, 250, 250)

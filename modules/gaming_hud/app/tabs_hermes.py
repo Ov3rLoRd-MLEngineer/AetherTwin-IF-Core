@@ -60,6 +60,8 @@ def _status_rows(st, mode, in_use, chosen=""):
         ("API (temps réel)", api_text, yes if st.get("api_up") else warn),
         ("Mode utilisé", {"api": "API de la passerelle", "cli": "CLI (hermes -z)"}.get(mode, "indisponible"),
          yes if mode == "api" else (warn if mode else no)),
+        ("Questions et précisions", "oui (Hermes 1.0)" if hermes_bridge.is_v1(st.get("version")) and mode == "api"
+         else "avec Hermes 1.0 et l'API", yes if hermes_bridge.is_v1(st.get("version")) and mode == "api" else warn),
         ("Skill wow-coach", "installé" if st.get("skill") else "non installé", yes if st.get("skill") else warn),
         ("Outils de jeu (MCP)", "ajoutés" if st.get("mcp") else "non ajoutés", yes if st.get("mcp") else warn),
         ("Assistant de l'appli", "Hermes" if in_use else "autre assistant", yes if in_use else warn),
@@ -426,7 +428,7 @@ def _draw_right(ui, chat, rect):
     bottom = y + h - 14
     options_y = bottom - 24
     input_y = options_y - 6 - input_h
-    approval_h = chatview.APPROVAL_H if chat.job is not None and getattr(chat.job, "approval", None) else 0
+    approval_h = chatview.prompt_h(chat)
     strip_h = ui.draw_attachments(x + 16, 0, w - 32, measure_only=True)
     files_h = chatview.FILE_STRIP_H if chat.files else 0
     ways = chatview.last_waypoints(chat) if chat.job is None else []

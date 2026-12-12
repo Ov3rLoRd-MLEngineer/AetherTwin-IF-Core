@@ -407,6 +407,13 @@ class ChatState:
 
     def submit(self, text, ctx, images=None):
         text = text.strip()
+        if text and self.job is not None and self.uses_hermes():
+            if getattr(self.job, "clarify", None):          # Hermes attend une réponse : c'en est une
+                return self.answer(text)
+            if self.llm.hermes.steer(self.job, text):        # Hermes travaille : la précision part tout de suite
+                self.messages.append({"role": "user", "text": "(précision) " + text})
+                self._save()
+                return True
         if not text or self.job is not None:
             return False
         images = list(images or []) + [f["image"] for f in self.files if "image" in f]
@@ -474,6 +481,16 @@ class ChatState:
             self.messages.append({"role": "error", "text": "Arrêté."})
             self._save()
 
+    def answer(self, text):
+        """Réponse du joueur à une question de Hermes (envoyée en arrière-plan)."""
+        job = self.job
+        if job is None or not getattr(job, "clarify", None) or not self.uses_hermes():
+            return False
+        self.messages.append({"role": "user", "text": "(réponse à Hermes) " + str(text).strip()})
+        threading.Thread(target=self.llm.hermes.answer, args=(job, text), daemon=True).start()
+        self._save()
+        return True
+
     def approve(self, choice):
         """Réponse du joueur à une demande d'autorisation de Hermes (envoyée en arrière-plan)."""
         job = self.job
@@ -501,7 +518,7 @@ def draw_assistant(ui, ctx, rect):
         return
     chat.poll()
     input_h = 34
-    approval_h = chatview.APPROVAL_H if chat.job is not None and getattr(chat.job, "approval", None) else 0
+    approval_h = chatview.prompt_h(chat)
     strip_h = ui.draw_attachments(x, y + h - input_h - 34 - 62, w, measure_only=True)
     files_h = chatview.FILE_STRIP_H if chat.files else 0
     area = pygame.Rect(x, y, w, h - input_h - 34 - strip_h - approval_h - files_h)
@@ -618,7 +635,7 @@ def draw_coach(ui, ctx, rect):
     if ui.state.get("coach_after_capture") and ui.vision and ui.vision.attachments and not busy:
         ui.state["coach_after_capture"] = False
         chatview.send_from(ui, chat, "coach_msg", chatview.CAPTURE_PROMPT)
-    approval_h = chatview.APPROVAL_H if busy and getattr(chat.job, "approval", None) else 0
+    approval_h = chatview.prompt_h(chat) if busy else 0
     area = pygame.Rect(x, y + 30, w, h - 30 - approval_h)
     chatview.draw_transcript(ui, chat, area, "w_coach", last_only=True,
                              empty="Un clic sur un bouton : Hermes regarde votre personnage et vous conseille.")

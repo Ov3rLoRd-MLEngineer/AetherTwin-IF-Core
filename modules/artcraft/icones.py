@@ -114,6 +114,37 @@ def exe_ico(path: Path) -> bytes | None:
     return header + table + b"".join(parts)
 
 
+def web_favicon(path: Path, limit: int = 64 * 1024 * 1024) -> bytes | None:
+    """Icône d'une interface web rangée dans un programme (fichiers compressés en gzip, comme llama-server).
+
+    La première icône .ico d'au plus 64 px au dessin clair (la variante pour fond sombre) ; None sinon.
+    Rien n'est exécuté : le fichier est seulement lu.
+    """
+    import zlib
+
+    from PIL import Image, ImageStat
+
+    data = path.read_bytes()[:limit]
+    start = data.find(b"\x1f\x8b\x08")
+    while start != -1:
+        try:
+            raw = zlib.decompressobj(31).decompress(data[start:start + 4 * 1024 * 1024], 1024 * 1024)
+        except zlib.error:
+            raw = b""
+        if raw[:4] == b"\x00\x00\x01\x00":
+            try:
+                with Image.open(io.BytesIO(raw)) as img:
+                    if max(w for w, _ in img.ico.sizes()) <= 64:
+                        rgba = img.convert("RGBA")
+                        mask = rgba.getchannel("A").point(lambda a: 255 if a > 128 else 0)
+                        if mask.getbbox() and ImageStat.Stat(rgba.convert("L"), mask).mean[0] > 128:
+                            return raw
+            except (OSError, ValueError):
+                pass
+        start = data.find(b"\x1f\x8b\x08", start + 3)
+    return None
+
+
 def to_png(source: Path | bytes, size: int = SIZE) -> bytes:
     """Image (ico, png, exe) → PNG carré de `size` px, la plus grande image disponible d'abord."""
     from PIL import Image

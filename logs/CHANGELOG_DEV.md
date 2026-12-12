@@ -2928,3 +2928,38 @@ Il a autorisé les téléchargements nécessaires.
   - wds_audit 51 profils, 0 erreur, 0 avertissement (SIMULÉ) ;
   - 230 textes anglais contrôlés par deux tests « client anglais ».
   - Essai en jeu : À FAIRE.
+
+## 2026-12-12 — Hermes Agent 1.0.2 : compatibilité, questions de Hermes, précisions en cours ; icônes du Hub
+
+- **Agent :** Cloud
+- **Fichiers :** `modules/gaming_hud/app/hermes_bridge.py`, `chatview.py`, `widgets_builtin.py`, `tabs_hermes.py`,
+  `i18n_en.json` ; `modules/artcraft/outils.py`, `icones.py`, `core/web/artcraft_tool.css` ; tests
+  `test_hermes.py`, `test_outils.py`.
+- **Raison :** Ov3rLoRd a demandé de mettre Hermes Agent à jour (0.23.2 → 1.0.2), de vérifier la compatibilité,
+  d'exploiter ses nouvelles capacités dans WoW Assistant et l'overlay. Il a aussi demandé des icônes sans fond de
+  couleur et une vraie icône pour les outils qui n'en avaient pas.
+- **Compatibilité vérifiée dans le code de la 1.0.2 avant installation :** les 24 routes de l'API sont identiques,
+  ainsi que les événements du flux, les options `-z` / `-t` / `--reasoning`, `hermes mcp add`, `gateway restart`,
+  le dossier des skills et les noms des groupes d'outils.
+- **Changements :**
+  - Autorisations : la passerelle « authority » de la 1.0 exige `request_id` + `execution_generation`. Le pont
+    les renvoie ; en cas de refus (400/409), il relit `pending_controls` et renvoie l'identité exacte.
+  - Questions de Hermes (`clarify.request`) : une carte dans l'onglet et l'overlay, avec un clic sur un choix ou
+    une réponse libre dans la saisie.
+  - Écrire pendant que Hermes travaille envoie une précision (`/v1/runs/{id}/steer`), sans attendre la fin.
+  - Onglet Hermes : ligne « Questions et précisions ».
+  - `tool_search` / `tool_describe` (recherche d'outils de la 1.0) affichés en français.
+- **Hub :**
+  - Icône de llama.cpp lue dans l'interface web rangée dans `llama-server-impl.dll`, rien de téléchargé ;
+    variante claire, pas l'icône de Hugging Face qui s'y trouve aussi.
+  - Icône de Hermes prise dans son propre dossier ; carte « agent local de Nous Research ».
+  - Plus de fond de couleur derrière un logo : la règle CSS `.outil.ia` l'emportait sur `.has-img`.
+- **Tests :**
+  - ruff propre ; tests ajoutés (autorisations 1.0, nouvel essai, questions, précisions, icône de llama.cpp).
+  - Essai RÉEL avec la passerelle 1.0.2 (FAIT-TESTÉ) : capacités lues, 55 skills dont wow-coach, réponse reçue,
+    outil wow_character utilisé (« Dreådy, niveau 60 »).
+  - Questions et précisions : testées contre un faux serveur seulement.
+- **Reste :** les dépendances Python de Hermes 1.0.2 ne s'installent pas : `uv` ne peut pas supprimer un dossier
+  `.data` (pypng / qrcode / pywin32 / pillow_heif) « utilisé par un autre processus ». C'est probablement
+  l'analyse de l'antivirus. Hermes tourne sur le code 1.0.2 avec les anciennes dépendances. À refaire par
+  Ov3rLoRd : `hermes update`, ou `hermes pm install`, puis `hermes gateway restart`.

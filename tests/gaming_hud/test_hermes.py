@@ -215,6 +215,40 @@ def test_approval_is_only_granted_by_the_player(tmp_path, hb) -> None:
     assert opener.calls[-1][1].endswith("/v1/runs/r9/approval") and opener.calls[-1][2] == {"choice": "deny"}
 
 
+def test_approval_with_hermes_1_authority_sends_the_exact_identity(tmp_path, hb) -> None:
+    """Hermes 1.0 : la demande porte prompt_id + execution_generation, renvoyés tels quels (sinon 400/409)."""
+    opener = FakeOpener([])
+    client = hb.HermesClient(Settings(), hb.HermesInfo(str(fake_home(tmp_path))), opener=opener)
+    job = hb.HermesJob("api")
+    client._on_event(job, "approval.request", {"run_id": "r9", "prompt_id": "p1", "execution_generation": 3,
+                                               "kind": "approval", "description": "Écrire un fichier"})
+    assert client.approve(job, "once") is True
+    assert opener.calls[-1][2] == {"request_id": "p1", "execution_generation": 3, "choice": "once"}
+
+
+def test_approval_refused_reads_the_pending_control_and_retries(tmp_path, hb) -> None:
+    import urllib.error
+
+    class Opener(FakeOpener):
+        def __call__(self, request, timeout=30):
+            url = request.full_url
+            if url.endswith("/approval") and len([c for c in self.calls if c[1].endswith("/approval")]) == 0:
+                self.calls.append((request.get_method(), url, json.loads(request.data), {}))
+                raise urllib.error.HTTPError(url, 409, "stale_generation", {}, None)
+            if url.endswith("/v1/runs/r9") and request.get_method() == "GET":
+                self.calls.append(("GET", url, None, {}))
+                return FakeResponse(json.dumps({"execution_generation": 5, "pending_controls": [
+                    {"prompt_id": "p7", "kind": "approval", "execution_generation": 5}]}).encode())
+            return super().__call__(request, timeout)
+
+    opener = Opener([])
+    client = hb.HermesClient(Settings(), hb.HermesInfo(str(fake_home(tmp_path))), opener=opener)
+    job = hb.HermesJob("api")
+    client._on_event(job, "approval.request", {"run_id": "r9", "command": "del x"})
+    assert client.approve(job, "deny") is True and job.approval is None
+    assert opener.calls[-1][2] == {"request_id": "p7", "execution_generation": 5, "choice": "deny"}
+
+
 # --------------------------------------------------------------------------- CLI (sans réglage)
 def test_cli_mode_restricts_tools_and_recalls_history(tmp_path, hb) -> None:
     home = fake_home(tmp_path, api=False, mcp=True, skill=True)
@@ -777,3 +811,26 @@ def test_search_guidance_follows_settings():
     assert "au plus 20 appels d'outils" in text and "recherche web" in text and text.endswith("\n\n")
     assert "recherche web" not in hb.search_guidance(Settings({"hermes.max_tools": 5}))
     assert hb.search_guidance(Settings({"hermes.max_tools": "x"})) == ""
+
+
+def test_hermes_question_is_answered_from_the_chat_and_text_steers_a_running_answer(tmp_path, hb) -> None:
+    """Hermes 1.0 : clarify.request → carte de question ; la saisie répond ; pendant une réponse, elle précise."""
+    opener = FakeOpener([])
+    client = hb.HermesClient(Settings(), hb.HermesInfo(str(fake_home(tmp_path))), opener=opener)
+    job = hb.HermesJob("api")
+    client._on_event(job, "run.started", {"run_id": "r5"})
+    client._on_event(job, "clarify.request", {"prompt_id": "q1", "execution_generation": 2, "kind": "clarify",
+                                              "question": "Quelle spécialisation ?", "choices": ["Soins", "Dégâts"]})
+    assert job.clarify["question"] == "Quelle spécialisation ?" and job.status() == "Hermes vous pose une question"
+    assert client.answer(job, "Soins") is True and job.clarify is None
+    assert opener.calls[-1][1].endswith("/v1/runs/r5/clarify")
+    assert opener.calls[-1][2] == {"request_id": "q1", "execution_generation": 2, "answer": "Soins"}
+    assert client.steer(job, "plutôt en donjon") is True
+    assert opener.calls[-1][1].endswith("/v1/runs/r5/steer") and opener.calls[-1][2] == {"input": "plutôt en donjon"}
+    job.done = True
+    assert client.steer(job, "trop tard") is False
+
+
+def test_hermes_1_tool_lookup_steps_are_named_in_french(hb) -> None:
+    assert hb._tool_label("tool_search", "Searching tools · wow character") == "Cherche le bon outil"
+    assert hb._tool_label("tool_describe", "Reading tool details · 1 tool") == "Lit le mode d'emploi d'un outil"
