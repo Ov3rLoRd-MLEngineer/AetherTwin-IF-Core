@@ -330,3 +330,18 @@ nav button[aria-selected="true"] { background: transparent; color: var(--text); 
   border-bottom-color: var(--accent); }
 section .artcraft-note { border-left: 2px solid var(--line-2); background: var(--panel-2); border-radius: var(--r-1); }
 section > h2 { font-size: var(--fs-lg); font-weight: 600; letter-spacing: 0; }
+
+/* Outils et Développement : cartes neutres (filet vert seulement pour « installé »), plus d'orange hors alertes.
+   Classes répétées exprès : l'emporter sur dev.css et artcraft_tool.css, chargés après ce fichier. */
+.dev.dev { --dev: var(--accent); --dev-soft: var(--accent-soft); --dev-ink: var(--accent-ink); }
+:root[data-theme="light"] .dev.dev { --dev-soft: var(--accent-soft); --dev-ink: var(--accent-ink); }
+.dev.dev h2::before { display: none; }
+.artcraft-card.artcraft-card { background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--r-2); }
+.artcraft-card.artcraft-card.installed { border-color: var(--line); border-left: 2px solid var(--ok); }
+.artcraft-card.artcraft-card h4 { font-size: var(--fs-lg); }
+.artcraft-card.artcraft-card .role { font-size: var(--fs-md); }
+.artcraft-card.artcraft-card .alt, .artcraft-card.artcraft-card .state, .artcraft-card.artcraft-card .links {
+  font-size: var(--fs-sm); }
+.artcraft-icon.artcraft-icon { border-radius: var(--r-2); }
+.artcraft-icon.artcraft-icon.outil:not(.has-img) { background: var(--panel); color: var(--muted);
+  border: 1px solid var(--line-2); }
