@@ -260,6 +260,7 @@ core/
     terminal.css
     terminal.html
     terminal.js
+    tokens.css
     voice.css
     voice.js
     widgets.js

@@ -1,0 +1,73 @@
+/* Jetons de style du Hub AetherTwin : couleurs, textes, espacements, rayons. Seule source des valeurs. */
+:root {
+  color-scheme: dark;
+
+  /* Couleurs — thème sombre */
+  --bg: #121417;
+  --bg-2: #171a1e;
+  --panel: #1c2025;
+  --panel-2: #22272d;
+  --field: #15181c;
+  --line: #2a3038;
+  --line-2: #363d47;
+  --text: #e6e9ed;
+  --ink: var(--text);
+  --muted: #8a93a0;
+  --faint: #5d6570;
+  --accent: #2ec4d6;
+  --accent-ink: #062a2f;
+  --accent-soft: rgba(46, 196, 214, .12);
+  --second: #f2a541;
+  --ok: #3fb950;
+  --warn: #f2a541;
+  --bad: #e5484d;
+
+  /* Polices et textes */
+  --ui: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --mono: "Cascadia Mono", Consolas, "Courier New", monospace;
+  --fs-xs: 11px;
+  --fs-sm: 12px;
+  --fs-md: 13px;
+  --fs-lg: 15px;
+  --fs-xl: 20px;
+  --lh: 1.5;
+  --lh-tight: 1.25;
+  --fw-label: 600;
+  --track-label: .06em;
+
+  /* Espacements, rayons, ombres, focus */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+  --r-1: 3px;
+  --r-2: 6px;
+  --shadow-1: 0 1px 0 rgba(0, 0, 0, .25);
+  --shadow-pop: 0 8px 24px rgba(0, 0, 0, .35);
+  --focus: 0 0 0 2px var(--accent);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  /* Couleurs — thème clair */
+  --bg: #eceef1;
+  --bg-2: #f4f5f7;
+  --panel: #ffffff;
+  --panel-2: #f5f6f8;
+  --field: #f7f8fa;
+  --line: #dadee4;
+  --line-2: #c5ccd5;
+  --text: #1b2028;
+  --muted: #5f6b7a;
+  --faint: #8a94a1;
+  --accent: #0f8a99;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(15, 138, 153, .10);
+  --second: #c97a12;
+  --ok: #2b8a3e;
+  --warn: #b8690b;
+  --bad: #c92a2a;
+}
