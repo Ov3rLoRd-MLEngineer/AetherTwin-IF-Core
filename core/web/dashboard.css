@@ -314,3 +314,19 @@ kbd { font-family: var(--mono); font-size: var(--fs-sm); padding: 1px var(--sp-1
 .panel[data-panel="accueil"] #inoue-warn { border-left: 2px solid var(--warn); padding-left: var(--sp-3);
   color: var(--text); }
 .panel[data-panel="accueil"] .load-cols h3 { font-size: var(--fs-xs); letter-spacing: var(--track-label); }
+
+/* Navigation : onglets plats soulignés (plus de pastilles pleines) ; l'orange reste réservé aux alertes. */
+nav { background: transparent; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 0;
+  gap: var(--sp-1); }
+nav button { border-radius: 0; padding: var(--sp-2) var(--sp-3); border-bottom: 2px solid transparent;
+  margin-bottom: -1px; }
+nav button:hover { background: transparent; color: var(--text); }
+nav button[aria-selected="true"] { background: transparent; color: var(--text); border-bottom-color: var(--accent); }
+.subtabs { gap: var(--sp-4); border-bottom: 1px solid var(--line); }
+.subtabs button { background: transparent; border: 0; border-bottom: 2px solid transparent; border-radius: 0;
+  padding: var(--sp-1) 0; margin-bottom: -1px; font-size: var(--fs-sm); color: var(--muted); }
+.subtabs button:hover { color: var(--text); border-color: transparent; border-bottom-color: var(--line-2); }
+.subtabs button[aria-selected="true"] { background: transparent; color: var(--text); border-color: transparent;
+  border-bottom-color: var(--accent); }
+section .artcraft-note { border-left: 2px solid var(--line-2); background: var(--panel-2); border-radius: var(--r-1); }
+section > h2 { font-size: var(--fs-lg); font-weight: 600; letter-spacing: 0; }
