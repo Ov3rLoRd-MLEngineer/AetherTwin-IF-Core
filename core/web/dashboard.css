@@ -285,3 +285,32 @@ kbd { font-family: var(--mono); font-size: var(--fs-sm); padding: 1px var(--sp-1
 .gen-gauge-head { display: flex; justify-content: space-between; gap: var(--sp-2); }
 .gen-list ul { margin: var(--sp-1) 0; padding-left: var(--sp-4); }
 .gen-section button { margin: var(--sp-1) var(--sp-1) 0 0; }
+
+/* Accueil : poste de contrôle. L'état de charge d'abord ; le reste en sections ouvertes séparées par un filet ;
+   les chiffres en police à chasse fixe. */
+.panel[data-panel="accueil"] section { background: transparent; border: 0; border-top: 1px solid var(--line);
+  border-radius: 0; padding: var(--sp-5) 0 var(--sp-4); }
+.panel[data-panel="accueil"] section.load { background: var(--panel); border: 1px solid var(--line);
+  border-radius: var(--r-2); padding: var(--sp-5); }
+.panel[data-panel="accueil"] section h2 { font-size: var(--fs-xs); font-weight: var(--fw-label);
+  letter-spacing: var(--track-label); text-transform: uppercase; color: var(--muted); margin: 0 0 var(--sp-3); }
+.panel[data-panel="accueil"] section.load h2 { font-size: var(--fs-lg); letter-spacing: 0; text-transform: none;
+  color: var(--text); margin: 0; }
+.panel[data-panel="accueil"] .load-pill { font-size: var(--fs-xs); font-weight: var(--fw-label);
+  letter-spacing: var(--track-label); text-transform: uppercase; padding: 2px var(--sp-2); border-radius: var(--r-1); }
+.panel[data-panel="accueil"] .gauge { background: transparent; border: 0; border-left: 2px solid var(--line-2);
+  border-radius: 0; padding: 0 0 0 var(--sp-3); }
+.panel[data-panel="accueil"] .gauge[data-level="warn"] { border-left-color: var(--warn); }
+.panel[data-panel="accueil"] .gauge[data-level="bad"] { border-left-color: var(--bad); }
+.panel[data-panel="accueil"] .gauge-top b { font-family: var(--mono); font-size: var(--fs-xl); font-weight: 500; }
+.panel[data-panel="accueil"] .gauge-track { height: 8px; border: 0; border-radius: var(--r-1); }
+.panel[data-panel="accueil"] .gauge p { font-size: var(--fs-xs); color: var(--muted);
+  font-variant-numeric: tabular-nums; }
+.panel[data-panel="accueil"] .card { background: transparent; border: 0; border-left: 2px solid var(--line-2);
+  border-radius: 0; padding: 0 0 0 var(--sp-3); }
+.panel[data-panel="accueil"] .card, .panel[data-panel="accueil"] #llm-line,
+.panel[data-panel="accueil"] #inoue-line, .panel[data-panel="accueil"] .perf-details { font-variant-numeric: tabular-nums; }
+.panel[data-panel="accueil"] .bar.big { height: 8px; border-radius: var(--r-1); }
+.panel[data-panel="accueil"] #inoue-warn { border-left: 2px solid var(--warn); padding-left: var(--sp-3);
+  color: var(--text); }
+.panel[data-panel="accueil"] .load-cols h3 { font-size: var(--fs-xs); letter-spacing: var(--track-label); }
