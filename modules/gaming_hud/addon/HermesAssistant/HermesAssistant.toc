@@ -1,5 +1,6 @@
 ## Interface: 11509, 20506, 50504, 120107, 120105, 120100, 120007, 16001
-## Title: Hermes Assistant
+## Title: Hermes Assistant (core)
+## Title-frFR: Hermes Assistant (base des addons)
 ## Notes: Carnet des rencontres, GPS, hôtel des ventes, compteur de dégâts, et l'export complet du personnage pour WoW Assistant
 ## Author: Ov3rLoRd
 ## Version: 2.0.0
