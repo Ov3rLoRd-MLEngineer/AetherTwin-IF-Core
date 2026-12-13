@@ -773,7 +773,8 @@ C_QuestLog.RequestLoadQuestByID = function(id) ASKED[#ASKED + 1] = id end
     gd = ns.Guides
     g.FIRE("PLAYER_ENTERING_WORLD")
     g.RUN_TIMERS()
-    before = lua.eval("(function() local n = 0 for _ in pairs(AetherQuestDB.questdb or {}) do n = n + 1 end return n end)()")
+    count = "(function() local n = 0 for _ in pairs(AetherQuestDB.questdb or {}) do n = n + 1 end return n end)()"
+    before = lua.eval(count)
     faction = g.UNITS.player.faction
     other = "Alliance" if faction == "Horde" else "Horde"
     guide = lua.eval(f"""{{ id = "ext", title = "Guide extérieur", external = true, steps = {{
@@ -792,10 +793,11 @@ C_QuestLog.RequestLoadQuestByID = function(id) ASKED[#ASKED + 1] = id end
     g.FIRE("QUEST_DATA_LOAD_RESULT", 9702, True)
     assert "Prendre : L'épreuve de Gornek" in g.AetherQuestGuide.text.text   # … et l'étape se met à jour
     # suivre un guide extérieur n'écrit rien dans la base apprise (seul ce que le jeu montre y entre)
-    after = lua.eval("(function() local n = 0 for _ in pairs(AetherQuestDB.questdb or {}) do n = n + 1 end return n end)()")
+    after = lua.eval(count)
     assert after == before
     flat = str(lua.eval("(function() local out = {} local function walk(t, d) if d > 6 then return end "
-                        "for k, v in pairs(t) do if type(v) == 'table' then walk(v, d + 1) else out[#out + 1] = tostring(v) end end end "
+                        "for k, v in pairs(t) do if type(v) == 'table' then walk(v, d + 1) "
+                        "else out[#out + 1] = tostring(v) end end end "
                         "walk(AetherQuestDB, 0) return table.concat(out, ' ') end)()"))
     assert "Gornek" not in flat and "Somebody" not in flat
 
