@@ -98,7 +98,12 @@ def test_batch_script_and_launch_files(tmp_path: Path) -> None:
     linux = json.loads(launch.mcp_config(tmp_path / "l.json", linux=True).read_text(encoding="utf-8"))["mcpServers"]
     assert linux["aethertwin_linux"]["args"] == ["-I", str(launch.LINUX_MCP)] and launch.LINUX_MCP.is_file()
     without = json.loads(launch.mcp_config(tmp_path / "n.json", linux=False).read_text(encoding="utf-8"))
-    assert list(without["mcpServers"]) == ["aethertwin", "aethertwin_voice", "aethertwin_wowsandbox"]
+    # 13/12 (Ov3rLoRd) : Claude Code local a tous nos outils ; Ubuntu seulement si WSL est là
+    assert list(without["mcpServers"]) == ["aethertwin", *(n for n, m in launch.OWN_SERVERS if m != "linux_wsl")]
+    assert "aethertwin_navigateur" in without["mcpServers"] and "aethertwin_linux" not in without["mcpServers"]
+    extra = {"aethertwin_jrpg": {"command": "py.exe", "args": ["-I", "serveur.py"]}, "vide": {}}
+    other = json.loads(launch.mcp_config(tmp_path / "e.json", linux=False, extra=extra).read_text(encoding="utf-8"))
+    assert other["mcpServers"]["aethertwin_jrpg"] == extra["aethertwin_jrpg"] and "vide" not in other["mcpServers"]
     assert without["mcpServers"]["aethertwin_wowsandbox"]["args"] == ["-I", str(launch.WDS_MCP)]
     assert without["mcpServers"]["aethertwin_voice"]["args"] == ["-I", str(launch.VOICE_MCP)]
     script = launch.batch_script(env, tmp_path, ["claude.cmd"], "Claude Code", mcp)

@@ -78,6 +78,7 @@ dev_launcher:
   omniroute_cle_env: ""   # NOM de la variable d'environnement de la clé d'OmniRoute (vide = nom par défaut du module) ; jamais la clé
   dossiers_autorises: []        # où une tâche confiée (par Hermes) peut écrire ; vide = <claude_local_dir>/travaux
   modele_taches: ""   # vide = modèle Ollama servi avec au moins 64 k de contexte
+  mcp_extra: {} # serveurs MCP d'autres dépôts, donnés à Claude Code local en plus des nôtres (chemins de ce PC)
 
 mangastudio:
   handsegnet_weights: ""   # chemin local des poids (non versionnés)

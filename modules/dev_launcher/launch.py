@@ -89,22 +89,45 @@ def route_env(route: str, model: str, context: int, ollama_url: str, omniroute_u
     }
 
 
-def mcp_config(path: Path, role: str = "claude", linux: bool | None = None) -> Path:
-    """Configuration MCP passée à Claude Code (`--mcp-config`) : le pont vers Hermes et le Hub, la voix du studio
-    audio (`aethertwin_voice`), le bac à sable des addons (`aethertwin_wowsandbox`) et l'Ubuntu locale
-    (`aethertwin_linux`) quand WSL est là (`linux=None` : détecté)."""
+# Nos serveurs MCP (stdio, lancés par le client lui-même) : nom, module. Une seule liste, pour Claude Code local et
+# pour la déclaration chez Hermes et Claude Code (scripts/brancher_mcp.py). Le courrier (mail_mcp) n'y est pas : il
+# lit une boîte aux lettres, il se branche à part, à la demande.
+OWN_SERVERS: tuple[tuple[str, str], ...] = (
+    ("aethertwin_voice", "voice"), ("aethertwin_wowsandbox", "wow_dev_sandbox"), ("aethertwin_linux", "linux_wsl"),
+    ("aethertwin_calc", "calc_cas"), ("aethertwin_pixel", "pixel_studio"), ("aethertwin_dico", "dict_lab"),
+    ("aethertwin_chimie", "chem_lab"), ("aethertwin_donnees", "data_lab"), ("aethertwin_verif", "verif"),
+    ("aethertwin_navigateur", "browser"),
+)
+MODULES_DIR = Path(__file__).resolve().parents[1]
+
+
+def hub_python() -> str:
     python = sys.executable
-    if python.lower().endswith("pythonw.exe"):
-        python = python[:-5] + ".exe"
-    servers = {"aethertwin": {"command": python, "args": ["-I", str(BRIDGE), role]}}
-    if VOICE_MCP.is_file():
-        servers["aethertwin_voice"] = {"command": python, "args": ["-I", str(VOICE_MCP)]}
-    if WDS_MCP.is_file():
-        servers["aethertwin_wowsandbox"] = {"command": python, "args": ["-I", str(WDS_MCP)]}
+    return python[:-5] + ".exe" if python.lower().endswith("pythonw.exe") else python
+
+
+def own_servers(linux: bool | None = None) -> dict[str, dict[str, Any]]:
+    """{nom: {"command", "args"}} de nos serveurs présents sur ce PC (Ubuntu seulement si WSL est là)."""
     if linux is None:
         linux = sys.platform == "win32" and bool(shutil.which("wsl.exe"))
-    if linux and LINUX_MCP.is_file():
-        servers["aethertwin_linux"] = {"command": python, "args": ["-I", str(LINUX_MCP)]}
+    out = {}
+    for name, module in OWN_SERVERS:
+        script = MODULES_DIR / module / "mcp_server.py"
+        if script.is_file() and (linux or module != "linux_wsl"):
+            out[name] = {"command": hub_python(), "args": ["-I", str(script)]}
+    return out
+
+
+def mcp_config(path: Path, role: str = "claude", linux: bool | None = None,
+               extra: dict[str, Any] | None = None) -> Path:
+    """Configuration MCP passée à Claude Code local (`--mcp-config`) : le pont vers Hermes et le Hub, puis tous nos
+    serveurs (OWN_SERVERS), puis `extra` (`dev_launcher.mcp_extra` de config/local.yaml : serveurs d'autres
+    dépôts, ex. le JRPG ; leurs chemins restent sur ce PC)."""
+    servers: dict[str, Any] = {"aethertwin": {"command": hub_python(), "args": ["-I", str(BRIDGE), role]}}
+    servers.update(own_servers(linux))
+    for name, spec in (extra or {}).items():
+        if isinstance(spec, dict) and spec.get("command"):
+            servers[str(name)] = {"command": str(spec["command"]), "args": [str(a) for a in spec.get("args") or []]}
     data = {"mcpServers": servers}
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data, indent=1), encoding="utf-8")

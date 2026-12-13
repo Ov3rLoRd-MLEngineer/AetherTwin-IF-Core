@@ -377,6 +377,7 @@ modules/
     __init__.py
     bridge_mcp.py
     catalog.py
+    claude_link.py
     hermes_link.py
     hermes_rules.py
     launch.py
@@ -752,6 +753,7 @@ scripts/
   addon_leather.py
   aetherquest_data.py
   aq_community.py
+  brancher_mcp.py
   build_installer.py
   build_release.py
   contention_demo.py
@@ -2131,6 +2133,15 @@ Catalogue des modèles pour Claude Code local : Ollama (direct), llama.cpp (facu
 - `def create_variant(base: str, model: str, context: int=65536, timeout: float=600.0) -> dict[str, Any]` — Crée dans Ollama une variante du modèle servie avec `context` jetons (aucun poids copié).
 - `def omniroute_models(url: str, key_env: str='OMNIROUTE_API_KEY', fallback: Path | None=None, timeout: float=4.0) -> dict[str, Any]` — Modèles d'OmniRoute : liste en direct avec la clé (variable d'environnement), sinon la liste exportée.
 
+### `modules/dev_launcher/claude_link.py`
+
+Serveurs MCP de Claude Code, portée utilisateur (`~/.claude.json`, clé `mcpServers`).
+
+- `def config_path() -> Path`
+- `def servers(path: Path | None=None) -> dict[str, dict[str, Any]]`
+- `def same(spec: dict[str, Any], command: str, args: list[str]) -> bool`
+- `def set_server(name: str, command: str, args: list[str], runner: Callable[..., Any]=subprocess.run, claude: str | None=None, path: Path | None=None) -> str` — Déclare (ou corrige) un serveur stdio chez Claude Code. Renvoie "deja", "ajoute" ou "corrige".
+
 ### `modules/dev_launcher/hermes_link.py`
 
 Lien avec Hermes Agent : pont MCP déclaré chez Hermes, questions posées à Hermes.
@@ -2162,7 +2173,9 @@ Lancement de Claude Code local : fichier de lancement (.bat), Windows Terminal o
 - `def claude_command(claude_dir: Path | None) -> list[str]` — Claude Code installé dans le dossier du Claude Code local, sinon celui du PATH, sinon npx.
 - `def windows_terminal() -> str`
 - `def route_env(route: str, model: str, context: int, ollama_url: str, omniroute_url: str, llamacpp_url: str='http://127.0.0.1:8092') -> dict[str, str]` — Variables d'environnement de Claude Code pour la route choisie.
-- `def mcp_config(path: Path, role: str='claude', linux: bool | None=None) -> Path` — Configuration MCP passée à Claude Code (`--mcp-config`) : le pont vers Hermes et le Hub, la voix du studio
+- `def hub_python() -> str`
+- `def own_servers(linux: bool | None=None) -> dict[str, dict[str, Any]]` — {nom: {"command", "args"}} de nos serveurs présents sur ce PC (Ubuntu seulement si WSL est là).
+- `def mcp_config(path: Path, role: str='claude', linux: bool | None=None, extra: dict[str, Any] | None=None) -> Path` — Configuration MCP passée à Claude Code local (`--mcp-config`) : le pont vers Hermes et le Hub, puis tous nos
 - `def batch_script(env: dict[str, str], folder: Path, command: list[str], title: str, mcp: Path | None=None, tools: str='', confirm: bool=False, prompt: str='') -> str` — Contenu du .bat : variables, dossier de travail, puis Claude Code (`prompt` : premier message, facultatif).
 - `def write_launch(launches: Path, script: str, keep: int=30) -> Path` — Écrit le fichier de lancement (dossier du module, ignoré par Git) ; garde les 30 derniers.
 - `def open_in_windows_terminal(bat: Path, folder: Path, title: str, spawner: Any=subprocess.Popen) -> str` — Ouvre le lancement dans Windows Terminal (repli : une console classique).
@@ -3601,6 +3614,14 @@ Base communautaire d'Aether Quest : fusion des données de quêtes envoyées par
 - `def add(paths: list[Path]) -> dict` — Ajoute les contributions ; renvoie {version: (quêtes nouvelles, quêtes complétées)}.
 - `def build(min_seen: int=1) -> tuple[Path, dict]` — Écrit Communaute.lua ; renvoie (chemin, {version: nombre de quêtes}).
 - `def main() -> None`
+
+### `scripts/brancher_mcp.py`
+
+Branche nos serveurs MCP chez Hermes et dans Claude Code (portée utilisateur), et corrige les chemins périmés.
+
+- `def extra() -> dict`
+- `def artcraft_fixes() -> dict` — Logiciels ArtCraft déclarés chez Claude Code dont le programme n'existe plus : nouveau chemin.
+- `def main(argv: list[str]) -> int`
 
 ### `scripts/build_installer.py`
 

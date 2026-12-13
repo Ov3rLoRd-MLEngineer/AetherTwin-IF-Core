@@ -335,7 +335,21 @@ class Suite:
             from modules.genesis_lab.sources import hermes_exe
 
             info = self.mcp(app)
-            done = hermes_link.refresh_server(hermes_exe(), info["name"], info["args"], command=info["command"])
-            return " ; branchement Hermes mis à jour" if done.get("mis_a_jour") else ""
         except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
-            return f" ; branchement Hermes à refaire ({exc})"
+            return f" ; branchements MCP à refaire ({exc})"
+        notes = []
+        try:
+            done = hermes_link.refresh_server(hermes_exe(), info["name"], info["args"], command=info["command"])
+            notes += ["branchement Hermes mis à jour"] if done.get("mis_a_jour") else []
+        except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
+            notes.append(f"branchement Hermes à refaire ({exc})")
+        # Claude Code (portée utilisateur) : corrigé seulement s'il était déjà branché (13/12 : WordCraft 0.18.1
+        # supprimé par la mise à jour restait déclaré chez Claude Code, qui ne pouvait plus le lancer)
+        try:
+            from modules.dev_launcher import claude_link
+
+            if app in claude_link.servers() and claude_link.set_server(app, info["command"], info["args"]) != "deja":
+                notes.append("branchement Claude Code mis à jour")
+        except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
+            notes.append(f"branchement Claude Code à refaire ({exc})")
+        return "".join(f" ; {n}" for n in notes)

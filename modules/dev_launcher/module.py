@@ -239,7 +239,8 @@ class DevLauncherModule(ModuleBase):
             raise launch.LaunchError("mode inconnu (windows ou hub)")
         env = launch.route_env(route, model, context, self._cfg("ollama_url", "http://127.0.0.1:11434"),
                                self._cfg("omniroute_url", "http://127.0.0.1:20128"), self._llamacpp_url())
-        mcp = launch.mcp_config(self.data / "mcp_claude.json") if payload.get("mcp", True) else None
+        mcp = launch.mcp_config(self.data / "mcp_claude.json", extra=self.config.get("mcp_extra")) \
+            if payload.get("mcp", True) else None
         title = f"Claude Code · {model}"
         tools = launch.ESSENTIAL_TOOLS if payload.get("outils_essentiels", True) else ""
         confirm = bool(payload.get("confirmer", True))
