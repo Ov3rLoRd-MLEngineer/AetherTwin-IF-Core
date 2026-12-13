@@ -90,13 +90,13 @@ def route_env(route: str, model: str, context: int, ollama_url: str, omniroute_u
 
 
 # Nos serveurs MCP (stdio, lancés par le client lui-même) : nom, module. Une seule liste, pour Claude Code local et
-# pour la déclaration chez Hermes et Claude Code (scripts/brancher_mcp.py). Le courrier (mail_mcp) n'y est pas : il
-# lit une boîte aux lettres, il se branche à part, à la demande.
+# pour la déclaration chez Hermes et Claude Code (scripts/brancher_mcp.py). Le courrier (lecture seule, aucun envoi)
+# y est depuis le 13/12, à la demande d'Ov3rLoRd.
 OWN_SERVERS: tuple[tuple[str, str], ...] = (
     ("aethertwin_voice", "voice"), ("aethertwin_wowsandbox", "wow_dev_sandbox"), ("aethertwin_linux", "linux_wsl"),
     ("aethertwin_calc", "calc_cas"), ("aethertwin_pixel", "pixel_studio"), ("aethertwin_dico", "dict_lab"),
     ("aethertwin_chimie", "chem_lab"), ("aethertwin_donnees", "data_lab"), ("aethertwin_verif", "verif"),
-    ("aethertwin_navigateur", "browser"),
+    ("aethertwin_navigateur", "browser"), ("aethertwin_courrier", "mail_mcp"),
 )
 MODULES_DIR = Path(__file__).resolve().parents[1]
 
