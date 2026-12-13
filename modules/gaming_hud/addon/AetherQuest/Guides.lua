@@ -29,6 +29,8 @@ local try, plain = NS.try, NS.Plain
 
 function G.Register(guide)
     if type(guide) ~= "table" or type(guide.id) ~= "string" or type(guide.steps) ~= "table" then return false end
+    -- guide extérieur (external = true) : affiché et suivi, mais jamais recopié dans la base apprise ni exporté
+    if guide.external then for _, st in ipairs(guide.steps) do st.external = true end end
     for i, g in ipairs(G.list) do
         if g.id == guide.id then G.list[i] = guide return true end
     end
@@ -153,12 +155,22 @@ end
 ---------------------------------------------------------------------------
 -- Lecture d'une étape
 ---------------------------------------------------------------------------
+-- Nom de la quête dans la langue du client : celui appris en jouant, sinon celui que le client connaît ; s'il ne
+-- l'a pas encore, on le lui demande (QUEST_DATA_LOAD_RESULT) et l'étape se met à jour dès qu'il arrive.
+local asked = {}
 local function questName(id)
     local q = NS.Quests and NS.Quests.Get(id)
     if q and q.t then return q.t end
-    local title = C_QuestLog and C_QuestLog.GetTitleForQuestID and try(C_QuestLog.GetTitleForQuestID, id)
-    return title or ("quête n° " .. id)
+    local title = C_QuestLog and C_QuestLog.GetTitleForQuestID and plain(try(C_QuestLog.GetTitleForQuestID, id))
+    if type(title) == "string" and title ~= "" then return title end
+    if not asked[id] and C_QuestLog and C_QuestLog.RequestLoadQuestByID then
+        asked[id] = true
+        try(C_QuestLog.RequestLoadQuestByID, id)
+    end
+    return "quête n° " .. id
 end
+G.QuestName = questName
+G.asked = asked
 
 local function inLog(id)
     for _, e in ipairs(NS.Quests and NS.Quests.active or {}) do if e.id == id then return e end end
@@ -173,7 +185,10 @@ function G.Describe(step)
     if step.level then parts[#parts + 1] = "Atteindre le niveau " .. step.level end
     if step.hearth then parts[#parts + 1] = "Pierre de foyer : " .. step.hearth end
     if step.fly then parts[#parts + 1] = "Vol vers " .. step.fly end
-    if step.note then parts[#parts + 1] = step.note end
+    if step.note then
+        -- texte d'un guide extérieur (souvent en anglais) : en gris, sous les lignes dans la langue du client
+        parts[#parts + 1] = step.external and ("|cff9d9d9d" .. step.note .. "|r") or step.note
+    end
     if #parts == 0 and step["goto"] then parts[1] = "Aller au point" end
     return table.concat(parts, "\n")
 end
@@ -404,12 +419,17 @@ for _, word in ipairs({ "parcours", "guide" }) do
 end
 
 local ev = CreateFrame("Frame")
-for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "QUEST_ACCEPTED", "QUEST_TURNED_IN", "QUEST_LOG_UPDATE", "PLAYER_LEVEL_UP" }) do
+for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "QUEST_ACCEPTED", "QUEST_TURNED_IN", "QUEST_LOG_UPDATE", "PLAYER_LEVEL_UP",
+                    "QUEST_DATA_LOAD_RESULT" }) do
     pcall(ev.RegisterEvent, ev, e)
 end
 ev:SetScript("OnEvent", function(_, event, a1, a2)
     if event == "PLAYER_ENTERING_WORLD" then
         C_Timer.After(3, function() G.Check() G.Show() end)
+        return
+    end
+    if event == "QUEST_DATA_LOAD_RESULT" then          -- un nom de quête demandé vient d'arriver
+        if asked[tonumber(a1) or 0] then G.Show() end
         return
     end
     if G.recording then

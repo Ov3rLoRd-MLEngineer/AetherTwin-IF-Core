@@ -763,6 +763,43 @@ def test_guides_run_on_their_own_and_record_your_route() -> None:
     assert any(x.id == "Mon parcours" for x in gd.Available().values())
 
 
+def test_external_guide_names_come_from_the_client_and_never_feed_the_learned_base() -> None:
+    lua, g, ns = load_addon("classic", QUESTS + """
+TITLES, ASKED = {}, {}
+C_QuestLog = C_QuestLog or {}
+C_QuestLog.GetTitleForQuestID = function(id) return TITLES[id] end
+C_QuestLog.RequestLoadQuestByID = function(id) ASKED[#ASKED + 1] = id end
+""")
+    gd = ns.Guides
+    g.FIRE("PLAYER_ENTERING_WORLD")
+    g.RUN_TIMERS()
+    before = lua.eval("(function() local n = 0 for _ in pairs(AetherQuestDB.questdb or {}) do n = n + 1 end return n end)()")
+    faction = g.UNITS.player.faction
+    other = "Alliance" if faction == "Horde" else "Horde"
+    guide = lua.eval(f"""{{ id = "ext", title = "Guide extérieur", external = true, steps = {{
+        {{ ["goto"] = {{ 37, 70, 50 }}, accept = 9701, only = {{ "{other}" }}, note = "Talk to Somebody" }},
+        {{ ["goto"] = {{ 37, 60, 50 }}, accept = 9702, note = "Talk to Gornek" }},
+    }} }}""")
+    assert gd.Register(guide) and guide.steps[2].external
+    g.SlashCmdList.HERMESASSISTANT("parcours ext")
+    g.RUN_TIMERS()
+    _, step, _ = gd.Current()
+    assert step == 2                                               # étape de l'autre faction : passée toute seule
+    text = g.AetherQuestGuide.text.text
+    assert "quête n° 9702" in text and "|cff9d9d9dTalk to Gornek|r" in text   # anglais du guide : en gris
+    assert 9702 in list(g.ASKED.values())                          # le nom est demandé au client
+    g.TITLES[9702] = "L'épreuve de Gornek"                          # le client FR le charge…
+    g.FIRE("QUEST_DATA_LOAD_RESULT", 9702, True)
+    assert "Prendre : L'épreuve de Gornek" in g.AetherQuestGuide.text.text   # … et l'étape se met à jour
+    # suivre un guide extérieur n'écrit rien dans la base apprise (seul ce que le jeu montre y entre)
+    after = lua.eval("(function() local n = 0 for _ in pairs(AetherQuestDB.questdb or {}) do n = n + 1 end return n end)()")
+    assert after == before
+    flat = str(lua.eval("(function() local out = {} local function walk(t, d) if d > 6 then return end "
+                        "for k, v in pairs(t) do if type(v) == 'table' then walk(v, d + 1) else out[#out + 1] = tostring(v) end end end "
+                        "walk(AetherQuestDB, 0) return table.concat(out, ' ') end)()"))
+    assert "Gornek" not in flat and "Somebody" not in flat
+
+
 # --------------------------------------------------------------------------- Aether Quest
 # monde → carte : l'inverse exact du faux GetWorldPosFromMapPos (1 % de carte = 10 mètres)
 WORLD = QUESTS + """
