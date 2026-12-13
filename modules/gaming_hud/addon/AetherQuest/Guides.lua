@@ -49,6 +49,54 @@ G.Register({
 })
 
 local function account() return NS.QuestDB() end
+
+---------------------------------------------------------------------------
+-- Filtre d'une étape : only = "Warrior/Shaman" ou { "Troll Mage", "!Undead" } (toutes les entrées doivent passer).
+-- Dans une entrée : alternatives séparées par /, conditions par espace, ! pour « sauf ». Une étape qui ne vous
+-- concerne pas est passée toute seule.
+---------------------------------------------------------------------------
+local RACES = { Undead = "Scourge", Scourge = "Scourge" }
+local FLAVORS = { classic = "classic", era = "classic", vanilla = "classic", tbc = "tbc", mop = "mists", mists = "mists",
+                  retail = "retail", forever = "forever" }
+
+local function term(t)
+    local neg = t:sub(1, 1) == "!"
+    if neg then t = t:sub(2) end
+    local _, classFile = try(UnitClass, "player")
+    local _, raceFile = try(UnitRace, "player")
+    local faction = plain(try(UnitFactionGroup, "player"))
+    local ok
+    local up = t:upper():gsub("%s", "")
+    if RACES[t] then ok = RACES[t] == raceFile
+    elseif type(raceFile) == "string" and t == raceFile then ok = true
+    elseif type(classFile) == "string" and (up == classFile or (up == "DK" and classFile == "DEATHKNIGHT")
+        or (up == "DH" and classFile == "DEMONHUNTER")) then ok = true
+    elseif t == "Horde" or t == "Alliance" then ok = t == faction
+    elseif FLAVORS[t:lower()] then
+        local f = NS.Flavor()
+        ok = FLAVORS[t:lower()] == f or (f == "forever" and FLAVORS[t:lower()] == "classic")
+    else ok = false end
+    if neg then return not ok end
+    return ok
+end
+
+local function allowedOne(filter)
+    if not filter or filter == "" then return true end
+    for alt in filter:gmatch("[^/]+") do
+        local all = true
+        for t in alt:gmatch("%S+") do if not term(t) then all = false break end end
+        if all then return true end
+    end
+    return false
+end
+
+function G.Allowed(only)
+    if type(only) == "table" then
+        for _, f in ipairs(only) do if not allowedOne(f) then return false end end
+        return true
+    end
+    return allowedOne(only)
+end
 local function charKey()
     return (plain(try(UnitName, "player")) or "?") .. "-" .. (plain(try(GetRealmName)) or "?")
 end
@@ -132,6 +180,7 @@ end
 
 -- true quand l'étape est faite ; nil quand elle n'a pas de condition vérifiable (arrivée ou clic)
 function G.StepDone(step)
+    if step.only and not G.Allowed(step.only) then return true end   -- pas pour ce personnage
     local checked = false
     local function need(ok) checked = true return ok end
     if step.accept and not need(inLog(step.accept) or NS.Quests.IsDone(step.accept)) then return false end
@@ -258,6 +307,11 @@ function G.Step(delta)
     local g = G.Current()
     if not r or not g then return end
     r.step = math.max(1, math.min(#g.steps + 1, r.step + delta))
+    local dir = delta < 0 and -1 or 1
+    while g.steps[r.step] and g.steps[r.step].only and not G.Allowed(g.steps[r.step].only)
+        and r.step + dir >= 1 and r.step + dir <= #g.steps + 1 do
+        r.step = r.step + dir
+    end
     G.Show()
 end
 
