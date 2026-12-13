@@ -1641,6 +1641,7 @@ Texte d'un PDF (fichier local ou adresse web), page par page, avec pypdf (BSD-3-
 Téléchargement borné d'une page ou d'un flux, et extraction du texte lisible (sans exécuter aucun script).
 
 - **`class WebError(RuntimeError)`**
+- `def tls_context() -> ssl.SSLContext` — Autorités de Windows plus celles de Mozilla (certifi, si présent). Python ne lit que les autorités déjà dans
 - `def check_url(url: str) -> str`
 - `def fetch(url: str, max_bytes: int=MAX_BYTES, strict: bool=False) -> tuple[bytes, str, str]` — (contenu, type MIME, adresse finale après redirections). Au-delà de `max_bytes` : coupé, ou refusé si
 - `def decode(data: bytes, ctype: str='') -> str`

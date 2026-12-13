@@ -45,3 +45,15 @@ def test_hub_page_has_the_browser_subtab() -> None:
     page = (ROOT / "core" / "web" / "dashboard.html").read_text(encoding="utf-8")
     outils = page.split('data-panel="outils"', 1)[1].split('<div class="panel', 1)[0]
     assert '<section data-sub="Navigateur"' in outils and "/static/browser_tool.js" in page
+
+
+def test_tls_keeps_verification_and_adds_mozilla_authorities() -> None:
+    """13/12 : example.org échouait (autorité absente du magasin de Windows) ; certifi complète, sans rien relâcher."""
+    import ssl
+
+    from modules.browser import web
+
+    ctx = web.tls_context()
+    assert ctx.verify_mode == ssl.CERT_REQUIRED and ctx.check_hostname
+    pytest.importorskip("certifi")
+    assert ctx.cert_store_stats()["x509_ca"] >= 100

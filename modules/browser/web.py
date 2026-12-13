@@ -9,6 +9,7 @@ from __future__ import annotations
 import html
 import html.parser
 import re
+import ssl
 import urllib.parse
 import urllib.request
 from collections.abc import Callable
@@ -52,6 +53,20 @@ class WebError(RuntimeError):
     pass
 
 
+def tls_context() -> ssl.SSLContext:
+    """Autorités de Windows plus celles de Mozilla (certifi, si présent). Python ne lit que les autorités déjà dans
+    le magasin de Windows, sans aller chercher celles qui manquent : sans certifi, des sites ordinaires
+    (example.org, 13/12) échouaient avec « unable to get local issuer certificate ». La vérification reste entière."""
+    ctx = ssl.create_default_context()
+    try:
+        import certifi
+
+        ctx.load_verify_locations(certifi.where())
+    except (ImportError, OSError):
+        pass
+    return ctx
+
+
 def check_url(url: str) -> str:
     url = (url or "").strip()
     parts = urllib.parse.urlsplit(url)
@@ -65,7 +80,7 @@ def fetch(url: str, max_bytes: int = MAX_BYTES, strict: bool = False) -> tuple[b
     `strict` (fichiers qui ne se lisent qu'entiers, comme les PDF)."""
     url = check_url(url)
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "*/*"})  # noqa: S310
-    with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:  # noqa: S310
+    with urllib.request.urlopen(req, timeout=TIMEOUT, context=tls_context()) as resp:  # noqa: S310
         final = check_url(resp.geturl())
         data = resp.read(max_bytes + 1)
         ctype = resp.headers.get_content_type()
