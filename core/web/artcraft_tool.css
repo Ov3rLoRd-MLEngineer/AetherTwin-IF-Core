@@ -29,6 +29,11 @@
 .artcraft-icon.outil.claude { background: #c2410c; }
 .artcraft-icon.outil.creation { background: #7048e8; }
 .artcraft-icon.outil.jeu { background: #1864ab; }
+.artcraft-icon.outil.materiel { background: #364fc7; }
+/* Logiciels dont AetherTwin a besoin : marqués sur leur carte (la partie Dépendances ne les répète pas). */
+.dep-badge { display: inline-block; margin-top: 4px; padding: 1px 8px; border: 1px solid var(--line, #333);
+             border-radius: 999px; font-size: 11px; color: var(--muted, #999); }
+.dep-badge.need { border-color: var(--accent, #22b8cf); color: var(--accent, #22b8cf); }
 .artcraft-icon.outil.socle { background: #495057; }
 .outils-bar { align-items: center; gap: 8px; }
 .outils-bar p { margin: 0; }

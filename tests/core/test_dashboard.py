@@ -227,7 +227,7 @@ def test_panels_use_subtabs_and_system_assets(client) -> None:
         # Outils : la calculatrice et le studio pixel, chacun en entier (décision d'Ov3rLoRd, 24/11)
         assert len(set(re.findall(r'<section data-sub="([^"]+)"', block))) >= (2 if panel == "outils" else 3)
         assert not re.search(r"\n      <section(?! data-sub=)", block)  # aucune section hors sous-onglet
-    for label in ("Vue d'ensemble", "Système", "Carte mère", "Optimisation (Inoue)", "Outils ASUS", "Connaissances"):
+    for label in ("Vue d'ensemble", "Système", "Carte mère", "Optimisation (Inoue)", "Connaissances"):
         assert f'<section data-sub="{label}"' in page
     # Regroupement du 25/11 (retour d'Ov3rLoRd) : Performance et Lecteurs dans la vue d'ensemble, Périphériques dans
     # Système, la base de connaissances dans le Professeur, le Jeu sur une seule page.

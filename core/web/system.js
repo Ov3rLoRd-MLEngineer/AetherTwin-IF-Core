@@ -1,6 +1,6 @@
 "use strict";
 // Accueil : état du PC façon Gestionnaire des tâches, lecteurs et périphériques, fiche système, carte mère
-// (capteurs, ventilateurs), Inoue (optimisation) et outils ASUS. Dépend de dashboard.js : $, el, api, post.
+// (capteurs, ventilateurs) et Inoue (optimisation) ; les outils ASUS sont dans Outils externes. Dépend de dashboard.js : $, el, api, post.
 
 const sys = { live: null, info: null, sensors: null, perf: "cpu", timer: 0, loaded: {} };
 const SYS_POLL = { "Vue d'ensemble": 1500, "Carte mère": 3000 };
@@ -438,22 +438,6 @@ async function applyPower(event) {
   }
 }
 
-// ---------- outils ASUS ----------
-async function loadTools() {
-  try {
-    const tools = await api("/system/tools");
-    $("sys-tools").replaceChildren(...tools.map((t) => el("div", { class: `tool ${t.installe ? "" : "absent"}` },
-      el("b", {}, t.nom), el("span", { class: "muted" }, t.role),
-      el("small", { class: t.en_cours ? "good" : "muted" }, t.installe ? (t.en_cours ? "ouvert" : "installé") : "non installé"),
-      el("div", { class: "row tight" },
-        t.installe ? el("button", { type: "button", class: "ghost small", "data-tool": t.id }, "Ouvrir") : "",
-        t.telecharger ? el("a", { class: "guide-link small", href: t.telecharger, target: "_blank", rel: "noopener noreferrer",
-          title: "Page officielle de l'éditeur" }, t.installe ? "Site officiel" : "⬇ Télécharger") : ""))));
-  } catch (error) {
-    note($("sys-tools"), `Erreur : ${error.message}`, "warn");
-  }
-}
-
 // ---------- cycle : seul le sous-onglet visible est mesuré ----------
 async function tick() {
   clearTimeout(sys.timer);
@@ -476,7 +460,6 @@ function onSubtab(label) {
   if (["Vue d'ensemble", "Système", "Carte mère"].includes(label)) loadInfo();
   if (label === "Système" && !sys.loaded.devices) { sys.loaded.devices = true; loadDevices(); }
   if (label === "Optimisation (Inoue)" && !sys.loaded.opt) { sys.loaded.opt = true; loadOptimisation(); }
-  if (label === "Outils ASUS") loadTools();
   tick();
 }
 

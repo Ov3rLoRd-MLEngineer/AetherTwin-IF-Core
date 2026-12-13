@@ -191,6 +191,7 @@ core/
     audio_app.js
     audio_tool.js
     audio_worklet.js
+    browser_tool.js
     c16_apu.js
     c16_cpu.js
     c16_machine.js
@@ -284,7 +285,9 @@ modules/
     app.py
     bookmarks.py
     feeds.py
+    manifest.json
     mcp_server.py
+    module.py
     pdf.py
     README.md
     tauri/
@@ -774,6 +777,7 @@ tests/
   browser/
     __init__.py
     test_browser.py
+    test_browser_module.py
   calc_cas/
     __init__.py
     test_agent.py
@@ -1524,11 +1528,13 @@ Module du Hub : intégration externe de la suite libre ArtCraft (équipe ArtCraf
 
 Outils externes de la machine : ce qu'on utilise à côté d'AetherTwin (IA locale, Claude, création, jeu, socle).
 
+- `def dependencies() -> dict[str, dict[str, str]]` — {outil: {"need": "requis"|"facultatif", "why": rôle pour AetherTwin}} d'après core.setup_jobs.
 - `def check_tool(tool: Any) -> str`
 - `def expand(place: str) -> Path`
 - **`class Tools`** — Détection, ouverture et plan de redéploiement des outils externes.
   - `def locate(self, key: str) -> dict[str, str]` — {"exe": programme, "dir": dossier} ; vide si l'outil n'est pas trouvé.
   - `def version(self, key: str, found: dict[str, str]) -> str`
+  - `def running(self) -> set[str]` — Noms des processus en cours (minuscules), pour dire « ouvert » sur les outils du matériel.
   - `def catalog(self) -> list[dict[str, Any]]`
   - `def open(self, tool: Any) -> dict[str, Any]`
   - `def open_folder(self, tool: Any) -> dict[str, Any]`
@@ -1606,6 +1612,19 @@ Flux RSS 2.0 et Atom : liste des abonnements (`data/browser/feeds.json`) et lect
 Serveur MCP (stdio) du navigateur : flux RSS, lecture de pages en texte, favoris, ouverture dans WebView2.
 
 *(aucun symbole public)*
+
+### `modules/browser/module.py`
+
+Module du Hub : le navigateur d'AetherTwin (onglet Outils → Navigateur).
+
+- **`class BrowserModule(ModuleBase)`**
+  - `def start(self) -> None`
+  - `def stop(self) -> None`
+  - `def health(self) -> Health`
+  - `def hermes(self, register: bool=False) -> dict[str, Any]`
+  - `def status(self) -> dict[str, Any]`
+  - `def run(self, command: str, p: dict[str, Any]) -> Any`
+  - `def handle_event(self, event: Event) -> None`
 
 ### `modules/browser/pdf.py`
 

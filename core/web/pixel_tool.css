@@ -1,9 +1,15 @@
 /* Onglet « Outils » → « Studio pixel » : le studio intégré sur toute la largeur. */
 .pixel-tool { position: relative; }
 .pixel-frame {
-  display: block; width: 100%; height: min(860px, calc(100vh - 230px)); min-height: 560px; margin: 4px 0 8px;
+  display: block; width: 100%; height: calc(100vh - 200px); min-height: 560px;   /* toute la hauteur libre de la fenêtre */ margin: 4px 0 8px;
   border: 0; border-radius: 12px; background: #15181d;
   box-shadow: 0 18px 50px rgba(0, 0, 0, .45), 0 0 0 1px rgba(255, 255, 255, .06);
 }
 .linux-journal-wrap { max-height: 360px; overflow: auto; }
 .linux-tool .linux-cmd { font-family: ui-monospace, Consolas, monospace; white-space: pre-wrap; word-break: break-word; }
+/* Onglet « Outils » → « Navigateur » */
+.nav-bar { gap: 8px; margin: 8px 0; }
+.nav-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.nav-list { list-style: none; padding: 0; margin: 8px 0; max-height: 420px; overflow: auto; }
+.nav-list li { padding: 3px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#nav-search { width: 100%; }

@@ -27,6 +27,7 @@
   <script src="/static/artcraft_tool.js" defer></script>
   <script src="/static/labs_tool.js" defer></script>
   <script src="/static/linux_tool.js" defer></script>
+  <script src="/static/browser_tool.js" defer></script>
   <script src="/static/widgets.js" defer></script>
   <link rel="stylesheet" href="/static/segnet.css">
   <script src="/static/deps.js" defer></script>
@@ -186,12 +187,6 @@
           <thead><tr><th>Programme</th><th>Processeur</th><th>Mémoire</th><th></th></tr></thead>
           <tbody id="opt-procs"><tr><td colspan="4" class="muted">« Analyser » pour mesurer.</td></tr></tbody>
         </table>
-      </section>
-      <section data-sub="Outils ASUS" class="sys">
-        <h2>Outils ASUS et CPUID</h2>
-        <p class="muted">Trouvés dans leurs dossiers d'installation par défaut. Certains demandent l'autorisation de
-          Windows à l'ouverture.</p>
-        <div id="sys-tools" class="tools"></div>
       </section>
       <section data-sub="Modules">
         <h2>Modules</h2>
@@ -519,6 +514,35 @@
           <button id="linux-hermes" type="button" class="ghost" hidden>Brancher sur Hermes</button>
         </p>
       </section>
+      <section data-sub="Navigateur" class="browser-tool">
+        <div class="calc-tool-head">
+          <h2>Navigateur</h2>
+          <span class="muted">fenêtre à onglets d'AetherTwin (moteur WebView2 de Windows) · outils MCP de lecture en texte</span>
+          <span class="grow"></span>
+          <button id="nav-refresh" type="button" class="ghost">Actualiser</button>
+        </div>
+        <form id="nav-form" class="row nav-bar">
+          <input id="nav-url" class="grow" placeholder="adresse (https://…) ou nom de site" autocomplete="off">
+          <button type="submit">Ouvrir</button>
+          <button id="nav-home" type="button" class="ghost" title="Accueil local : flux suivis, favoris">Accueil</button>
+        </form>
+        <p id="nav-line" class="muted">…</p>
+        <div class="nav-cols">
+          <div>
+            <h3>Historique</h3>
+            <input id="nav-search" placeholder="chercher dans l'historique" autocomplete="off">
+            <ul id="nav-history" class="nav-list"></ul>
+          </div>
+          <div>
+            <h3>Favoris</h3>
+            <ul id="nav-bookmarks" class="nav-list"></ul>
+          </div>
+        </div>
+        <p class="muted calc-hermes">
+          <span id="nav-hermes-state">Hermes : …</span>
+          <button id="nav-hermes" type="button" class="ghost" hidden>Brancher sur Hermes</button>
+        </p>
+      </section>
       <section data-sub="Outils externes" class="artcraft-tool">
         <div class="calc-tool-head">
           <h2>Outils externes</h2>
@@ -538,6 +562,12 @@
         </div>
         <pre id="outils-plan-text" class="outils-plan" hidden></pre>
         <div id="outils-grid" class="artcraft-grid"></div>
+        <h3 class="artcraft-family outils-suite">Dépendances d'AetherTwin</h3>
+        <p class="artcraft-note">Les logiciels dont AetherTwin a besoin sont marqués sur leur carte ci-dessus
+          (« requis » ou « facultatif ») : ils s'installent depuis leur page officielle, jamais par le Hub. Les pièces
+          facultatives d'AetherTwin s'installent ici d'un clic ; les poids HandSegNet et FootSegNet sont dans l'onglet
+          Studio image.</p>
+        <div id="outils-deps" class="deps"><p class="muted">Lecture…</p></div>
         <h3 class="artcraft-family outils-suite">Suite ArtCraft</h3>
         <p class="artcraft-note"><b>Intégration externe.</b> Ces logiciels libres (licence MIT ou Apache 2.0) sont écrits et publiés
           par l'équipe ArtCraft (<a href="https://getartcraft.com" target="_blank" rel="noopener">getartcraft.com</a>,
@@ -934,13 +964,6 @@
           <code>hermes.exe</code>…), son modèle, sa durée, ses fichiers et la sortie de Claude Code.</p>
         <p id="dev-history-count" class="muted"></p>
         <div id="dev-history"></div>
-      </section>
-      <section data-sub="Dépendances">
-        <h2>Dépendances</h2>
-        <p class="muted">Ce qu'AetherTwin utilise autour de lui. Les logiciels externes s'installent depuis leur page
-          officielle (le Hub ne les installe jamais lui-même) ; les pièces facultatives d'AetherTwin s'installent d'un
-          clic. Les poids HandSegNet et FootSegNet sont dans l'onglet Studio image.</p>
-        <div id="dev-deps" class="deps"><p class="muted">Lecture…</p></div>
       </section>
       <section data-sub="Relais">
         <h2>Relais quand le quota de Claude Code API est épuisé</h2>

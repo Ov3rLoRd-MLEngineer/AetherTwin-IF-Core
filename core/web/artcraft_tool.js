@@ -125,7 +125,8 @@
   }
 
   // ---------- outils de la machine ----------
-  const FAMILY_CLASS = { "IA locale": "ia", "Claude": "claude", "Création et diffusion": "creation", "Jeu": "jeu" };
+  const FAMILY_CLASS = { "IA locale": "ia", "Claude": "claude", "Création et diffusion": "creation", "Jeu": "jeu",
+                         "Matériel": "materiel" };
   function initials(name) {
     const words = name.replace(/[().]/g, " ").split(/\s+/).filter(Boolean);
     return (words.length > 1 ? words[0][0] + words[1][0] : name.slice(0, 2)).toUpperCase();
@@ -142,10 +143,16 @@
     }).catch(() => {});
     const head = el("div");
     head.append(el("h4", "", tool.name));
+    if (tool.aethertwin) {
+      const badge = el("span", "dep-badge" + (tool.aethertwin === "requis" ? " need" : ""),
+        tool.aethertwin === "requis" ? "requis par AetherTwin" : "facultatif pour AetherTwin");
+      badge.title = tool.aethertwin_role;
+      head.append(badge);
+    }
     node.append(icon, head, el("p", "role", tool.role));
     const state = el("div", "state");
     if (tool.installed) {
-      state.textContent = `Installé${tool.version ? " — " + tool.version : ""}`;
+      state.textContent = `${tool.running ? "Ouvert" : "Installé"}${tool.version ? " — " + tool.version : ""}`;
       state.classList.add("ok");
       if (tool.dir || tool.exe) state.title = tool.dir || tool.exe;
     } else state.textContent = "Pas trouvé sur ce PC";

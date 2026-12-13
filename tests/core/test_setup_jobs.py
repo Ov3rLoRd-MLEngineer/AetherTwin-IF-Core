@@ -119,6 +119,9 @@ def test_dashboard_pages_after_regrouping(client) -> None:
     studio = page.split('data-panel="studio"', 1)[1].split('<div class="panel', 1)[0]
     assert 'data-sub="HandSegNet"' in studio and 'data-sub="FootSegNet"' in studio and 'id="seg-deps"' in studio
     assert "mémoire d'Inoue et de Fuma" in page
-    assert 'data-sub="Dépendances"' in page and 'id="dev-deps"' in page
+    # 13/12 : Dépendances et outils ASUS rangés dans Outils externes (demande d'Ov3rLoRd), sans doublon
+    outils = page.split('data-panel="outils"', 1)[1].split('<div class="panel', 1)[0]
+    assert 'id="outils-deps"' in outils and 'id="dev-deps"' not in page
+    assert 'data-sub="Dépendances"' not in page and 'data-sub="Outils ASUS"' not in page
     for name in ("deps.js", "segnet.css"):
         assert client.get(f"/static/{name}").status_code == 200

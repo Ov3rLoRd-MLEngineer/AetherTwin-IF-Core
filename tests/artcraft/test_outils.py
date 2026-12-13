@@ -191,3 +191,33 @@ def test_llama_server_icon_is_read_from_its_bundled_web_interface(tmp_path: Path
     assert "llamacpp" in result["icons"]
     with Image.open(tmp_path / "icones" / "llamacpp.png") as img:
         assert img.convert("RGBA").getpixel((64, 64))[:3] == (250, 250, 250)
+
+
+def test_hardware_tools_and_aethertwin_dependencies_are_on_their_cards(tmp_path: Path) -> None:
+    """13/12 (demande d'Ov3rLoRd) : les outils ASUS/CPUID sont dans Outils externes et les dépendances d'AetherTwin
+    sont marquées sur la carte de leur logiciel, sans être répétées ailleurs."""
+    from core import setup_jobs
+    from core.hardware import system_info
+
+    assert set(system_info.TOOLS) <= set(O.TOOLS)
+    assert all(O.TOOLS[k]["family"] == "Matériel" and O.TOOLS[k]["open"] == f"system:{k}" for k in system_info.TOOLS)
+    families = [s["family"] for s in O.TOOLS.values()]
+    assert families == sorted(families, key=O.FAMILIES.index)          # une famille d'un seul tenant
+    # chaque logiciel externe de core.setup_jobs a sa carte
+    assert {d[0] for d in setup_jobs.EXTERNAL} == set(O.DEPENDENCY_OF.values())
+    deps = O.dependencies()
+    assert deps["python"]["need"] == "requis" and deps["omniroute"]["need"] == "facultatif"
+    cat = {t["tool"]: t for t in make_tools(tmp_path).catalog()}
+    assert cat["git"]["aethertwin"] == "requis" and cat["obs"]["aethertwin"] == ""
+    assert "running" in cat["gpu_tweak"]
+
+
+def test_hardware_tool_opens_through_system_info(tmp_path: Path, monkeypatch) -> None:
+    from core.hardware import system_info
+
+    exe = tmp_path / "cpuz.exe"
+    exe.write_bytes(b"")
+    monkeypatch.setitem(O.TOOLS, "cpu_z", {**O.TOOLS["cpu_z"], "paths": [str(exe)]})
+    started: list = []
+    monkeypatch.setattr(system_info, "launch_tool", lambda key: started.append(key) or "ROG CPU-Z")
+    assert make_tools(tmp_path).open("cpu_z")["name"] == "ROG CPU-Z" and started == ["cpu_z"]

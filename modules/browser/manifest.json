@@ -1,0 +1,18 @@
+{
+  "name": "browser",
+  "version": "0.1.0",
+  "description": "Navigateur d'AetherTwin : fenêtre WebView2 à onglets, accueil local (flux RSS, favoris), historique sur ce PC, outils MCP de lecture en texte",
+  "entry": "modules.browser.module:BrowserModule",
+  "vram_min_gb": 0,
+  "vram_comfort_gb": 0,
+  "python_deps": [],
+  "optional_deps": ["webview", "pypdf"],
+  "triggers": {
+    "processes": [],
+    "windows": [],
+    "ports": []
+  },
+  "network": [],
+  "app": {"label": "Navigateur d'AetherTwin", "module": "modules.browser.app"},
+  "experimental": false
+}

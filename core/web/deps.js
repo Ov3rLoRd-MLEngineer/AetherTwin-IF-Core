@@ -1,4 +1,4 @@
-// Dépendances (Studio image et Développement) et fiches Hand & Foot SegNet.
+// Dépendances (Studio image et Outils externes) et fiches Hand & Foot SegNet.
 // Les liens et les fiches viennent du Hub (/setup/dependencies) ; une installation se lance par son identifiant
 // dans une liste fermée côté Hub (/setup/run). Rien d'autre n'est exécuté depuis cette page.
 (function deps() {
@@ -99,17 +99,19 @@
       if (box && data.segnet[key]) box.replaceChildren(card(key));
     }
     renderList($("seg-deps"), ["image"], true);
-    renderList($("dev-deps"), ["base", "ia", "dev"], false);
+    // Outils externes : seulement les pièces d'AetherTwin ; les logiciels externes sont déjà sur leurs cartes.
+    const own = $("outils-deps");
+    if (own) own.replaceChildren(...data.taches.filter((t) => !t.id.startsWith("weights_")).map((t) => jobRow(t, NOTES[t.id])));
   }
 
   function shown() {
     const tab = (location.hash || "").slice(1);
-    return tab === "studio" || tab === "developpement";
+    return tab === "studio" || tab === "outils";
   }
   function maybeLoad() {
     if (!shown()) return;
     load().catch((error) => {
-      for (const id of ["seg-card-hand", "seg-card-foot", "seg-deps", "dev-deps"]) {
+      for (const id of ["seg-card-hand", "seg-card-foot", "seg-deps", "outils-deps"]) {
         const box = $(id);
         if (box) box.replaceChildren(el("p", { class: "warn" }, `Dépendances indisponibles : ${error.message}`));
       }

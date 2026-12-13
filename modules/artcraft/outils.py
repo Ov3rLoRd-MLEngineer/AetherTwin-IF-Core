@@ -26,7 +26,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-FAMILIES = ("IA locale", "Claude", "Création et diffusion", "Jeu", "Socle de développement")
+FAMILIES = ("IA locale", "Claude", "Création et diffusion", "Jeu", "Matériel", "Socle de développement")
 NEW_CONSOLE = getattr(subprocess, "CREATE_NEW_CONSOLE", 0)
 DETACHED = (getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)) \
     if sys.platform == "win32" else 0
@@ -43,6 +43,9 @@ VERSION_TTL = 600
 #   icons    : fichiers d'icône livrés avec l'outil (relatifs à son dossier), essayés avant l'icône du programme
 #   exe_icon : False quand l'icône du programme n'est pas celle de l'outil (lanceur générique)
 #   appx     : paquet du Microsoft Store dont le logo sert d'icône ; icon_of : prendre l'icône d'un autre outil
+#   paths    : programmes à emplacement fixe (outils du matériel, repris de core.hardware.system_info)
+#   process  : nom du processus, pour dire si l'outil est ouvert
+#   open "system:<id>" : ouverture par core.hardware.system_info (Windows demande l'autorisation si besoin)
 TOOLS: dict[str, dict[str, Any]] = {
     "ollama": {
         "name": "Ollama", "role": "modèles de langage locaux (serveur du port 11434)", "family": "IA locale",
@@ -73,6 +76,12 @@ TOOLS: dict[str, dict[str, Any]] = {
         "exe_icon": False,       # son programme porte l'icône générique du lanceur Python, pas celle de Hermes
         "icons": ["hermes-agent/apps/desktop/assets/icon.png", "hermes-agent/apps/desktop/assets/icon.ico",
                   "hermes-agent/web/public/favicon.ico"],
+    },
+    "omniroute": {
+        "name": "OmniRoute", "role": "routeur de modèles (facultatif : Ollama suffit sans lui)", "family": "IA locale",
+        "page": "https://github.com/diegosouzapw/OmniRoute", "which": ["omniroute"], "exe": [], "places": [],
+        "open": "console", "version": "npm:omniroute",
+        "icons": ["node_modules/omniroute/dist/public/icon-512.png", "node_modules/omniroute/bin/cli/tray/icon.png"],
     },
     "n8n": {
         "name": "n8n", "role": "automatisations visuelles sans code (port 5678)", "family": "IA locale",
@@ -131,6 +140,14 @@ TOOLS: dict[str, dict[str, Any]] = {
         "page": "https://www.python.org/downloads/windows/", "which": ["python"], "exe": [], "places": [],
         "open": None, "version": ["--version"],
     },
+    "windows_terminal": {
+        "name": "Windows Terminal", "role": "terminal de Windows : Claude Code s'y ouvre",
+        "family": "Socle de développement",
+        "page": "https://aka.ms/terminal", "which": ["wt"], "exe": ["wt.exe"],
+        "places": ["%LOCALAPPDATA%/Microsoft/WindowsApps"], "open": "gui",   # alias du Microsoft Store
+        "packages": "Microsoft.WindowsTerminal_",
+        "appx": ("Microsoft.WindowsTerminal", "Images/Square150x150Logo.scale-200.png"),
+    },
     "vscode": {
         "name": "Visual Studio Code", "role": "éditeur de code", "family": "Socle de développement",
         "page": "https://code.visualstudio.com/Download", "which": ["code"],
@@ -139,6 +156,46 @@ TOOLS: dict[str, dict[str, Any]] = {
         "open": "gui",
     },
 }
+
+
+def _hardware() -> dict[str, dict[str, Any]]:
+    """Outils du matériel (ASUS, CPUID, LibreHardwareMonitor), repris de la liste de core.hardware.system_info."""
+    from core.hardware import system_info
+
+    out: dict[str, dict[str, Any]] = {}
+    for key, tool in system_info.TOOLS.items():
+        spec: dict[str, Any] = {"name": tool["nom"], "role": tool["role"], "family": "Matériel",
+                                "page": tool.get("telecharger", ""), "which": [], "exe": [], "places": [],
+                                "paths": list(tool.get("paths", [])), "process": tool.get("process", ""),
+                                "open": f"system:{key}"}
+        if tool.get("appx"):
+            family = tool["appx"].split("!")[0]
+            spec["packages"] = family.split("_")[0] + "_"
+            spec["appx"] = (family.split("_")[0], "Assets/MediumTile/Square150x150Logo.scale-200.png")
+        out[key] = spec
+    return out
+
+
+TOOLS.update({k: v for k, v in _hardware().items() if k not in TOOLS})
+# ordre d'affichage : famille par famille (tri stable : l'ordre des outils dans une famille ne change pas)
+TOOLS = dict(sorted(TOOLS.items(), key=lambda kv: FAMILIES.index(kv[1]["family"])))
+
+# Logiciels dont AetherTwin a besoin (core.setup_jobs) : marqués sur leur carte, pas répétés ailleurs.
+DEPENDENCY_OF = {"python": "python", "git": "git", "ollama": "ollama", "claude_code": "claude_code",
+                 "windows_terminal": "windows_terminal", "hermes": "hermes", "omniroute": "omniroute",
+                 "comfyui": "comfyui"}
+
+
+def dependencies() -> dict[str, dict[str, str]]:
+    """{outil: {"need": "requis"|"facultatif", "why": rôle pour AetherTwin}} d'après core.setup_jobs."""
+    from core import setup_jobs
+
+    out = {}
+    for dep_id, _group, name, role, _link, _test in setup_jobs.EXTERNAL:
+        tool = next((t for t, d in DEPENDENCY_OF.items() if d == dep_id), None)
+        if tool:
+            out[tool] = {"need": "facultatif" if "facultatif" in name else "requis", "why": role}
+    return out
 
 
 def check_tool(tool: Any) -> str:
@@ -181,6 +238,9 @@ class Tools:
         if spec.get("same_as"):
             found = self.locate(spec["same_as"])
             return {**found, "dir": self.folders.get(key, found.get("dir", ""))} if found else {}
+        for path in spec.get("paths", []):
+            if Path(path).is_file():
+                return {"exe": str(path), "dir": str(Path(path).parent)}
         for d in self._dirs(key):
             if not d.is_dir():
                 continue
@@ -237,16 +297,29 @@ class Tools:
         with self._lock:
             self._versions[key] = (time.time(), line[:80])
 
+    def running(self) -> set[str]:
+        """Noms des processus en cours (minuscules), pour dire « ouvert » sur les outils du matériel."""
+        try:
+            import psutil
+            return {(p.info.get("name") or "").lower() for p in psutil.process_iter(["name"])}
+        except Exception:
+            return set()
+
     def catalog(self) -> list[dict[str, Any]]:
         out = []
+        deps = dependencies()
+        procs = self.running() if any(s.get("process") for s in TOOLS.values()) else set()
         for key, spec in TOOLS.items():
             found = self.locate(key)
             opener = spec.get("open")
+            dep = deps.get(key, {})
             out.append({"tool": key, "name": spec["name"], "role": spec["role"], "family": spec["family"],
                         "page": spec.get("page", ""), "npm": spec.get("npm", ""),
                         "installed": bool(found), "exe": found.get("exe", ""), "dir": found.get("dir", ""),
                         "version": self.version(key, found), "open": opener or "",
                         "icon": bool(self.icons_dir and (self.icons_dir / f"{key}.png").is_file()),
+                        "running": bool(found) and bool(spec.get("process")) and spec["process"].lower() in procs,
+                        "aethertwin": dep.get("need", ""), "aethertwin_role": dep.get("why", ""),
                         "can_open": bool(found) and bool(opener) and (opener != "gui" or bool(found.get("exe")))})
         return out
 
@@ -261,6 +334,9 @@ class Tools:
             raise ValueError(f"{spec['name']} ne s'ouvre pas depuis le Hub")
         if opener.startswith("hub:"):
             return {"tool": key, "hub": opener[4:]}
+        if opener.startswith("system:"):
+            from core.hardware import system_info
+            return {"tool": key, "exe": found.get("exe", ""), "name": system_info.launch_tool(opener[7:])}
         exe, folder = found.get("exe", ""), found.get("dir", "")
         if opener == "folder" or (opener == "console" and not exe):
             return self.open_folder(key)
@@ -353,7 +429,7 @@ class Tools:
         """Écrit `redeploiement.md` (et .json) : de quoi tout réinstaller sur une machine neuve, dans l'ordre."""
         tools = self.catalog()
         models = self.ollama_models() if models is None else models
-        order = ("Socle de développement", "IA locale", "Claude", "Création et diffusion", "Jeu")
+        order = ("Socle de développement", "IA locale", "Claude", "Création et diffusion", "Jeu", "Matériel")
         lines = ["# Plan de redéploiement", "",
                  f"Écrit par le Hub d'AetherTwin le {time.strftime('%d/%m/%Y à %H:%M')}. Réinstaller dans cet ordre,",
                  "depuis les pages officielles (rien n'est fourni par AetherTwin). Les emplacements sont ceux de",
