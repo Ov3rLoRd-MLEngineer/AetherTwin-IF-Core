@@ -46,9 +46,8 @@ Les phrases sont courtes. Rien n'est implicite.
 6. Les jalons J2 et J3 sont faits. `core/` contient : moniteur GPU, contrat de module, bus, lanceur de
    module, ordonnanceur GPU, Inoue, Fuma, daemon, API locale, configuration, routeur LLM.
 7. `modules/gaming_hud/` est le premier module réel. Son dossier `app/` est le code d'origine de
-   WoW Assistant (imports à plat, ne pas reformater). Le dossier `_import/` n'existe plus.
+   WoW Assistant (imports à plat). Le dossier `_import/` n'existe plus.
 8. Les tests passent : 268 tests, plus 2 tests réels sur GPU ignorés par défaut. WoW Assistant v9 a reçu des correctifs le 17/11 (`tests/wow_assistant_v9/`).
-   Les mêmes fichiers sont dans `D:\Hermes-Agent\wow_assistant_v9`, la copie qu'Ov3rLoRd utilise.
 9. Le poste a 2 GPU visibles : RTX 5080 16 Go et RTX 5060 Ti 16 Go. Les modèles restent en Q4_K_M.
 10. J4 (overlay OBS), J5 (`genesis_lab`, `core/knowledge/`) et J6 (`modules/scantrad/`) sont faits (17/11).
     Lanceur double-clic : `Lancer AetherTwin.bat` (raccourci « AetherTwin » sur le bureau), tableau de bord
@@ -245,7 +244,6 @@ sont dans `tests/gaming_hud/`.
 | OmniRoute écoute sur `0.0.0.0` sans clé | Le lancer avec `OMNIROUTE_SERVER_HOST=127.0.0.1` |
 | `tests/test_architecture_map.py` échoue après un ajout de fichier | Relancer `scripts\gen_architecture_map.py` |
 | `modules/gaming_hud/app/` utilise des imports à plat (`import ui`) | Appeler `modules.gaming_hud.ensure_app_path()` avant d'importer un de ses fichiers. Ne pas convertir en imports de paquet |
-| Un fichier de `app/` modifié | Le recopier dans `D:\Hermes-Agent\wow_assistant_v9` : les deux doivent rester identiques |
 | Message de commit contenant des guillemets sous PowerShell | Écrire le message dans un fichier, puis `git commit -F fichier` |
 | Un gros modèle Qwen dépasse 16 Go de VRAM | Normal : Ollama le répartit sur 2 GPU. Ne charge jamais deux gros modèles : passe par `LlmRouter` |
 | Les tests réels sur GPU sont ignorés par défaut | `set AETHERTWIN_REAL_OLLAMA=1` pour les activer |
