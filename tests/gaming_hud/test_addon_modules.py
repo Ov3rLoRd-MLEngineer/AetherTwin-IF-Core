@@ -1833,3 +1833,37 @@ GetSpecializationInfo = function() return 269, "Marche-vent", "", 608951 end
     assert complete and len(nodes) == 18 and out.points == 2 and out.trees == "Marche-vent 2"
     assert [(n.name, n.x, n.y, n.rank) for n in nodes[:3]] == [("T1-1", 1, 1, 0), ("T1-2", 2, 1, 1), ("T1-3", 3, 1, 0)]
     assert out.tabs[1].name == "Marche-vent" and out.tabs[1].icon == 608951 and nodes[0].icon == 600001
+
+
+# --------------------------------------------------------------------------- cohabitation avec d'autres addons
+OTHERS = """
+LOADED = { Details = true, Auctionator = true, ["DBM-Core"] = true }
+C_AddOns = { IsAddOnLoaded = function(name) return LOADED[name] == true end }
+HermesAssistantDB = { settings = { meterShown = true } }
+"""
+
+
+def test_other_addons_are_detected_and_keep_their_place() -> None:
+    lua, g, ns, ori = load_ori("retail", OTHERS)
+    found = ns.A.OtherAddons(ns.A)
+    assert (found.meter, found.prices, found.bossmods, found.quests) == ("Details", "Auctionator", "DBM-Core", None)
+    logs = " | ".join(g.LOGS[i] for i in range(1, len(g.LOGS) + 1))
+    assert "Details est actif : la fenêtre du compteur reste fermée" in logs     # compteur : place à Details
+    start = len(g.LOGS)
+    ns.Meter.Toggle()                                                            # ouvert à la main : retenu
+    assert g.HermesAssistantDB.settings.meterWithOthers is True
+    ns.Auction.SetAuto(True)                                                     # HV : scan partagé signalé
+    assert any("Auctionator est actif" in line for line in chat_lines(g, start))
+    assert ori.LeftToBossMod("timer") and ori.LeftToBossMod("avertissement")     # boss : place à DBM
+    assert not ori.LeftToBossMod("interruption")                                 # le reste d'Orihime ne change pas
+    assert any("DBM-Core est actif" in line for line in chat_lines(g, start))
+    g.SlashCmdList.ORIHIME("cohabitation off")
+    assert not ori.LeftToBossMod("timer")
+
+
+def test_without_other_addons_nothing_changes() -> None:
+    lua, g, ns, ori = load_ori("classic", 'HermesAssistantDB = { settings = { meterShown = true } }')
+    found = ns.A.OtherAddons(ns.A)
+    assert found.meter is None and found.bossmods is None
+    assert not any("est actif" in g.LOGS[i] for i in range(1, len(g.LOGS) + 1))
+    assert not ori.LeftToBossMod("timer")

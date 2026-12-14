@@ -724,4 +724,12 @@ NS.EN_EXACT = {
     ["écrit tout de suite les données pour WoW Assistant (recharge l'interface)"] = "writes the data for WoW Assistant right away (reloads the interface)",
     ["état indisponible : "] = "status unavailable: ",
     ["… et %d autre(s) : /aq parcours pour la liste complète."] = "… and %d more: /aq parcours for the full list.",
+    ["est actif : la fenêtre du compteur reste fermée ; les combats sont toujours notés pour les bilans. /ha meter l'ouvre."] = "is active: the meter window stays closed; fights are still recorded for the reports. /ha meter opens it.",
+    ["est actif : WoW Assistant lit déjà ses prix, et le scan complet du jeu (un toutes les 15 min) est partagé avec lui."] = "is active: WoW Assistant already reads its prices, and the game's full scan (one every 15 min) is shared with it.",
+    ["est actif : Orihime lui laisse les timers et avertissements de boss (/ori cohabitation off pour les garder aussi)."] = "is active: Orihime leaves boss timers and warnings to it (/ori cohabitation off to keep them too).",
+    ["Timers et avertissements de boss : Orihime les annonce aussi."] = "Boss timers and warnings: Orihime announces them too.",
+    ["Timers et avertissements de boss : laissés à DBM ou BigWigs quand l'un d'eux est chargé."] = "Boss timers and warnings: left to DBM or BigWigs when one of them is loaded.",
+    ["est chargé."] = "is loaded.",
+    ["Ni DBM ni BigWigs n'est chargé."] = "Neither DBM nor BigWigs is loaded.",
+    ["laisse les timers de boss à DBM ou BigWigs s'ils sont là (on, par défaut) ou les garde aussi (off)"] = "leaves boss timers to DBM or BigWigs when present (on, default) or keeps them too (off)",
 }

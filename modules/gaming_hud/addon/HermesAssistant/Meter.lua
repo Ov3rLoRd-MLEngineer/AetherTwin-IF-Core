@@ -605,8 +605,14 @@ end
 
 function MT.Toggle()
     build()
-    if win:IsShown() then win:Hide() NS.AccountDB().settings.meterShown = false
-    else win:Show() NS.AccountDB().settings.meterShown = true end
+    local settings = NS.AccountDB().settings
+    if win:IsShown() then win:Hide() settings.meterShown = false
+    else
+        win:Show()
+        settings.meterShown = true
+        -- ouvert à la main alors qu'un autre compteur est là : le joueur veut les deux, on le retient
+        if NS.OtherAddon("meter") then settings.meterWithOthers = true end
+    end
 end
 
 NS.commands.meter = function(arg)
@@ -650,7 +656,15 @@ ev:SetScript("OnEvent", function(_, event, a1, a2, a3)
         C_Timer.After(3, function() MT.boss = nil end)
     elseif event == "PLAYER_LOGIN" then
         MT.RefreshPets()
-        if NS.AccountDB().settings.meterShown then build() win:Show() end
+        local settings = NS.AccountDB().settings
+        local other = NS.OtherAddon("meter")
+        if settings.meterShown and other and not settings.meterWithOthers then
+            -- cohabitation : un autre compteur est actif ; le nôtre continue de noter les combats (bilans, coach)
+            NS.Log(other, "est actif : la fenêtre du compteur reste fermée ; les combats sont toujours notés pour les bilans. /ha meter l'ouvre.")
+        elseif settings.meterShown then
+            build()
+            win:Show()
+        end
     else
         MT.RefreshPets()
     end

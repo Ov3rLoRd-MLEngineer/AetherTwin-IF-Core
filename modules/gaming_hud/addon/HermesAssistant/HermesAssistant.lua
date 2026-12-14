@@ -545,6 +545,31 @@ function A:QuestieVersion()
 end
 
 -- {level, required, finisher, way = {map, x, y, zone}} ou nil
+-- Cohabitation : addons d'autres auteurs que le joueur a peut-être déjà. WoW Assistant leur laisse la place
+-- (compteur, scan de l'hôtel des ventes, alertes de boss) et ne lit jamais leur code ; seul Questie est interrogé
+-- par son interface publique (QuestieLoader), et l'application lit les prix de TSM / Auctionator sur le disque.
+local OTHER_ADDONS = {
+    meter = { "Details", "Recount", "Skada" },
+    prices = { "Auctionator", "TradeSkillMaster" },
+    quests = { "Questie" },
+    bossmods = { "DBM-Core", "BigWigs" },
+}
+
+function A:OtherAddon(kind)
+    local loaded = (C_AddOns and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
+    if type(loaded) ~= "function" then return nil end
+    for _, name in ipairs(OTHER_ADDONS[kind] or {}) do
+        if try(loaded, name) then return name end
+    end
+    return nil
+end
+
+function A:OtherAddons()
+    local out = {}
+    for kind in pairs(OTHER_ADDONS) do out[kind] = A:OtherAddon(kind) end
+    return out
+end
+
 function A:QuestieInfo(questID)
     local db = QuestieModule("QuestieDB")
     if not db then return nil end
@@ -2109,6 +2134,7 @@ function A:Snapshot(force)
         db.owner = owner
     end
     db.characterData = char
+    db.otherAddons = self:OtherAddons()
 
     -- Chaque section n'est remplacée que si la nouvelle lecture est valide
     local ok2, prof = pcall(self.CollectProfessions, self)
@@ -2668,6 +2694,7 @@ end
 -- Espace de noms partagé avec les autres fichiers de l'addon (Theme, Minimap, Notebook, Waypoint, Auction, Meter)
 ---------------------------------------------------------------------------
 NS.A, NS.Log, NS.try, NS.DB, NS.Translate, NS.round1 = A, Log, try, DB, Translate, round1
+function NS.OtherAddon(kind) return A:OtherAddon(kind) end
 NS.name = ADDON_NAME
 HermesAssistantNS = NS          -- partagé avec l'addon Aether Quest (quêtes, parcours), qui en dépend
 NS.commands = NS.commands or {}

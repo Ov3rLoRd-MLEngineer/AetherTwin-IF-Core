@@ -96,6 +96,20 @@ end
 -- Émettre une alerte : affichage, voix, ligne pour Hermes
 --   O.Emit("interruption", { text = "Interromps : Trait de l'ombre", spell = "Trait de l'ombre", key = "…" })
 ---------------------------------------------------------------------------
+-- Cohabitation : si DBM ou BigWigs est chargé, les timers et avertissements de boss restent à lui (pas de double
+-- annonce) ; Orihime les note quand même pour Hermes. /ori cohabitation off les rend à Orihime.
+local BOSS_EVENTS = { timer = true, avertissement = true }
+function O.LeftToBossMod(event)
+    if not BOSS_EVENTS[event] or O.Settings().withBossMods then return false end
+    local other = NS.OtherAddon and NS.OtherAddon("bossmods")
+    if not other then return false end
+    if not O.bossModNoted then
+        O.bossModNoted = true
+        O.Log(other .. " " .. NS.Translate("est actif : Orihime lui laisse les timers et avertissements de boss (/ori cohabitation off pour les garder aussi)."))
+    end
+    return true
+end
+
 function O.Emit(event, info)
     local s = O.Settings()
     info = info or {}
@@ -105,8 +119,9 @@ function O.Emit(event, info)
     if not info.force and O.last[key] and now - O.last[key] < (info.cooldown or s.cooldown) then return false end
     O.last[key] = now
     local e = O.EVENT[event] or { label = event, color = "ffffff" }
-    if info.text and not info.silent then O.Show(info.text, info.color or e.color) end   -- silent : le jeu l'affiche déjà
-    if O.Voice then O.Voice.Play(info.voice or event, e.urgent or info.urgent) end
+    local quiet = O.LeftToBossMod(event)    -- cohabitation : DBM ou BigWigs annonce déjà les sorts du boss
+    if info.text and not info.silent and not quiet then O.Show(info.text, info.color or e.color) end
+    if O.Voice and not quiet then O.Voice.Play(info.voice or event, e.urgent or info.urgent) end
     if O.Bridge then O.Bridge.Write(event, info) end
     table.insert(O.history, 1, { event = event, text = info.text, t = now })
     if #O.history > 30 then table.remove(O.history) end
@@ -124,6 +139,8 @@ if Chat then
     })
     local R = function(spec) Chat.Register("ori", spec) end
     R({ name = "on", group = "Alertes", summary = "active Orihime" })
+    R({ name = "cohabitation", args = "[on|off]", group = "Alertes",
+        summary = "laisse les timers de boss à DBM ou BigWigs s'ils sont là (on, par défaut) ou les garde aussi (off)" })
     R({ name = "off", group = "Alertes", summary = "met Orihime en pause (plus d'alerte ni de ligne pour Hermes)" })
     R({ name = "alertes", aliases = { "alerte" }, args = "[nom on|off]", group = "Alertes",
         summary = "la liste des alertes et leur état",
@@ -165,6 +182,16 @@ end
 
 local function onoff(v) return v and "|cff66dd66on|r" or "|cff9d9d9doff|r" end
 O.OnOff = onoff
+
+O.commands.cohabitation = function(arg)
+    local s = O.Settings()
+    local word = (arg or ""):lower()
+    if word == "off" then s.withBossMods = true elseif word == "on" then s.withBossMods = false end
+    local other = NS.OtherAddon and NS.OtherAddon("bossmods")
+    O.Log(s.withBossMods and "Timers et avertissements de boss : Orihime les annonce aussi."
+          or "Timers et avertissements de boss : laissés à DBM ou BigWigs quand l'un d'eux est chargé.")
+    O.Log(other and (other .. " " .. NS.Translate("est chargé.")) or "Ni DBM ni BigWigs n'est chargé.")
+end
 
 O.commands.on = function() O.Settings().enabled = true O.Log("Orihime active.", "ok") end
 O.commands.off = function() O.Settings().enabled = false O.Log("Orihime en pause (/ori on pour reprendre).", "warn") end

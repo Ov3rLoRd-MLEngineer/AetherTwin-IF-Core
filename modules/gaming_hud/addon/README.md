@@ -138,6 +138,20 @@ le livre du carnet s'agrandit d'un bloc. La taille est gardée pour le compte (`
 - **Vie privée** : les noms des autres joueurs restent sur votre PC. L'application les lit pour l'agent local
   (outil `wow_players`) mais ne les met ni dans son cache, ni dans le Hub, ni en mode Showcase.
 
+## Cohabitation avec les addons que vous avez déjà
+
+WoW Assistant ne remplace pas vos addons habituels : quand l'un d'eux est chargé, il lui laisse la place. Il ne lit
+jamais leur code ; il regarde seulement s'ils sont chargés (`C_AddOns.IsAddOnLoaded`).
+
+| Si vous avez… | WoW Assistant… |
+|---|---|
+| Details, Recount ou Skada | garde la fenêtre de son compteur fermée à la connexion (message dans la discussion). Les combats sont toujours notés pour les bilans et le coach ; `/ha meter` l'ouvre, et ce choix est retenu. |
+| Auctionator ou TradeSkillMaster | lit déjà leurs prix (application, onglet Hôtel des ventes). Activer son scan automatique le signale : le jeu n'accorde qu'un scan complet toutes les 15 min, à partager. |
+| Questie | s'en sert pour le GPS quand le jeu ne donne pas la position d'une quête (interface publique de Questie). |
+| DBM ou BigWigs | Orihime leur laisse les timers et avertissements de boss (pas de double annonce), mais les note pour Hermes. `/ori cohabitation off` les lui rend. |
+
+Ce qui est détecté est aussi écrit dans `HermesAssistantCharDB.otherAddons` pour l'application et le coach.
+
 ## Pour l'application et l'agent
 
 Tout est dans `HermesAssistantDB` (même fichier que `HermesAssistantCharDB`, écrit au `/reload` ou `/ha save`) :

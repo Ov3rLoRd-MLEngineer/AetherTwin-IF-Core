@@ -152,6 +152,11 @@ function AH.SetAuto(on)
     end
     NS.Log(on and "Hôtel des ventes : scan automatique à l'ouverture (toutes les 15 min au plus)."
                or "Hôtel des ventes : scan automatique coupé.")
+    local other = on and NS.OtherAddon("prices")
+    if other then
+        -- le jeu n'accorde qu'un scan complet toutes les 15 min, à partager avec l'autre addon
+        NS.Log(other, "est actif : WoW Assistant lit déjà ses prix, et le scan complet du jeu (un toutes les 15 min) est partagé avec lui.")
+    end
 end
 
 local function autoScan()
