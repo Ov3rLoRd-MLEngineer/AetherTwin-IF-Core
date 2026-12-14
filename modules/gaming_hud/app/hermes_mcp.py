@@ -905,8 +905,10 @@ TOOLS = [
     (
         "wow_routine",
         "Routine de la semaine : temps avant la remise à zéro, ce qui reste à faire (grande chambre "
-        "forte, monnaies plafonnées, quêtes hebdomadaires et journalières, verrouillages, Mythique+), tâches notées par "
-        "le joueur, et la semaine de ses autres personnages. À appeler pour « que faire cette semaine / en N minutes ».",
+        "forte, monnaies plafonnées, quêtes hebdomadaires et journalières, verrouillages, Mythique+), tâches notées "
+        "par "
+        "le joueur, et la semaine de ses autres personnages. À appeler pour « que faire cette semaine / en N "
+        "minutes ».",
         {"minutes": {"type": "integer", "description": "temps de jeu disponible (facultatif)"}},
         tool_routine,
     ),

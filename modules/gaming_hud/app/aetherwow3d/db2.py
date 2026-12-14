@@ -3,7 +3,8 @@ Tables du jeu (fichiers DB2, format WDC5 / WDC4) lues dans l'installation, avec 
 communauté (WoWDBDefs, fichiers .dbd) pour nommer les colonnes selon la version (« LAYOUT » du fichier).
 
 Lecture à la demande : l'index (numéro de ligne → emplacement) est construit à l'ouverture, une ligne n'est décodée
-que quand on la demande. Sections chiffrées (contenu pas encore sorti) : ignorées. Tables « éparses » (Spell, ItemSparse…) : champs lus
+que quand on la demande. Sections chiffrées (contenu pas encore sorti) : ignorées. Tables « éparses » (Spell,
+ItemSparse…) : champs lus
 à la suite, chaînes en clair.
 """
 
@@ -59,9 +60,9 @@ class Definition:
                 self.layouts.setdefault(h, columns)
 
     def columns(self, layout_hash):
-        cols = self.layouts.get("%08X" % layout_hash)
+        cols = self.layouts.get(f"{layout_hash:08X}")
         if cols is None:
-            raise DB2Error("version de table inconnue des définitions (LAYOUT %08X)" % layout_hash)
+            raise DB2Error(f"version de table inconnue des définitions (LAYOUT {layout_hash:08X})")
         return cols
 
 
@@ -130,8 +131,7 @@ class Table:
         self.types = definition.types
         if len(self.columns) != self.field_count:
             raise DB2Error(
-                "définition et table ne concordent pas (%d colonnes / %d champs)"
-                % (len(self.columns), self.field_count)
+                f"définition et table ne concordent pas ({len(self.columns)} colonnes / {self.field_count} champs)"
             )
         self._index = {}
         self._relations = {}
@@ -154,7 +154,7 @@ class Table:
         if sec["key"] and not any(data[sec["offset"] : sec["offset"] + 4096]):
             return
         pos = sec["records_end"]
-        ids = list(struct.unpack_from("<%dI" % (sec["ids"] // 4), data, pos)) if sec["ids"] else None
+        ids = list(struct.unpack_from(f"<{sec['ids'] // 4}I", data, pos)) if sec["ids"] else None
         pos += sec["ids"]
         copies = [struct.unpack_from("<II", data, pos + k * 8) for k in range(sec["copies"])]
         pos += sec["copies"] * 8
@@ -167,7 +167,7 @@ class Table:
                 foreign, index = struct.unpack_from("<II", data, pos + 12 + k * 8)
                 relation[index] = foreign
             pos += sec["relations"]
-        map_ids = list(struct.unpack_from("<%dI" % len(entries), data, pos)) if entries else []
+        map_ids = list(struct.unpack_from(f"<{len(entries)}I", data, pos)) if entries else []
         for i, (offset, size) in enumerate(entries):
             rid = ids[i] if ids and i < len(ids) else (map_ids[i] if i < len(map_ids) else None)
             if rid is not None and size:
@@ -209,7 +209,7 @@ class Table:
         if sec["key"] and not any(block[:4096]):  # section chiffrée, remplie de zéros
             return
         pos = start + count * self.record_size + sec["strings"]
-        ids = list(struct.unpack_from("<%dI" % (sec["ids"] // 4), data, pos)) if sec["ids"] else None
+        ids = list(struct.unpack_from(f"<{sec['ids'] // 4}I", data, pos)) if sec["ids"] else None
         pos += sec["ids"]
         copies = [struct.unpack_from("<II", data, pos + k * 8) for k in range(sec["copies"])]
         pos += sec["copies"] * 8
@@ -255,7 +255,7 @@ class Table:
         elif kind == 4:
             index = self._bits(at, bit_off, bit_size)
             base = self.pallet_at[i] + index * 4 * v3
-            out = list(struct.unpack_from("<%dI" % v3, self.data, base))
+            out = list(struct.unpack_from(f"<{v3}I", self.data, base))
         else:
             raise DB2Error(f"compression {kind} non gérée")
         return out

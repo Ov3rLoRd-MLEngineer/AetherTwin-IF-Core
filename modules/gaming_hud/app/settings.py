@@ -40,14 +40,17 @@ SYNCED_KEYS = (
 
 DEFAULTS = {
     "llm": {
-        "mode": "api",  # "hermes" (Hermes Agent), "api" (compatible OpenAI : Ollama, LM Studio, vLLM, Open WebUI, Omniroute...) ou "exe"
+        # "hermes" (Hermes Agent), "api" (compatible OpenAI : Ollama, LM Studio, vLLM, Open WebUI, Omniroute…) ou "exe"
+        "mode": "api",
         "endpoint": "",  # ex. http://127.0.0.1:11434/v1
         "servers": [],  # serveurs enregistrés : [{"url", "api_key", "enabled"}] ; l'actif reste "endpoint"
         "model": "",
         "api_key": "",
         "exe_path": "hermes.exe",
-        "exe_args": "{prompt}",  # {prompt} est remplacé par la question ; sans {prompt} elle est envoyée sur l'entrée standard
-        "system_prompt": "Tu es un assistant expert de World of Warcraft. Réponds en français, de façon claire et concise.",
+        # {prompt} est remplacé par la question ; sans {prompt} elle est envoyée sur l'entrée standard
+        "exe_args": "{prompt}",
+        "system_prompt": "Tu es un assistant expert de World of Warcraft. Réponds en français, de façon claire et "
+        "concise.",
     },
     # Hermes Agent : auto / api / cli ; session de la conversation ; réflexion demandée au modèle à chaque question
     # (low / medium / xhigh, ou "hermes" = réglage de Hermes). « high » est refusé par le modèle de Qwen 3.5.

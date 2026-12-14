@@ -178,7 +178,7 @@ def tsm_prices(wow_path, realm=""):
             if item_id is None:
                 continue
             entry = prices.setdefault(item_id, {})
-            for name, value in zip(names[1:], values[1:]):
+            for name, value in zip(names[1:], values[1:], strict=False):
                 if isinstance(value, (int, float)):
                     entry[name] = int(value)
     return prices, (newest or None)

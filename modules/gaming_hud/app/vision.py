@@ -183,7 +183,7 @@ class VisionManager:
     @staticmethod
     def _signature(image):
         small = image.convert("RGB").resize((24, 24))
-        return f"{image.size}-{hashlib.md5(small.tobytes()).hexdigest()}"
+        return f"{image.size}-{hashlib.md5(small.tobytes(), usedforsecurity=False).hexdigest()}"
 
     def start_watch(self):
         if self._thread and self._thread.is_alive():

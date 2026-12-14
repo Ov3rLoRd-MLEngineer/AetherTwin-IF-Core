@@ -460,7 +460,7 @@ class HermesClient:
             )
         except urllib.error.HTTPError as e:
             if e.code != 404:
-                raise RuntimeError(_http_error(e))
+                raise RuntimeError(_http_error(e)) from e
             sid = self._session(fresh=True)  # session supprimée dans Hermes
             response = self._request(
                 "POST", f"/api/sessions/{sid}/chat/stream", body, stream=True, timeout=self.TIMEOUT
@@ -644,7 +644,7 @@ class HermesClient:
             out, err = proc.communicate(timeout=self.TIMEOUT)
         except subprocess.TimeoutExpired:
             proc.kill()
-            raise RuntimeError("Hermes n'a pas répondu à temps.")
+            raise RuntimeError("Hermes n'a pas répondu à temps.") from None
         text = (out or b"").decode("utf-8", "replace").strip()
         if any(marker in text for marker in FAILED_MARKERS) and len(text) < 600:
             detail = last_error(self.info.home, job.started)
@@ -856,7 +856,8 @@ def register_mcp(info, python=None, runner=subprocess.run):
     if st.get("mcp"):
         return (
             True,
-            "Outils de jeu ajoutés à Hermes (14 outils : 12 en lecture seule sur le jeu, 2 pour la base de connaissances du coach).",
+            "Outils de jeu ajoutés à Hermes (14 outils : 12 en lecture seule sur le jeu, 2 pour la base de "
+            "connaissances du coach).",
         )
     tail = ((result.stdout or "") + (result.stderr or "")).strip().splitlines()[-3:]
     return False, "Échec de « hermes mcp add » : " + " / ".join(tail)

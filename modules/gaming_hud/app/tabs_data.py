@@ -96,7 +96,6 @@ def draw_achievements(ui, ctx, rect):
         (x + 330, y + 14),
     )
     ui.bar((x + 330, y + 46, w - 380, 18), pct, C["orange"], (50, 34, 14))
-    age = ctx.data.scan_age("achievements")
     ui.text(
         "Analyse complète : " + (format_age(full["updated"]) if full["updated"] else "jamais — tapez /ha scan en jeu"),
         "small",

@@ -1,5 +1,6 @@
 """
-Gestion des widgets web (Open WebUI, lecteur vidéo) : chacun tourne dans un processus séparé (webhost.py) dont la fenêtre
+Gestion des widgets web (Open WebUI, lecteur vidéo) : chacun tourne dans un processus séparé (webhost.py) dont la
+fenêtre
 suit la position du widget de l'overlay.
 
 Ce que cette isolation garantit : le contenu web ne s'exécute jamais dans l'appli ; le processus ne reçoit que des

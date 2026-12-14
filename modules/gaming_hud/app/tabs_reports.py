@@ -83,7 +83,7 @@ def _draw_detail(ui, rect, report):
         color = "gold" if mine else "text"
         ui.text(ui.fit(p["name"], "small", 180), "small", color, (x + 16, ty))
         for value, (_label, cx) in zip(
-            (p["dps"], p["hps"], p["taken"], p["interrupts"], p["dispels"], p["deaths"]), COLUMNS[1:]
+            (p["dps"], p["hps"], p["taken"], p["interrupts"], p["dispels"], p["deaths"]), COLUMNS[1:], strict=False
         ):
             ui.text(_short_num(value), "small", "red" if _label == "Morts" and value else color, (x + 16 + cx, ty))
         ty += 22

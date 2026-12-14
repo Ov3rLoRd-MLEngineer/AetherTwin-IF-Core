@@ -48,7 +48,7 @@ def _blte(raw, encrypted_as_zeros=False):
         plain_sizes = [int.from_bytes(raw[16 + i * 24 : 20 + i * 24], "big") for i in range(count)]
         pos = header
     out = bytearray()
-    for size, plain in zip(sizes, plain_sizes):
+    for size, plain in zip(sizes, plain_sizes, strict=False):
         chunk = raw[pos : pos + size]
         pos += size
         mode = chunk[:1]
@@ -123,7 +123,7 @@ class LocalCasc:
             lines = [line.rstrip("\r\n") for line in f if line.strip()]
         header = [h.split("!")[0] for h in lines[0].split("|")]
         for line in lines[1:]:
-            row = dict(zip(header, line.split("|")))
+            row = dict(zip(header, line.split("|"), strict=False))
             if row.get("Product") == self.product:
                 return row["Build Key"]
         raise CascError(f"version {self.product} absente de .build.info")

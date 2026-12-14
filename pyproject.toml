@@ -21,7 +21,7 @@ pythonpath = ["."]
 [tool.ruff]
 line-length = 120
 target-version = "py311"
-extend-exclude = ["modules/gaming_hud/app", "modules/voice/vc", ".venv"]  # code d'origine ou repris, non reformaté
+extend-exclude = ["modules/voice/vc", ".venv"]  # code repris, non reformaté
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "S"]
@@ -33,3 +33,6 @@ ignore = [
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "S105", "S106", "S310", "S314"]  # S314 : XML lu = nos propres fichiers SVG
 "scripts/relay_orchestrator.py" = ["S310"]  # urllib vers une URL configurée (API, Ollama)
+# WoW Assistant : urllib vers les adresses réglées par le joueur (IA, Battle.net, Hub) ; l'interface ne doit
+# jamais tomber sur une donnée absente ou un fichier du jeu illisible, d'où les « except: pass / continue » voulus
+"modules/gaming_hud/app/**" = ["S110", "S112", "S310"]

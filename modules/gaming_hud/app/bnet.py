@@ -25,7 +25,7 @@ import urllib.request
 
 REGIONS = ("eu", "us", "kr", "tw")
 LOCALES = {"eu": "fr_FR", "us": "en_US", "kr": "ko_KR", "tw": "zh_TW"}
-TOKEN_URL = "https://oauth.battle.net/token"
+TOKEN_URL = "https://oauth.battle.net/token"  # noqa: S105 (adresse publique, pas un secret)
 API_URL = "https://{region}.api.blizzard.com"
 HOUR, WEEK = 3600, 7 * 24 * 3600
 

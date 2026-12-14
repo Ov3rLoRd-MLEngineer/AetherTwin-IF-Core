@@ -147,14 +147,15 @@ def _two_columns(ui, area, scroll_key, entries, view, keyfn, draw_cell):
         if ry + 54 < area.y or ry > area.bottom:
             continue
         cell = pygame.Rect(area.x + (i % 2) * cell_w, ry, cell_w - 6, 50)
-        selected = keyfn(entry) == selected_key
+        entry_key = keyfn(entry)
+        selected = entry_key == selected_key
         if selected:
             pygame.draw.rect(ui.screen, (44, 40, 30), cell, border_radius=5)
             pygame.draw.rect(ui.screen, C["gold"], cell, 1, border_radius=5)
         elif hover(cell):
             pygame.draw.rect(ui.screen, C["row_hover"], cell, border_radius=5)
         draw_cell(cell, entry, selected)
-        ui.click(cell, lambda k=keyfn(entry): ui.state["sel"].update({view: k}))
+        ui.click(cell, lambda k=entry_key: ui.state["sel"].update({view: k}))
     ui.scroll_end()
 
 
@@ -531,6 +532,7 @@ def _pets(ui, ctx, rect):
         lines.append(("Pas encore possédée", C["orange"]))
     lines.append(("Combat de mascottes : " + ("oui" if p["battle"] else "non"), C["gray"]))
     source, desc = clean_wow_text(p["source"]).strip(), clean_wow_text(p["desc"]).strip()
+    creature = p.get("creature", 0)
     lines += [(source, C["light_gray"]), (desc, C["gray"])]
     _detail(
         ui,
@@ -550,8 +552,8 @@ def _pets(ui, ctx, rect):
             [f"Famille : {PET_TYPES.get(p['type'], '?')}", f"Source : {source}", desc],
             url,
         ),
-        media=(f"pet:{p['id']}", lambda sid=p["id"], cid=p.get("creature", 0): ui.media.bnet.pet_image(sid, cid)),
-        view3d=(f"pet:{p['id']}", lambda sid=p["id"], cid=p.get("creature", 0), n=p["name"]: ui.pet_3d(sid, cid, n)),
+        media=(f"pet:{p['id']}", lambda sid=p["id"], cid=creature: ui.media.bnet.pet_image(sid, cid)),
+        view3d=(f"pet:{p['id']}", lambda sid=p["id"], cid=creature, n=p["name"]: ui.pet_3d(sid, cid, n)),
     )
 
 
@@ -899,7 +901,8 @@ def _transmog(ui, ctx, rect):
 
 
 def _tm_selection(ui, ctx, sel):
-    """Description de la sélection courante (apparence ou ensemble) : titre, lignes, liens, contexte pour l'assistant."""
+    """Description de la sélection courante (apparence ou ensemble) : titre, lignes, liens, contexte pour
+    l'assistant."""
     tm = ctx.data.transmog
     if not sel:
         return None

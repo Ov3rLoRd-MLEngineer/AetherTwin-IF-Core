@@ -547,7 +547,10 @@ class UI:
         if focused:
             # le texte défile pour que le curseur reste visible, même dans un champ plus court que le texte
             font, inner = self.fonts["small"], rect.w - 18
-            width = lambda s: font.size(self._glyphs(s))[0]
+
+            def width(s):
+                return font.size(self._glyphs(s))[0]
+
             caret = self._caret_pos(key)
             while start < caret and width(shown[start:caret]) > inner:
                 start += 1
@@ -721,7 +724,8 @@ class UI:
             self._selection = {"key": key, "a": (0, 0), "b": (len(lines) - 1, len(lines[-1][0]))}
 
     def copy_selection(self, key=None):
-        """Copie la sélection (ou tout le texte de la zone si rien n'est sélectionné). True si quelque chose est copié."""
+        """Copie la sélection (ou tout le texte de la zone si rien n'est sélectionné). True si quelque chose est
+        copié."""
         text = self.selected_text(key)
         if not text and key in self._sel_regions:
             text = "\n".join(line[0] for line in self._sel_regions[key][2]).strip()
@@ -733,7 +737,8 @@ class UI:
     _MENU_ITEMS = (("Couper", "cut"), ("Copier", "copy"), ("Coller", "paste"), ("Tout sélectionner", "select_all"))
 
     def _open_menu(self, pos):
-        """Clic droit : ouvre le menu Couper / Copier / Coller sur le champ de saisie visé. True si un champ est visé."""
+        """Clic droit : ouvre le menu Couper / Copier / Coller sur le champ de saisie visé. True si un champ est
+        visé."""
         for key, (win, rect, frame, _start) in self._input_rects.items():
             if win == self.cur and frame >= self._frame - 1 and rect.collidepoint(pos):
                 if self.focus != key:
@@ -811,7 +816,8 @@ class UI:
 
     # ================================================================== pièces jointes, notifications, micro
     def draw_attachments(self, x, y, width, measure_only=False):
-        """Rangée de miniatures des captures jointes (avec bouton de retrait). Retourne la hauteur utilisée (0 si aucune)."""
+        """Rangée de miniatures des captures jointes (avec bouton de retrait). Retourne la hauteur utilisée (0 si
+        aucune)."""
         vision = self.vision
         if not vision or not vision.attachments:
             return 0
@@ -1294,7 +1300,11 @@ class UI:
             if sum(max(min_w, self.title_width(titles[i], font) + pad) for i in shown) <= available:
                 break
         widths = dict(
-            zip(shown, self.tab_widths([self.title_width(titles[i], font) + pad for i in shown], min_w, available))
+            zip(
+                shown,
+                self.tab_widths([self.title_width(titles[i], font) + pad for i in shown], min_w, available),
+                strict=False,
+            )
         )
         self._tab_rects = []
         for index in shown:
@@ -1340,7 +1350,8 @@ class UI:
             self.tip(rect, {"rows": [(text, C["light_gray"], "") for text in lines]})
 
     def _draw_header_buttons(self):
-        """Overlay + Actualiser + Paramètres généraux, en haut à droite de chaque onglet. Retourne le bord gauche utilisé."""
+        """Overlay + Actualiser + Paramètres généraux, en haut à droite de chaque onglet. Retourne le bord gauche
+        utilisé."""
         settings_rect = pygame.Rect(self.W - 24 - 210, 10, 210, 34)
         refresh_rect = pygame.Rect(settings_rect.x - 8 - 130, 10, 130, 34)
         overlay_rect = pygame.Rect(refresh_rect.x - 8 - 150, 10, 150, 34)
@@ -1575,7 +1586,7 @@ class UI:
         light = self._brand_font(("segoeuil.ttf", "segoeuisl.ttf", "segoeui.ttf"), 40)
         bold = self._brand_font(("segoeuib.ttf", "seguisb.ttf"), 40, bold=True)
         serif = self._brand_font(("palab.ttf", "constanb.ttf", "georgiab.ttf", "cambriab.ttf"), 48, bold=True)
-        accent = list(zip((0.0, 0.55, 1.0), self.BRAND_ACCENT))
+        accent = list(zip((0.0, 0.55, 1.0), self.BRAND_ACCENT, strict=False))
         space = light.render(" ", True, (0, 0, 0)).get_width()
         parts = [  # (surface, ascent, espace après) : alignées sur une même ligne de base
             (*self._metal_text(serif, "WoW"), space),
@@ -1591,10 +1602,10 @@ class UI:
     @staticmethod
     def _ramp_color(stops, k):
         """Couleur à la position k (0 → 1) d'un dégradé [(position, (r, g, b))…]."""
-        for (k0, c0), (k1, c1) in zip(stops, stops[1:]):
+        for (k0, c0), (k1, c1) in zip(stops, stops[1:], strict=False):
             if k <= k1:
                 f = (k - k0) / max(1e-6, k1 - k0)
-                return tuple(int(a + (b - a) * f) for a, b in zip(c0, c1))
+                return tuple(int(a + (b - a) * f) for a, b in zip(c0, c1, strict=False))
         return stops[-1][1]
 
     @classmethod
@@ -1714,7 +1725,9 @@ class UI:
         surf = pygame.Surface((w, h), pygame.SRCALPHA)
         for y in range(h):
             k = y / max(1, h - 1)
-            pygame.draw.line(surf, tuple(int(a + (b - a) * k) for a, b in zip(top, bottom)) + (255,), (0, y), (w, y))
+            pygame.draw.line(
+                surf, tuple(int(a + (b - a) * k) for a, b in zip(top, bottom, strict=False)) + (255,), (0, y), (w, y)
+            )
         mask = pygame.Surface((w, h), pygame.SRCALPHA)
         pygame.draw.rect(mask, (255, 255, 255, 255), (0, 0, w, h), border_radius=radius)
         surf.blit(mask, (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
@@ -1872,8 +1885,8 @@ class UI:
         elif sum(mins) >= space:
             heights = [max(1, space * m // max(1, sum(mins))) for m in mins]
         else:
-            room, short = space - sum(mins), [w - m for m, w in zip(mins, wants)]
-            heights = [m + room * s // max(1, sum(short)) for m, s in zip(mins, short)]
+            room, short = space - sum(mins), [w - m for m, w in zip(mins, wants, strict=False)]
+            heights = [m + room * s // max(1, sum(short)) for m, s in zip(mins, short, strict=False)]
         heights[-1] += space - sum(heights)  # l'arrondi va au dernier panneau : la colonne tombe juste
         return heights
 
@@ -3762,7 +3775,8 @@ class UI:
     }
 
     def hotkey_name(self, key, mod):
-        """Nom d'un raccourci (« Ctrl+Alt+H », « ScrollLock », « Num5 ») ; None pour une touche de modification seule."""
+        """Nom d'un raccourci (« Ctrl+Alt+H », « ScrollLock », « Num5 ») ; None pour une touche de modification
+        seule."""
         name = pygame.key.name(key).lower()
         if name in self._HK_MODIFIERS or not name:
             return None
@@ -3853,7 +3867,8 @@ class UI:
                     (
                         "Toujours utilisées en premier."
                         if local
-                        else "Indisponibles : dossier du jeu introuvable ou définitions des tables pas encore téléchargées.",
+                        else "Indisponibles : dossier du jeu introuvable ou définitions des tables pas encore "
+                        "téléchargées.",
                         C["gray"],
                         "",
                     ),
@@ -3995,7 +4010,7 @@ class UI:
             path, data = quest_export.write(dirs, app_version=report.app_version())
             self.modal["quests_msg"] = (quest_export.summary(data) + " : relis le fichier avant de l'envoyer.", True)
             if hasattr(os, "startfile"):
-                os.startfile(os.path.dirname(path))
+                os.startfile(os.path.dirname(path))  # noqa: S606 (ouvre le dossier dans l'Explorateur)
         except Exception as e:
             self.modal["quests_msg"] = (f"Export impossible : {e}", False)
 
@@ -4010,7 +4025,7 @@ class UI:
             folder, count = carto_export.write(dirs)
             self.modal["maps_msg"] = (carto_export.summary(count), count > 0)
             if count and hasattr(os, "startfile"):
-                os.startfile(folder)
+                os.startfile(folder)  # noqa: S606 (ouvre le dossier dans l'Explorateur)
         except Exception as e:
             self.modal["maps_msg"] = (f"Export impossible : {e}", False)
 
@@ -4356,7 +4371,7 @@ class UI:
             r = size / 2
             for i in range(size):
                 k = i / max(1, size - 1)
-                color = tuple(int(a + (b - a) * k) for a, b in zip(light, dark))
+                color = tuple(int(a + (b - a) * k) for a, b in zip(light, dark, strict=False))
                 half = (r * r - (i + 0.5 - r) ** 2) ** 0.5 if abs(i + 0.5 - r) < r else 0
                 if half:
                     pygame.draw.line(surf, color, (r - half, i), (r + half - 1, i))
@@ -4386,7 +4401,7 @@ class UI:
             self.text(sign, font, color, (x, y))
             x += sign_w
         cy = y + self.fonts[font].get_height() // 2
-        for (text, kind), wpart in zip(parts, widths):
+        for (text, kind), wpart in zip(parts, widths, strict=False):
             self.text(text, font, color, (x, y))
             self.screen.blit(self.coin(kind, size), (x + wpart - size, cy - size // 2))
             x += wpart + 6
@@ -4483,7 +4498,7 @@ class UI:
         self.text("Fenêtre principale sur l'écran", "small", "label", (x, y + 6))
         px = x + 270
         current = int(self.settings.get("overlay.app_monitor", -1))
-        for i, (mx, my, mw, mh) in enumerate(monitors[:4]):
+        for i, (_mx, _my, mw, mh) in enumerate(monitors[:4]):
             self.pill(
                 (px, y, 190, 30),
                 f"Écran {i + 1}  ({mw}×{mh})",
@@ -4496,7 +4511,7 @@ class UI:
         self.text("Overlay si WoW est introuvable", "small", "label", (x, y + 6))
         px = x + 270
         current = int(self.settings.get("overlay.monitor", 0))
-        for i, (mx, my, mw, mh) in enumerate(monitors[:4]):
+        for i, (_mx, _my, mw, mh) in enumerate(monitors[:4]):
             self.pill(
                 (px, y, 190, 30),
                 f"Écran {i + 1}  ({mw}×{mh})",
@@ -4616,7 +4631,8 @@ class UI:
         return y + 48
 
     def _voice_test_status(self, m, x, y, width):
-        """État en direct du test du micro (sous les boutons) : écoute, niveau, transcription, résultat. Retourne la hauteur."""
+        """État en direct du test du micro (sous les boutons) : écoute, niveau, transcription, résultat. Retourne
+        la hauteur."""
         v = self.voice
         if not v:
             return 0
@@ -4919,7 +4935,8 @@ class UI:
         self.text("État actuel : " + status, "medium", "text", (x, y))
         y += 40
         for line in (
-            "WoW n'envoie rien en temps réel à une application externe : le combat est déduit du journal de combat officiel",
+            "WoW n'envoie rien en temps réel à une application externe : le combat est déduit du journal de combat "
+            "officiel",
             "du jeu (dossier Logs de WoW). Activez-le une fois en jeu avec :  /ha combatlog on",
             "Tant que ce journal grossit, vous êtes en combat ; après quelques secondes de silence, tout revient.",
             "",

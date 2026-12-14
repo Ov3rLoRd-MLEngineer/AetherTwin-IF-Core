@@ -163,7 +163,8 @@ class LLMClient:
 
     # ------------------------------------------------------------------ modèles disponibles
     def list_models(self):
-        """(liste de noms, message d'erreur). Essaie /v1/models (OpenAI, Open WebUI), /api/models, /api/tags (Ollama)."""
+        """(liste de noms, message d'erreur). Essaie /v1/models (OpenAI, Open WebUI), /api/models, /api/tags
+        (Ollama)."""
         if not self._base():
             return [], "Endpoint non défini"
         last_error = ""
@@ -228,7 +229,7 @@ class LLMClient:
                 data = json.loads(response.read().decode("utf-8"))
         except urllib.error.HTTPError as e:
             detail = e.read().decode("utf-8", "ignore")[:300]
-            raise RuntimeError(f"Erreur HTTP {e.code} : {detail}")
+            raise RuntimeError(f"Erreur HTTP {e.code} : {detail}") from e
         if isinstance(data, dict):
             if data.get("choices"):
                 return str(data["choices"][0].get("message", {}).get("content", "")).strip()
@@ -246,7 +247,7 @@ class LLMClient:
         try:
             # images : fichiers temporaires, passés avec {image} (la première) ou {images} (toutes) ;
             # sans ces mots-clés, leurs chemins sont ajoutés à la question
-            for mime, data in images:
+            for _mime, data in images:
                 fd, path = tempfile.mkstemp(suffix=".jpg")
                 with os.fdopen(fd, "wb") as f:
                     f.write(base64.b64decode(data))
@@ -257,7 +258,7 @@ class LLMClient:
             use_stdin = not any("{prompt}" in t for t in tokens)
             args = [exe]
             for token in tokens:
-                if token == "{images}":
+                if token == "{images}":  # noqa: S105 (mot-clé de la commande, pas un secret)
                     args += paths
                 else:
                     args.append(token.replace("{prompt}", prompt).replace("{image}", paths[0] if paths else ""))

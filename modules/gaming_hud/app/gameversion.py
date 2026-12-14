@@ -43,7 +43,7 @@ def _rows(path):
     if not lines:
         return []
     header = [h.split("!")[0] for h in lines[0].split("|")]
-    return [dict(zip(header, line.split("|"))) for line in lines[1:]]
+    return [dict(zip(header, line.split("|"), strict=False)) for line in lines[1:]]
 
 
 def build_info(game_path):

@@ -42,7 +42,8 @@ def _derive_talent_tabs(t):
 
 
 def _fill_talent_icons(ui, c, t):
-    """Classic / TBC : icônes des talents et des arbres retrouvées dans les tables du jeu (une fois, en arrière-plan)."""
+    """Classic / TBC : icônes des talents et des arbres retrouvées dans les tables du jeu (une fois, en
+    arrière-plan)."""
     import threading
 
     import features
@@ -617,7 +618,8 @@ def _draw_quest_parchment(ui, tracker, quest, right):
 
 def _quest_context(quest, tracker):
     lines = [
-        f"Quête World of Warcraft : « {quest['name']} » (niveau {quest['level']}, zone : {quest['zone'] or 'inconnue'}).",
+        f"Quête World of Warcraft : « {quest['name']} » (niveau {quest['level']}, zone : "
+        f"{quest['zone'] or 'inconnue'}).",
         f"Statut : {tracker.status_label(quest)}.",
     ]
     if quest["objectives"]:
@@ -841,7 +843,7 @@ def _draw_open_bags(ui, inv, right, type_filter, query):
     used_w = per_row * (win_w + 14) - 14 if len(shown) >= per_row else len(shown) * (win_w + 14) - 14
     left = area.x + max(0, (area.w - 14 - used_w) // 2)
     top = ui.scroll_begin("bags_open", area, content_h)
-    for bag, (c, off) in zip(shown, places):
+    for bag, (c, off) in zip(shown, places, strict=False):
         _bag_window(ui, bag, (left + c * (win_w + 14), top + off), slot, matches)
     ui.scroll_end()
 

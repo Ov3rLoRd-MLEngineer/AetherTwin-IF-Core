@@ -371,7 +371,7 @@ class Transcriber:
             with urllib.request.urlopen(request, timeout=60) as response:
                 data = json.loads(response.read().decode("utf-8"))
         except urllib.error.HTTPError as e:
-            raise RuntimeError(f"Erreur HTTP {e.code} : {e.read().decode('utf-8', 'ignore')[:200]}")
+            raise RuntimeError(f"Erreur HTTP {e.code} : {e.read().decode('utf-8', 'ignore')[:200]}") from e
         return str(data.get("text", "")).strip()
 
     def _exe(self, wav):
@@ -442,7 +442,7 @@ class Transcriber:
             version = f"{sys.version_info.major}.{sys.version_info.minor}"
             raise RuntimeError(
                 f"faster-whisper absent de ce Python ({version}) : py -{version} -m pip install faster-whisper"
-            )
+            ) from None
         name = faster_whisper_model(self._cfg("fw_model"), self._cfg("model"))
         if self._device == "auto":
             # carte graphique seulement si cuBLAS se charge : sinon elle planterait à la première phrase
@@ -592,9 +592,11 @@ class Speaker:
             with urllib.request.urlopen(request, timeout=120) as response:
                 wav = response.read(30_000_000)
         except urllib.error.HTTPError as e:
-            raise RuntimeError(f"Voix du Hub : erreur HTTP {e.code} : {e.read().decode('utf-8', 'ignore')[:200]}")
+            raise RuntimeError(
+                f"Voix du Hub : erreur HTTP {e.code} : {e.read().decode('utf-8', 'ignore')[:200]}"
+            ) from e
         except OSError as e:
-            raise RuntimeError(f"Hub injoignable ({base}) : {e}")
+            raise RuntimeError(f"Hub injoignable ({base}) : {e}") from e
         if len(wav) <= 44 or wav[:4] != b"RIFF":
             raise RuntimeError("Voix du Hub : réponse inattendue")
         fd, path = tempfile.mkstemp(suffix=".wav")
@@ -687,7 +689,8 @@ class VoiceManager:
     # ------------------------------------------------------------------ périphériques
     @staticmethod
     def list_input_devices():
-        """[(nom, par_défaut)] des micros disponibles (sans doublons). Lève ImportError/OSError si sounddevice manque."""
+        """[(nom, par_défaut)] des micros disponibles (sans doublons). Lève ImportError/OSError si sounddevice
+        manque."""
         import sounddevice as sd
 
         try:

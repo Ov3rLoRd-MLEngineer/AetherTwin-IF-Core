@@ -265,7 +265,7 @@ def draw_quests(ui, ctx, rect):
                 text = obj["text"] if not need > 1 else f"{obj['text']}"
                 lines.append((ui.fit("   " + text, "tiny", w), "gray" if obj["done"] else "light_gray", 18))
         lines.append(("", "text", 6))
-    total = sum(l[2] for l in lines)
+    total = sum(line[2] for line in lines)
     top = ui.scroll_begin("w_quests", pygame.Rect(x, y, w, h), total)
     py = top
     for text, color, lh in lines:
@@ -534,7 +534,8 @@ class ChatState:
         if self.include_player and ctx is not None:
             c = ctx.character
             prompt = (
-                f"Contexte joueur : {c.name}, niveau {c.level} {c.class_name} {c.spec}, zone {c.location or 'inconnue'}, "
+                f"Contexte joueur : {c.name}, niveau {c.level} {c.class_name} {c.spec}, zone "
+                f"{c.location or 'inconnue'}, "
                 f"niveau d'objet {c.ilvl:g}.\n\n{prompt}"
             )  # le contexte s'ajoute sans rien perdre
         import features
@@ -703,7 +704,8 @@ def draw_assistant(ui, ctx, rect):
 
 
 def toggle_print_screen(ui):
-    """Impr. écran proposée à Hermes, ou laissée au jeu (même réglage que Paramètres > Vision) : utile pour documenter."""
+    """Impr. écran proposée à Hermes, ou laissée au jeu (même réglage que Paramètres > Vision) : utile pour
+    documenter."""
     if not ui.settings:
         return
     on = not ui.settings.get("vision.watch_clipboard", True)
@@ -846,7 +848,7 @@ def draw_toolbar(ui, ctx, rect):
     # boutons répartis sur toute la largeur : la place en plus est partagée également
     extra = max(0, w - sum(widths) - gap * (len(items) - 1)) / len(items)
     px = float(x)
-    for (label, fn, active, tip), pw in zip(items, widths):
+    for (label, fn, active, tip), pw in zip(items, widths, strict=False):
         r = pygame.Rect(int(px), y, int(pw + extra), h)
         ui.pill(r, label, active, fn, font="tiny")
         ui.tip(r, {"rows": [(tip, "text", "")]})

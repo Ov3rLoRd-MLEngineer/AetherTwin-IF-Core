@@ -456,8 +456,8 @@ def draw_tiers(ui, rect, game, choices, level, *, current_spec="", interactive=F
             if interactive and on_pick:
                 ui.click2(
                     card,
-                    lambda tier=tier, col=col: on_pick(tier, col, need),
-                    lambda tier=tier: on_pick(tier, None, need),
+                    lambda tier=tier, col=col, need=need: on_pick(tier, col, need),
+                    lambda tier=tier, need=need: on_pick(tier, None, need),
                 )
 
 
@@ -614,7 +614,7 @@ def split_trait_tree(tree):
     xs = sorted({n.get("x", 0) for n in main})
     cut = None
     if len(xs) > 2:
-        gaps = [(b - a, a) for a, b in zip(xs, xs[1:])]
+        gaps = [(b - a, a) for a, b in zip(xs, xs[1:], strict=False)]
         widest, at = max(gaps)
         steps = sorted(g for g, _ in gaps)
         if widest > 1.5 * steps[len(steps) // 2]:
@@ -663,7 +663,7 @@ def draw_trait_part(ui, panel, title, nodes, game, sim=None, part=""):
     inner_w, inner_h = panel.w - 2 * pad, panel.h - top - 2 * pad
     scale = min(inner_w / dx, inner_h / dy)
     pts = sorted({round(v) for v in xs + ys})
-    steps = [b - a for a, b in zip(pts, pts[1:]) if b - a > 0] or [600]
+    steps = [b - a for a, b in zip(pts, pts[1:], strict=False) if b - a > 0] or [600]
     step = sorted(steps)[len(steps) // 2] * scale
     size = int(max(20, min(42, step * 0.66)))
     ox = panel.x + pad + (inner_w - dx * scale) / 2
@@ -779,11 +779,12 @@ def draw_trait_tree(ui, ctx, rect):
         parts.append(f"Héros : {trait_points(hero_nodes)}")
     ui.text("Points dépensés  ·  " + "  ·  ".join(parts), "small", "text", (bar.x + 14, bar.y + 13))
     if t.get("loadout"):
+        calc_url = talent_calc_url(t["loadout"])
         ui.pill(
             (bar.right - 232, bar.y + 7, 222, 30),
             "Calculateur en ligne",
             False,
-            lambda u=talent_calc_url(t["loadout"]): ui._open_url(u),
+            lambda u=calc_url: ui._open_url(u),
         )
 
 
@@ -913,7 +914,8 @@ def _footer(ui, rect, used, available, detail, ctx, ranks=None, trees=None, mop=
     loadout = ctx.data.talents.get("loadout")
     if loadout:
         bx -= 230
-        ui.pill((bx, y + 7, 222, 30), "Calculateur en ligne", False, lambda u=talent_calc_url(loadout): ui._open_url(u))
+        talent_url = talent_calc_url(loadout)
+        ui.pill((bx, y + 7, 222, 30), "Calculateur en ligne", False, lambda u=talent_url: ui._open_url(u))
     bx -= 250
 
     def to_sim():

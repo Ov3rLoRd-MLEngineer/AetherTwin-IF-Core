@@ -84,7 +84,8 @@ class WoWConfig:
 
     @staticmethod
     def normalize_path(path):
-        """Accepte le dossier du jeu, _retail_, WTF ou WTF/Account et renvoie le dossier _retail_ (ou "" si introuvable)."""
+        """Accepte le dossier du jeu, _retail_, WTF ou WTF/Account et renvoie le dossier _retail_ (ou "" si
+        introuvable)."""
         path = (path or "").strip().strip('"').strip()
         if not path:
             return ""

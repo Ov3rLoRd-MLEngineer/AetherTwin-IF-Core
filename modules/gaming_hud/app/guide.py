@@ -156,7 +156,8 @@ def recommend(hw):
             "models": ["qwen3:30b", "qwen3:4b"],
             "lines": [
                 "Sur processeur, un mélange d'experts comme qwen3:30b reste utilisable (il faut 32 Go de "
-                "mémoire). Mesuré sur un processeur de 6 cœurs (i7-8700K) : environ 14 jetons (morceaux de mots) par seconde, "
+                "mémoire). Mesuré sur un processeur de 6 cœurs (i7-8700K) : environ 14 jetons (morceaux de mots) "
+                "par seconde, "
                 "plus vite que qwen3:4b (12) tout en répondant mieux.",
                 "Comptez quelques mots par seconde : posez des questions courtes, ou utilisez un autre "
                 "PC (voir la page « Un autre ordinateur »).",

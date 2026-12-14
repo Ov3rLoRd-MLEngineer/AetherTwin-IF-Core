@@ -120,7 +120,9 @@ def classic_trees(assets, class_file, fallback=None):
             ranks = [s for s in row.get("SpellRank") or [] if s]
             if not ranks:
                 continue
-            prereqs = [(t, r) for t, r in zip(row.get("PrereqTalent") or [], row.get("PrereqRank") or []) if t]
+            prereqs = [
+                (t, r) for t, r in zip(row.get("PrereqTalent") or [], row.get("PrereqRank") or [], strict=False) if t
+            ]
             icon, name = _first(spells, names, ranks)
             approx = False
             if not (icon and name) and spare:
@@ -405,7 +407,8 @@ def reset_tree(tree, ranks):
 
 
 def ranks_from_export(trees, nodes):
-    """Rangs du personnage (export de l'addon : arbre n° 1-3, colonne x, rangée y à partir de 1) sur les arbres du jeu."""
+    """Rangs du personnage (export de l'addon : arbre n° 1-3, colonne x, rangée y à partir de 1) sur les arbres du
+    jeu."""
     out = {}
     for tab, tree in enumerate(trees, 1):
         cells = {(t["col"] + 1, t["tier"] + 1): t for t in tree["talents"]}

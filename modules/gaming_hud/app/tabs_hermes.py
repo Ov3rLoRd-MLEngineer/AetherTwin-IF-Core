@@ -311,7 +311,8 @@ def _draw_left(ui, chat, rect):
             "API activée" if st.get("api_enabled") and st.get("api_key") else "Activer l'API de Hermes",
             lambda: _run_setup(ui, "Activation de l'API", lambda: hermes_bridge.enable_api(info)),
             not (st.get("api_enabled") and st.get("api_key")),
-            "Écrit API_SERVER_ENABLED et une clé aléatoire dans le .env de Hermes (jamais affichée), puis relancez Hermes.",
+            "Écrit API_SERVER_ENABLED et une clé aléatoire dans le .env de Hermes (jamais affichée), puis relancez "
+            "Hermes.",
         ),
         (
             "Relancer la passerelle (API)",

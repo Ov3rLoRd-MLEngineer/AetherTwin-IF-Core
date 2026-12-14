@@ -253,3 +253,20 @@ def test_spellbook_tab_icon_prefers_the_exported_one() -> None:
     assert tabs_talents._line_icon({"name": "Equilibre", "icon": 5, "spells": []}, icons) == ("icon", 5)
     assert tabs_talents._line_icon({"name": "Equilibre", "spells": []}, icons) == ("icon", 136096)
     assert tabs_talents._line_icon({"name": "Autre", "spells": [{"id": 9, "icon": 0}]}, icons) == ("spell", 9)
+
+
+def test_mop_tier_click_checks_its_own_row_level(app) -> None:
+    """Bug trouvé par ruff (B023, 14/12) : chaque clic recevait le niveau de la dernière rangée (90),
+    donc un personnage sous le niveau 90 ne pouvait choisir aucun talent dans le simulateur."""
+    import tabs_talents
+
+    game = {"specs": [], "rows": [[{"name": f"T{t}{c}", "icon": 0, "spell": 0} for c in range(3)]
+                                  for t in range(len(td.MOP_LEVELS))]}
+    zones, picks = [], []
+    app.click2 = lambda rect, left, right: zones.append((left, right))
+    tabs_talents.draw_tiers(app, (20, 60, 1560, 760), game, {}, 30, interactive=True,
+                            on_pick=lambda tier, col, need: picks.append((tier, col, need)))
+    assert len(zones) == 3 * len(td.MOP_LEVELS)
+    zones[0][0]()                      # rangée 0, colonne 0
+    zones[-1][1]()                     # dernière rangée, clic droit
+    assert picks == [(0, 0, td.MOP_LEVELS[0]), (len(td.MOP_LEVELS) - 1, None, td.MOP_LEVELS[-1])]

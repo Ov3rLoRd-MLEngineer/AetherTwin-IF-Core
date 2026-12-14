@@ -44,8 +44,8 @@ class Model:
             raise M2Error("pas un modèle M2")
         self.md = md
         self.version = struct.unpack_from("<I", md, 4)[0]
-        self.skin_ids = list(struct.unpack_from("<%dI" % (len(ch.get("SFID", b"")) // 4), ch.get("SFID", b"")))
-        self.texture_ids = list(struct.unpack_from("<%dI" % (len(ch.get("TXID", b"")) // 4), ch.get("TXID", b"")))
+        self.skin_ids = list(struct.unpack_from(f"<{len(ch.get('SFID', b'')) // 4}I", ch.get("SFID", b"")))
+        self.texture_ids = list(struct.unpack_from(f"<{len(ch.get('TXID', b'')) // 4}I", ch.get("TXID", b"")))
         afid = ch.get("AFID", b"")
         self.anim_files = {}
         for k in range(len(afid) // 8):
@@ -53,7 +53,7 @@ class Model:
             if fid:
                 self.anim_files[(anim, sub)] = fid
         bfid = ch.get("BFID", b"")
-        self.bone_files = list(struct.unpack_from("<%dI" % (len(bfid) // 4), bfid))
+        self.bone_files = list(struct.unpack_from(f"<{len(bfid) // 4}I", bfid))
         self.skeleton_id = struct.unpack_from("<I", ch["SKID"])[0] if len(ch.get("SKID", b"")) >= 4 else 0
         self.num_skins = struct.unpack_from("<I", md, 0x44)[0]
 
@@ -84,7 +84,7 @@ class Model:
 
     def _u16(self, at):
         n, off = _array(self.md, at)
-        return list(struct.unpack_from("<%dH" % n, self.md, off)) if n else []
+        return list(struct.unpack_from(f"<{n}H", self.md, off)) if n else []
 
 
 class Skin:

@@ -533,7 +533,8 @@ def main():
         status = connection.status_lines()
         if cached and not connection.file_path and cached.get("cachedAt"):
             status = [
-                f"Données mémorisées du {time.strftime('%d/%m/%Y %H:%M', time.localtime(cached['cachedAt']))} (fichier du jeu absent)"
+                f"Données mémorisées du {time.strftime('%d/%m/%Y %H:%M', time.localtime(cached['cachedAt']))} "
+                "(fichier du jeu absent)"
             ]
         if viewing:
             where = f" ({viewing['version']})" if viewing.get("version") else ""

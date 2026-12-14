@@ -14,6 +14,7 @@ from bnet import REGIONS, BnetError
 from character import Character
 from tabutil import format_age, hover, message
 from theme import QUALITY_COLORS, C
+from wowhead import item_url
 
 from config import WoWConfig
 
@@ -25,8 +26,6 @@ def _banks(data):
     names = ("characterBank", "warbandBank", "guildBank") if features.has("warband") else ("characterBank", "guildBank")
     return [getattr(data, name, None) for name in names]
 
-
-from wowhead import item_url
 
 VIEWS = (
     ("value", "Valeur des sacs"),
@@ -544,7 +543,7 @@ def _draw_search(ui, rect, market, ctx):
     if selected not in [m[0] for m in matches]:
         selected = matches[0][0]
     py = y + 90
-    for item_id, (name, quality) in matches:
+    for item_id, (name, _quality) in matches:
         cell = pygame.Rect(x + 16, py, 300, 30)
         active = item_id == selected
         ui.pill(cell, ui.fit(name, "small", 280), active, lambda i=item_id: ui.state.update(market_item=i))

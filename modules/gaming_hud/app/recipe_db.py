@@ -95,7 +95,7 @@ def profession_recipes(assets, profession, folder=""):
         row = reagents[spell][0]
         materials = [
             {"item_id": item, "item_ids": [item], "name": "", "quantity": count or 1}
-            for item, count in zip(row.get("Reagent") or [], row.get("ReagentCount") or [])
+            for item, count in zip(row.get("Reagent") or [], row.get("ReagentCount") or [], strict=False)
             if item
         ]
         item, quantity = 0, 1

@@ -632,7 +632,7 @@ def build_snapshot(parsed, mtime):
         },
         "professions": [_as_dict(p) for p in _as_list(db.get("professions"))],
         "equipment": [
-            dict(_as_dict(i), tooltip=[_as_dict(l) for l in _as_list(_as_dict(i).get("tooltip"))])
+            dict(_as_dict(i), tooltip=[_as_dict(line) for line in _as_list(_as_dict(i).get("tooltip"))])
             for i in _as_list(db.get("equipment"))
         ],
         "played": _as_dict(db.get("played")),

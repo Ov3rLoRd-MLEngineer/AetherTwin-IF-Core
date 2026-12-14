@@ -152,7 +152,7 @@ def _sequences(buf, at):
 
 def _loops(buf, at):
     n, off = _arr(buf, at)
-    return list(struct.unpack_from("<%dI" % n, buf, off)) if n else []
+    return list(struct.unpack_from(f"<{n}I", buf, off)) if n else []
 
 
 def _afid(raw):

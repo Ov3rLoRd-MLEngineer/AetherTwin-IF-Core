@@ -1,5 +1,6 @@
 """
-Processus enfant : affiche UNE page web dans une fenêtre sans bordure, pilotée par des commandes JSON (une par ligne) sur stdin.
+Processus enfant : affiche UNE page web dans une fenêtre sans bordure, pilotée par des commandes JSON (une par
+ligne) sur stdin.
 
 Isolation voulue : ce programme n'importe aucun module de l'appli, ne reçoit aucun chemin de ses fichiers, n'expose
 aucun pont JavaScript -> Python, refuse toute navigation hors des domaines autorisés et ne peut rien renvoyer au
@@ -18,7 +19,8 @@ from urllib.parse import urlparse
 
 
 def host_allowed(url, allowed):
-    """Vrai si le domaine de l'adresse (ou l'un de ses parents) figure dans la liste blanche. Seuls http/https passent."""
+    """Vrai si le domaine de l'adresse (ou l'un de ses parents) figure dans la liste blanche. Seuls http/https
+    passent."""
     try:
         parsed = urlparse(url)
     except ValueError:
