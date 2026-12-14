@@ -1,6 +1,6 @@
 # PROJECT_STATUS — AetherTwin (I&F Core)
 
-Dernière mise à jour : **11/12/2026** (installateur compilé et essayé, navigateur, ArtCraft ↔ Hermes, chimie, tableur) · Clôture du concours : **25/11/2026**.
+Dernière mise à jour : **14/12/2026** (app/ sous ruff, cohabitation avec les autres addons, page « Comment ce projet est fait ») · Clôture du concours : **25/11/2026**.
 
 Statuts : `FAIT-TESTÉ` (exécuté réellement, tests verts) · `FAIT-NON-TESTÉ` (écrit, pas exécuté en
 conditions réelles) · `SIMULÉ` (fonctionne avec des doublures) · `EN COURS` (entamé, à poursuivre) · `À FAIRE`.
@@ -45,6 +45,16 @@ Les documents finaux et le gel J9 attendent sa demande.
   Connaissances), Scantrad, Traduction, Studio image (Hand & Foot SegNet), AetherTwin I&F Hommage, Développement
   (avec Dépendances), Outils, Journal.
 - Le code de WoW Assistant est dans `modules/gaming_hud/app/`.
+- **14/12 (après 7 reviews externes par d'autres IA)** :
+  - `app/` passe au correcteur comme le reste du dépôt (ruff --fix et ruff format, puis les cas à regarder à la
+    main) : **FAIT-TESTÉ** (ruff propre, tests verts). Un vrai bug trouvé et corrigé : dans le simulateur de talents
+    par paliers (MoP), chaque clic recevait le niveau de la dernière rangée, donc rien n'était sélectionnable sous
+    le niveau 90 (test qui le reproduit).
+  - Cohabitation avec Details/Recount/Skada, Auctionator/TSM, Questie et DBM/BigWigs : **SIMULÉ** (faux jeu lupa) ;
+    essai en jeu à faire (Questie 12.20.0 installé dans les 4 versions Classic ; Details, Auctionator, TSM, DBM à
+    installer par Ov3rLoRd).
+  - Page publique : section « Comment ce projet est fait » (FR/EN) : **FAIT-TESTÉ** (tests de la page).
+  - La consigne de recopie vers `D:\Hermes-Agent\wow_assistant_v9` (dossier supprimé) est retirée.
 
 ## Tableau des briques
 
