@@ -8,14 +8,33 @@ Arbres de talents lus dans les tables du jeu installé, pour la version du perso
 
 Le texte des sorts (infobulles) remplace les variables courantes du jeu ($s1, $d, $t1…) par leur valeur.
 """
+
 import re
 
-CLASS_IDS = {"WARRIOR": 1, "PALADIN": 2, "HUNTER": 3, "ROGUE": 4, "PRIEST": 5, "DEATHKNIGHT": 6, "SHAMAN": 7,
-             "MAGE": 8, "WARLOCK": 9, "MONK": 10, "DRUID": 11, "DEMONHUNTER": 12, "EVOKER": 13}
+CLASS_IDS = {
+    "WARRIOR": 1,
+    "PALADIN": 2,
+    "HUNTER": 3,
+    "ROGUE": 4,
+    "PRIEST": 5,
+    "DEATHKNIGHT": 6,
+    "SHAMAN": 7,
+    "MAGE": 8,
+    "WARLOCK": 9,
+    "MONK": 10,
+    "DRUID": 11,
+    "DEMONHUNTER": 12,
+    "EVOKER": 13,
+}
 CLASS_FILES = {v: k for k, v in CLASS_IDS.items()}
 # version (dossier) -> style d'arbre
-STYLE = {"_classic_era_": "trees", "_anniversary_": "trees", "_forever_": "trees", "_classic_": "tiers",
-         "_retail_": "modern"}
+STYLE = {
+    "_classic_era_": "trees",
+    "_anniversary_": "trees",
+    "_forever_": "trees",
+    "_classic_": "tiers",
+    "_retail_": "modern",
+}
 MOP_LEVELS = (15, 30, 45, 60, 75, 90)
 BACKGROUND_PARTS = ("topleft", "topright", "bottomleft", "bottomright")
 
@@ -76,15 +95,24 @@ def classic_trees(assets, class_file, fallback=None):
     tabs, talents = assets.table("TalentTab"), assets.table("Talent")
     spells, names = assets.rows_by("SpellMisc", "SpellID"), _spell_names(assets)
     spare = (fallback.rows_by("SpellMisc", "SpellID"), _spell_names(fallback)) if fallback is not None else None
-    mine = sorted((i for i in tabs.ids() if tabs.row(i).get("ClassMask", 0) & (1 << (cid - 1))
-                   and not tabs.row(i).get("PetTalentMask")),
-                  key=lambda i: tabs.row(i).get("OrderIndex", 0))
+    mine = sorted(
+        (
+            i
+            for i in tabs.ids()
+            if tabs.row(i).get("ClassMask", 0) & (1 << (cid - 1)) and not tabs.row(i).get("PetTalentMask")
+        ),
+        key=lambda i: tabs.row(i).get("OrderIndex", 0),
+    )
     trees = []
     for tab_id in mine:
         tab = tabs.row(tab_id)
-        tree = {"id": tab_id, "name": tab.get("Name_lang", "") or f"Arbre {len(trees) + 1}",
-                "icon": tab.get("SpellIconID", 0), "background": backgrounds(assets, tab.get("BackgroundFile", "")),
-                "talents": []}
+        tree = {
+            "id": tab_id,
+            "name": tab.get("Name_lang", "") or f"Arbre {len(trees) + 1}",
+            "icon": tab.get("SpellIconID", 0),
+            "background": backgrounds(assets, tab.get("BackgroundFile", "")),
+            "talents": [],
+        }
         for tid in talents.ids():
             row = talents.row(tid)
             if row.get("TabID") != tab_id:
@@ -98,10 +126,20 @@ def classic_trees(assets, class_file, fallback=None):
             if not (icon and name) and spare:
                 icon2, name2 = _first(spare[0], spare[1], ranks)
                 icon, name, approx = icon or icon2, name or name2, bool(icon2 or name2)
-            tree["talents"].append({
-                "id": tid, "tier": row.get("TierID", 0), "col": row.get("ColumnIndex", 0), "ranks": ranks,
-                "max": len(ranks), "icon": icon, "name": name, "approx": approx,
-                "prereq": prereqs[0][0] if prereqs else 0, "prereq_rank": (prereqs[0][1] + 1) if prereqs else 0})
+            tree["talents"].append(
+                {
+                    "id": tid,
+                    "tier": row.get("TierID", 0),
+                    "col": row.get("ColumnIndex", 0),
+                    "ranks": ranks,
+                    "max": len(ranks),
+                    "icon": icon,
+                    "name": name,
+                    "approx": approx,
+                    "prereq": prereqs[0][0] if prereqs else 0,
+                    "prereq_rank": (prereqs[0][1] + 1) if prereqs else 0,
+                }
+            )
         tree["talents"].sort(key=lambda t: (t["tier"], t["col"]))
         trees.append(tree)
     return trees
@@ -114,14 +152,23 @@ def mop_talents(assets, class_file):
         return {"specs": [], "rows": []}
     spells, names = assets.rows_by("SpellMisc", "SpellID"), _spell_names(assets)
     specs_table = assets.table("ChrSpecialization")
-    specs = sorted(({"id": i, "name": specs_table.row(i).get("Name_lang", ""),
-                     "icon": specs_table.row(i).get("SpellIconFileID", 0), "role": specs_table.row(i).get("Role", 0),
-                     "order": specs_table.row(i).get("OrderIndex", 0)}
-                    for i in specs_table.ids()
-                    if specs_table.row(i).get("ClassID") == cid and not specs_table.row(i).get("PetTalentType")
-                    and any(specs_table.row(i).get("MasterySpellID") or [])),     # sans maîtrise : « novice »
-                   key=lambda s: s["order"])
-    if not specs:                                   # classe absente de cette version
+    specs = sorted(
+        (
+            {
+                "id": i,
+                "name": specs_table.row(i).get("Name_lang", ""),
+                "icon": specs_table.row(i).get("SpellIconFileID", 0),
+                "role": specs_table.row(i).get("Role", 0),
+                "order": specs_table.row(i).get("OrderIndex", 0),
+            }
+            for i in specs_table.ids()
+            if specs_table.row(i).get("ClassID") == cid
+            and not specs_table.row(i).get("PetTalentType")
+            and any(specs_table.row(i).get("MasterySpellID") or [])
+        ),  # sans maîtrise : « novice »
+        key=lambda s: s["order"],
+    )
+    if not specs:  # classe absente de cette version
         return {"specs": [], "rows": []}
     talents = assets.table("Talent")
     rows = [[None] * 3 for _ in MOP_LEVELS]
@@ -131,14 +178,20 @@ def mop_talents(assets, class_file):
         if row.get("ClassID") != cid or not 0 <= tier < len(MOP_LEVELS) or not 0 <= col < 3 or row.get("SpecID"):
             continue
         spell = row.get("SpellID", 0)
-        rows[tier][col] = {"id": tid, "col": col, "spell": spell, "icon": _icon(spells, spell),
-                           "name": _name(names, spell)}
+        rows[tier][col] = {
+            "id": tid,
+            "col": col,
+            "spell": spell,
+            "icon": _icon(spells, spell),
+            "name": _name(names, spell),
+        }
     return {"specs": specs, "rows": rows}
 
 
 def book_key(name):
     """Nom d'onglet comparable : minuscules, sans accents ni « s » final (« Arcanes » = « Arcane »)."""
     import unicodedata
+
     text = unicodedata.normalize("NFD", str(name or "").lower())
     text = "".join(ch for ch in text if not unicodedata.combining(ch)).strip()
     return text[:-1] if text.endswith("s") else text
@@ -154,8 +207,11 @@ def spellbook_icons(assets, class_file=""):
         mine = None
         if bit:
             links = assets.table("SkillRaceClassInfo")
-            mine = {r.get("SkillID") for r in (links.row(i) for i in links.ids())
-                    if r and 0 < (r.get("ClassMask") or 0) and r["ClassMask"] & bit}
+            mine = {
+                r.get("SkillID")
+                for r in (links.row(i) for i in links.ids())
+                if r and 0 < (r.get("ClassMask") or 0) and r["ClassMask"] & bit
+            }
         lines = assets.table("SkillLine")
         for rid in lines.ids():
             row = lines.row(rid) or {}
@@ -212,7 +268,7 @@ def spell_text(assets, spell_id, fallback=None):
 
     def value(match):
         other, kind, index = match.groups()
-        if other:                                   # variable d'un autre sort : non résolue
+        if other:  # variable d'un autre sort : non résolue
             return "?"
         index = int(index or 1)
         effect = effects.get(index, {})
@@ -221,7 +277,7 @@ def spell_text(assets, spell_id, fallback=None):
             if effect.get("EffectBasePointsF"):
                 return f"{abs(effect['EffectBasePointsF']):g}"
             base, die = effect.get("EffectBasePoints", 0), effect.get("EffectDieSides") or 0
-            if kind == "s" and die > 1:                                   # valeur tirée au hasard : fourchette
+            if kind == "s" and die > 1:  # valeur tirée au hasard : fourchette
                 return f"{abs(base) + 1:g} à {abs(base) + die:g}"
             return f"{abs(base) + (1 if kind == 's' and die else 0):g}"
         if kind == "o":
@@ -242,12 +298,13 @@ def spell_text(assets, spell_id, fallback=None):
         if kind == "a":
             return "?"
         return match.group(0)
+
     text = _VAR.sub(value, text)
     # $?s1234[si le sort est connu][sinon] : on garde la forme « sinon » (le personnage n'est pas connu ici)
     text = re.sub(r"\$\?[^\[]*\[([^\]]*)\](?:\[([^\]]*)\])?", lambda m: m.group(2) or "", text)
-    text = re.sub(r"\$[lL]([^:;]*):([^;]*);", lambda m: m.group(2), text)      # $lsingulier:pluriel;
-    text = re.sub(r"\$[gG]([^:;]*):([^;]*);", lambda m: m.group(1), text)      # $Gmasculin:féminin;
-    text = re.sub(r"\$\{[^}]*\}", "?", text)                                   # formules
+    text = re.sub(r"\$[lL]([^:;]*):([^;]*);", lambda m: m.group(2), text)  # $lsingulier:pluriel;
+    text = re.sub(r"\$[gG]([^:;]*):([^;]*);", lambda m: m.group(1), text)  # $Gmasculin:féminin;
+    text = re.sub(r"\$\{[^}]*\}", "?", text)  # formules
     text = re.sub(r"\$\w+", "", text).replace("\xa0", " ")
     return re.sub(r" {2,}", " ", text).strip()
 
@@ -302,14 +359,19 @@ def missing(tree, talent, ranks):
         out.append(f"Nécessite {need} points en {tree['name']}")
     prereq = _by_id(tree).get(talent["prereq"]) if talent["prereq"] else None
     if prereq and ranks.get(prereq["id"], 0) < talent["prereq_rank"]:
-        out.append(f"Nécessite {talent['prereq_rank']} point{'s' if talent['prereq_rank'] > 1 else ''} "
-                   f"en {prereq['name'] or 'talent requis'}")
+        out.append(
+            f"Nécessite {talent['prereq_rank']} point{'s' if talent['prereq_rank'] > 1 else ''} "
+            f"en {prereq['name'] or 'talent requis'}"
+        )
     return out
 
 
 def can_add(trees, tree, talent, ranks, available):
-    return (ranks.get(talent["id"], 0) < talent["max"] and spent(trees, ranks) < available
-            and not missing(tree, talent, ranks))
+    return (
+        ranks.get(talent["id"], 0) < talent["max"]
+        and spent(trees, ranks) < available
+        and not missing(tree, talent, ranks)
+    )
 
 
 def can_remove(tree, talent, ranks):
@@ -357,5 +419,8 @@ def ranks_from_export(trees, nodes):
 
 def mop_choices_from_export(nodes):
     """MoP : {rangée 0-5: colonne 0-2} des talents choisis (export : y rangée et x colonne à partir de 1)."""
-    return {int(n["y"]) - 1: int(n["x"]) - 1 for n in nodes or []
-            if n.get("rank") and 1 <= int(n.get("y") or 0) <= len(MOP_LEVELS) and 1 <= int(n.get("x") or 0) <= 3}
+    return {
+        int(n["y"]) - 1: int(n["x"]) - 1
+        for n in nodes or []
+        if n.get("rank") and 1 <= int(n.get("y") or 0) <= len(MOP_LEVELS) and 1 <= int(n.get("x") or 0) <= 3
+    }

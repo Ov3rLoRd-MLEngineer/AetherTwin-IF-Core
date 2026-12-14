@@ -8,6 +8,7 @@ processus parent. Les commandes acceptées : move, show, hide, navigate (soumise
 Dépendance : pywebview (pip install pywebview). Sous Windows il utilise WebView2 (déjà présent sur Windows 10/11).
 Codes de sortie : 3 = pywebview absent, 4 = adresse refusée, 5 = échec du moteur web.
 """
+
 import argparse
 import json
 import os
@@ -38,6 +39,7 @@ def detach_window(title):
     try:
         import ctypes
         from ctypes import wintypes
+
         u = ctypes.WinDLL("user32")
         u.FindWindowW.argtypes = [wintypes.LPCWSTR, wintypes.LPCWSTR]
         u.FindWindowW.restype = wintypes.HWND
@@ -48,9 +50,9 @@ def detach_window(title):
         hwnd = u.FindWindowW(None, title)
         pid = wintypes.DWORD(0)
         if not hwnd or (u.GetWindowThreadProcessId(hwnd, ctypes.byref(pid)) and pid.value != os.getpid()):
-            return False                            # jamais la fenêtre d'un autre programme au même titre
-        u.ShowWindow(hwnd, 0)                       # SW_HIDE
-        u.SetParent(hwnd, None)                     # plus de fenêtre parente : plus de messages de déplacement
+            return False  # jamais la fenêtre d'un autre programme au même titre
+        u.ShowWindow(hwnd, 0)  # SW_HIDE
+        u.SetParent(hwnd, None)  # plus de fenêtre parente : plus de messages de déplacement
         return True
     except Exception:
         return False
@@ -100,8 +102,11 @@ def main():
     parser.add_argument("--title", default="Widget web")
     parser.add_argument("--rect", default="100,100,480,360")
     parser.add_argument("--framed", action="store_true", help="fenêtre normale (bordure, redimensionnable)")
-    parser.add_argument("--embedded", action="store_true",
-                        help="vue 3D : fenêtre cachée au départ, que l'appli rattache à la sienne (fenêtre enfant)")
+    parser.add_argument(
+        "--embedded",
+        action="store_true",
+        help="vue 3D : fenêtre cachée au départ, que l'appli rattache à la sienne (fenêtre enfant)",
+    )
     args = parser.parse_args()
     allowed = [h for h in args.allowed.split(",") if h.strip()]
 
@@ -116,21 +121,37 @@ def main():
 
     x, y, w, h = [int(v) for v in args.rect.split(",")]
     try:
-        webview.settings.update({"ALLOW_DOWNLOADS": False, "OPEN_EXTERNAL_LINKS_IN_BROWSER": True,
-                                 "ALLOW_FILE_URLS": False, "OPEN_DEVTOOLS_IN_DEBUG": False})
+        webview.settings.update(
+            {
+                "ALLOW_DOWNLOADS": False,
+                "OPEN_EXTERNAL_LINKS_IN_BROWSER": True,
+                "ALLOW_FILE_URLS": False,
+                "OPEN_DEVTOOLS_IN_DEBUG": False,
+            }
+        )
     except Exception:
         pass
     # focus=True est indispensable : avec focus=False, pywebview rend la fenêtre « non activable »
     # (WS_EX_NOACTIVATE) et aucune frappe au clavier ne lui parvient jamais (identifiants, recherche...).
-    options = dict(x=x, y=y, width=w, height=h, frameless=True, on_top=True, easy_drag=False, resizable=False,
-                   text_select=True, focus=True)
-    if args.framed:   # vue 3D : fenêtre ordinaire, déplaçable et redimensionnable, pas au premier plan
+    options = dict(
+        x=x,
+        y=y,
+        width=w,
+        height=h,
+        frameless=True,
+        on_top=True,
+        easy_drag=False,
+        resizable=False,
+        text_select=True,
+        focus=True,
+    )
+    if args.framed:  # vue 3D : fenêtre ordinaire, déplaçable et redimensionnable, pas au premier plan
         options.update(frameless=False, on_top=False, resizable=True, text_select=False)
     if args.embedded:
         options.update(frameless=True, on_top=False, resizable=False, text_select=False, hidden=True)
     try:
         window = webview.create_window(args.title, args.url, **options)
-    except TypeError:                       # versions plus anciennes : sans certains paramètres
+    except TypeError:  # versions plus anciennes : sans certains paramètres
         for key in ("focus", "text_select", "easy_drag", "hidden"):
             options.pop(key, None)
         window = webview.create_window(args.title, args.url, **options)
@@ -172,9 +193,9 @@ def main():
                     break
             except Exception:
                 continue
-        detach_window(args.title)       # d'abord masquer et détacher, puis détruire
+        detach_window(args.title)  # d'abord masquer et détacher, puis détruire
         try:
-            window.destroy()            # parent terminé ou ordre de fermeture
+            window.destroy()  # parent terminé ou ordre de fermeture
         except Exception:
             pass
 

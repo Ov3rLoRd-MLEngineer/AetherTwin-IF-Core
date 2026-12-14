@@ -4,6 +4,7 @@ Rendu OpenGL hors écran (moderngl) : la scène est dessinée dans une image que
 Éclairage simple (ambiant + deux lumières directionnelles), découpe alpha, transparences après l'opaque,
 anticrénelage 4x. Le squelette (étape 2) arrive dans une texture de matrices : pas de limite de nombre d'os.
 """
+
 import math
 
 import numpy as np
@@ -67,8 +68,15 @@ GAME_TO_GL = np.array([[0, 1, 0, 0], [0, 0, 1, 0], [1, 0, 0, 0], [0, 0, 0, 1]], 
 
 def perspective(fov_y, aspect, near, far):
     f = 1.0 / math.tan(fov_y / 2)
-    return np.array([[f / aspect, 0, 0, 0], [0, f, 0, 0],
-                     [0, 0, (far + near) / (near - far), 2 * far * near / (near - far)], [0, 0, -1, 0]], np.float32)
+    return np.array(
+        [
+            [f / aspect, 0, 0, 0],
+            [0, f, 0, 0],
+            [0, 0, (far + near) / (near - far), 2 * far * near / (near - far)],
+            [0, 0, -1, 0],
+        ],
+        np.float32,
+    )
 
 
 def rotation_y(a):
@@ -90,6 +98,7 @@ def translation(x, y, z):
 class Renderer:
     def __init__(self, ctx=None):
         import moderngl
+
         self.moderngl = moderngl
         self.ctx = ctx or moderngl.create_standalone_context()
         self.prog = self.ctx.program(vertex_shader=VS, fragment_shader=FS)
@@ -106,8 +115,9 @@ class Renderer:
             if obj is not None:
                 obj.release()
         samples = min(4, self.ctx.max_samples)
-        self._fbo = self.ctx.framebuffer(self.ctx.renderbuffer(size, 4, samples=samples),
-                                         self.ctx.depth_renderbuffer(size, samples=samples))
+        self._fbo = self.ctx.framebuffer(
+            self.ctx.renderbuffer(size, 4, samples=samples), self.ctx.depth_renderbuffer(size, samples=samples)
+        )
         self._resolve = self.ctx.simple_framebuffer(size, components=4)
 
     def upload(self, scene):
@@ -132,8 +142,9 @@ class Renderer:
             if not len(part.indices):
                 continue
             ibo = ctx.buffer(part.indices.astype("u4").tobytes())
-            vao = ctx.vertex_array(self.prog, [(vbo, "3f 3f 4f 4f 4f", "in_pos", "in_normal", "in_uv", "in_bone",
-                                                "in_weight")], ibo)
+            vao = ctx.vertex_array(
+                self.prog, [(vbo, "3f 3f 4f 4f 4f", "in_pos", "in_normal", "in_uv", "in_bone", "in_weight")], ibo
+            )
             parts.append((vao, ibo, part))
         return {"vbo": vbo, "parts": parts, "textures": textures, "scene": scene}
 
@@ -148,8 +159,11 @@ class Renderer:
     def bone_texture(self, matrices):
         """Matrices d'os (n, 4, 4) → texture (4 texels par os, colonnes de la matrice)."""
         n = max(1, len(matrices))
-        cols = np.ascontiguousarray(np.transpose(np.asarray(matrices, np.float32), (0, 2, 1))) if len(matrices) else \
-            np.eye(4, dtype=np.float32)[None]
+        cols = (
+            np.ascontiguousarray(np.transpose(np.asarray(matrices, np.float32), (0, 2, 1)))
+            if len(matrices)
+            else np.eye(4, dtype=np.float32)[None]
+        )
         tex = self.ctx.texture((4, n), 4, cols.tobytes(), dtype="f4")
         tex.filter = (self.moderngl.NEAREST, self.moderngl.NEAREST)
         return tex
@@ -190,11 +204,11 @@ class Renderer:
             if part.blend >= 2:
                 mgl = self.moderngl
                 ctx.enable(mgl.BLEND)
-                if part.blend == 5:                                  # modulation
+                if part.blend == 5:  # modulation
                     ctx.blend_func = mgl.DST_COLOR, mgl.ZERO
-                elif part.blend == 6:                                # modulation x2
+                elif part.blend == 6:  # modulation x2
                     ctx.blend_func = mgl.DST_COLOR, mgl.SRC_COLOR
-                elif part.blend >= 3:                                # additifs (3, 4, 7)
+                elif part.blend >= 3:  # additifs (3, 4, 7)
                     ctx.blend_func = mgl.SRC_ALPHA, mgl.ONE
                 else:
                     ctx.blend_func = mgl.SRC_ALPHA, mgl.ONE_MINUS_SRC_ALPHA

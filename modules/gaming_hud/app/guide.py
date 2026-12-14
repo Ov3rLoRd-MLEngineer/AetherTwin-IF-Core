@@ -4,6 +4,7 @@ Il explique en quelques pages ce que fait l'appli, l'addon à installer, et surt
 la machine : la carte graphique et la mémoire sont détectées en local (nvidia-smi, mémoire de Windows), rien n'est
 envoyé. Les modèles conseillés existent dans la bibliothèque d'Ollama (tailles lues dans son registre le 10/12/2026).
 """
+
 from __future__ import annotations
 
 import ctypes
@@ -14,7 +15,6 @@ import sys
 import threading
 
 import pygame
-
 from theme import C
 
 OLLAMA_URL = "https://ollama.com/download"
@@ -39,23 +39,30 @@ MODELS = {
 def _ram_gb():
     if sys.platform != "win32":
         try:
-            return os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 1024 ** 3
+            return os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 1024**3
         except (ValueError, OSError, AttributeError):
             return 0.0
 
     class MemoryStatus(ctypes.Structure):
-        _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong),
-                    ("ullTotalPhys", ctypes.c_ulonglong), ("ullAvailPhys", ctypes.c_ulonglong),
-                    ("ullTotalPageFile", ctypes.c_ulonglong), ("ullAvailPageFile", ctypes.c_ulonglong),
-                    ("ullTotalVirtual", ctypes.c_ulonglong), ("ullAvailVirtual", ctypes.c_ulonglong),
-                    ("ullAvailExtendedVirtual", ctypes.c_ulonglong)]
+        _fields_ = [
+            ("dwLength", ctypes.c_ulong),
+            ("dwMemoryLoad", ctypes.c_ulong),
+            ("ullTotalPhys", ctypes.c_ulonglong),
+            ("ullAvailPhys", ctypes.c_ulonglong),
+            ("ullTotalPageFile", ctypes.c_ulonglong),
+            ("ullAvailPageFile", ctypes.c_ulonglong),
+            ("ullTotalVirtual", ctypes.c_ulonglong),
+            ("ullAvailVirtual", ctypes.c_ulonglong),
+            ("ullAvailExtendedVirtual", ctypes.c_ulonglong),
+        ]
+
     status = MemoryStatus()
     status.dwLength = ctypes.sizeof(MemoryStatus)
     try:
         ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status))
     except (AttributeError, OSError):
         return 0.0
-    return status.ullTotalPhys / 1024 ** 3
+    return status.ullTotalPhys / 1024**3
 
 
 def _run(args, timeout=6):
@@ -82,8 +89,7 @@ def _other_gpus():
     """Noms des autres cartes graphiques (Windows) ; leur mémoire n'est pas lue de façon fiable."""
     if sys.platform != "win32":
         return []
-    out = _run(["powershell", "-NoProfile", "-Command",
-                "(Get-CimInstance Win32_VideoController).Name"])
+    out = _run(["powershell", "-NoProfile", "-Command", "(Get-CimInstance Win32_VideoController).Name"])
     return [n.strip() for n in out.splitlines() if n.strip() and "nvidia" not in n.lower()]
 
 
@@ -91,48 +97,89 @@ def detect():
     """Matériel utile au choix du modèle : mémoire, cartes NVIDIA (avec mémoire vidéo), autres cartes, cœurs."""
     nvidia = _nvidia()
     others = [] if nvidia else _other_gpus()
-    return {"ram": round(_ram_gb(), 1), "nvidia": nvidia, "others": others, "threads": os.cpu_count() or 0,
-            "unified": any(UNIFIED_GPU.search(n) for n in others)}
+    return {
+        "ram": round(_ram_gb(), 1),
+        "nvidia": nvidia,
+        "others": others,
+        "threads": os.cpu_count() or 0,
+        "unified": any(UNIFIED_GPU.search(n) for n in others),
+    }
 
 
 def recommend(hw):
     """Profil conseillé : {"title", "models": [noms], "lines": [explications]} selon la machine détectée."""
     ram = hw.get("ram") or 0
     cards = hw.get("nvidia") or []
-    vram = sum(m for _, m in cards)          # Ollama répartit un modèle sur plusieurs cartes NVIDIA
+    vram = sum(m for _, m in cards)  # Ollama répartit un modèle sur plusieurs cartes NVIDIA
     if hw.get("unified"):
         models = ["qwen3:30b", "gpt-oss:20b"] + (["gpt-oss:120b"] if ram >= 96 else [])
-        return {"title": "Mémoire unifiée : les « mélanges d'experts » sont faits pour vous", "models": models,
-                "lines": ["La carte graphique utilise la mémoire de l'ordinateur : de grands modèles tiennent.",
-                          "Prenez un mélange d'experts : seule une petite partie travaille à chaque mot, il reste "
-                          "rapide. Les grands modèles « denses » (27B, 70B) y sont lents."]}
+        return {
+            "title": "Mémoire unifiée : les « mélanges d'experts » sont faits pour vous",
+            "models": models,
+            "lines": [
+                "La carte graphique utilise la mémoire de l'ordinateur : de grands modèles tiennent.",
+                "Prenez un mélange d'experts : seule une petite partie travaille à chaque mot, il reste "
+                "rapide. Les grands modèles « denses » (27B, 70B) y sont lents.",
+            ],
+        }
     if vram >= 20:
-        return {"title": (f"{len(cards)} cartes graphiques, {vram:.0f} Go au total : confortable" if len(cards) > 1
-                          else f"Carte graphique de {vram:.0f} Go : confortable"), "models": ["qwen3:30b", "gpt-oss:20b"],
-                "lines": ["Le modèle tient entier dans la carte graphique : réponses rapides.",
-                          "Le jeu partage la carte : fermez le modèle (Ollama le libère après 5 min) si le jeu rame."]}
+        return {
+            "title": (
+                f"{len(cards)} cartes graphiques, {vram:.0f} Go au total : confortable"
+                if len(cards) > 1
+                else f"Carte graphique de {vram:.0f} Go : confortable"
+            ),
+            "models": ["qwen3:30b", "gpt-oss:20b"],
+            "lines": [
+                "Le modèle tient entier dans la carte graphique : réponses rapides.",
+                "Le jeu partage la carte : fermez le modèle (Ollama le libère après 5 min) si le jeu rame.",
+            ],
+        }
     if vram >= 12:
-        return {"title": f"Carte graphique de {vram:.0f} Go", "models": ["gpt-oss:20b", "qwen3:14b", "qwen3:8b"],
-                "lines": ["gpt-oss:20b tient tout juste ; qwen3:14b laisse de la place au jeu.",
-                          "En jouant, le jeu prend 2 à 4 Go de la carte : prenez qwen3:8b si tout rame."]}
+        return {
+            "title": f"Carte graphique de {vram:.0f} Go",
+            "models": ["gpt-oss:20b", "qwen3:14b", "qwen3:8b"],
+            "lines": [
+                "gpt-oss:20b tient tout juste ; qwen3:14b laisse de la place au jeu.",
+                "En jouant, le jeu prend 2 à 4 Go de la carte : prenez qwen3:8b si tout rame.",
+            ],
+        }
     if vram >= 6:
-        return {"title": f"Carte graphique de {vram:.0f} Go", "models": ["qwen3:8b", "qwen3:4b"],
-                "lines": ["qwen3:8b tient dans la carte hors jeu ; en jouant, qwen3:4b est plus sûr."]}
+        return {
+            "title": f"Carte graphique de {vram:.0f} Go",
+            "models": ["qwen3:8b", "qwen3:4b"],
+            "lines": ["qwen3:8b tient dans la carte hors jeu ; en jouant, qwen3:4b est plus sûr."],
+        }
     if ram >= 32:
-        return {"title": "Sans carte graphique utilisable : le processeur fera le travail", "models":
-                ["qwen3:30b", "qwen3:4b"],
-                "lines": ["Sur processeur, un mélange d'experts comme qwen3:30b reste utilisable (il faut 32 Go de "
-                          "mémoire). Mesuré sur un processeur de 6 cœurs (i7-8700K) : environ 14 jetons (morceaux de mots) par seconde, "
-                          "plus vite que qwen3:4b (12) tout en répondant mieux.",
-                          "Comptez quelques mots par seconde : posez des questions courtes, ou utilisez un autre "
-                          "PC (voir la page « Un autre ordinateur »)."]}
+        return {
+            "title": "Sans carte graphique utilisable : le processeur fera le travail",
+            "models": ["qwen3:30b", "qwen3:4b"],
+            "lines": [
+                "Sur processeur, un mélange d'experts comme qwen3:30b reste utilisable (il faut 32 Go de "
+                "mémoire). Mesuré sur un processeur de 6 cœurs (i7-8700K) : environ 14 jetons (morceaux de mots) par seconde, "
+                "plus vite que qwen3:4b (12) tout en répondant mieux.",
+                "Comptez quelques mots par seconde : posez des questions courtes, ou utilisez un autre "
+                "PC (voir la page « Un autre ordinateur »).",
+            ],
+        }
     if ram >= 12:
-        return {"title": "Petite machine : un petit modèle sur le processeur", "models": ["qwen3:4b", "qwen3:1.7b"],
-                "lines": ["qwen3:4b tourne sur le processeur avec 16 Go de mémoire, lentement mais sûrement.",
-                          "Pour mieux, utilisez un modèle sur un autre PC ou un service en ligne (page suivante)."]}
-    return {"title": "Machine très légère", "models": ["qwen3:1.7b"],
-            "lines": ["Un modèle local sera très limité : préférez un autre PC de la maison ou un service en ligne "
-                      "compatible OpenAI (page suivante).", "Tout le reste de l'appli marche sans assistant IA."]}
+        return {
+            "title": "Petite machine : un petit modèle sur le processeur",
+            "models": ["qwen3:4b", "qwen3:1.7b"],
+            "lines": [
+                "qwen3:4b tourne sur le processeur avec 16 Go de mémoire, lentement mais sûrement.",
+                "Pour mieux, utilisez un modèle sur un autre PC ou un service en ligne (page suivante).",
+            ],
+        }
+    return {
+        "title": "Machine très légère",
+        "models": ["qwen3:1.7b"],
+        "lines": [
+            "Un modèle local sera très limité : préférez un autre PC de la maison ou un service en ligne "
+            "compatible OpenAI (page suivante).",
+            "Tout le reste de l'appli marche sans assistant IA.",
+        ],
+    }
 
 
 def hardware_line(hw):
@@ -156,50 +203,73 @@ def pages(hw):
         ai += [rec["title"], *[f"- {line}" for line in rec["lines"]], ""]
         ai += ["Modèles conseillés (Ollama) :"]
         ai += [f"- {name} : {str(MODELS[name][0]).replace('.', ',')} Go, {MODELS[name][1]}" for name in rec["models"]]
-    ai += ["", "Comment ça marche : le modèle est un gros fichier chargé en mémoire ; plus il est grand, mieux il "
-           "répond, mais plus il lui faut de mémoire et de calcul. Sur une carte graphique il écrit vite ; sur le "
-           "processeur, plusieurs fois moins vite. Un « mélange d'experts » (MoE) n'active qu'une petite partie de "
-           "lui-même à chaque mot : grand mais rapide, il demande seulement la mémoire pour le charger."]
+    ai += [
+        "",
+        "Comment ça marche : le modèle est un gros fichier chargé en mémoire ; plus il est grand, mieux il "
+        "répond, mais plus il lui faut de mémoire et de calcul. Sur une carte graphique il écrit vite ; sur le "
+        "processeur, plusieurs fois moins vite. Un « mélange d'experts » (MoE) n'active qu'une petite partie de "
+        "lui-même à chaque mot : grand mais rapide, il demande seulement la mémoire pour le charger.",
+    ]
     return [
-        ("Bienvenue", [
-            "WoW Assistant lit ce que le jeu et ses addons écrivent sur le disque et l'affiche ici et en overlay.",
-            "Il ne touche jamais au jeu, n'envoie rien, et marche sans compte.",
-            "",
-            "Ce guide prend deux minutes : l'addon, puis l'assistant IA (facultatif).",
-            "Vous pouvez le rouvrir à tout moment : Paramètres généraux > Jeu > Guide de démarrage."]),
-        ("1. L'addon du jeu", [
-            "- Paramètres généraux > Jeu : vérifiez le dossier de World of Warcraft (détecté seul en général).",
-            "- Cliquez « Installer / mettre à jour les addons » : ils sont copiés dans chaque version trouvée.",
-            "- Dans le jeu, tapez /reload : le personnage apparaît ici dès que le jeu écrit ses fichiers.",
-            "",
-            "Le jeu n'écrit qu'à la déconnexion, au /reload ou avec /ha save : c'est normal d'attendre un peu."]),
+        (
+            "Bienvenue",
+            [
+                "WoW Assistant lit ce que le jeu et ses addons écrivent sur le disque et l'affiche ici et en overlay.",
+                "Il ne touche jamais au jeu, n'envoie rien, et marche sans compte.",
+                "",
+                "Ce guide prend deux minutes : l'addon, puis l'assistant IA (facultatif).",
+                "Vous pouvez le rouvrir à tout moment : Paramètres généraux > Jeu > Guide de démarrage.",
+            ],
+        ),
+        (
+            "1. L'addon du jeu",
+            [
+                "- Paramètres généraux > Jeu : vérifiez le dossier de World of Warcraft (détecté seul en général).",
+                "- Cliquez « Installer / mettre à jour les addons » : ils sont copiés dans chaque version trouvée.",
+                "- Dans le jeu, tapez /reload : le personnage apparaît ici dès que le jeu écrit ses fichiers.",
+                "",
+                "Le jeu n'écrit qu'à la déconnexion, au /reload ou avec /ha save : c'est normal d'attendre un peu.",
+            ],
+        ),
         ("2. L'assistant IA : quel modèle pour votre PC ?", ai),
-        ("3. Installer le modèle (Ollama)", [
-            f"- Installez Ollama (gratuit) : {OLLAMA_URL}",
-            "- Ouvrez un terminal (touche Windows, tapez « terminal ») et téléchargez le modèle :",
-            f"$ ollama pull {first}",
-            "- Paramètres généraux > Assistant IA : choisissez « Serveur API », adresse "
-            "http://127.0.0.1:11434/v1 (Ollama), puis le modèle dans la liste.",
-            "- Posez une question dans l'onglet Personnage ou dans l'overlay : la réponse s'appuie sur vos "
-            "vraies données.",
-            "",
-            "LM Studio, vLLM ou llama.cpp marchent aussi : toute adresse compatible OpenAI convient."]),
-        ("4. Un autre ordinateur, ou rien du tout", [
-            "- Autre PC de la maison (carte graphique, DGX Spark, Ryzen AI Max, Mac) : lancez Ollama dessus avec "
-            "OLLAMA_HOST=0.0.0.0, puis mettez son adresse (http://IP-du-PC:11434/v1) dans l'Assistant IA.",
-            "- Service en ligne compatible OpenAI : son adresse et votre clé dans l'Assistant IA ; vos questions "
-            "et les données envoyées quittent alors votre PC.",
-            "- Hermes Agent (onglet Hermes) : un agent plus complet, qui peut chercher sur le web.",
-            "",
-            "Sans assistant IA, tout le reste marche : fiches, quêtes, sacs, métiers, overlay, rapports."]),
-        ("5. Voix et overlay", [
-            "- Dictée : elle passe sur le processeur s'il n'y a pas de carte NVIDIA, sans rien régler "
-            "(modèle « small » par défaut ; « tiny » ou « base » sur une petite machine).",
-            "- Lecture à voix haute : la voix de Windows, sans rien installer.",
-            "- Overlay : bouton « Overlay » en haut ; les fenêtres se placent au-dessus du jeu, clics traversants.",
-            "- La vue 3D du personnage est désactivée par défaut : elle demande une carte graphique.",
-            "",
-            "Bon jeu ! Un problème : Paramètres généraux > Jeu > Signaler un problème."]),
+        (
+            "3. Installer le modèle (Ollama)",
+            [
+                f"- Installez Ollama (gratuit) : {OLLAMA_URL}",
+                "- Ouvrez un terminal (touche Windows, tapez « terminal ») et téléchargez le modèle :",
+                f"$ ollama pull {first}",
+                "- Paramètres généraux > Assistant IA : choisissez « Serveur API », adresse "
+                "http://127.0.0.1:11434/v1 (Ollama), puis le modèle dans la liste.",
+                "- Posez une question dans l'onglet Personnage ou dans l'overlay : la réponse s'appuie sur vos "
+                "vraies données.",
+                "",
+                "LM Studio, vLLM ou llama.cpp marchent aussi : toute adresse compatible OpenAI convient.",
+            ],
+        ),
+        (
+            "4. Un autre ordinateur, ou rien du tout",
+            [
+                "- Autre PC de la maison (carte graphique, DGX Spark, Ryzen AI Max, Mac) : lancez Ollama dessus avec "
+                "OLLAMA_HOST=0.0.0.0, puis mettez son adresse (http://IP-du-PC:11434/v1) dans l'Assistant IA.",
+                "- Service en ligne compatible OpenAI : son adresse et votre clé dans l'Assistant IA ; vos questions "
+                "et les données envoyées quittent alors votre PC.",
+                "- Hermes Agent (onglet Hermes) : un agent plus complet, qui peut chercher sur le web.",
+                "",
+                "Sans assistant IA, tout le reste marche : fiches, quêtes, sacs, métiers, overlay, rapports.",
+            ],
+        ),
+        (
+            "5. Voix et overlay",
+            [
+                "- Dictée : elle passe sur le processeur s'il n'y a pas de carte NVIDIA, sans rien régler "
+                "(modèle « small » par défaut ; « tiny » ou « base » sur une petite machine).",
+                "- Lecture à voix haute : la voix de Windows, sans rien installer.",
+                "- Overlay : bouton « Overlay » en haut ; les fenêtres se placent au-dessus du jeu, clics traversants.",
+                "- La vue 3D du personnage est désactivée par défaut : elle demande une carte graphique.",
+                "",
+                "Bon jeu ! Un problème : Paramètres généraux > Jeu > Signaler un problème.",
+            ],
+        ),
     ]
 
 
@@ -210,6 +280,7 @@ def open_guide(ui):
 
     def probe():
         m["hw"] = detect()
+
     threading.Thread(target=probe, daemon=True).start()
     ui.modal = m
     return m
@@ -252,6 +323,7 @@ def draw(ui, m):
 
     def go(step):
         m["page"] += step
+
     if m["page"] > 0:
         ui.pill((rect.right - 32 - 420, bottom, 130, 38), "Précédent", False, lambda: go(-1))
     if m["page"] < len(all_pages) - 1:
@@ -260,6 +332,6 @@ def draw(ui, m):
 
 
 def _close(ui):
-    ui.settings.set("guide.seen", True)          # proposé une fois : on le rouvre depuis les Paramètres généraux
+    ui.settings.set("guide.seen", True)  # proposé une fois : on le rouvre depuis les Paramètres généraux
     ui.settings.save()
     ui.close_modal()

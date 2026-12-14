@@ -7,6 +7,7 @@ Trois modes, choisis dans les Paramètres généraux :
 
 Les envois se font dans un fil d'arrière-plan : l'interface interroge simplement le Job.
 """
+
 import base64
 import json
 import os
@@ -37,8 +38,16 @@ class _FixedSettings:
 
 
 PROVIDERS = ("Ollama", "Hub AetherTwin", "Strata", "Open WebUI", "OmniRoute", "LM Studio", "vLLM", "Autre")
-_PORT_PROVIDERS = {"11434": "Ollama", "5750": "Hub AetherTwin", "8090": "Strata", "20128": "OmniRoute",
-                   "1234": "LM Studio", "3000": "Open WebUI", "8080": "Open WebUI", "8000": "vLLM"}
+_PORT_PROVIDERS = {
+    "11434": "Ollama",
+    "5750": "Hub AetherTwin",
+    "8090": "Strata",
+    "20128": "OmniRoute",
+    "1234": "LM Studio",
+    "3000": "Open WebUI",
+    "8080": "Open WebUI",
+    "8000": "vLLM",
+}
 # Strata (gros modèles « mélange d'experts », https://github.com/Niko1221/Strata) : serveur compatible OpenAI local.
 # 8090 plutôt que son 8080 par défaut, souvent pris par Open WebUI (préréglage « AetherTwin » du Hub).
 STRATA_ENDPOINT = "http://127.0.0.1:8090/v1"
@@ -64,8 +73,13 @@ def enabled_servers(settings, current_endpoint="", current_key=""):
         url = str(server.get("url", "")).strip().rstrip("/")
         if url and server.get("enabled", True) and url not in seen:
             seen.add(url)
-            out.append({"url": url, "api_key": str(server.get("api_key", "")),
-                        "provider": str(server.get("provider") or guess_provider(url))})
+            out.append(
+                {
+                    "url": url,
+                    "api_key": str(server.get("api_key", "")),
+                    "provider": str(server.get("provider") or guess_provider(url)),
+                }
+            )
     current = (current_endpoint or "").strip().rstrip("/")
     if current and current not in seen:
         out.insert(0, {"url": current, "api_key": current_key, "provider": guess_provider(current)})
@@ -84,6 +98,7 @@ class LLMClient:
         """Client Hermes Agent (créé à la première utilisation)."""
         if self._hermes is None:
             from hermes_bridge import HermesClient
+
             self._hermes = HermesClient(self.settings)
         return self._hermes
 
@@ -180,24 +195,29 @@ class LLMClient:
                 job.text = self._ask_exe(prompt, images)
             else:
                 job.text = self._ask_api(prompt, images)
-        except Exception as e:   # réseau, programme introuvable, réponse inattendue...
+        except Exception as e:  # réseau, programme introuvable, réponse inattendue...
             job.error = str(e) or e.__class__.__name__
         finally:
             job.done = True
 
     def _ask_api(self, prompt, images=()):
         if not self.is_configured():
-            raise RuntimeError("Assistant non configuré : renseignez l'endpoint et le modèle dans les Paramètres généraux.")
+            raise RuntimeError(
+                "Assistant non configuré : renseignez l'endpoint et le modèle dans les Paramètres généraux."
+            )
         messages = []
         system = self._cfg("system_prompt")
         import i18n
+
         if system and i18n.language() == "en" and "Réponds en français" in system:
             system = "You are an expert World of Warcraft assistant. Answer in English, clearly and concisely."
         if system:
             messages.append({"role": "system", "content": system})
-        if images:   # format "vision" compatible OpenAI (Ollama, Open WebUI, LM Studio...)
+        if images:  # format "vision" compatible OpenAI (Ollama, Open WebUI, LM Studio...)
             content = [{"type": "text", "text": prompt}]
-            content += [{"type": "image_url", "image_url": {"url": f"data:{mime};base64,{data}"}} for mime, data in images]
+            content += [
+                {"type": "image_url", "image_url": {"url": f"data:{mime};base64,{data}"}} for mime, data in images
+            ]
             messages.append({"role": "user", "content": content})
         else:
             messages.append({"role": "user", "content": prompt})
@@ -212,7 +232,7 @@ class LLMClient:
         if isinstance(data, dict):
             if data.get("choices"):
                 return str(data["choices"][0].get("message", {}).get("content", "")).strip()
-            if isinstance(data.get("message"), dict):   # format natif Ollama
+            if isinstance(data.get("message"), dict):  # format natif Ollama
                 return str(data["message"].get("content", "")).strip()
         raise RuntimeError("Réponse inattendue du serveur")
 
@@ -242,8 +262,16 @@ class LLMClient:
                 else:
                     args.append(token.replace("{prompt}", prompt).replace("{image}", paths[0] if paths else ""))
             flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-            result = subprocess.run(args, input=prompt if use_stdin else None, capture_output=True, text=True,
-                                    encoding="utf-8", errors="replace", timeout=self.TIMEOUT, creationflags=flags)
+            result = subprocess.run(
+                args,
+                input=prompt if use_stdin else None,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=self.TIMEOUT,
+                creationflags=flags,
+            )
         finally:
             for path in paths:
                 try:

@@ -7,25 +7,45 @@ ordres de position et une adresse autorisée ; son environnement est réduit ; s
 il n'a aucun canal pour écrire dans l'appli. Ce n'est pas un bac à sable du système d'exploitation : le processus
 garde les droits de votre session Windows.
 """
+
 import json
 import os
 import socket
 import subprocess
 import sys
 import tempfile
-import time
 from urllib.parse import urlparse
 
 from webhost import host_allowed
 
 HOST_SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "webhost.py")
-KEEP_ENV = ("PATH", "SYSTEMROOT", "SystemRoot", "WINDIR", "TEMP", "TMP", "USERPROFILE", "APPDATA", "LOCALAPPDATA",
-            "COMSPEC", "PATHEXT", "HOMEDRIVE", "HOMEPATH", "LANG", "DISPLAY", "XAUTHORITY", "HOME")
+KEEP_ENV = (
+    "PATH",
+    "SYSTEMROOT",
+    "SystemRoot",
+    "WINDIR",
+    "TEMP",
+    "TMP",
+    "USERPROFILE",
+    "APPDATA",
+    "LOCALAPPDATA",
+    "COMSPEC",
+    "PATHEXT",
+    "HOMEDRIVE",
+    "HOMEPATH",
+    "LANG",
+    "DISPLAY",
+    "XAUTHORITY",
+    "HOME",
+)
 _PY = f"{sys.version_info.major}.{sys.version_info.minor}"
 # le « pip » nu, et même « py -3.11 », peuvent viser un AUTRE Python que celui de l'appli (son environnement virtuel) :
 # la commande proposée nomme l'exécutable qui tourne vraiment.
-EXIT_MESSAGES = {3: f"pywebview absent du Python de l'appli ({_PY}) : \"{sys.executable}\" -m pip install pywebview",
-                 4: "Adresse refusée (hors liste blanche)", 5: "Le moteur web n'a pas pu démarrer"}
+EXIT_MESSAGES = {
+    3: f'pywebview absent du Python de l\'appli ({_PY}) : "{sys.executable}" -m pip install pywebview',
+    4: "Adresse refusée (hors liste blanche)",
+    5: "Le moteur web n'a pas pu démarrer",
+}
 
 
 OPENWEBUI_CANDIDATES = ("http://127.0.0.1:8080", "http://localhost:3000")
@@ -48,12 +68,12 @@ class WebHost:
         self._last = {}
         self._workdir = tempfile.mkdtemp(prefix="wowassistant_web_")
         self.storage_root = os.path.join(os.path.dirname(HOST_SCRIPT), "cache", "web")
-        self.extra_hosts = set()          # hôtes servis par l'appli (vue 3D sur 127.0.0.1)
+        self.extra_hosts = set()  # hôtes servis par l'appli (vue 3D sur 127.0.0.1)
 
     # ------------------------------------------------------------------ réglages
     def allowed_hosts(self):
         hosts = [h.strip().lower() for h in str(self.settings.get("web.allowed_hosts", "")).split(",") if h.strip()]
-        for key in ("web.openwebui_url", "web.video_url"):          # les adresses configurées sont de confiance
+        for key in ("web.openwebui_url", "web.video_url"):  # les adresses configurées sont de confiance
             host = urlparse(str(self.settings.get(key, ""))).hostname
             if host:
                 hosts.append(host.lower())
@@ -107,12 +127,29 @@ class WebHost:
         env = {k: os.environ[k] for k in KEEP_ENV if k in os.environ}
         storage = os.path.join(self.storage_root, wid)
         os.makedirs(storage, exist_ok=True)
-        args = self.command + ["--url", url, "--allowed", ",".join(self.allowed_hosts()), "--storage", storage,
-                               "--title", f"WoW Assistant - {wid}", "--rect", ",".join(str(int(v)) for v in rect)]
+        args = self.command + [
+            "--url",
+            url,
+            "--allowed",
+            ",".join(self.allowed_hosts()),
+            "--storage",
+            storage,
+            "--title",
+            f"WoW Assistant - {wid}",
+            "--rect",
+            ",".join(str(int(v)) for v in rect),
+        ]
         try:
-            self.procs[wid] = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                                               cwd=self._workdir, env=env, close_fds=True,
-                                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            self.procs[wid] = subprocess.Popen(
+                args,
+                stdin=subprocess.PIPE,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                cwd=self._workdir,
+                env=env,
+                close_fds=True,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
         except OSError as e:
             self.errors[wid] = f"Lancement impossible : {e}"
             return False
@@ -171,14 +208,19 @@ class WebHost:
                 self.errors.pop(wid, None)
                 continue
             rect = want["rect"]
-            if rect is None or not visible:                       # réduit, masqué par le mode Focus, ou overlay caché
+            if rect is None or not visible:  # réduit, masqué par le mode Focus, ou overlay caché
                 if self.is_running(wid) and self._last.get(wid, (None, True))[1]:
                     self._send(wid, {"cmd": "hide"})
                     self._last[wid] = (self._last[wid][0], False)
                 continue
-            screen = (int((origin[0] + rect[0]) * k), int((origin[1] + rect[1]) * k), int(rect[2] * k), int(rect[3] * k))
+            screen = (
+                int((origin[0] + rect[0]) * k),
+                int((origin[1] + rect[1]) * k),
+                int(rect[2] * k),
+                int(rect[3] * k),
+            )
             if wid in self.errors:
-                continue                                          # en erreur : on attend « Réessayer »
+                continue  # en erreur : on attend « Réessayer »
             if not self.is_running(wid):
                 self.start(wid, self.resolve_url(wid, want["url"]), screen)
                 continue

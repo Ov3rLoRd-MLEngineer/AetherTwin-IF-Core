@@ -8,6 +8,7 @@ Les fichiers sont trouvés par la liste communautaire wow-listfile (déjà en ca
 `cache/api_docs/<version>.json` : la première lecture prend quelques secondes à quelques minutes, les suivantes
 sont immédiates. Rien n'est redistribué : l'index reste sur le PC du joueur.
 """
+
 import json
 import os
 import re
@@ -49,22 +50,34 @@ def parse_doc(text, path=""):
     if start < 0 or end < start:
         return None
     try:
-        doc = parse_lua_file("X = " + text[start:end + 1] + "\n").get("X")
+        doc = parse_lua_file("X = " + text[start : end + 1] + "\n").get("X")
     except (LuaParseError, ValueError, IndexError):
         return None
     if not isinstance(doc, dict):
         return None
     ns = doc.get("Namespace") or ""
     file = path.rsplit("/", 1)[-1]
-    functions = [{"name": (ns + "." if ns else "") + f["Name"], "args": _params(f.get("Arguments")),
-                  "returns": _params(f.get("Returns")), "file": file}
-                 for f in _list(doc.get("Functions")) if isinstance(f, dict) and f.get("Name")]
-    events = [{"name": e.get("LiteralName") or e["Name"], "payload": _params(e.get("Payload")), "file": file}
-              for e in _list(doc.get("Events")) if isinstance(e, dict) and e.get("Name")]
-    tables = [{"name": t["Name"], "kind": t.get("Type", ""), "fields": _params(t.get("Fields")), "file": file}
-              for t in _list(doc.get("Tables")) if isinstance(t, dict) and t.get("Name")]
-    return {"system": doc.get("Name", ""), "namespace": ns, "functions": functions, "events": events,
-            "tables": tables}
+    functions = [
+        {
+            "name": (ns + "." if ns else "") + f["Name"],
+            "args": _params(f.get("Arguments")),
+            "returns": _params(f.get("Returns")),
+            "file": file,
+        }
+        for f in _list(doc.get("Functions"))
+        if isinstance(f, dict) and f.get("Name")
+    ]
+    events = [
+        {"name": e.get("LiteralName") or e["Name"], "payload": _params(e.get("Payload")), "file": file}
+        for e in _list(doc.get("Events"))
+        if isinstance(e, dict) and e.get("Name")
+    ]
+    tables = [
+        {"name": t["Name"], "kind": t.get("Type", ""), "fields": _params(t.get("Fields")), "file": file}
+        for t in _list(doc.get("Tables"))
+        if isinstance(t, dict) and t.get("Name")
+    ]
+    return {"system": doc.get("Name", ""), "namespace": ns, "functions": functions, "events": events, "tables": tables}
 
 
 def build_index(read_file, paths):
@@ -73,7 +86,7 @@ def build_index(read_file, paths):
     for path in sorted(paths):
         try:
             doc = parse_doc(read_file(path).decode("utf-8", "replace"), path)
-        except Exception:                   # noqa: BLE001 (fichier absent de cette version, chiffré…)
+        except Exception:  # noqa: BLE001 (fichier absent de cette version, chiffré…)
             doc = None
         if doc is None:
             index["unreadable"] += 1
@@ -94,7 +107,7 @@ def search(index, query, kind="all", limit=20):
     """Correspondance exacte d'abord, puis contenant le texte (sans casse)."""
     q = (query or "").strip().lower()
     hits = []
-    for key in (("functions", "events", "tables") if kind == "all" else (kind,)):
+    for key in ("functions", "events", "tables") if kind == "all" else (kind,):
         for item in index.get(key, []):
             name = item["name"].lower()
             short = name.rsplit(".", 1)[-1]
@@ -104,7 +117,7 @@ def search(index, query, kind="all", limit=20):
                 hits.append((1, key, item))
     hits.sort(key=lambda h: (h[0], h[2]["name"]))
     out = []
-    for _, key, item in hits[:max(1, min(int(limit), 100))]:
+    for _, key, item in hits[: max(1, min(int(limit), 100))]:
         entry = {"kind": key[:-1], **item}
         if key == "functions":
             entry["signature"] = signature(item)
@@ -130,16 +143,19 @@ def index_for(game_path, listfile_path=LISTFILE, cache_dir=CACHE, casc_factory=N
     if not os.path.isfile(listfile_path):
         raise FileNotFoundError("liste wow-listfile absente : ouvrez une fois la vue 3D de WoW Assistant")
     from aetherwow3d.listfile import Listfile
+
     files = Listfile(listfile_path).under(FOLDER)
     if casc_factory is None:
         from casc_local import LocalCasc
 
         def casc_factory(root, product):
             return LocalCasc(root, product)
+
     casc = casc_factory(os.path.dirname(os.path.normpath(game_path)), _product(game_path))
     index = build_index(lambda p: casc.get(files[p]), files)
-    index.update({"version": version, "flavor": info.get("flavor", ""),
-                  "source": "fichiers du jeu installé : " + FOLDER})
+    index.update(
+        {"version": version, "flavor": info.get("flavor", ""), "source": "fichiers du jeu installé : " + FOLDER}
+    )
     if index["files"]:
         os.makedirs(cache_dir, exist_ok=True)
         tmp = path + ".tmp"

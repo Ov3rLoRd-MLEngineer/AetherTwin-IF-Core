@@ -3,6 +3,7 @@ Raccourcis clavier GLOBAUX (Windows) : fonctionnent même quand WoW a le focus.
 Les actions sont placées dans une file que la boucle principale lit (poll()).
 Hors Windows, la classe ne fait rien : les raccourcis restent utilisables dans la fenêtre de l'appli.
 """
+
 import queue
 import sys
 import threading
@@ -10,11 +11,33 @@ import threading
 IS_WINDOWS = sys.platform.startswith("win")
 
 _MODS = {"ctrl": 0x2, "control": 0x2, "alt": 0x1, "shift": 0x4, "win": 0x8}
-_NAMED = {"space": 0x20, "tab": 0x09, "enter": 0x0D, "esc": 0x1B, "insert": 0x2D, "delete": 0x2E, "home": 0x24,
-          "end": 0x23, "pageup": 0x21, "pagedown": 0x22, "scrolllock": 0x91, "pause": 0x13, "printscreen": 0x2C,
-          "backspace": 0x08, "capslock": 0x14, "up": 0x26, "down": 0x28, "left": 0x25, "right": 0x27,
-          "numplus": 0x6B, "numminus": 0x6D, "nummul": 0x6A, "numdiv": 0x6F, "numdel": 0x6E,
-          **{f"num{i}": 0x60 + i for i in range(10)}}
+_NAMED = {
+    "space": 0x20,
+    "tab": 0x09,
+    "enter": 0x0D,
+    "esc": 0x1B,
+    "insert": 0x2D,
+    "delete": 0x2E,
+    "home": 0x24,
+    "end": 0x23,
+    "pageup": 0x21,
+    "pagedown": 0x22,
+    "scrolllock": 0x91,
+    "pause": 0x13,
+    "printscreen": 0x2C,
+    "backspace": 0x08,
+    "capslock": 0x14,
+    "up": 0x26,
+    "down": 0x28,
+    "left": 0x25,
+    "right": 0x27,
+    "numplus": 0x6B,
+    "numminus": 0x6D,
+    "nummul": 0x6A,
+    "numdiv": 0x6F,
+    "numdel": 0x6E,
+    **{f"num{i}": 0x60 + i for i in range(10)},
+}
 # boutons de souris (milieu, 4, 5) : pas de RegisterHotKey possible, ils sont surveillés par sondage
 MOUSE_VK = {"mouse3": 0x04, "mouse4": 0x05, "mouse5": 0x06}
 _MOD_VK = {0x2: 0x11, 0x1: 0x12, 0x4: 0x10, 0x8: 0x5B}
@@ -83,6 +106,7 @@ class Hotkeys:
         """Raccourcis sur un bouton de souris : état des touches lu toutes les 30 ms (front montant)."""
         import ctypes
         import time
+
         user32 = ctypes.windll.user32
         held = dict.fromkeys(bindings, False)
         while self._thread_id == thread_id and self._thread is not None:
@@ -97,6 +121,7 @@ class Hotkeys:
         try:
             import ctypes
             from ctypes import wintypes
+
             user32, kernel32 = ctypes.windll.user32, ctypes.windll.kernel32
             self._thread_id = kernel32.GetCurrentThreadId()
             if getattr(self, "_mouse", None):
@@ -123,6 +148,7 @@ class Hotkeys:
         if IS_WINDOWS and self._thread and self._thread_id:
             try:
                 import ctypes
+
                 ctypes.windll.user32.PostThreadMessageW(self._thread_id, _WM_QUIT, 0, 0)
             except Exception:
                 pass

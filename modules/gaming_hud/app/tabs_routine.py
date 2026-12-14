@@ -2,16 +2,22 @@
 Onglet « Semaine » : routine de la semaine (voir routine.py). Ce qu'il reste à faire avant la remise à zéro pour le
 personnage joué, mes tâches à cocher, les autres personnages, et un plan demandé à Hermes selon le temps de jeu.
 """
+
 import time
 
 import pygame
-
 import routine
-from theme import C
 from tabutil import message
+from theme import C
 
-GROUP_ORDER = ("Grande Chambre forte", "Monnaies de la semaine", "Quêtes hebdomadaires", "Quêtes journalières",
-               "Mythique+", "Verrouillages")
+GROUP_ORDER = (
+    "Grande Chambre forte",
+    "Monnaies de la semaine",
+    "Quêtes hebdomadaires",
+    "Quêtes journalières",
+    "Mythique+",
+    "Verrouillages",
+)
 
 
 def store(ui):
@@ -27,8 +33,13 @@ def _check(ui, rect, done, fn=None):
     pygame.draw.rect(ui.screen, (26, 26, 30), box, border_radius=3)
     pygame.draw.rect(ui.screen, C["green"] if done else C["frame"], box, 1, border_radius=3)
     if done is True:
-        pygame.draw.lines(ui.screen, C["green"], False, [(box.x + 3, box.centery), (box.x + 7, box.bottom - 4),
-                                                         (box.right - 3, box.y + 3)], 2)
+        pygame.draw.lines(
+            ui.screen,
+            C["green"],
+            False,
+            [(box.x + 3, box.centery), (box.x + 7, box.bottom - 4), (box.right - 3, box.y + 3)],
+            2,
+        )
     elif done is None:
         pygame.draw.line(ui.screen, C["gray"], (box.x + 4, box.centery), (box.right - 4, box.centery), 2)
     if fn:
@@ -40,6 +51,7 @@ def _ask_plan(ui, st, key, goal):
     chat = getattr(ui, "chat", None)
     if chat is not None and chat.uses_hermes() and "Hermes" in ui.TABS:
         import chatview
+
         if chatview.send_from(ui, chat, "hermes_msg", prompt):
             ui._switch_tab(ui.TABS.index("Hermes"))
         return
@@ -53,11 +65,20 @@ def _draw_current(ui, rect, st, key, summary, now):
         message(ui, rect, ["Pas encore de données pour ce personnage", "(/reload ou /ha save en jeu)"])
         return
     daily, weekly = routine.next_resets(summary, now)
-    ui.text(f"Remise à zéro hebdomadaire dans {routine.format_delay(weekly - now)}  ·  quotidienne dans "
-            f"{routine.format_delay(daily - now)}", "small", "gold", (x + 16, y + 44))
+    ui.text(
+        f"Remise à zéro hebdomadaire dans {routine.format_delay(weekly - now)}  ·  quotidienne dans "
+        f"{routine.format_delay(daily - now)}",
+        "small",
+        "gold",
+        (x + 16, y + 44),
+    )
     if routine.outdated(summary, now):
-        ui.text("Données d'avant la remise à zéro : connectez ce personnage pour les mettre à jour.", "small",
-                "orange", (x + 16, y + 68))
+        ui.text(
+            "Données d'avant la remise à zéro : connectez ce personnage pour les mettre à jour.",
+            "small",
+            "orange",
+            (x + 16, y + 68),
+        )
     items = routine.checklist(summary, now)
     groups = {}
     for item in items:
@@ -72,23 +93,43 @@ def _draw_current(ui, rect, st, key, summary, now):
             todo = sum(1 for i in groups[group] if i["done"] is False)
             done = any(i["done"] is True for i in groups[group])
             ui.text(group, "medium", "gold", (area.x + 4, ry + 4), shadow=True)
-            ui.text(f"{todo} à faire" if todo else ("fait" if done else ""), "tiny", "orange" if todo else "green",
-                    (area.right - 18, ry + 10), anchor="topright")
+            ui.text(
+                f"{todo} à faire" if todo else ("fait" if done else ""),
+                "tiny",
+                "orange" if todo else "green",
+                (area.right - 18, ry + 10),
+                anchor="topright",
+            )
         ry += 34
         for item in groups[group]:
             if area.y - 24 < ry < area.bottom:
                 _check(ui, (area.x + 8, ry + 3, 16, 16), item["done"])
                 label_w = area.w - 60 - (260 if item["detail"] else 0)
-                ui.text(ui.fit(item["label"], "small", label_w), "small", "gray" if item["done"] else "text",
-                        (area.x + 34, ry + 1))
+                ui.text(
+                    ui.fit(item["label"], "small", label_w),
+                    "small",
+                    "gray" if item["done"] else "text",
+                    (area.x + 34, ry + 1),
+                )
                 if item["detail"]:
-                    ui.text(ui.fit(item["detail"], "tiny", 250), "tiny", "gray", (area.right - 18, ry + 4),
-                            anchor="topright")
+                    ui.text(
+                        ui.fit(item["detail"], "tiny", 250),
+                        "tiny",
+                        "gray",
+                        (area.right - 18, ry + 4),
+                        anchor="topright",
+                    )
             ry += 26
     ui.scroll_end()
     if not items:
-        message(ui, area, ["Rien de suivi automatiquement pour l'instant",
-                           "(chambre forte dès le niveau maximum ; quêtes hebdomadaires dans le journal)"])
+        message(
+            ui,
+            area,
+            [
+                "Rien de suivi automatiquement pour l'instant",
+                "(chambre forte dès le niveau maximum ; quêtes hebdomadaires dans le journal)",
+            ],
+        )
 
 
 def _draw_tasks(ui, rect, st, key, now):
@@ -116,7 +157,9 @@ def _draw_tasks(ui, rect, st, key, now):
         if area.y - 24 < ry < area.bottom:
             done = st.is_done(key, task, now)
             _check(ui, (area.x + 4, ry + 3, 16, 16), done, lambda t=task["id"]: st.toggle(key, t))
-            ui.text(ui.fit(task["text"], "small", area.w - 170), "small", "gray" if done else "text", (area.x + 30, ry + 1))
+            ui.text(
+                ui.fit(task["text"], "small", area.w - 170), "small", "gray" if done else "text", (area.x + 30, ry + 1)
+            )
             ui.text(routine.PERIODS[task["period"]], "tiny", "label", (area.right - 60, ry + 4), anchor="topright")
             ui.pill((area.right - 52, ry, 34, 22), "×", False, lambda t=task["id"]: st.remove_task(t), font="tiny")
         ry += 26
@@ -141,14 +184,30 @@ def _draw_others(ui, rect, st, key, now):
             pygame.draw.rect(ui.screen, C["panel_alt"], card, border_radius=6)
             old = routine.outdated(s, now)
             vault = 0 if old else sum(r["unlocked"] for r in s.get("vault") or [])
-            ui.text(ui.fit(f"{s['name']} · niv. {s.get('level', 0)} · ilvl {s.get('ilvl', 0)}", "small", card.w - 220),
-                    "small", "text", (card.x + 10, card.y + 4))
-            ui.text(ui.fit(f"{s.get('realm', '')} · vu le {time.strftime('%d/%m %H:%M', time.localtime(s.get('updated', 0)))}",
-                           "tiny", card.w - 220), "tiny", "gray", (card.x + 10, card.y + 26))
+            ui.text(
+                ui.fit(f"{s['name']} · niv. {s.get('level', 0)} · ilvl {s.get('ilvl', 0)}", "small", card.w - 220),
+                "small",
+                "text",
+                (card.x + 10, card.y + 4),
+            )
+            ui.text(
+                ui.fit(
+                    f"{s.get('realm', '')} · vu le {time.strftime('%d/%m %H:%M', time.localtime(s.get('updated', 0)))}",
+                    "tiny",
+                    card.w - 220,
+                ),
+                "tiny",
+                "gray",
+                (card.x + 10, card.y + 26),
+            )
             rewards = s.get("vaultRewards") and not old
-            ui.text("Récompense à récupérer" if rewards else f"Chambre forte {vault}/9", "tiny",
-                    "green" if rewards else ("gray" if old else "light_gray"), (card.right - 10, card.y + 6),
-                    anchor="topright")
+            ui.text(
+                "Récompense à récupérer" if rewards else f"Chambre forte {vault}/9",
+                "tiny",
+                "green" if rewards else ("gray" if old else "light_gray"),
+                (card.right - 10, card.y + 6),
+                anchor="topright",
+            )
             if old:
                 ui.text("nouvelle semaine", "tiny", "orange", (card.right - 10, card.y + 26), anchor="topright")
         ry += 52
@@ -203,10 +262,10 @@ def draw_week(ui, ctx, rect):
     goals = list(routine.GOALS)
     gx, gap, room = rx + 14, 6, rw - 28
     per_row = len(goals) if room >= len(goals) * 70 else (len(goals) + 1) // 2
-    rows = [goals[i:i + per_row] for i in range(0, len(goals), per_row)]
+    rows = [goals[i : i + per_row] for i in range(0, len(goals), per_row)]
     bh = 30 if len(rows) == 1 else 24
     for r, row in enumerate(rows):
-        bw = (room - gap * (len(row) - 1)) / len(row)               # toute la largeur, sans trou
+        bw = (room - gap * (len(row) - 1)) / len(row)  # toute la largeur, sans trou
         for i, goal in enumerate(row):
             box = (int(gx + i * (bw + gap)), py + 62 + r * (bh + 4), int(bw), bh)
             ui.pill(box, goal, False, lambda g=goal: _ask_plan(ui, st, key, g), font="tiny")

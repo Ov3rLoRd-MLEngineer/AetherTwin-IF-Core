@@ -16,6 +16,7 @@ Les réglages de Hermes ne sont modifiés que par les boutons de l'onglet Hermes
 de sauvegarde du fichier touché. La clé de l'API n'est jamais affichée ni écrite ailleurs que dans le `.env` de
 Hermes.
 """
+
 import json
 import os
 import re
@@ -95,13 +96,14 @@ def _pid_alive(pid):
         return False
     if sys.platform == "win32":
         import ctypes
-        handle = ctypes.windll.kernel32.OpenProcess(0x1000, False, int(pid))   # PROCESS_QUERY_LIMITED_INFORMATION
+
+        handle = ctypes.windll.kernel32.OpenProcess(0x1000, False, int(pid))  # PROCESS_QUERY_LIMITED_INFORMATION
         if not handle:
             return False
         code = ctypes.c_ulong()
         ctypes.windll.kernel32.GetExitCodeProcess(handle, ctypes.byref(code))
         ctypes.windll.kernel32.CloseHandle(handle)
-        return code.value == 259                                               # STILL_ACTIVE
+        return code.value == 259  # STILL_ACTIVE
     try:
         os.kill(int(pid), 0)
         return True
@@ -131,7 +133,7 @@ def mcp_registered(config_text, name=MCP_NAME):
     return False
 
 
-MIN_CONTEXT = 64000          # Hermes refuse les modèles servis avec moins de contexte
+MIN_CONTEXT = 64000  # Hermes refuse les modèles servis avec moins de contexte
 
 
 def model_context(config_text, model):
@@ -142,7 +144,7 @@ def model_context(config_text, model):
     for i, line in enumerate(lines):
         if re.match(rf"^(\s+)['\"]?{re.escape(model)}['\"]?\s*:\s*$", line):
             indent = len(line) - len(line.lstrip())
-            for nxt in lines[i + 1:]:
+            for nxt in lines[i + 1 :]:
                 if not nxt.strip():
                     continue
                 if len(nxt) - len(nxt.lstrip()) <= indent:
@@ -178,22 +180,30 @@ def explain_error(text):
     """Erreurs connues de Hermes expliquées en français, avec quoi faire."""
     small = re.search(r"context window of ([\d,. ]+) tokens.*?minimum ([\d,. ]+)", text or "")
     if small:
-        return (f"Le modèle de Hermes n'a que {small.group(1).strip()} jetons de contexte ; Hermes en demande au moins "
-                f"{small.group(2).strip()}. Dans Hermes : Paramètres > Fournisseurs > Points de terminaison > "
-                "Contexte : 64000 ou plus (assez de mémoire vidéo nécessaire).")
+        return (
+            f"Le modèle de Hermes n'a que {small.group(1).strip()} jetons de contexte ; Hermes en demande au moins "
+            f"{small.group(2).strip()}. Dans Hermes : Paramètres > Fournisseurs > Points de terminaison > "
+            "Contexte : 64000 ou plus (assez de mémoire vidéo nécessaire)."
+        )
     if "reasoning effort" in (text or "").lower():
-        return ("Le modèle refuse le niveau de réflexion demandé par Hermes (souvent « high » avec Qwen 3.5). Onglet "
-                "Hermes > Réflexion : Rapide ou Équilibrée ; dans Hermes, choisir Medium à côté du modèle.")
+        return (
+            "Le modèle refuse le niveau de réflexion demandé par Hermes (souvent « high » avec Qwen 3.5). Onglet "
+            "Hermes > Réflexion : Rapide ou Équilibrée ; dans Hermes, choisir Medium à côté du modèle."
+        )
     if "Connection refused" in (text or "") or "ConnectError" in (text or ""):
         return "Hermes n'arrive pas à joindre son serveur de modèles (Ollama lancé ?). Détail : " + text[:200]
     tool = re.search(r'invalid tool call arguments for "([^"]+)"', text or "")
     if tool:
-        return (f"Le modèle a écrit un appel de l'outil « {tool.group(1)} » mal formé (JSON coupé) et son serveur l'a "
-                "refusé : ce n'est pas une panne de Hermes. Reposez la question ; si ça revient, Onglet Hermes > "
-                "Réflexion : Équilibrée, ou une question plus courte.")
+        return (
+            f"Le modèle a écrit un appel de l'outil « {tool.group(1)} » mal formé (JSON coupé) et son serveur l'a "
+            "refusé : ce n'est pas une panne de Hermes. Reposez la question ; si ça revient, Onglet Hermes > "
+            "Réflexion : Équilibrée, ou une question plus courte."
+        )
     if "No LLM provider configured for task=vision" in (text or ""):
-        return ("Hermes n'a pas de modèle pour lire les images (vision). Envoyez sans capture, ou configurez la "
-                "vision dans Hermes (hermes setup).")
+        return (
+            "Hermes n'a pas de modèle pour lire les images (vision). Envoyez sans capture, ou configurez la "
+            "vision dans Hermes (hermes setup)."
+        )
     return text
 
 
@@ -221,7 +231,7 @@ def last_logged_error(since, home=None, max_bytes=200_000):
         except ValueError:
             continue
         if when >= since - 1:
-            found = line[len(stamp.group(0)):].split(" ERROR ", 1)[-1].strip()
+            found = line[len(stamp.group(0)) :].split(" ERROR ", 1)[-1].strip()
     return found
 
 
@@ -261,17 +271,20 @@ class HermesInfo:
         enabled = env.get("API_SERVER_ENABLED", "").lower() in ("1", "true", "yes", "on")
         self.state = {
             "found": os.path.isdir(home) and (bool(exe) or bool(gateway)),
-            "home": home, "exe": exe,
+            "home": home,
+            "exe": exe,
             "version": gateway.get("code_version", ""),
             "gateway": gateway.get("gateway_state") == "running" and _pid_alive(gateway.get("pid")),
             "model": model.group(1).strip() if model else "",
             "base_url": base.group(1).strip().rstrip("/") if base else "",
-            "api_enabled": enabled, "api_key": bool(self._key), "api_port": int(port) if port.isdigit() else 8642,
+            "api_enabled": enabled,
+            "api_key": bool(self._key),
+            "api_port": int(port) if port.isdigit() else 8642,
             "api_up": enabled and bool(self._key) and _port_open(port),
             "skill": os.path.isfile(self.skill_path()) and (sync_skill(self) or True),
             "mcp": mcp_registered(config),
             "context": model_context(config, model.group(1).strip() if model else ""),
-            "config": config,                                       # texte, pour le contexte d'un autre modèle
+            "config": config,  # texte, pour le contexte d'un autre modèle
         }
         return self.state
 
@@ -301,9 +314,9 @@ class HermesJob:
         self.done = False
         self.text = ""
         self.error = ""
-        self.events = []          # [(heure, genre, texte)] : outils, réflexion, autorisations
-        self.approval = None      # {"run_id", "command", "description", "choices"} en attente du joueur
-        self.clarify = None       # question de Hermes au joueur {"run_id", "question", "choices", ...} (Hermes 1.0)
+        self.events = []  # [(heure, genre, texte)] : outils, réflexion, autorisations
+        self.approval = None  # {"run_id", "command", "description", "choices"} en attente du joueur
+        self.clarify = None  # question de Hermes au joueur {"run_id", "question", "choices", ...} (Hermes 1.0)
         self.session_id = ""
         self.run_id = ""
         self.started = time.time()
@@ -361,13 +374,16 @@ class HermesClient:
         mode = self.transport()
         job = HermesJob(mode)
         if not mode:
-            job.error = ("Hermes Agent introuvable ou arrêté : installez / lancez Hermes, ou choisissez un autre "
-                         "assistant dans les Paramètres généraux.")
+            job.error = (
+                "Hermes Agent introuvable ou arrêté : installez / lancez Hermes, ou choisissez un autre "
+                "assistant dans les Paramètres généraux."
+            )
             job.done = True
             return job
         target = self._ask_api if mode == "api" else self._ask_cli
-        threading.Thread(target=self._guard, args=(target, job, prompt, list(images or []), list(history or [])),
-                         daemon=True).start()
+        threading.Thread(
+            target=self._guard, args=(target, job, prompt, list(images or []), list(history or [])), daemon=True
+        ).start()
         return job
 
     def _guard(self, target, job, prompt, images, history):
@@ -388,8 +404,11 @@ class HermesClient:
 
     def _request(self, method, path, body=None, stream=False, timeout=30):
         data = json.dumps(body).encode("utf-8") if body is not None else None
-        headers = {"Authorization": "Bearer " + self.info.key(), "Content-Type": "application/json",
-                   "User-Agent": "WoWAssistant/2.0"}
+        headers = {
+            "Authorization": "Bearer " + self.info.key(),
+            "Content-Type": "application/json",
+            "User-Agent": "WoWAssistant/2.0",
+        }
         if stream:
             headers["Accept"] = "text/event-stream"
         req = urllib.request.Request(self._url(path), data=data, headers=headers, method=method)
@@ -416,7 +435,7 @@ class HermesClient:
         except urllib.error.HTTPError as e:
             if e.code != 400:
                 raise
-            with self._request("POST", "/api/sessions", {}) as r:         # titre refusé (doublon) : sans titre
+            with self._request("POST", "/api/sessions", {}) as r:  # titre refusé (doublon) : sans titre
                 sid = json.loads(r.read().decode("utf-8"))["session"]["id"]
         if self.settings is not None:
             self.settings.set("hermes.session_id", sid)
@@ -427,22 +446,25 @@ class HermesClient:
         message = prompt
         if images:
             message = [{"type": "text", "text": prompt}] + [
-                {"type": "image_url", "image_url": {"url": f"data:{mime};base64,{data}"}} for mime, data in images]
+                {"type": "image_url", "image_url": {"url": f"data:{mime};base64,{data}"}} for mime, data in images
+            ]
         sid = self._session()
         body = {"message": message}
         if self.model():
-            body["model"] = self.model()           # pour cette question seulement : config.yaml reste intact
+            body["model"] = self.model()  # pour cette question seulement : config.yaml reste intact
         if self.reasoning():
             body["model_options"] = {"reasoning_effort": self.reasoning()}
         try:
-            response = self._request("POST", f"/api/sessions/{sid}/chat/stream", body, stream=True,
-                                     timeout=self.TIMEOUT)
+            response = self._request(
+                "POST", f"/api/sessions/{sid}/chat/stream", body, stream=True, timeout=self.TIMEOUT
+            )
         except urllib.error.HTTPError as e:
             if e.code != 404:
                 raise RuntimeError(_http_error(e))
-            sid = self._session(fresh=True)                                # session supprimée dans Hermes
-            response = self._request("POST", f"/api/sessions/{sid}/chat/stream", body,
-                                     stream=True, timeout=self.TIMEOUT)
+            sid = self._session(fresh=True)  # session supprimée dans Hermes
+            response = self._request(
+                "POST", f"/api/sessions/{sid}/chat/stream", body, stream=True, timeout=self.TIMEOUT
+            )
         job.session_id = sid
         with response:
             job._proc = response
@@ -468,20 +490,27 @@ class HermesClient:
             job.note("comment", p.get("text", "")[:200])
         elif name == "approval.request" or (name.startswith("control.") and p.get("kind") == "approval"):
             # Hermes 1.0 (passerelle « authority ») nomme la demande prompt_id et la date d'une execution_generation
-            job.approval = {"run_id": p.get("run_id") or job.run_id,
-                            "request_id": p.get("request_id") or p.get("prompt_id"),
-                            "generation": p.get("execution_generation"),
-                            "command": p.get("command") or "", "description": p.get("description") or "",
-                            "choices": p.get("choices") or ["once", "deny"]}
+            job.approval = {
+                "run_id": p.get("run_id") or job.run_id,
+                "request_id": p.get("request_id") or p.get("prompt_id"),
+                "generation": p.get("execution_generation"),
+                "command": p.get("command") or "",
+                "description": p.get("description") or "",
+                "choices": p.get("choices") or ["once", "deny"],
+            }
             job.note("approval", "Autorisation demandée : " + (p.get("description") or p.get("command") or "")[:160])
         elif name == "clarify.request":
-            job.clarify = {"run_id": p.get("run_id") or job.run_id, "request_id": p.get("prompt_id"),
-                           "generation": p.get("execution_generation"), "question": p.get("question") or "",
-                           "choices": [str(c) for c in p.get("choices") or []][:6]}
+            job.clarify = {
+                "run_id": p.get("run_id") or job.run_id,
+                "request_id": p.get("prompt_id"),
+                "generation": p.get("execution_generation"),
+                "question": p.get("question") or "",
+                "choices": [str(c) for c in p.get("choices") or []][:6],
+            }
             job.note("clarify", "Question de Hermes : " + (p.get("question") or "")[:160])
         elif name in ("run.failed", "error"):
             detail = str(p.get("message") or p.get("error") or "")
-            if not detail:                          # Hermes n'a rien dit : son journal d'erreurs, lui, sait
+            if not detail:  # Hermes n'a rien dit : son journal d'erreurs, lui, sait
                 logged = last_logged_error(job.started)
                 detail = ("Échec de Hermes : " + logged[:300]) if logged else "Échec de Hermes (rien dans son journal)"
             job.error = explain_error(detail)
@@ -524,7 +553,7 @@ class HermesClient:
             with self._request("POST", f"/v1/runs/{job.run_id}/steer", {"input": str(text).strip()}) as r:
                 r.read()
         except (urllib.error.URLError, OSError):
-            return False                         # réponse déjà finie ou Hermes trop ancien : la question attendra
+            return False  # réponse déjà finie ou Hermes trop ancien : la question attendra
         job.note("comment", "Précision envoyée : " + str(text).strip()[:120])
         return True
 
@@ -591,15 +620,25 @@ class HermesClient:
         return args
 
     def _ask_cli(self, job, prompt, images, history):
-        if history:      # pas de session en mode CLI : les derniers échanges sont rappelés dans la question
-            recap = "\n".join(f"{'Joueur' if role == 'user' else 'Hermes'} : {text[:600]}" for role, text in history[-6:])
+        if history:  # pas de session en mode CLI : les derniers échanges sont rappelés dans la question
+            recap = "\n".join(
+                f"{'Joueur' if role == 'user' else 'Hermes'} : {text[:600]}" for role, text in history[-6:]
+            )
             prompt = f"Échanges précédents (rappel) :\n{recap}\n\nNouvelle question :\n{prompt}"
         if images:
-            prompt += "\n\n(Le joueur a joint une capture d'écran : non transmise en mode CLI. Activez l'API de " \
-                      "Hermes pour l'analyse d'images.)"
+            prompt += (
+                "\n\n(Le joueur a joint une capture d'écran : non transmise en mode CLI. Activez l'API de "
+                "Hermes pour l'analyse d'images.)"
+            )
         job.note("start", "Lancement de Hermes (CLI)…")
-        proc = self._run(self.cli_args(prompt), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                         stderr=subprocess.PIPE, cwd=tempfile.gettempdir(), creationflags=NO_WINDOW)
+        proc = self._run(
+            self.cli_args(prompt),
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            cwd=tempfile.gettempdir(),
+            creationflags=NO_WINDOW,
+        )
         job._proc = proc
         try:
             out, err = proc.communicate(timeout=self.TIMEOUT)
@@ -609,8 +648,9 @@ class HermesClient:
         text = (out or b"").decode("utf-8", "replace").strip()
         if any(marker in text for marker in FAILED_MARKERS) and len(text) < 600:
             detail = last_error(self.info.home, job.started)
-            raise RuntimeError(explain_error(detail) if detail else
-                               "Hermes n'a pas pu répondre (détails : commande « hermes logs »).")
+            raise RuntimeError(
+                explain_error(detail) if detail else "Hermes n'a pas pu répondre (détails : commande « hermes logs »)."
+            )
         if proc.returncode and not text:
             raise RuntimeError((err or b"").decode("utf-8", "replace").strip()[-400:] or f"code {proc.returncode}")
         job.text = text or "(réponse vide)"
@@ -620,7 +660,7 @@ NOT_CHAT = ("embed", "rerank", "whisper", "tts")
 ENGINE_PORTS = {"11434": "Ollama", "8092": "llama.cpp", "8080": "llama.cpp", "1234": "LM Studio", "20128": "OmniRoute"}
 
 
-TOOL_LIMITS = (0, 5, 10, 20, 40)   # 0 = pas de consigne : Hermes garde sa limite (agent.max_turns de config.yaml)
+TOOL_LIMITS = (0, 5, 10, 20, 40)  # 0 = pas de consigne : Hermes garde sa limite (agent.max_turns de config.yaml)
 
 
 def search_guidance(settings):
@@ -644,7 +684,7 @@ def search_guidance(settings):
 def is_v1(version):
     """Hermes 1.0 ou plus : questions au joueur (clarify) et précisions pendant une réponse (steer)."""
     m = re.match(r"\s*v?(\d+)", str(version or ""))
-    return bool(m) and 1 <= int(m.group(1)) < 100          # les anciennes versions datées (2026.9.24) : non
+    return bool(m) and 1 <= int(m.group(1)) < 100  # les anciennes versions datées (2026.9.24) : non
 
 
 def engine_name(base_url):
@@ -660,8 +700,10 @@ def list_models(info, opener=None, timeout=4):
     root = base[:-3] if base.endswith("/v1") else base
     opener = opener or urllib.request.urlopen
     names, error = [], ""
-    for url, pick in ((base + "/models", lambda d: [m.get("id", "") for m in d.get("data", [])]),
-                      (root + "/api/tags", lambda d: [m.get("name", "") for m in d.get("models", [])])):
+    for url, pick in (
+        (base + "/models", lambda d: [m.get("id", "") for m in d.get("data", [])]),
+        (root + "/api/tags", lambda d: [m.get("name", "") for m in d.get("models", [])]),
+    ):
         try:
             with opener(urllib.request.Request(url, headers={"Accept": "application/json"}), timeout=timeout) as r:
                 names = [n for n in pick(json.loads(r.read().decode("utf-8"))) if n]
@@ -677,22 +719,40 @@ def _tool_label(name, preview):
     name = str(name or "outil")
     if name.startswith("mcp_"):
         name = (name.split(MCP_NAME + "_", 1)[-1] if MCP_NAME in name else name[4:]).lstrip("_")
-    labels = {"web_search": "Recherche web", "web_extract": "Lecture d'une page", "skill_view": "Skill",
-              "memory": "Mémoire", "session_search": "Anciennes conversations", "vision_analyze": "Analyse d'image",
-              "wow_character": "Données : personnage", "wow_quests": "Données : quêtes",
-              "wow_inventory": "Données : objets", "wow_professions": "Données : métiers",
-              "wow_talents": "Données : talents", "wow_progress": "Données : progression",
-              "wow_collections": "Données : collections", "wow_bestiary": "Données : bestiaire",
-              "wow_recent_activity": "Données : activité", "wow_status": "Données : fraîcheur",
-              "wow_routine": "Données : semaine", "wow_combat_reports": "Données : bilans de combat", "wow_knowledge_search": "Connaissances : recherche",
-              "wow_knowledge_save": "Connaissances : enregistrement", "wow_players": "Données : carnet",
-              "wow_auction_prices": "Données : hôtel des ventes", "wow_waypoints": "Données : points de route",
-              "wow_damage_meter": "Données : compteur", "wow_orihime": "Données : Orihime",
-              "wow_orihime_propose": "Orihime : proposition d'alerte",
-              "terminal": "Commande", "browser_navigate": "Navigateur",
-              "tool_search": "Cherche le bon outil", "tool_describe": "Lit le mode d'emploi d'un outil"}
+    labels = {
+        "web_search": "Recherche web",
+        "web_extract": "Lecture d'une page",
+        "skill_view": "Skill",
+        "memory": "Mémoire",
+        "session_search": "Anciennes conversations",
+        "vision_analyze": "Analyse d'image",
+        "wow_character": "Données : personnage",
+        "wow_quests": "Données : quêtes",
+        "wow_inventory": "Données : objets",
+        "wow_professions": "Données : métiers",
+        "wow_talents": "Données : talents",
+        "wow_progress": "Données : progression",
+        "wow_collections": "Données : collections",
+        "wow_bestiary": "Données : bestiaire",
+        "wow_recent_activity": "Données : activité",
+        "wow_status": "Données : fraîcheur",
+        "wow_routine": "Données : semaine",
+        "wow_combat_reports": "Données : bilans de combat",
+        "wow_knowledge_search": "Connaissances : recherche",
+        "wow_knowledge_save": "Connaissances : enregistrement",
+        "wow_players": "Données : carnet",
+        "wow_auction_prices": "Données : hôtel des ventes",
+        "wow_waypoints": "Données : points de route",
+        "wow_damage_meter": "Données : compteur",
+        "wow_orihime": "Données : Orihime",
+        "wow_orihime_propose": "Orihime : proposition d'alerte",
+        "terminal": "Commande",
+        "browser_navigate": "Navigateur",
+        "tool_search": "Cherche le bon outil",
+        "tool_describe": "Lit le mode d'emploi d'un outil",
+    }
     label = labels.get(name, name)
-    if name in ("tool_search", "tool_describe"):    # Hermes 1.0 : aperçu en anglais, inutile au joueur
+    if name in ("tool_search", "tool_describe"):  # Hermes 1.0 : aperçu en anglais, inutile au joueur
         return label
     preview = re.sub(r"\s+", " ", str(preview or "")).strip()
     return f"{label} : {preview[:90]}" if preview else label
@@ -780,13 +840,24 @@ def register_mcp(info, python=None, runner=subprocess.run):
     _backup(os.path.join(info.home, "config.yaml"))
     python = python or sys.executable
     if python.lower().endswith("pythonw.exe"):
-        python = python[:-5] + ".exe"           # le serveur MCP parle sur la sortie standard
+        python = python[:-5] + ".exe"  # le serveur MCP parle sur la sortie standard
     args = [st["exe"], "mcp", "add", MCP_NAME, "--command", python, "--args", "-I", MCP_SCRIPT]
-    result = runner(args, input="y\n", capture_output=True, text=True, encoding="utf-8", errors="replace",
-                    timeout=300, creationflags=NO_WINDOW)
+    result = runner(
+        args,
+        input="y\n",
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=300,
+        creationflags=NO_WINDOW,
+    )
     st = info.refresh(force=True)
     if st.get("mcp"):
-        return True, "Outils de jeu ajoutés à Hermes (14 outils : 12 en lecture seule sur le jeu, 2 pour la base de connaissances du coach)."
+        return (
+            True,
+            "Outils de jeu ajoutés à Hermes (14 outils : 12 en lecture seule sur le jeu, 2 pour la base de connaissances du coach).",
+        )
     tail = ((result.stdout or "") + (result.stderr or "")).strip().splitlines()[-3:]
     return False, "Échec de « hermes mcp add » : " + " / ".join(tail)
 
@@ -797,8 +868,15 @@ def restart_gateway(info, runner=subprocess.run, wait=60):
     st = info.refresh(force=True)
     if not st.get("exe"):
         return False, "Commande hermes introuvable."
-    result = runner([st["exe"], "gateway", "restart"], capture_output=True, text=True, encoding="utf-8",
-                    errors="replace", timeout=180, creationflags=NO_WINDOW)
+    result = runner(
+        [st["exe"], "gateway", "restart"],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=180,
+        creationflags=NO_WINDOW,
+    )
     end = time.monotonic() + wait
     while time.monotonic() < end:
         st = info.refresh(force=True)
@@ -806,8 +884,10 @@ def restart_gateway(info, runner=subprocess.run, wait=60):
             break
         time.sleep(1)
     if st.get("api_up"):
-        return True, ("Passerelle relancée : API en marche. Si l'application Hermes était ouverte, fermez-la et "
-                      "rouvrez-la (elle a perdu sa connexion).")
+        return True, (
+            "Passerelle relancée : API en marche. Si l'application Hermes était ouverte, fermez-la et "
+            "rouvrez-la (elle a perdu sa connexion)."
+        )
     if st.get("gateway"):
         return True, "Passerelle relancée."
     tail = ((result.stdout or "") + (result.stderr or "")).strip().splitlines()[-2:]
@@ -820,16 +900,32 @@ def open_desktop(info, runner=subprocess.Popen):
     path = info.desktop_app()
     if not path:
         return False, "Application Hermes introuvable."
-    flags = (getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
-             | getattr(subprocess, "CREATE_BREAKAWAY_FROM_JOB", 0))
+    flags = (
+        getattr(subprocess, "DETACHED_PROCESS", 0)
+        | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+        | getattr(subprocess, "CREATE_BREAKAWAY_FROM_JOB", 0)
+    )
     try:
-        runner([path], cwd=os.path.dirname(path), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-               stderr=subprocess.DEVNULL, close_fds=True, creationflags=flags)
+        runner(
+            [path],
+            cwd=os.path.dirname(path),
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            close_fds=True,
+            creationflags=flags,
+        )
     except OSError:
-        try:          # pas le droit de sortir du « job » du lanceur : sans cette option
-            runner([path], cwd=os.path.dirname(path), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                   stderr=subprocess.DEVNULL, close_fds=True,
-                   creationflags=flags & ~getattr(subprocess, "CREATE_BREAKAWAY_FROM_JOB", 0))
+        try:  # pas le droit de sortir du « job » du lanceur : sans cette option
+            runner(
+                [path],
+                cwd=os.path.dirname(path),
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                close_fds=True,
+                creationflags=flags & ~getattr(subprocess, "CREATE_BREAKAWAY_FROM_JOB", 0),
+            )
         except OSError as e:
             return False, f"Ouverture de Hermes impossible : {e}"
     return True, "Application Hermes ouverte."

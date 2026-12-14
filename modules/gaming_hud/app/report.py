@@ -5,6 +5,7 @@ Le brouillon est copié dans le presse-papier et le formulaire des Issues GitHub
 le joueur relit, complète et envoie lui-même. Rien n'est envoyé par l'appli. Le brouillon ne contient ni chemin
 de dossier (qui peut contenir le nom de la session Windows), ni nom de personnage, de royaume ou de compte.
 """
+
 import os
 import platform
 import sys

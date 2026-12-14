@@ -3,10 +3,11 @@ Fenêtre overlay (Windows) : sans bordure, au premier plan, transparente.
 Le fond est une couleur-clé : les pixels de cette couleur sont transparents ET laissent passer les clics vers WoW.
 Tout est protégé : hors Windows (ou en cas d'erreur) les fonctions ne font rien et l'appli reste utilisable en fenêtre.
 """
+
 import sys
 
 IS_WINDOWS = sys.platform.startswith("win")
-COLOR_KEY = (255, 0, 255)          # magenta : couleur transparente
+COLOR_KEY = (255, 0, 255)  # magenta : couleur transparente
 
 _GWL_EXSTYLE = -20
 _WS_EX_LAYERED = 0x00080000
@@ -20,6 +21,7 @@ _SW_HIDE, _SW_SHOWNOACTIVATE, _SW_SHOW = 0, 4, 5
 def _user32():
     import ctypes
     from ctypes import wintypes
+
     user32 = ctypes.windll.user32
     # types explicites : sans eux, les identifiants de fenêtre 64 bits seraient tronqués
     user32.GetWindowLongW.argtypes = [wintypes.HWND, ctypes.c_int]
@@ -27,8 +29,15 @@ def _user32():
     user32.SetWindowLongW.argtypes = [wintypes.HWND, ctypes.c_int, ctypes.c_long]
     user32.SetWindowLongW.restype = ctypes.c_long
     user32.SetLayeredWindowAttributes.argtypes = [wintypes.HWND, wintypes.COLORREF, wintypes.BYTE, wintypes.DWORD]
-    user32.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int, ctypes.c_int,
-                                    ctypes.c_int, wintypes.UINT]
+    user32.SetWindowPos.argtypes = [
+        wintypes.HWND,
+        wintypes.HWND,
+        ctypes.c_int,
+        ctypes.c_int,
+        ctypes.c_int,
+        ctypes.c_int,
+        wintypes.UINT,
+    ]
     user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
     user32.FindWindowW.argtypes = [wintypes.LPCWSTR, wintypes.LPCWSTR]
     user32.FindWindowW.restype = wintypes.HWND
@@ -39,6 +48,7 @@ def window_handle():
     """Identifiant de la fenêtre pygame (ou None)."""
     try:
         import pygame
+
         return pygame.display.get_wm_info().get("window")
     except Exception:
         return None
@@ -62,20 +72,25 @@ def list_monitors():
         try:
             import ctypes
             from ctypes import wintypes
+
             user32 = ctypes.windll.user32
-            proc_type = ctypes.WINFUNCTYPE(ctypes.c_int, wintypes.HANDLE, wintypes.HDC, ctypes.POINTER(wintypes.RECT), wintypes.LPARAM)
+            proc_type = ctypes.WINFUNCTYPE(
+                ctypes.c_int, wintypes.HANDLE, wintypes.HDC, ctypes.POINTER(wintypes.RECT), wintypes.LPARAM
+            )
 
             def callback(_hmon, _hdc, rect, _data):
                 r = rect.contents
                 monitors.append((r.left, r.top, r.right - r.left, r.bottom - r.top))
                 return 1
+
             user32.EnumDisplayMonitors(None, None, proc_type(callback), 0)
-            monitors.sort(key=lambda m: (m[0] != 0 or m[1] != 0, m[0], m[1]))     # écran principal (0,0) en premier
+            monitors.sort(key=lambda m: (m[0] != 0 or m[1] != 0, m[0], m[1]))  # écran principal (0,0) en premier
         except Exception:
             monitors = []
     if not monitors:
         try:
             import pygame
+
             x = 0
             for width, height in pygame.display.get_desktop_sizes():
                 monitors.append((x, 0, width, height))
@@ -90,7 +105,6 @@ def apply_overlay_style(hwnd, opacity_percent=100, topmost=True):
     if not (IS_WINDOWS and hwnd):
         return False
     try:
-        from ctypes import wintypes
         user32 = _user32()
         style = user32.GetWindowLongW(hwnd, _GWL_EXSTYLE)
         user32.SetWindowLongW(hwnd, _GWL_EXSTYLE, style | _WS_EX_LAYERED)
@@ -121,9 +135,11 @@ def set_topmost(hwnd, topmost):
         return
     try:
         from ctypes import wintypes
+
         user32 = _user32()
-        user32.SetWindowPos(hwnd, wintypes.HWND(-1 if topmost else -2), 0, 0, 0, 0,
-                            _SWP_NOMOVE | _SWP_NOSIZE | _SWP_NOACTIVATE)
+        user32.SetWindowPos(
+            hwnd, wintypes.HWND(-1 if topmost else -2), 0, 0, 0, 0, _SWP_NOMOVE | _SWP_NOSIZE | _SWP_NOACTIVATE
+        )
     except Exception:
         pass
 
@@ -144,6 +160,7 @@ def find_game_rect():
     try:
         import ctypes
         from ctypes import wintypes
+
         user32 = _user32()
         for window_class in ("GxWindowClass", "GxWindowClassD3d"):
             hwnd = user32.FindWindowW(window_class, None)

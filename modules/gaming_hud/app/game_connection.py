@@ -1,13 +1,16 @@
 """
 Connexion aux données WoW via les SavedVariables (addon HermesAssistant)
 """
+
 import glob
 import os
 import time
 
-from addon_account import DB_VARIABLE as ACCOUNT_VARIABLE, normalize_account
+from addon_account import DB_VARIABLE as ACCOUNT_VARIABLE
+from addon_account import normalize_account
+from lua_parser import LuaParseError, parse_lua_file
+
 from config import WoWConfig
-from lua_parser import parse_lua_file, LuaParseError
 
 
 def _format_age(seconds):
@@ -37,7 +40,7 @@ def _dict_list(value):
     return [_as_dict(v) for v in _as_list(value)]
 
 
-FS, RS = "\u00a6", "\u00b6"   # séparateurs ¦ (champs) et ¶ (enregistrements) des listes compactes de l'addon
+FS, RS = "\u00a6", "\u00b6"  # séparateurs ¦ (champs) et ¶ (enregistrements) des listes compactes de l'addon
 
 
 def _records(value, width=0):
@@ -63,83 +66,170 @@ def _int(value, default=0):
 
 def _normalize_achv(raw):
     raw = _as_dict(raw)
-    cats = [{"id": _int(f[0]), "name": f[1], "parent": _int(f[2], -1), "total": _int(f[3]), "done": _int(f[4])}
-            for f in _records(raw.get("cats"), 5)]
+    cats = [
+        {"id": _int(f[0]), "name": f[1], "parent": _int(f[2], -1), "total": _int(f[3]), "done": _int(f[4])}
+        for f in _records(raw.get("cats"), 5)
+    ]
     lists = {}
     for key, value in _as_dict(raw.get("list")).items():
-        lists[str(key)] = [{"id": _int(f[0]), "name": f[1], "points": _int(f[2]), "done": f[3] == "1",
-                            "date": f[4], "desc": f[5]} for f in _records(value, 6)]
+        lists[str(key)] = [
+            {"id": _int(f[0]), "name": f[1], "points": _int(f[2]), "done": f[3] == "1", "date": f[4], "desc": f[5]}
+            for f in _records(value, 6)
+        ]
     return {"updated": raw.get("updated", 0), "cats": cats, "list": lists}
 
 
 def _normalize_stats(raw):
     raw = _as_dict(raw)
     cats = [{"id": _int(f[0]), "name": f[1], "parent": _int(f[2], -1)} for f in _records(raw.get("cats"), 3)]
-    lists = {str(k): [{"id": _int(f[0]), "name": f[1], "value": f[2]} for f in _records(v, 3)]
-             for k, v in _as_dict(raw.get("list")).items()}
+    lists = {
+        str(k): [{"id": _int(f[0]), "name": f[1], "value": f[2]} for f in _records(v, 3)]
+        for k, v in _as_dict(raw.get("list")).items()
+    }
     return {"updated": raw.get("updated", 0), "cats": cats, "list": lists}
 
 
 def _normalize_mounts(raw):
     raw = _as_dict(raw)
-    return {"updated": raw.get("updated", 0),
-            "list": [{"id": _int(f[0]), "spellID": _int(f[1]), "name": f[2], "collected": f[3] == "1",
-                      "sourceType": _int(f[4]), "favorite": f[5] == "1", "source": f[6], "desc": f[7]}
-                     for f in _records(raw.get("list"), 8)]}
+    return {
+        "updated": raw.get("updated", 0),
+        "list": [
+            {
+                "id": _int(f[0]),
+                "spellID": _int(f[1]),
+                "name": f[2],
+                "collected": f[3] == "1",
+                "sourceType": _int(f[4]),
+                "favorite": f[5] == "1",
+                "source": f[6],
+                "desc": f[7],
+            }
+            for f in _records(raw.get("list"), 8)
+        ],
+    }
 
 
 def _normalize_pets(raw):
     raw = _as_dict(raw)
-    return {"updated": raw.get("updated", 0),
-            "list": [{"id": _int(f[0]), "name": f[1], "owned": _int(f[2]), "level": _int(f[3]),
-                      "rarity": _int(f[4]), "type": _int(f[5]), "creature": _int(f[6]), "source": f[7],
-                      "desc": f[8], "battle": f[9] == "1"} for f in _records(raw.get("list"), 10)]}
+    return {
+        "updated": raw.get("updated", 0),
+        "list": [
+            {
+                "id": _int(f[0]),
+                "name": f[1],
+                "owned": _int(f[2]),
+                "level": _int(f[3]),
+                "rarity": _int(f[4]),
+                "type": _int(f[5]),
+                "creature": _int(f[6]),
+                "source": f[7],
+                "desc": f[8],
+                "battle": f[9] == "1",
+            }
+            for f in _records(raw.get("list"), 10)
+        ],
+    }
 
 
 def _normalize_toys(raw):
     raw = _as_dict(raw)
-    return {"updated": raw.get("updated", 0),
-            "list": [{"id": _int(f[0]), "name": f[1], "owned": f[2] == "1", "quality": _int(f[3], 1)}
-                     for f in _records(raw.get("list"), 4)]}
+    return {
+        "updated": raw.get("updated", 0),
+        "list": [
+            {"id": _int(f[0]), "name": f[1], "owned": f[2] == "1", "quality": _int(f[3], 1)}
+            for f in _records(raw.get("list"), 4)
+        ],
+    }
 
 
 def _normalize_heirlooms(raw):
     raw = _as_dict(raw)
-    return {"updated": raw.get("updated", 0),
-            "list": [{"id": _int(f[0]), "name": f[1], "owned": f[2] == "1", "slot": f[3], "source": f[4]}
-                     for f in _records(raw.get("list"), 5)]}
+    return {
+        "updated": raw.get("updated", 0),
+        "list": [
+            {"id": _int(f[0]), "name": f[1], "owned": f[2] == "1", "slot": f[3], "source": f[4]}
+            for f in _records(raw.get("list"), 5)
+        ],
+    }
 
 
 def _normalize_decor(raw):
     """Décors du logis (addon 1.11) : compteurs du jeu + liste (stockés / placés)."""
     raw = _as_dict(raw)
-    return {"updated": raw.get("updated", 0), "owned": _int(raw.get("owned")), "exempt": _int(raw.get("exempt")),
-            "max": _int(raw.get("max")),
-            "list": [{"id": _int(f[0]), "name": f[1], "stored": _int(f[2]), "placed": _int(f[3]),
-                      "quality": _int(f[4], 1), "redeemable": _int(f[5]), "source": f[6], "record": _int(f[7])}
-                     for f in _records(raw.get("list"), 8)]}
+    return {
+        "updated": raw.get("updated", 0),
+        "owned": _int(raw.get("owned")),
+        "exempt": _int(raw.get("exempt")),
+        "max": _int(raw.get("max")),
+        "list": [
+            {
+                "id": _int(f[0]),
+                "name": f[1],
+                "stored": _int(f[2]),
+                "placed": _int(f[3]),
+                "quality": _int(f[4], 1),
+                "redeemable": _int(f[5]),
+                "source": f[6],
+                "record": _int(f[7]),
+            }
+            for f in _records(raw.get("list"), 8)
+        ],
+    }
 
 
 def _normalize_transmog(raw):
     raw = _as_dict(raw)
-    cats = [{"id": _int(f[0]), "name": f[1], "weapon": f[2] == "1", "collected": _int(f[3]), "total": _int(f[4])}
-            for f in _records(raw.get("cats"), 5)]
-    items = {str(cat): [{"source": _int(f[0]), "id": _int(f[1]), "name": f[2], "quality": _int(f[3], 1),
-                         "classID": _int(f[4]), "subClassID": _int(f[5]), "equipLoc": f[6]}
-                        for f in _records(value, 7)]
-             for cat, value in _as_dict(raw.get("items")).items()}
-    sets = [{"id": _int(f[0]), "name": f[1], "label": f[2], "classMask": _int(f[3]), "expansion": _int(f[4]),
-             "have": _int(f[5]), "total": _int(f[6])} for f in _records(raw.get("sets"), 7)]
-    return {"updated": raw.get("updated", 0), "setsUpdated": raw.get("setsUpdated", 0),
-            "cats": cats, "items": items, "sets": sets}
+    cats = [
+        {"id": _int(f[0]), "name": f[1], "weapon": f[2] == "1", "collected": _int(f[3]), "total": _int(f[4])}
+        for f in _records(raw.get("cats"), 5)
+    ]
+    items = {
+        str(cat): [
+            {
+                "source": _int(f[0]),
+                "id": _int(f[1]),
+                "name": f[2],
+                "quality": _int(f[3], 1),
+                "classID": _int(f[4]),
+                "subClassID": _int(f[5]),
+                "equipLoc": f[6],
+            }
+            for f in _records(value, 7)
+        ]
+        for cat, value in _as_dict(raw.get("items")).items()
+    }
+    sets = [
+        {
+            "id": _int(f[0]),
+            "name": f[1],
+            "label": f[2],
+            "classMask": _int(f[3]),
+            "expansion": _int(f[4]),
+            "have": _int(f[5]),
+            "total": _int(f[6]),
+        }
+        for f in _records(raw.get("sets"), 7)
+    ]
+    return {
+        "updated": raw.get("updated", 0),
+        "setsUpdated": raw.get("setsUpdated", 0),
+        "cats": cats,
+        "items": items,
+        "sets": sets,
+    }
 
 
 def _normalize_bank(raw):
     """Banque de bataillon : {updated, money, tabs: [{name, items}]}"""
     raw = _as_dict(raw)
-    return {"updated": raw.get("updated", 0), "money": raw.get("money", 0),
-            "tabs": [{"name": _as_dict(t).get("name", ""), "items": _dict_list(_as_dict(t).get("items"))}
-                     for t in _as_list(raw.get("tabs"))]}
+    return {
+        "updated": raw.get("updated", 0),
+        "money": raw.get("money", 0),
+        "tabs": [
+            {"name": _as_dict(t).get("name", ""), "items": _dict_list(_as_dict(t).get("items"))}
+            for t in _as_list(raw.get("tabs"))
+        ],
+    }
 
 
 def _normalize_guild_bank(raw):
@@ -148,8 +238,14 @@ def _normalize_guild_bank(raw):
     tabs = []
     for key, tab in sorted(_as_dict(raw.get("tabs")).items(), key=lambda kv: _int(kv[0])):
         tab = _as_dict(tab)
-        tabs.append({"index": _int(key), "name": tab.get("name", ""), "updated": tab.get("updated", 0),
-                     "items": _dict_list(tab.get("items"))})
+        tabs.append(
+            {
+                "index": _int(key),
+                "name": tab.get("name", ""),
+                "updated": tab.get("updated", 0),
+                "items": _dict_list(tab.get("items")),
+            }
+        )
     return {"guild": raw.get("guild", ""), "money": raw.get("money", 0), "updated": raw.get("updated", 0), "tabs": tabs}
 
 
@@ -178,20 +274,34 @@ def _normalize_lockouts(raw):
 
 def _normalize_vault(raw):
     raw = _as_dict(raw)
-    return {"activities": _dict_list(raw.get("activities")), "canClaim": bool(raw.get("canClaim")),
-            "hasRewards": bool(raw.get("hasRewards"))}
+    return {
+        "activities": _dict_list(raw.get("activities")),
+        "canClaim": bool(raw.get("canClaim")),
+        "hasRewards": bool(raw.get("hasRewards")),
+    }
 
 
 def _normalize_mythic(raw):
     """Mythique+ (addon 1.7) : cote, clé en poche, meilleurs résultats par donjon, clés de la semaine."""
     raw = _as_dict(raw)
     key = _as_dict(raw.get("keystone"))
-    return {"score": _int(raw.get("score")),
-            "keystone": {"name": str(key.get("name", "")), "level": _int(key.get("level"))} if key.get("level") else None,
-            "dungeons": [{"name": str(d.get("name", "")), "level": _int(d.get("level")), "score": _int(d.get("score")),
-                          "inTime": bool(d.get("inTime"))} for d in _dict_list(raw.get("dungeons"))],
-            "week": [{"name": str(r.get("name", "")), "level": _int(r.get("level")), "completed": bool(r.get("completed"))}
-                     for r in _dict_list(raw.get("week"))]}
+    return {
+        "score": _int(raw.get("score")),
+        "keystone": {"name": str(key.get("name", "")), "level": _int(key.get("level"))} if key.get("level") else None,
+        "dungeons": [
+            {
+                "name": str(d.get("name", "")),
+                "level": _int(d.get("level")),
+                "score": _int(d.get("score")),
+                "inTime": bool(d.get("inTime")),
+            }
+            for d in _dict_list(raw.get("dungeons"))
+        ],
+        "week": [
+            {"name": str(r.get("name", "")), "level": _int(r.get("level")), "completed": bool(r.get("completed"))}
+            for r in _dict_list(raw.get("week"))
+        ],
+    }
 
 
 def _normalize_talents(raw):
@@ -200,13 +310,15 @@ def _normalize_talents(raw):
         "points": raw.get("points", 0),
         "loadout": raw.get("loadout", "") if isinstance(raw.get("loadout"), str) else "",
         "hero": raw.get("hero", ""),
-        "trees": raw.get("trees", "") if isinstance(raw.get("trees"), str) else "",   # Classic / TBC : 3 arbres
+        "trees": raw.get("trees", "") if isinstance(raw.get("trees"), str) else "",  # Classic / TBC : 3 arbres
         "nodes": _dict_list(raw.get("nodes")),
-        "tabs": _dict_list(raw.get("tabs")),                 # Classic / TBC : nom, points et icône de chaque arbre
-        "tree": _normalize_trait_tree(raw.get("tree")),      # Retail : arbre complet (nœuds, liens, héros)
-        "glyphs": _dict_list(raw.get("glyphs")),             # MoP : glyphes majeurs (1) et mineurs (2)
-        "runes": [dict(_as_dict(s), runes=_dict_list(_as_dict(s).get("runes")))   # Season of Discovery
-                  for s in _as_list(raw.get("runes"))],
+        "tabs": _dict_list(raw.get("tabs")),  # Classic / TBC : nom, points et icône de chaque arbre
+        "tree": _normalize_trait_tree(raw.get("tree")),  # Retail : arbre complet (nœuds, liens, héros)
+        "glyphs": _dict_list(raw.get("glyphs")),  # MoP : glyphes majeurs (1) et mineurs (2)
+        "runes": [
+            dict(_as_dict(s), runes=_dict_list(_as_dict(s).get("runes")))  # Season of Discovery
+            for s in _as_list(raw.get("runes"))
+        ],
     }
 
 
@@ -216,24 +328,42 @@ def _normalize_trait_tree(raw):
     for node in _as_list(raw.get("nodes")):
         node = _as_dict(node)
         if node.get("id"):
-            nodes.append(dict(node, entries=_dict_list(node.get("entries")),
-                              edges=[e for e in _as_list(node.get("edges")) if isinstance(e, int)]))
-    return {"nodes": nodes, "heroID": raw.get("heroID", 0) or 0, "subs": _dict_list(raw.get("subs")),
-            "currency": _dict_list(raw.get("currency")),     # points de chaque arbre (simulateur)
-            "gates": _dict_list(raw.get("gates"))}           # paliers : N points dépensés plus haut
+            nodes.append(
+                dict(
+                    node,
+                    entries=_dict_list(node.get("entries")),
+                    edges=[e for e in _as_list(node.get("edges")) if isinstance(e, int)],
+                )
+            )
+    return {
+        "nodes": nodes,
+        "heroID": raw.get("heroID", 0) or 0,
+        "subs": _dict_list(raw.get("subs")),
+        "currency": _dict_list(raw.get("currency")),  # points de chaque arbre (simulateur)
+        "gates": _dict_list(raw.get("gates")),
+    }  # paliers : N points dépensés plus haut
 
 
 def _normalize_spellbook(raw):
-    return [{"name": _as_dict(line).get("name", ""), "spells": _dict_list(_as_dict(line).get("spells")),
-             "icon": _as_dict(line).get("icon") or 0, "iconName": _as_dict(line).get("iconName") or ""}
-            for line in _as_list(raw)]
+    return [
+        {
+            "name": _as_dict(line).get("name", ""),
+            "spells": _dict_list(_as_dict(line).get("spells")),
+            "icon": _as_dict(line).get("icon") or 0,
+            "iconName": _as_dict(line).get("iconName") or "",
+        }
+        for line in _as_list(raw)
+    ]
 
 
 def _normalize_achievements(raw):
     raw = _as_dict(raw)
     return {
-        "points": raw.get("points", 0), "completed": raw.get("completed", 0), "total": raw.get("total", 0),
-        "categories": _dict_list(raw.get("categories")), "recent": _dict_list(raw.get("recent")),
+        "points": raw.get("points", 0),
+        "completed": raw.get("completed", 0),
+        "total": raw.get("total", 0),
+        "categories": _dict_list(raw.get("categories")),
+        "recent": _dict_list(raw.get("recent")),
     }
 
 
@@ -241,11 +371,23 @@ def _normalize_collections(raw):
     raw = _as_dict(raw)
     mounts = _as_dict(raw.get("mounts"))
     return {
-        "mounts": {"total": mounts.get("total", 0), "collected": mounts.get("collected", 0),
-                   "list": _dict_list(mounts.get("list"))},
-        "pets": {"total": _as_dict(raw.get("pets")).get("total", 0), "owned": _as_dict(raw.get("pets")).get("owned", 0)},
-        "toys": {"total": _as_dict(raw.get("toys")).get("total", 0), "collected": _as_dict(raw.get("toys")).get("collected", 0)},
-        "heirlooms": {"total": _as_dict(raw.get("heirlooms")).get("total", 0), "known": _as_dict(raw.get("heirlooms")).get("known", 0)},
+        "mounts": {
+            "total": mounts.get("total", 0),
+            "collected": mounts.get("collected", 0),
+            "list": _dict_list(mounts.get("list")),
+        },
+        "pets": {
+            "total": _as_dict(raw.get("pets")).get("total", 0),
+            "owned": _as_dict(raw.get("pets")).get("owned", 0),
+        },
+        "toys": {
+            "total": _as_dict(raw.get("toys")).get("total", 0),
+            "collected": _as_dict(raw.get("toys")).get("collected", 0),
+        },
+        "heirlooms": {
+            "total": _as_dict(raw.get("heirlooms")).get("total", 0),
+            "known": _as_dict(raw.get("heirlooms")).get("known", 0),
+        },
         "warbandMoney": raw.get("warbandMoney", 0),
     }
 
@@ -271,9 +413,9 @@ class GameConnection:
         self.account_path = os.path.join(self.wow_path, "WTF", "Account")
         self.file_path = None
         self.file_mtime = 0.0
-        self.data = {}          # infos du personnage (compatibilité avec l'ancienne version)
-        self.snapshot = {}      # toutes les données normalisées
-        self.account = normalize_account(None)   # carnet, prix, GPS, compteur (privé : hors instantané)
+        self.data = {}  # infos du personnage (compatibilité avec l'ancienne version)
+        self.snapshot = {}  # toutes les données normalisées
+        self.account = normalize_account(None)  # carnet, prix, GPS, compteur (privé : hors instantané)
         self.last_error = ""
         self._parsed_path = None
         self._parsed_mtime = None
@@ -356,7 +498,7 @@ class GameConnection:
             return False
 
         try:
-            with open(path, "r", encoding="utf-8", errors="replace") as f:
+            with open(path, encoding="utf-8", errors="replace") as f:
                 parsed = parse_lua_file(f.read())
         except (OSError, LuaParseError, IndexError, ValueError) as e:
             # Fichier peut-être en cours d'écriture : on retentera au prochain tour
@@ -390,7 +532,7 @@ class GameConnection:
         out = []
         for version, path in self.saved_files():
             try:
-                with open(path, "r", encoding="utf-8", errors="replace") as f:
+                with open(path, encoding="utf-8", errors="replace") as f:
                     parsed = parse_lua_file(f.read())
                 snapshot, _error = build_snapshot(parsed, os.path.getmtime(path))
             except (OSError, LuaParseError, IndexError, ValueError):
@@ -428,9 +570,10 @@ def build_snapshot(parsed, mtime):
     """(instantané normalisé, "") ou (None, message d'erreur) à partir du fichier de l'addon déjà lu."""
     db = parsed.get(WoWConfig.DB_VARIABLE)
     if not isinstance(db, dict):
-        return None, (f"Variable {WoWConfig.DB_VARIABLE} absente du fichier "
-                      f"(vérifie la ligne '## SavedVariables' du .toc)")
-    char = _as_dict(db.get("characterData", db))   # ancien format plat toléré
+        return None, (
+            f"Variable {WoWConfig.DB_VARIABLE} absente du fichier (vérifie la ligne '## SavedVariables' du .toc)"
+        )
+    char = _as_dict(db.get("characterData", db))  # ancien format plat toléré
     if not char.get("name"):
         return None, "Fichier trouvé mais sans données de personnage (fais /reload en jeu)"
     inventory = _as_dict(db.get("inventory"))
@@ -463,8 +606,9 @@ def build_snapshot(parsed, mtime):
         "versatility": char.get("versatility", 0),
         "updated": char.get("updated", 0),
         # Retail : personnalisation (visage, coiffure…) retenue par l'addon au passage chez le barbier
-        "customization": dict(_as_dict(char.get("customization")),
-                              options=_dict_list(_as_dict(char.get("customization")).get("options"))),
+        "customization": dict(
+            _as_dict(char.get("customization")), options=_dict_list(_as_dict(char.get("customization")).get("options"))
+        ),
     }
     snapshot = {
         "character": data,
@@ -478,9 +622,11 @@ def build_snapshot(parsed, mtime):
             "completedTotal": quests.get("completedTotal", 0),
             "max": quests.get("max", 35),
             "list": [
-                dict(_as_dict(q),
-                     objectives=[_as_dict(o) for o in _as_list(_as_dict(q).get("objectives"))],
-                     rewards=[_as_dict(r) for r in _as_list(_as_dict(q).get("rewards"))])
+                dict(
+                    _as_dict(q),
+                    objectives=[_as_dict(o) for o in _as_list(_as_dict(q).get("objectives"))],
+                    rewards=[_as_dict(r) for r in _as_list(_as_dict(q).get("rewards"))],
+                )
                 for q in _as_list(quests.get("list"))
             ],
         },

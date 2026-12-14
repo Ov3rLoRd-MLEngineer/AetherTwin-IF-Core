@@ -1,43 +1,43 @@
 """
 Point d'entrée de WoW Assistant
 """
+
 import os
 import sys
 import threading
 import time
 
-import pygame
-
-from config import BASE_DIR, WoWConfig
-from character import Character
-from quests import QuestTracker
-from routine import RoutineStore
-from craft import CraftSystem
-from inventory import Inventory
-from history import ActivityLog, History, snapshot_state
-from gamedata import GameData, make_context
-from game_connection import GameConnection
-from ui import UI
-import overlay as ov
 import features
+import overlay as ov
+import pygame
 import tabs
 from bestiary import Bestiary
+from bnet import BattleNet
+from character import Character
 from combat_report import ReportBuilder
-from orihime import Orihime
-from model3d import Viewer3D
+from craft import CraftSystem
 from focus import CombatMonitor, FocusManager
+from game_connection import GameConnection
+from gamedata import GameData, make_context
+from history import ActivityLog, History, snapshot_state
 from hotkeys import Hotkeys
+from inventory import Inventory
+from llm import LLMClient
+from media import MediaStore
+from model3d import Viewer3D
+from orihime import Orihime
+from quests import QuestTracker
+from routine import RoutineStore
+from settings import Settings
+from snapcache import CharacterLibrary, SnapshotCache, version_label
+from ui import UI
 from vision import VisionManager
 from voice import VoiceManager, game_vocabulary
 from webwidget import WebHost
-from widgets_builtin import VIEW3D_ID, WEB_URL_SETTINGS
 from widgets import WidgetManager
-from widgets_builtin import ChatState, build_specs
-from settings import Settings
-from llm import LLMClient
-from snapcache import CharacterLibrary, SnapshotCache, version_label
-from bnet import BattleNet
-from media import MediaStore
+from widgets_builtin import VIEW3D_ID, WEB_URL_SETTINGS, ChatState, build_specs
+
+from config import BASE_DIR, WoWConfig
 
 
 def resolve_game_path(settings):
@@ -70,7 +70,7 @@ def route_voice_text(ui, chat, vision, manager, settings, text):
     else:
         compose = ui._modals.get("app")
         if compose and compose.get("type") == "compose" and compose.get("stage") != "wait":
-            ui._modals.pop("app", None)              # sinon elle cacherait l'onglet Hermes
+            ui._modals.pop("app", None)  # sinon elle cacherait l'onglet Hermes
         ui._switch_tab(tabs.DRAWERS.index(tabs.draw_hermes))
     if not auto:
         ui.inputs["chat_msg" if in_overlay else "hermes_msg"] = text
@@ -94,6 +94,7 @@ def main():
     activity = ActivityLog(WoWConfig.ACTIVITY_FILE)
     settings = Settings()
     import i18n
+
     i18n.load(settings.get("ui.language") or "fr")
     resolve_game_path(settings)
     connection = GameConnection()
@@ -110,12 +111,17 @@ def main():
     ui.manager = manager
     chat = ChatState(WoWConfig.CHAT_FILE, llm)
     ui.chat = chat
-    if not settings.get("guide.seen", False):          # guide de démarrage, proposé une fois (facultatif)
+    if not settings.get("guide.seen", False):  # guide de démarrage, proposé une fois (facultatif)
         import guide
+
         guide.open_guide(ui)
     # captures d'écran (vision) et voix : l'overlay est masqué un instant pendant une capture
-    vision = VisionManager(settings, hide=lambda: ui.set_overlay_visible(False),
-                           show=lambda: ui.set_overlay_visible(True), game_rect=ov.find_game_rect)
+    vision = VisionManager(
+        settings,
+        hide=lambda: ui.set_overlay_visible(False),
+        show=lambda: ui.set_overlay_visible(True),
+        game_rect=ov.find_game_rect,
+    )
     voice = VoiceManager(settings)
     # vocabulaire du moment pour la dictée : personnage, zone, titres des quêtes (mieux reconnus par Whisper)
     voice.transcriber.context = lambda: {"words": game_vocabulary(connection.snapshot)}
@@ -127,16 +133,18 @@ def main():
     focus = FocusManager(settings)
     monitor = CombatMonitor(os.path.join(WoWConfig.WOW_PATH, "Logs"), settings.get("focus.quiet_seconds", 5))
     ui.bestiary = Bestiary(os.path.join(BASE_DIR, "bestiary.json"), os.path.join(WoWConfig.WOW_PATH, "Logs"))
-    ui.reports = ReportBuilder()              # bilans de combat (boss, clés M+), mêmes lignes que le bestiaire
+    ui.reports = ReportBuilder()  # bilans de combat (boss, clés M+), mêmes lignes que le bestiaire
     ui.bestiary.listeners.append(ui.reports)
     # Orihime : lignes [Ori] du journal de discussion (lecture seule) -> Hermes, timers de boss appris
     ui.orihime = Orihime(settings, os.path.join(WoWConfig.WOW_PATH, "Logs"), speak=voice.speak)
     ui.bestiary.listeners.append(ui.orihime.timers)
-    ui.viewer3d = Viewer3D(os.path.join(BASE_DIR, "cache", "zam"))   # vue 3D facultative (Paramètres > Jeu)
+    ui.viewer3d = Viewer3D(os.path.join(BASE_DIR, "cache", "zam"))  # vue 3D facultative (Paramètres > Jeu)
     from aetherwow3d.view import EngineView, engine_available
-    if engine_available():            # vue 3D locale : fichiers du jeu installé, sans page web
-        ui.engine3d = EngineView(os.path.dirname(os.path.normpath(WoWConfig.WOW_PATH or "")),
-                                 os.path.join(BASE_DIR, "cache", "aetherwow3d"))
+
+    if engine_available():  # vue 3D locale : fichiers du jeu installé, sans page web
+        ui.engine3d = EngineView(
+            os.path.dirname(os.path.normpath(WoWConfig.WOW_PATH or "")), os.path.join(BASE_DIR, "cache", "aetherwow3d")
+        )
     hotkeys = Hotkeys()
     overlay_state = {"visible": True, "geometry": None, "checked": 0.0}
 
@@ -176,8 +184,13 @@ def main():
         monitors = ov.list_monitors()
         index = int(settings.get("overlay.app_monitor", -1))
         pos = settings.get("app.pos")
-        if isinstance(pos, (list, tuple)) and len(pos) == 2 and any(
-                mx - 50 <= pos[0] < mx + mw - 50 and my - 50 <= pos[1] < my + mh - 50 for mx, my, mw, mh in monitors):
+        if (
+            isinstance(pos, (list, tuple))
+            and len(pos) == 2
+            and any(
+                mx - 50 <= pos[0] < mx + mw - 50 and my - 50 <= pos[1] < my + mh - 50 for mx, my, mw, mh in monitors
+            )
+        ):
             ui.move_app(pos)
         elif 0 <= index < len(monitors):
             mx, my, mw, mh = monitors[index]
@@ -203,8 +216,11 @@ def main():
         manager.save()
 
     def focus_status():
-        base = ("forcé " + ("actif" if focus.manual else "inactif")) if focus.manual is not None else (
-            "automatique" if focus.auto_enabled else "automatique désactivé")
+        base = (
+            ("forcé " + ("actif" if focus.manual else "inactif"))
+            if focus.manual is not None
+            else ("automatique" if focus.auto_enabled else "automatique désactivé")
+        )
         return f"{base}  ·  journal de combat : {monitor.status}" + ("  ·  FOCUS ACTIF" if focus.active else "")
 
     def player_context():
@@ -214,12 +230,15 @@ def main():
         if state.get("character", {}).get("name"):
             try:
                 from modules.gaming_hud.adapters.wow_retail import context_from_state
+
                 return context_from_state(state)
             except ImportError:
                 pass
         c = character
-        return (f"Contexte joueur : {c.name}, niveau {c.level} {c.class_name} {c.spec}, zone {c.location or 'inconnue'}, "
-                f"niveau d'objet {c.ilvl:g}.")
+        return (
+            f"Contexte joueur : {c.name}, niveau {c.level} {c.class_name} {c.spec}, zone {c.location or 'inconnue'}, "
+            f"niveau d'objet {c.ilvl:g}."
+        )
 
     def after_attach():
         if ui.overlay_on:
@@ -301,11 +320,20 @@ def main():
             ui.set_overlay_visible(overlay_state["visible"])
 
     ui.actions = {
-        "to_overlay": enter_overlay, "to_app": enter_app, "close_overlay": leave_overlay,
-        "game_path_changed": game_path_changed, "toggle_lock": toggle_lock,
-        "cycle_focus": focus.cycle_manual, "focus_label": lambda: focus.label, "focus_status": focus_status,
-        "open_widgets": lambda: ui.open_settings("widgets"), "settings_changed": settings_changed,
-        "capture": do_capture, "mic_cycle": mic_cycle, "voice_label": voice_label, "speak": speak_answer,
+        "to_overlay": enter_overlay,
+        "to_app": enter_app,
+        "close_overlay": leave_overlay,
+        "game_path_changed": game_path_changed,
+        "toggle_lock": toggle_lock,
+        "cycle_focus": focus.cycle_manual,
+        "focus_label": lambda: focus.label,
+        "focus_status": focus_status,
+        "open_widgets": lambda: ui.open_settings("widgets"),
+        "settings_changed": settings_changed,
+        "capture": do_capture,
+        "mic_cycle": mic_cycle,
+        "voice_label": voice_label,
+        "speak": speak_answer,
         "after_attach": after_attach,
     }
     hotkeys.start(settings.get("overlay.hotkeys") or {})
@@ -329,10 +357,10 @@ def main():
         craft.load_game_recipes(snapshot.get("recipes"))
         data.load(snapshot)
         character.spec_from_trees(data.talents)
-        ui.last_snapshot = snapshot           # profil SimulationCraft (bouton « Profil Raidbots »)
+        ui.last_snapshot = snapshot  # profil SimulationCraft (bouton « Profil Raidbots »)
         try:
-            ui.routine.record(snapshot)       # routine de la semaine : résumé de ce personnage (profil Windows)
-        except Exception as e:                # noqa: BLE001 - jamais bloquant
+            ui.routine.record(snapshot)  # routine de la semaine : résumé de ce personnage (profil Windows)
+        except Exception as e:  # noqa: BLE001 - jamais bloquant
             print(f"Routine non enregistrée : {e}")
         if from_cache:
             return
@@ -341,8 +369,10 @@ def main():
         when = int(snapshot["character"].get("updated") or time.time())
         new_events = activity.process(character.key, snapshot_state(character, quests, data), when)
         activity.merge_game_log(character.key, snapshot.get("log"))
-        print(f"Données actualisées : {character} - {quests.count()} quêtes, "
-              f"{inventory.get_total_items()} objets, {len(new_events)} nouvel(s) événement(s)")
+        print(
+            f"Données actualisées : {character} - {quests.count()} quêtes, "
+            f"{inventory.get_total_items()} objets, {len(new_events)} nouvel(s) événement(s)"
+        )
 
     def load_from_game(force=False):
         """Lit le fichier du jeu, le complète avec le cache (une section vide ne remplace jamais une section connue)."""
@@ -356,7 +386,7 @@ def main():
         cache.save(merged)
         cached = merged
         library.save(merged, connection.game_version_folder())
-        viewing.clear()                        # le jeu a écrit : on revient au personnage joué
+        viewing.clear()  # le jeu a écrit : on revient au personnage joué
         return True
 
     # ------------------------------------------------------------------ personnages déjà vus (jeu fermé)
@@ -379,16 +409,23 @@ def main():
         cached = snapshot
         apply_snapshot(snapshot, from_cache=True)
         cache.save(snapshot)
-        viewing.update(key=key, name=snapshot["character"].get("name", ""),
-                       version=version_label(snapshot.get("gameVersion", "")),
-                       when=snapshot.get("fileTime") or snapshot.get("cachedAt") or 0)
+        viewing.update(
+            key=key,
+            name=snapshot["character"].get("name", ""),
+            version=version_label(snapshot.get("gameVersion", "")),
+            when=snapshot.get("fileTime") or snapshot.get("cachedAt") or 0,
+        )
         ui.notify(f"Personnage chargé : {viewing['name']}", 4)
         return True
 
     threading.Thread(target=collect_characters, daemon=True).start()
-    ui.actions.update(characters=library.entries, load_character=load_character,
-                      character_key=lambda: viewing.get("key") or (
-                          library.key(cached, connection.game_version_folder()) if cached else ""))
+    ui.actions.update(
+        characters=library.entries,
+        load_character=load_character,
+        character_key=lambda: (
+            viewing.get("key") or (library.key(cached, connection.game_version_folder()) if cached else "")
+        ),
+    )
 
     # 1) on affiche tout de suite le dernier état mémorisé (stuff, stats, sacs, métiers, quêtes...)
     if cached:
@@ -414,7 +451,7 @@ def main():
     if settings.get("overlay.start_in_overlay", False):
         enter_overlay()
     if not WoWConfig.is_wow_installed():
-        ui.open_settings("game")       # dossier du jeu introuvable : on ouvre directement la page « Jeu »
+        ui.open_settings("game")  # dossier du jeu introuvable : on ouvre directement la page « Jeu »
         ui.notify("Dossier du jeu introuvable : indique-le dans Paramètres > Jeu", 10)
 
     clock = pygame.time.Clock()
@@ -426,6 +463,7 @@ def main():
     def draw_error(exc):
         """Trace dans cache/erreurs.log et message à l'écran ; la fenêtre ouverte (modale) est refermée."""
         import traceback
+
         text = "".join(traceback.format_exception(exc))
         now = time.time()
         if text != draw_errors["last"] or now - draw_errors["at"] > 30:
@@ -457,14 +495,18 @@ def main():
             handle_voice_event(kind, payload)
         # mode Focus : combat détecté par le journal de combat du jeu
         focus.combat = monitor.update(now)
-        ui.bestiary.poll(now)             # bestiaire : suite du journal de combat, lue dans un fil
-        ui.orihime.poll(now)              # Orihime : ce que l'addon a écrit, trié avant d'être dit
+        ui.bestiary.poll(now)  # bestiaire : suite du journal de combat, lue dans un fil
+        ui.orihime.poll(now)  # Orihime : ce que l'addon a écrit, trié avant d'être dit
         ui.bestiary.set_owner(features.current_folder(), character.realm, character.name)
         ui.bestiary.set_addon(data.bestiary)
         manager.focus_active = focus.active
         # l'overlay suit la fenêtre de WoW
-        if (ui.overlay_on and settings.get("overlay.anchor_game", True) and not settings.get("overlay.span_screens", False)
-                and now - overlay_state["checked"] > 2):
+        if (
+            ui.overlay_on
+            and settings.get("overlay.anchor_game", True)
+            and not settings.get("overlay.span_screens", False)
+            and now - overlay_state["checked"] > 2
+        ):
             overlay_state["checked"] = now
             rect = ov.find_game_rect()
             if rect:
@@ -490,14 +532,23 @@ def main():
 
         status = connection.status_lines()
         if cached and not connection.file_path and cached.get("cachedAt"):
-            status = [f"Données mémorisées du {time.strftime('%d/%m/%Y %H:%M', time.localtime(cached['cachedAt']))} (fichier du jeu absent)"]
+            status = [
+                f"Données mémorisées du {time.strftime('%d/%m/%Y %H:%M', time.localtime(cached['cachedAt']))} (fichier du jeu absent)"
+            ]
         if viewing:
             where = f" ({viewing['version']})" if viewing.get("version") else ""
-            day = time.strftime('%d/%m/%Y %H:%M', time.localtime(viewing["when"])) if viewing.get("when") else "?"
-            status = [f"Personnage mémorisé : {viewing['name']}{where}, données du {day}  |  Actualiser : retour au jeu"]
+            day = time.strftime("%d/%m/%Y %H:%M", time.localtime(viewing["when"])) if viewing.get("when") else "?"
+            status = [
+                f"Personnage mémorisé : {viewing['name']}{where}, données du {day}  |  Actualiser : retour au jeu"
+            ]
         ctx = make_context(
-            character=character, quests=quests, inventory=inventory, craft=craft,
-            history=history, activity=activity, data=data,
+            character=character,
+            quests=quests,
+            inventory=inventory,
+            craft=craft,
+            history=history,
+            activity=activity,
+            data=data,
             status_lines=status,
             session=history.session_summary(character.key),
         )
@@ -505,13 +556,18 @@ def main():
             ui.draw(ctx)
             if ui.overlay_on:
                 ui.draw_overlay(ctx)
-        except Exception as exc:                    # une erreur d'affichage ne ferme jamais l'appli : notée, puis on continue
+        except Exception as exc:  # une erreur d'affichage ne ferme jamais l'appli : notée, puis on continue
             draw_error(exc)
         # widgets web : leurs fenêtres (processus isolés) suivent la position des widgets de l'overlay
-        origin = (overlay_state["geometry"][1] if overlay_state.get("geometry") else (0, 0))
-        wants = {wid: dict(state, enabled=state.get("enabled", True),
-                           url=state.get("url") or settings.get(WEB_URL_SETTINGS.get(wid, ""), ""))
-                 for wid, state in manager.web_state.items()}
+        origin = overlay_state["geometry"][1] if overlay_state.get("geometry") else (0, 0)
+        wants = {
+            wid: dict(
+                state,
+                enabled=state.get("enabled", True),
+                url=state.get("url") or settings.get(WEB_URL_SETTINGS.get(wid, ""), ""),
+            )
+            for wid, state in manager.web_state.items()
+        }
         # vue 3D du widget Équipement : masquée quand le widget ne la demande pas, arrêtée si l'option est coupée
         wants.setdefault(VIEW3D_ID, {"rect": None, "enabled": ui.view3d_enabled(), "url": ""})
         webhost.sync(wants, origin, ui.overlay_on and overlay_state["visible"])
@@ -521,7 +577,7 @@ def main():
     pos = ui.app_window_position()
     if pos:
         settings.set("app.pos", [int(pos[0]), int(pos[1])])
-    settings.set("app.size", [int(ui.W), int(ui.H)])   # taille choisie par l'utilisateur, reprise au lancement
+    settings.set("app.size", [int(ui.W), int(ui.H)])  # taille choisie par l'utilisateur, reprise au lancement
     settings.save()
     # filet de sécurité : si un thread ou un processus enfant bloque la fermeture, on force la sortie après 4 s
     killer = threading.Timer(4.0, lambda: os._exit(0))
@@ -533,14 +589,14 @@ def main():
         pass
     hotkeys.stop()
     webhost.stop_all()
-    ui.viewer3d.close()               # fenêtre 3D et serveur local
+    ui.viewer3d.close()  # fenêtre 3D et serveur local
     if ui.engine3d is not None:
         ui.engine3d.close()
     voice.stop()
     vision.stop_watch()
     print("WoW Assistant fermé.")
     pygame.quit()
-    sys.exit(3 if ui.keep_terminal else 0)   # 3 : le lanceur garde son terminal ouvert (choix du joueur)
+    sys.exit(3 if ui.keep_terminal else 0)  # 3 : le lanceur garde son terminal ouvert (choix du joueur)
 
 
 if __name__ == "__main__":

@@ -8,9 +8,10 @@ Liens Wowhead et icônes d'objets pour WoW Assistant
   installé (casc_local.py) ; sinon nom de l'icône lu sur Wowhead, image téléchargée une fois. Gardées dans cache/icons.
   Tout se fait dans un fil d'arrière-plan : en cas d'échec réseau, l'interface garde un repère coloré.
 """
+
+import collections
 import json
 import os
-import collections
 import re
 import threading
 import time
@@ -122,7 +123,7 @@ class LinkResolver:
             return
         self._mtime = mtime
         try:
-            with open(self.path, "r", encoding="utf-8") as f:
+            with open(self.path, encoding="utf-8") as f:
                 data = json.load(f)
         except (OSError, ValueError) as e:
             print(f"wowhead_links.json illisible : {e}")
@@ -132,15 +133,17 @@ class LinkResolver:
 
     def url_for(self, item):
         self._reload_if_needed()
-        return (self._by_item.get(str(item.get("id")))
-                or self._by_slot.get(str(item.get("slot")))
-                or build_url(item.get("itemString", "")))
+        return (
+            self._by_item.get(str(item.get("id")))
+            or self._by_slot.get(str(item.get("slot")))
+            or build_url(item.get("itemString", ""))
+        )
 
 
 # ===========================================================================
 #  Icônes
 # ===========================================================================
-LOCAL_KINDS = ("item", "spell", "achievement", "currency", "battle-pet")   # retrouvées d'abord dans le jeu
+LOCAL_KINDS = ("item", "spell", "achievement", "currency", "battle-pet")  # retrouvées d'abord dans le jeu
 
 
 class IconCache:
@@ -153,12 +156,12 @@ class IconCache:
         self.names_file = names_file or WoWConfig.ICON_NAMES_FILE
         self.display_names_file = display_names_file or WoWConfig.ITEM_NAMES_FILE
         self.enabled = WoWConfig.ONLINE_ICONS if enabled is None else enabled
-        self._names = {}          # clé -> nom du fichier d'icône
-        self._display = {}        # clé -> nom affichable (lu dans l'infobulle Wowhead)
+        self._names = {}  # clé -> nom du fichier d'icône
+        self._display = {}  # clé -> nom affichable (lu dans l'infobulle Wowhead)
         self._surfaces = {}
         self._failed = {}
         self._queued = set()
-        self._queue = collections.deque()   # le plus récent d'abord : ce qui est à l'écran passe devant
+        self._queue = collections.deque()  # le plus récent d'abord : ce qui est à l'écran passe devant
         self._lock = threading.Lock()
         self._worker = None
         self.last_error = ""
@@ -179,14 +182,14 @@ class IconCache:
             return
         self.locale = locale
         base, ext = os.path.splitext(WoWConfig.ITEM_NAMES_FILE)
-        if self.display_names_file in (WoWConfig.ITEM_NAMES_FILE, ) or self.display_names_file.startswith(base + "_"):
+        if self.display_names_file in (WoWConfig.ITEM_NAMES_FILE,) or self.display_names_file.startswith(base + "_"):
             self.display_names_file = WoWConfig.ITEM_NAMES_FILE if locale == "en" else f"{base}_{locale}{ext}"
         self._display = self._load_json(self.display_names_file)
 
     @staticmethod
     def _load_json(path):
         try:
-            with open(path, "r", encoding="utf-8") as f:
+            with open(path, encoding="utf-8") as f:
                 data = json.load(f)
             return data if isinstance(data, dict) else {}
         except (OSError, ValueError):
@@ -224,11 +227,14 @@ class IconCache:
                     return surf
                 except pygame.error:
                     try:
-                        os.remove(path)   # fichier corrompu : il sera retéléchargé
+                        os.remove(path)  # fichier corrompu : il sera retéléchargé
                     except OSError:
                         pass
-        if ident and (self.enabled or (kind == "icon" and self._game() is not None)
-                      or (kind in LOCAL_KINDS and self._local() is not None)):
+        if ident and (
+            self.enabled
+            or (kind == "icon" and self._game() is not None)
+            or (kind in LOCAL_KINDS and self._local() is not None)
+        ):
             self._enqueue(kind, ident)
         return None
 
@@ -262,16 +268,16 @@ class IconCache:
         with self._lock:
             if now - self._failed.get(item, 0) < WoWConfig.ICON_RETRY_SECONDS:
                 return
-            if item in self._queued:           # redemandé (encore à l'écran) : remonte en tête de file
+            if item in self._queued:  # redemandé (encore à l'écran) : remonte en tête de file
                 if self._queue and self._queue[-1] == item:
                     return
                 try:
                     self._queue.remove(item)
-                except ValueError:             # en cours de téléchargement
+                except ValueError:  # en cours de téléchargement
                     return
             self._queued.add(item)
             self._queue.append(item)
-            if self._worker is None:            # le fil s'arrête quand la file est vide (sous le même verrou)
+            if self._worker is None:  # le fil s'arrête quand la file est vide (sous le même verrou)
                 self._worker = threading.Thread(target=self._run, daemon=True)
                 self._worker.start()
 
@@ -285,7 +291,7 @@ class IconCache:
             try:
                 self._download(*item)
                 self._failed.pop(item, None)
-            except Exception as e:   # réseau, format inattendu... : on retentera plus tard
+            except Exception as e:  # réseau, format inattendu... : on retentera plus tard
                 self._failed[item] = time.time()
                 self.last_error = f"Icône {item[0]} {item[1]} : {e}"
             finally:
@@ -354,6 +360,7 @@ class IconCache:
             root = os.path.dirname(os.path.normpath(WoWConfig.WOW_PATH or ""))
             if getattr(WoWConfig, "GAME_ICONS", True) and os.path.isfile(os.path.join(root, ".build.info")):
                 from casc_local import GameIcons
+
                 self.game_icons = GameIcons(root, os.path.join(os.path.dirname(self.cache_dir), "icons_jeu"))
         return self.game_icons or None
 
@@ -363,6 +370,7 @@ class IconCache:
         if game is None:
             return False
         import features
+
         png = game.png_path(ident, features.current_folder())
         if not png:
             return False
@@ -371,9 +379,9 @@ class IconCache:
         if not os.path.isfile(path):
             import io
 
+            from atomic_io import write_atomic
             from PIL import Image
 
-            from atomic_io import write_atomic
             out = io.BytesIO()
             with Image.open(png) as image:
                 image.convert("RGB").save(out, "JPEG", quality=95)
@@ -389,6 +397,7 @@ class IconCache:
             root = os.path.dirname(os.path.normpath(WoWConfig.WOW_PATH or ""))
             if getattr(WoWConfig, "GAME_ICONS", True) and self._game() is not None:
                 from game_db_icons import LocalIconIds
+
                 local = LocalIconIds(root, os.path.join(os.path.dirname(self.cache_dir), "aetherwow3d"))
                 self.local_ids = local if local.available() else False
         return self.local_ids or None
@@ -399,6 +408,7 @@ class IconCache:
         if local is None:
             return False
         import features
+
         fid = local.file_id(kind, ident, features.current_folder())
         if not fid:
             return False
@@ -417,16 +427,16 @@ class IconCache:
     def _download(self, kind, ident):
         if kind in LOCAL_KINDS and self._from_tables(kind, ident):
             return
-        if kind in LOCAL_KINDS and not self.enabled and self._local() is not None:   # pour le jeu seulement
+        if kind in LOCAL_KINDS and not self.enabled and self._local() is not None:  # pour le jeu seulement
             raise ValueError("icône absente des tables du jeu (icônes en ligne coupées)")
         if kind == "icon" and str(ident).strip().isdigit():
             if self._from_game(str(ident).strip()):
                 return
-            if not self.enabled:                       # demandée pour le jeu seulement : pas de réseau
+            if not self.enabled:  # demandée pour le jeu seulement : pas de réseau
                 raise ValueError("icône absente des fichiers du jeu (icônes en ligne coupées)")
         key = self._key(kind, ident)
         name, display = self._names.get(key), ""
-        if not name or (kind == "item" and key not in self._display):   # nom à lire dans la langue de l'appli
+        if not name or (kind == "item" and key not in self._display):  # nom à lire dans la langue de l'appli
             fetched, display = self._fetch_icon_info(kind, ident)
             name = name or fetched
         path = os.path.join(self.cache_dir, name + ".jpg")
@@ -445,7 +455,6 @@ class IconCache:
             self._save_json(self.display_names_file, self._display)
 
 
-
 # ===========================================================================
 #  Texte des infobulles (effets, texte d'ambiance) : jouets, héritage...
 # ===========================================================================
@@ -455,6 +464,7 @@ WOWHEAD_LOCALES = {"fr": 2, "en": 0, "de": 3, "es": 6, "it": 9, "pt": 8, "ru": 7
 def tooltip_lines(tooltip_html):
     """HTML de l'infobulle Wowhead → lignes de texte (sans le nom de l'objet, en tête)."""
     import html as html_mod
+
     text = re.sub(r"<!--.*?-->", "", str(tooltip_html or ""), flags=re.S)
     text = re.sub(r"(?i)<br\s*/?>|</(?:tr|div|td|table|p)>", "\n", text)
     text = html_mod.unescape(re.sub(r"<[^>]+>", "", text))
@@ -496,7 +506,7 @@ class ItemTexts:
             data = json.loads(self._fetch(url).decode("utf-8"))
             self._data[key] = tooltip_lines(data.get("tooltip", ""))[:14]
             IconCache._save_json(self.path, self._data)
-        except Exception:      # réseau, format : on retentera au prochain lancement
+        except Exception:  # réseau, format : on retentera au prochain lancement
             pass
         finally:
             with self._lock:

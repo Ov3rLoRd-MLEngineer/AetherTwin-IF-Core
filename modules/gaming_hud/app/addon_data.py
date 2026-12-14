@@ -12,6 +12,7 @@ Les formats viennent de la façon dont ces addons écrivent leurs fichiers ; ils
 officiellement. Les lecteurs sont donc tolérants : une entrée qu'ils ne comprennent pas est ignorée, jamais une
 erreur bloquante.
 """
+
 import glob
 import os
 import re
@@ -56,8 +57,14 @@ def installed_addons(wow_path):
         saved = []
         for key in ("savedvariables", "savedvariablespercharacter"):
             saved += [s.strip() for s in fields.get(key, "").split(",") if s.strip()]
-        out.append({"folder": folder, "title": _plain_title(fields.get("title", folder)),
-                    "version": fields.get("version", ""), "saved": saved})
+        out.append(
+            {
+                "folder": folder,
+                "title": _plain_title(fields.get("title", folder)),
+                "version": fields.get("version", ""),
+                "saved": saved,
+            }
+        )
     return out
 
 
@@ -153,7 +160,7 @@ def tsm_prices(wow_path, realm=""):
         blocks.append((0 if not local else 1, tag, scope, body))  # le royaume du personnage s'applique en dernier
     for _local, _tag, _scope, body in sorted(blocks):
         try:
-            data = parse_lua_file("x = " + body.strip()[len("return"):].strip())["x"]
+            data = parse_lua_file("x = " + body.strip()[len("return") :].strip())["x"]
         except (LuaParseError, KeyError):
             continue
         fields = data.get("fields") or {}
@@ -210,8 +217,11 @@ def auctionator_prices(wow_path, realm=""):
         if not isinstance(price, (int, float)) or price <= 0:
             continue
         history = entry.get("h") if isinstance(entry.get("h"), dict) else entry.get("l")
-        points = sorted((int(d), int(p)) for d, p in (history or {}).items()
-                        if isinstance(d, (int, float)) and isinstance(p, (int, float)))
+        points = sorted(
+            (int(d), int(p))
+            for d, p in (history or {}).items()
+            if isinstance(d, (int, float)) and isinstance(p, (int, float))
+        )
         current = prices.get(item_id)
         if current is None or price < current["price"]:  # variantes d'un même objet : la moins chère
             prices[item_id] = {"price": int(price), "history": points}
@@ -240,6 +250,7 @@ class Market:
         self.tsm, self.tsm_time = tsm_prices(self.wow_path, self.realm)
         self.auctionator, self.auctionator_time = auctionator_prices(self.wow_path, self.realm)
         from addon_account import hermes_prices
+
         self.hermes, self.hermes_time, self.hermes_names = hermes_prices(self.wow_path, self.realm)
         self.loaded_at = time.time()
         return self
@@ -249,10 +260,12 @@ class Market:
 
     def sources(self):
         """État de chaque source pour l'affichage : [(nom, nombre d'objets, date de la donnée ou None)]."""
-        return [("Hermes (scan en jeu)", len(self.hermes), self.hermes_time),
-                ("Battle.net (option)", len(self.bnet), self.bnet_time),
-                ("TradeSkillMaster", len(self.tsm), self.tsm_time),
-                ("Auctionator", len(self.auctionator), self.auctionator_time)]
+        return [
+            ("Hermes (scan en jeu)", len(self.hermes), self.hermes_time),
+            ("Battle.net (option)", len(self.bnet), self.bnet_time),
+            ("TradeSkillMaster", len(self.tsm), self.tsm_time),
+            ("Auctionator", len(self.auctionator), self.auctionator_time),
+        ]
 
     def details(self, item_id):
         out = {}
@@ -262,9 +275,14 @@ class Market:
             live.append((self.hermes_time or 0, "Hermes", {"prix": h["price"], "en vente": h["quantity"]}))
         if item_id in self.bnet:
             b = self.bnet[item_id]
-            live.append((self.bnet_time or 0, "Battle.net",
-                         {"prix": b["market"], "minimum": b["min"], "en vente": b["quantity"]}))
-        live.sort(key=lambda e: (-e[0], e[1] != "Hermes"))     # le plus récent ; à égalité, le scan en jeu
+            live.append(
+                (
+                    self.bnet_time or 0,
+                    "Battle.net",
+                    {"prix": b["market"], "minimum": b["min"], "en vente": b["quantity"]},
+                )
+            )
+        live.sort(key=lambda e: (-e[0], e[1] != "Hermes"))  # le plus récent ; à égalité, le scan en jeu
         for _when, name, info in live:
             out[name] = info
         if item_id in self.tsm:
@@ -284,8 +302,9 @@ class Market:
         return None, None
 
     def history(self, item_id):
-        return ((self.auctionator.get(item_id) or {}).get("history")
-                or (self.hermes.get(item_id) or {}).get("history", []))
+        return (self.auctionator.get(item_id) or {}).get("history") or (self.hermes.get(item_id) or {}).get(
+            "history", []
+        )
 
     def value_of(self, items):
         """Valeur d'une liste d'objets [{id, quantity|count}] : (total, [(objet, prix unitaire, total, source)]),

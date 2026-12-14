@@ -6,12 +6,26 @@ l'icône d'un objet, d'un sort, d'un haut fait, d'une monnaie ou d'une mascotte 
 l'image elle-même est lue par casc_local.GameIcons. Les tables sont lues par AetherWow3D (définitions WoWDBDefs
 téléchargées une fois dans cache/aetherwow3d).
 """
+
 import os
 import threading
 
 # classFile (addon) -> numéro de classe du jeu
-CLASS_IDS = {"WARRIOR": 1, "PALADIN": 2, "HUNTER": 3, "ROGUE": 4, "PRIEST": 5, "DEATHKNIGHT": 6, "SHAMAN": 7,
-             "MAGE": 8, "WARLOCK": 9, "MONK": 10, "DRUID": 11, "DEMONHUNTER": 12, "EVOKER": 13}
+CLASS_IDS = {
+    "WARRIOR": 1,
+    "PALADIN": 2,
+    "HUNTER": 3,
+    "ROGUE": 4,
+    "PRIEST": 5,
+    "DEATHKNIGHT": 6,
+    "SHAMAN": 7,
+    "MAGE": 8,
+    "WARLOCK": 9,
+    "MONK": 10,
+    "DRUID": 11,
+    "DEMONHUNTER": 12,
+    "EVOKER": 13,
+}
 
 # genre d'icône -> (table, colonne de recherche ou None pour l'identifiant de ligne, colonnes d'icône par ordre)
 TABLES = {
@@ -37,14 +51,18 @@ class LocalIconIds:
             from aetherwow3d.view import community_data_ready
         except ImportError:
             return False
-        return bool(self.wow_root) and os.path.isfile(os.path.join(self.wow_root, ".build.info")) \
+        return (
+            bool(self.wow_root)
+            and os.path.isfile(os.path.join(self.wow_root, ".build.info"))
             and community_data_ready(self.cache_dir)
+        )
 
     def _assets_for(self, folder):
         folder = folder or "_retail_"
         with self._lock:
             if folder not in self._assets:
                 from aetherwow3d.assets import Assets
+
                 self._assets[folder] = Assets(self.wow_root, folder, self.cache_dir)
             return self._assets[folder]
 
@@ -71,14 +89,15 @@ class LocalIconIds:
                 fid = self._first(assets.table(table).row(ident), icons)
             else:
                 fid = next((f for r in assets.rows_by(table, column).get(ident, []) if (f := self._first(r, icons))), 0)
-            if not fid and kind == "item":         # repli : icône par défaut de l'apparence de l'objet
+            if not fid and kind == "item":  # repli : icône par défaut de l'apparence de l'objet
                 for mod in assets.rows_by("ItemModifiedAppearance", "ItemID").get(ident, []):
-                    fid = self._first(assets.table("ItemAppearance").row(mod.get("ItemAppearanceID", 0)),
-                                      ("DefaultIconFileDataID",))
+                    fid = self._first(
+                        assets.table("ItemAppearance").row(mod.get("ItemAppearanceID", 0)), ("DefaultIconFileDataID",)
+                    )
                     if fid:
                         break
             return fid
-        except Exception as exc:                   # table absente de cette version, fichier illisible…
+        except Exception as exc:  # table absente de cette version, fichier illisible…
             self.last_error = f"{kind} {ident} : {exc}"
             return 0
 
@@ -91,8 +110,10 @@ class LocalIconIds:
         try:
             assets = self._assets_for(folder)
             tab_table, talents = assets.table("TalentTab"), assets.table("Talent")
-            mine = sorted((i for i in tab_table.ids() if tab_table.row(i).get("ClassMask", 0) & (1 << (class_id - 1))),
-                          key=lambda i: tab_table.row(i).get("OrderIndex", 0))
+            mine = sorted(
+                (i for i in tab_table.ids() if tab_table.row(i).get("ClassMask", 0) & (1 << (class_id - 1))),
+                key=lambda i: tab_table.row(i).get("OrderIndex", 0),
+            )
             spells = assets.rows_by("SpellMisc", "SpellID")
             by_cell = {}
             for i in talents.ids():
@@ -105,8 +126,9 @@ class LocalIconIds:
                     continue
                 r = by_cell.get((n.get("tab"), n.get("x"), n.get("y")))
                 ranks = ([s for s in r.get("SpellRank") or [] if s] or [r.get("SpellID", 0)]) if r else []
-                fid = next((f for s in ranks for m in spells.get(s, [])
-                            if (f := self._first(m, ("SpellIconFileDataID",)))), 0)
+                fid = next(
+                    (f for s in ranks for m in spells.get(s, []) if (f := self._first(m, ("SpellIconFileDataID",)))), 0
+                )
                 if fid:
                     n["icon"] = fid
                     found += 1

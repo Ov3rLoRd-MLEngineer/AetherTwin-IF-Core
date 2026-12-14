@@ -11,6 +11,7 @@ Routine de la semaine : ce qu'il reste à faire avant la remise à zéro, pour c
 Heures de remise à zéro : données par l'addon (1.10, API du jeu) ; sinon calculées d'après la région (EU : mercredi
 04:00 UTC, Amériques / Océanie : mardi 15:00 UTC).
 """
+
 import json
 import os
 import threading
@@ -78,32 +79,75 @@ def summarize(snapshot, now=None):
     vault_rows = []
     for kind in [k for k in VAULT_KINDS if k in rows] + [k for k in rows if k not in VAULT_KINDS]:
         acts = sorted(rows[kind], key=lambda a: a.get("index", 0))[:3]
-        vault_rows.append({"kind": kind, "label": VAULT_KINDS.get(kind, f"Activité {kind}"),
-                           "slots": [[a.get("progress", 0), a.get("threshold", 0)] for a in acts],
-                           "unlocked": sum(1 for a in acts if a.get("progress", 0) >= a.get("threshold", 0) > 0)})
-    currencies = [{"name": x.get("name", ""), "weekly": x.get("weekly", 0), "weeklyMax": x.get("weeklyMax", 0),
-                   "quantity": x.get("quantity", 0), "max": x.get("max", 0)}
-                  for x in snapshot.get("currencies") or [] if (x.get("weeklyMax") or 0) > 0]
+        vault_rows.append(
+            {
+                "kind": kind,
+                "label": VAULT_KINDS.get(kind, f"Activité {kind}"),
+                "slots": [[a.get("progress", 0), a.get("threshold", 0)] for a in acts],
+                "unlocked": sum(1 for a in acts if a.get("progress", 0) >= a.get("threshold", 0) > 0),
+            }
+        )
+    currencies = [
+        {
+            "name": x.get("name", ""),
+            "weekly": x.get("weekly", 0),
+            "weeklyMax": x.get("weeklyMax", 0),
+            "quantity": x.get("quantity", 0),
+            "max": x.get("max", 0),
+        }
+        for x in snapshot.get("currencies") or []
+        if (x.get("weeklyMax") or 0) > 0
+    ]
     quests = (snapshot.get("quests") or {}).get("list") or []
-    periodic = [{"title": q.get("title", ""), "status": q.get("status", ""), "period": "weekly" if q.get("freq") == 2
-                 else "daily", "zone": q.get("zone", "")} for q in quests if q.get("freq") in (1, 2)]
+    periodic = [
+        {
+            "title": q.get("title", ""),
+            "status": q.get("status", ""),
+            "period": "weekly" if q.get("freq") == 2 else "daily",
+            "zone": q.get("zone", ""),
+        }
+        for q in quests
+        if q.get("freq") in (1, 2)
+    ]
     lockouts = snapshot.get("lockouts") or {}
-    instances = [{"name": i.get("name", ""), "difficulty": i.get("difficulty", ""), "progress": i.get("progress", 0),
-                  "total": i.get("total", 0), "expires": i.get("expires", 0), "raid": bool(i.get("isRaid"))}
-                 for i in lockouts.get("instances") or [] if (i.get("expires") or 0) > now]
+    instances = [
+        {
+            "name": i.get("name", ""),
+            "difficulty": i.get("difficulty", ""),
+            "progress": i.get("progress", 0),
+            "total": i.get("total", 0),
+            "expires": i.get("expires", 0),
+            "raid": bool(i.get("isRaid")),
+        }
+        for i in lockouts.get("instances") or []
+        if (i.get("expires") or 0) > now
+    ]
     bosses = [b.get("name", "") for b in lockouts.get("worldBosses") or [] if (b.get("expires") or 0) > now]
     mp = snapshot.get("mythicPlus") or {}
     week = mp.get("week") or []
     key = mp.get("keystone")
     return {
-        "name": c.get("name", "?"), "realm": c.get("realm", ""), "class": c.get("class", ""),
-        "classFile": c.get("classFile", ""), "level": c.get("level", 0), "ilvl": c.get("ilvl", 0),
-        "region": c.get("region", ""), "updated": int(c.get("updated") or snapshot.get("fileTime") or now),
-        "weeklyReset": c.get("weeklyReset") or 0, "dailyReset": c.get("dailyReset") or 0,
-        "vault": vault_rows, "vaultRewards": bool(vault.get("hasRewards")), "currencies": currencies,
-        "periodic": periodic, "instances": instances, "worldBosses": bosses,
-        "mythic": {"runs": len(week), "best": max([r.get("level", 0) for r in week] or [0]),
-                   "keystone": f"{key.get('name', '')} +{key.get('level', 0)}" if key else ""},
+        "name": c.get("name", "?"),
+        "realm": c.get("realm", ""),
+        "class": c.get("class", ""),
+        "classFile": c.get("classFile", ""),
+        "level": c.get("level", 0),
+        "ilvl": c.get("ilvl", 0),
+        "region": c.get("region", ""),
+        "updated": int(c.get("updated") or snapshot.get("fileTime") or now),
+        "weeklyReset": c.get("weeklyReset") or 0,
+        "dailyReset": c.get("dailyReset") or 0,
+        "vault": vault_rows,
+        "vaultRewards": bool(vault.get("hasRewards")),
+        "currencies": currencies,
+        "periodic": periodic,
+        "instances": instances,
+        "worldBosses": bosses,
+        "mythic": {
+            "runs": len(week),
+            "best": max([r.get("level", 0) for r in week] or [0]),
+            "keystone": f"{key.get('name', '')} +{key.get('level', 0)}" if key else "",
+        },
     }
 
 
@@ -132,28 +176,54 @@ def checklist(summary, now=None):
         total = len(row["slots"])
         nxt = next((s for s in row["slots"] if s[0] < s[1]), None)
         detail = "" if nxt is None else f"prochain emplacement : {min(nxt[0], nxt[1])}/{nxt[1]}"
-        items.append({"group": "Grande Chambre forte", "label": f"{row['label']} : {0 if old else row['unlocked']}/{total}",
-                      "detail": "à refaire (nouvelle semaine)" if old else detail,
-                      "done": (not old) and row["unlocked"] >= total and total > 0})
+        items.append(
+            {
+                "group": "Grande Chambre forte",
+                "label": f"{row['label']} : {0 if old else row['unlocked']}/{total}",
+                "detail": "à refaire (nouvelle semaine)" if old else detail,
+                "done": (not old) and row["unlocked"] >= total and total > 0,
+            }
+        )
     for cur in summary.get("currencies") or []:
         weekly = 0 if old else cur["weekly"]
-        items.append({"group": "Monnaies de la semaine", "label": f"{cur['name']} : {weekly}/{cur['weeklyMax']}",
-                      "detail": f"en poche : {cur['quantity']}" + (f"/{cur['max']}" if cur["max"] else ""),
-                      "done": weekly >= cur["weeklyMax"]})
+        items.append(
+            {
+                "group": "Monnaies de la semaine",
+                "label": f"{cur['name']} : {weekly}/{cur['weeklyMax']}",
+                "detail": f"en poche : {cur['quantity']}" + (f"/{cur['max']}" if cur["max"] else ""),
+                "done": weekly >= cur["weeklyMax"],
+            }
+        )
     for q in summary.get("periodic") or []:
-        items.append({"group": "Quêtes " + ("hebdomadaires" if q["period"] == "weekly" else "journalières"),
-                      "label": q["title"], "detail": q["zone"],
-                      "done": True if q["status"] == "complete" else (None if q["status"] == "failed" else False)})
+        items.append(
+            {
+                "group": "Quêtes " + ("hebdomadaires" if q["period"] == "weekly" else "journalières"),
+                "label": q["title"],
+                "detail": q["zone"],
+                "done": True if q["status"] == "complete" else (None if q["status"] == "failed" else False),
+            }
+        )
     mythic = summary.get("mythic") or {}
     if mythic.get("keystone") or mythic.get("runs"):
         runs = 0 if old else mythic.get("runs", 0)
-        items.append({"group": "Mythique+", "label": f"Clés cette semaine : {runs}"
-                      + (f" (meilleure +{mythic['best']})" if runs and mythic.get("best") else ""),
-                      "detail": f"clé en poche : {mythic['keystone']}" if mythic.get("keystone") else "", "done": None})
+        items.append(
+            {
+                "group": "Mythique+",
+                "label": f"Clés cette semaine : {runs}"
+                + (f" (meilleure +{mythic['best']})" if runs and mythic.get("best") else ""),
+                "detail": f"clé en poche : {mythic['keystone']}" if mythic.get("keystone") else "",
+                "done": None,
+            }
+        )
     for inst in summary.get("instances") or []:
-        items.append({"group": "Verrouillages", "label": f"{inst['name']} ({inst['difficulty']})",
-                      "detail": f"{inst['progress']}/{inst['total']} boss",
-                      "done": inst["progress"] >= inst["total"] > 0})
+        items.append(
+            {
+                "group": "Verrouillages",
+                "label": f"{inst['name']} ({inst['difficulty']})",
+                "detail": f"{inst['progress']}/{inst['total']} boss",
+                "done": inst["progress"] >= inst["total"] > 0,
+            }
+        )
     for boss in summary.get("worldBosses") or []:
         items.append({"group": "Verrouillages", "label": f"Boss mondial : {boss}", "detail": "vaincu", "done": True})
     return items
@@ -193,8 +263,12 @@ class RoutineStore:
             os.makedirs(os.path.dirname(self.path) or ".", exist_ok=True)
             tmp = self.path + ".tmp"
             with open(tmp, "w", encoding="utf-8") as f:
-                json.dump({"version": 1, "characters": self.characters, "tasks": self.tasks, "done": self.done}, f,
-                          ensure_ascii=False, indent=1)
+                json.dump(
+                    {"version": 1, "characters": self.characters, "tasks": self.tasks, "done": self.done},
+                    f,
+                    ensure_ascii=False,
+                    indent=1,
+                )
             os.replace(tmp, self.path)
             self._mtime = os.path.getmtime(self.path)
             return True
@@ -211,7 +285,7 @@ class RoutineStore:
         with self._lock:
             self.reload_if_changed()
             known = self.characters.get(key) or {}
-            if known.get("updated", 0) > summary["updated"]:      # instantané plus ancien (cache) : on garde
+            if known.get("updated", 0) > summary["updated"]:  # instantané plus ancien (cache) : on garde
                 return False
             if dict(known, updated=summary["updated"]) == summary:
                 return False
@@ -219,8 +293,7 @@ class RoutineStore:
             return self._save()
 
     def others(self, current_key):
-        return sorted((s for k, s in self.characters.items() if k != current_key),
-                      key=lambda s: -s.get("updated", 0))
+        return sorted((s for k, s in self.characters.items() if k != current_key), key=lambda s: -s.get("updated", 0))
 
     # ------------------------------------------------------------------ tâches perso
     def add_task(self, text, period="weekly"):
@@ -274,21 +347,33 @@ def describe(store, current_key, now=None):
     now = now or time.time()
     current = store.characters.get(current_key) or {}
     daily, weekly = next_resets(current, now)
-    out = {"personnage": current_key,
-           "remise_à_zéro": {"hebdomadaire_dans": format_delay(weekly - now), "quotidienne_dans": format_delay(daily - now)},
-           "à_faire": [], "fait": [], "mes_tâches": [], "autres_personnages": []}
+    out = {
+        "personnage": current_key,
+        "remise_à_zéro": {
+            "hebdomadaire_dans": format_delay(weekly - now),
+            "quotidienne_dans": format_delay(daily - now),
+        },
+        "à_faire": [],
+        "fait": [],
+        "mes_tâches": [],
+        "autres_personnages": [],
+    }
     for item in checklist(current, now) if current else []:
         line = item["group"] + " : " + item["label"] + (f" ({item['detail']})" if item["detail"] else "")
         (out["fait"] if item["done"] else out["à_faire"]).append(line)
     for task in store.tasks:
-        out["mes_tâches"].append(f"{task['text']} ({PERIODS[task['period']].lower()}) : "
-                                 + ("fait" if store.is_done(current_key, task, now) else "à faire"))
+        out["mes_tâches"].append(
+            f"{task['text']} ({PERIODS[task['period']].lower()}) : "
+            + ("fait" if store.is_done(current_key, task, now) else "à faire")
+        )
     for s in store.others(current_key)[:12]:
         vault = sum(r["unlocked"] for r in s.get("vault") or []) if not outdated(s, now) else 0
         out["autres_personnages"].append(
             f"{s['name']} ({s.get('realm', '')}), niveau {s.get('level', 0)}, ilvl {s.get('ilvl', 0)} : chambre forte "
-            f"{vault}/9" + (" — récompense à récupérer" if s.get("vaultRewards") and not outdated(s, now) else "")
-            + f", vu le {time.strftime('%d/%m %H:%M', time.localtime(s.get('updated', 0)))}")
+            f"{vault}/9"
+            + (" — récompense à récupérer" if s.get("vaultRewards") and not outdated(s, now) else "")
+            + f", vu le {time.strftime('%d/%m %H:%M', time.localtime(s.get('updated', 0)))}"
+        )
     return out
 
 
@@ -306,10 +391,16 @@ GOALS = {
 def plan_prompt(store, current_key, goal, now=None):
     """Plan de session : `goal` est un objectif de GOALS (« Raid »…) ; un nombre reste lu comme des minutes."""
     data = describe(store, current_key, now)
-    head = (f"J'ai {goal} minutes de jeu." if isinstance(goal, int)
-            else f"Je souhaite {GOALS.get(goal, goal)} pendant cette session.")
-    return (head + " Voici ma routine de la semaine (données de WoW Assistant) :\n"
-            + json.dumps(data, ensure_ascii=False, indent=1)
-            + "\nPropose un plan concret pour cet objectif, par ordre de priorité (ce qui rapporte le plus avant la "
-              "remise à zéro, ce qui se perd si je ne le fais pas), avec une durée estimée par étape. Tiens compte de "
-              "mon niveau : ce qui n'est pas encore accessible ne compte pas.")
+    head = (
+        f"J'ai {goal} minutes de jeu."
+        if isinstance(goal, int)
+        else f"Je souhaite {GOALS.get(goal, goal)} pendant cette session."
+    )
+    return (
+        head
+        + " Voici ma routine de la semaine (données de WoW Assistant) :\n"
+        + json.dumps(data, ensure_ascii=False, indent=1)
+        + "\nPropose un plan concret pour cet objectif, par ordre de priorité (ce qui rapporte le plus avant la "
+        "remise à zéro, ce qui se perd si je ne le fais pas), avec une durée estimée par étape. Tiens compte de "
+        "mon niveau : ce qui n'est pas encore accessible ne compte pas."
+    )

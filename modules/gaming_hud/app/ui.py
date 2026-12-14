@@ -6,6 +6,7 @@ fenêtre de personnage avec emplacements d'équipement, infobulles et onglets en
 Ce fichier contient le "moteur" (polices, cadres, clics, infobulles, défilement, saisie)
 et l'onglet Personnage. Les autres onglets sont dans tabs.py.
 """
+
 import os
 import threading
 import time
@@ -28,93 +29,128 @@ from wowhead import IconCache, LinkResolver
 
 from config import WoWConfig
 
-SLOT_SHORT = {1: "Tête", 2: "Cou", 3: "Épaul.", 15: "Dos", 5: "Torse", 4: "Chem.", 19: "Tabard", 9: "Poign.",
-              10: "Mains", 6: "Taille", 7: "Jambes", 8: "Pieds", 11: "Ann. 1", 12: "Ann. 2",
-              13: "Bij. 1", 14: "Bij. 2", 16: "Main D.", 17: "Main G."}
+SLOT_SHORT = {
+    1: "Tête",
+    2: "Cou",
+    3: "Épaul.",
+    15: "Dos",
+    5: "Torse",
+    4: "Chem.",
+    19: "Tabard",
+    9: "Poign.",
+    10: "Mains",
+    6: "Taille",
+    7: "Jambes",
+    8: "Pieds",
+    11: "Ann. 1",
+    12: "Ann. 2",
+    13: "Bij. 1",
+    14: "Bij. 2",
+    16: "Main D.",
+    17: "Main G.",
+}
 
-TAB_NAMES = ["Personnage", "Talents et grimoire", "Journal des quêtes", "Sacs", "Métiers",
-             "Hauts Faits", "Collections du bataillon", "Historique d'activité",
-             "Réputations et monnaies", "Semaine", "Instances et Chambre", "Hôtel des ventes", "Bilans", "Bestiaire", "Hermes", "Orihime"]
+TAB_NAMES = [
+    "Personnage",
+    "Talents et grimoire",
+    "Journal des quêtes",
+    "Sacs",
+    "Métiers",
+    "Hauts Faits",
+    "Collections du bataillon",
+    "Historique d'activité",
+    "Réputations et monnaies",
+    "Semaine",
+    "Instances et Chambre",
+    "Hôtel des ventes",
+    "Bilans",
+    "Bestiaire",
+    "Hermes",
+    "Orihime",
+]
 
 
 class UI:
     """Affichage Pygame"""
 
     W, H = 1620, 860
-    MIN_W, MIN_H = 1440, 820          # en dessous, la fiche d'équipement (taille fixe) serait coupée
-    BOTTOM_MARGIN = 52                # hauteur réservée à la barre d'onglets (34 px + marges, sans ligne vide)
+    MIN_W, MIN_H = 1440, 820  # en dessous, la fiche d'équipement (taille fixe) serait coupée
+    BOTTOM_MARGIN = 52  # hauteur réservée à la barre d'onglets (34 px + marges, sans ligne vide)
     TABS = TAB_NAMES
-    FONT_SCALE = 1.0   # à ajuster si la police du jeu paraît trop petite / grande
-    TOP, BOTTOM = 96, 776             # en-tête sur deux lignes : titre et boutons, puis micro / version / synchro
+    FONT_SCALE = 1.0  # à ajuster si la police du jeu paraît trop petite / grande
+    TOP, BOTTOM = 96, 776  # en-tête sur deux lignes : titre et boutons, puis micro / version / synchro
     HEADER_ROW2 = 56
-    BRAND_LOGO = 60                   # logo de l'en-tête (px), titre à sa hauteur                  # haut de la deuxième ligne de l'en-tête
-    HEADER_LINE = 88                  # filet sous l'en-tête
+    BRAND_LOGO = (
+        60  # logo de l'en-tête (px), titre à sa hauteur                  # haut de la deuxième ligne de l'en-tête
+    )
+    HEADER_LINE = 88  # filet sous l'en-tête
     SLOT, PITCH = 54, 64
 
     def __init__(self, links=None, icons=None, settings=None, llm=None):
         pygame.init()
-        UI.instance = self      # (utilisé par les tests automatiques)
-        self._track_y = None              # (suivi de la hauteur du contenu des réglages)
-        self.cur = "app"                  # fenêtre en cours de traitement : "app" ou "overlay"
-        self._modals = {}                 # une fenêtre modale par fenêtre (app / overlay)
-        self._quit_now = False            # « Oui » dans la confirmation : la boucle principale s'arrête
+        UI.instance = self  # (utilisé par les tests automatiques)
+        self._track_y = None  # (suivi de la hauteur du contenu des réglages)
+        self.cur = "app"  # fenêtre en cours de traitement : "app" ou "overlay"
+        self._modals = {}  # une fenêtre modale par fenêtre (app / overlay)
+        self._quit_now = False  # « Oui » dans la confirmation : la boucle principale s'arrête
         # lancé seul (« Lancer WoW Assistant.bat ») : la fenêtre « Quitter » propose aussi de fermer son terminal
         self.standalone_console = os.environ.get("AETHERTWIN_WOW_CONSOLE") == "1"
-        self.keep_terminal = False        # code de sortie 3 : le lanceur garde son terminal ouvert
+        self.keep_terminal = False  # code de sortie 3 : le lanceur garde son terminal ouvert
         self._ctx_store = {"overlay": None}
-        self.overlay_win = self.overlay_ren = None   # 2e fenêtre SDL (overlay), indépendante de la fenêtre principale
+        self.overlay_win = self.overlay_ren = None  # 2e fenêtre SDL (overlay), indépendante de la fenêtre principale
         self.overlay_on = False
         self.overlay_visible = True
         self.overlay_error = ""
         self._ov_mouse = None
-        self._app_mouse = None            # souris dans la fenêtre principale (quand l'overlay est ouvert)
+        self._app_mouse = None  # souris dans la fenêtre principale (quand l'overlay est ouvert)
         mousepos.provider = self.mouse_pos
         self.W, self.H = self.saved_size(settings)
         # Fenêtre redimensionnable : l'interface se recalcule à la nouvelle taille (voir `_on_resize`).
         try:
-            self.screen = pygame.display.set_mode((self.W, self.H), pygame.RESIZABLE, 32)   # 32 bits : surfaces alpha
+            self.screen = pygame.display.set_mode((self.W, self.H), pygame.RESIZABLE, 32)  # 32 bits : surfaces alpha
         except pygame.error:
             self.screen = pygame.display.set_mode((self.W, self.H), 0, 32)
-        pygame.display.set_caption("WoW Assistant" + (" — bac à sable" if os.environ.get("WOW_ASSISTANT_SANDBOX")
-                                                      else ""))
+        pygame.display.set_caption(
+            "WoW Assistant" + (" — bac à sable" if os.environ.get("WOW_ASSISTANT_SANDBOX") else "")
+        )
         self._app_window = None
         try:
-            self.app_sdl_window()             # ancré tout de suite : voir `app_sdl_window`
+            self.app_sdl_window()  # ancré tout de suite : voir `app_sdl_window`
         except Exception:
             pass
 
         self.links = links or LinkResolver()
         self.icons = icons or IconCache()
         try:
-            self.icons.set_locale(i18n.language())     # noms lus sur Wowhead : dans la langue de l'appli
+            self.icons.set_locale(i18n.language())  # noms lus sur Wowhead : dans la langue de l'appli
         except Exception:
             pass
         self.settings = settings
         self.llm = llm
-        self.media = None                 # MediaStore (rendus Battle.net), branché par main.py
-        self.bestiary = None              # Bestiary (journal de combat + addon), branché par main.py
-        self.viewer3d = None              # Viewer3D (vue 3D facultative de Wowhead), branché par main.py
-        self.engine3d = None              # AetherWow3D (vue 3D locale, fichiers du jeu), branché par main.py
-        self._engine_rect = None          # cadre de la vue 3D locale sur la dernière image (souris)
-        self._view3d = None               # (clé, chargeur) de ce que la vue 3D doit montrer (image en cours)
-        self._embed = None                # cadre (logique) où incruster la vue 3D sur cette image
+        self.media = None  # MediaStore (rendus Battle.net), branché par main.py
+        self.bestiary = None  # Bestiary (journal de combat + addon), branché par main.py
+        self.viewer3d = None  # Viewer3D (vue 3D facultative de Wowhead), branché par main.py
+        self.engine3d = None  # AetherWow3D (vue 3D locale, fichiers du jeu), branché par main.py
+        self._engine_rect = None  # cadre de la vue 3D locale sur la dernière image (souris)
+        self._view3d = None  # (clé, chargeur) de ce que la vue 3D doit montrer (image en cours)
+        self._embed = None  # cadre (logique) où incruster la vue 3D sur cette image
         self._can_embed = None
-        self.market = None                # Market (prix HdV : Battle.net, TSM, Auctionator), branché par main.py
-        self.manager = None               # WidgetManager (mode overlay)
-        self.chat = None                  # ChatState (widget Assistant)
-        self.webhost = None               # WebHost (widgets web dans des processus isolés)
-        self.vision = None                # VisionManager (captures d'écran)
-        self.voice = None                 # VoiceManager (micro, STT, TTS)
-        self.actions = {}                 # fonctions fournies par main.py (changer de mode, verrouiller, focus...)
-        self.on_submit = {}               # touche Entrée dans un champ de saisie -> fonction
+        self.market = None  # Market (prix HdV : Battle.net, TSM, Auctionator), branché par main.py
+        self.manager = None  # WidgetManager (mode overlay)
+        self.chat = None  # ChatState (widget Assistant)
+        self.webhost = None  # WebHost (widgets web dans des processus isolés)
+        self.vision = None  # VisionManager (captures d'écran)
+        self.voice = None  # VoiceManager (micro, STT, TTS)
+        self.actions = {}  # fonctions fournies par main.py (changer de mode, verrouiller, focus...)
+        self.on_submit = {}  # touche Entrée dans un champ de saisie -> fonction
         self._clip_stack = []
-        self.overlay_active = False       # True si le style transparent Windows est appliqué
+        self.overlay_active = False  # True si le style transparent Windows est appliqué
         self.refresh_requested = False
         self.refresh_note = ("", 0.0)
         self._scrollbars = []
         self._drag = None
         self._cache = {}
-        self.apply_metal()                # or, bronze ou argent (réglages)
+        self.apply_metal()  # or, bronze ou argent (réglages)
         self.using_game_font = False
         self.fonts = self._load_fonts()
         self.background = self._build_background()
@@ -122,43 +158,63 @@ class UI:
         self.W, self.H = self.screen.get_size()
         self.BOTTOM = self.H - self.BOTTOM_MARGIN
         self.active_tab = 0
-        self.tab_order = self.saved_tab_order(settings, len(self.TABS))   # ordre d'affichage des onglets
-        self._tab_rects = []              # [(rect, onglet)] de la dernière image, dans l'ordre affiché
-        self._tab_drag = None             # Ctrl + glisser un onglet : {"tab": onglet, "x": position de la souris}
-        self.scroll = {}                 # clé de zone -> décalage
-        self.inputs = {}                 # clé de champ -> texte saisi
-        self.focus = None                # champ de saisie actif
-        self.state = {"spell_line": 0, "quest_id": None, "bag_type": None, "bag_view": "bags", "bank_tab": 0,
-                      "profession": None, "craftable_only": False, "collection": "mounts", "range": "7d",
-                      "ach_cat": None, "ach_open": [], "ach_filter": "all", "mount_filter": "all",
-                      "pet_filter": "all", "pet_type": None, "toy_filter": "all", "sel": {},
-                      "tm_open": [], "tm_class": None, "tm_sel": None, "activity_view": "evolution",
-                      "event_filter": "all", "stat_cat": None, "rep_group": None}
-        self._sel_regions = {}          # texte sélectionnable : clé -> (fenêtre, zone, lignes, image)
-        self._selection = None          # {"key", "a": (ligne, car.), "b": (ligne, car.)}
+        self.tab_order = self.saved_tab_order(settings, len(self.TABS))  # ordre d'affichage des onglets
+        self._tab_rects = []  # [(rect, onglet)] de la dernière image, dans l'ordre affiché
+        self._tab_drag = None  # Ctrl + glisser un onglet : {"tab": onglet, "x": position de la souris}
+        self.scroll = {}  # clé de zone -> décalage
+        self.inputs = {}  # clé de champ -> texte saisi
+        self.focus = None  # champ de saisie actif
+        self.state = {
+            "spell_line": 0,
+            "quest_id": None,
+            "bag_type": None,
+            "bag_view": "bags",
+            "bank_tab": 0,
+            "profession": None,
+            "craftable_only": False,
+            "collection": "mounts",
+            "range": "7d",
+            "ach_cat": None,
+            "ach_open": [],
+            "ach_filter": "all",
+            "mount_filter": "all",
+            "pet_filter": "all",
+            "pet_type": None,
+            "toy_filter": "all",
+            "sel": {},
+            "tm_open": [],
+            "tm_class": None,
+            "tm_sel": None,
+            "activity_view": "evolution",
+            "event_filter": "all",
+            "stat_cat": None,
+            "rep_group": None,
+        }
+        self._sel_regions = {}  # texte sélectionnable : clé -> (fenêtre, zone, lignes, image)
+        self._selection = None  # {"key", "a": (ligne, car.), "b": (ligne, car.)}
         self._sel_drag = False
         self._buttons, self._tips, self._scroll_regions = [], [], []
         self._clip = None
         self._scrollbar = None
         self.ctx = None
         # saisie : curseur, « tout sélectionner », répétition des touches, menu du clic droit
-        self._caret = (None, 0)          # (champ, position du curseur dans le texte)
-        self._focus_prev = None          # champ qui avait la saisie à l'image précédente
-        self.select_all = None           # champ dont tout le texte est sélectionné (Ctrl+A)
-        self._keys_down = set()          # touches enfoncées : distingue un appui d'une répétition
-        self._input_rects = {}           # champ -> (fenêtre, rect, image, début affiché) pour le clic droit / le clic
-        self._masked = set()             # champs masqués (clés API) : jamais copiés
+        self._caret = (None, 0)  # (champ, position du curseur dans le texte)
+        self._focus_prev = None  # champ qui avait la saisie à l'image précédente
+        self.select_all = None  # champ dont tout le texte est sélectionné (Ctrl+A)
+        self._keys_down = set()  # touches enfoncées : distingue un appui d'une répétition
+        self._input_rects = {}  # champ -> (fenêtre, rect, image, début affiché) pour le clic droit / le clic
+        self._masked = set()  # champs masqués (clés API) : jamais copiés
         self._frame = 0
-        self._menu = None                # menu contextuel : {"win", "key", "rect"}
+        self._menu = None  # menu contextuel : {"win", "key", "rect"}
         try:
-            pygame.key.set_repeat(400, 35)   # rester appuyé répète la touche (effacer, flèches, lettres)
+            pygame.key.set_repeat(400, 35)  # rester appuyé répète la touche (effacer, flèches, lettres)
         except pygame.error:
             pass
 
     # ================================================================== ressources
     def _load_fonts(self):
         sizes = {"tiny": 12, "small": 15, "medium": 18, "large": 24, "title": 30, "huge": 34}
-        friz = WoWConfig.font_path("FRIZQT__.TTF")   # police du jeu si elle est installée
+        friz = WoWConfig.font_path("FRIZQT__.TTF")  # police du jeu si elle est installée
         fonts = {}
         for key, size in sizes.items():
             size = int(size * self.FONT_SCALE)
@@ -202,7 +258,7 @@ class UI:
                     image.blit(shade, (0, 0))
                     return image
                 except pygame.error:
-                    pass   # fichier de remplacement non valide : dégradé par défaut
+                    pass  # fichier de remplacement non valide : dégradé par défaut
         surface = pygame.Surface((self.W, self.H))
         top, bottom = C["bg_top"], C["bg_bottom"]
         for y in range(self.H):
@@ -218,7 +274,7 @@ class UI:
     def text(self, text, font, color, pos, anchor="topleft", shadow=False, raw=False):
         """Affiche un texte (traduit si l'interface est en anglais ; `raw` : saisie de l'utilisateur, telle quelle)."""
         if shadow and color == "gold" and font in self.TITLE_FONTS:
-            return self.title(text, font, pos, anchor, raw=raw)     # titres dorés : police des titres, en or
+            return self.title(text, font, pos, anchor, raw=raw)  # titres dorés : police des titres, en or
         color = self.color(color)
         text = self._glyphs(text if raw else i18n.tr(text))
         surface = self.fonts[font].render(text, True, color)
@@ -261,8 +317,9 @@ class UI:
         """Cadre à liseré doré, ombre douce et coins ornés (dessinés ici, aucune image du jeu)."""
         x, y, w, h = (int(v) for v in rect)
         if w > 4 and h > 4:
-            self.screen.blit(self._frame_surface(w, h, shadow=getattr(self, "mode", "app") != "overlay"),
-                             (x - 8, y - 8))
+            self.screen.blit(
+                self._frame_surface(w, h, shadow=getattr(self, "mode", "app") != "overlay"), (x - 8, y - 8)
+            )
         if title:
             self.header((x + 10, y + 8, w - 20, 26), title)
 
@@ -302,7 +359,7 @@ class UI:
             border = self._rounded_gradient((w, h), *self.BRONZE, 6)
             inner = pygame.Surface((w, h), pygame.SRCALPHA)
             pygame.draw.rect(inner, (255, 255, 255, 255), (1, 1, w - 2, h - 2), border_radius=5)
-            border.blit(inner, (0, 0), special_flags=pygame.BLEND_RGBA_SUB)      # ne garde que le liseré
+            border.blit(inner, (0, 0), special_flags=pygame.BLEND_RGBA_SUB)  # ne garde que le liseré
             surf.blit(border, (0, 0))
             self._shine(surf, (255, 232, 170, 40), (6, 1), (w - 7, 1))
             for cx in (7, w - 8) if right_mark else (7,):
@@ -330,9 +387,11 @@ class UI:
 
     def click2(self, rect, left, right):
         """Zone cliquable des deux boutons (simulateur de talents : clic gauche ajoute, clic droit retire)."""
+
         class _Both:
             def __call__(self):
                 left()
+
         both = _Both()
         both.right = right
         self._register(self._buttons, rect, both)
@@ -347,8 +406,16 @@ class UI:
             self.click(rect, lambda u=url: self._open_url(u))
 
     ON_WORDS = (": oui", ": activé", ": activée", ": activées", ": activés", ": on")
-    OFF_WORDS = (": non", ": désactivé", ": désactivée", ": désactivées", ": désactivés", ": coupé", ": coupée",
-                 ": off")
+    OFF_WORDS = (
+        ": non",
+        ": désactivé",
+        ": désactivée",
+        ": désactivées",
+        ": désactivés",
+        ": coupé",
+        ": coupée",
+        ": off",
+    )
 
     @classmethod
     def switch_state(cls, label):
@@ -374,7 +441,7 @@ class UI:
         hover = rect.collidepoint(self.mouse_pos())
         state = self.switch_state(label) if state is None else state
         if rect.w > 4 and rect.h > 4:
-            pygame.draw.rect(self.screen, (4, 4, 6), rect.move(0, 2), border_radius=6)   # ombre : le bouton se détache
+            pygame.draw.rect(self.screen, (4, 4, 6), rect.move(0, 2), border_radius=6)  # ombre : le bouton se détache
             self.screen.blit(self._button_surface(rect.size, active, hover), rect.topleft)
         if state is not None and rect.w > 40 and rect.h > 12:
             color = (70, 205, 95) if state else (215, 70, 62)
@@ -383,11 +450,21 @@ class UI:
             pygame.draw.circle(self.screen, tuple(c // 3 for c in color), led, 6)
             pygame.draw.circle(self.screen, color, led, 4)
             pygame.draw.circle(self.screen, (255, 255, 255), (led[0] - 1, led[1] - 1), 1)
-            self.text(self.fit(label, font, rect.w - 34), font, "text" if active or state else "light_gray",
-                      (rect.centerx + 8, rect.centery), anchor="center")
+            self.text(
+                self.fit(label, font, rect.w - 34),
+                font,
+                "text" if active or state else "light_gray",
+                (rect.centerx + 8, rect.centery),
+                anchor="center",
+            )
         else:
-            self.text(self.fit(label, font, rect.w - 12), font, "text" if active else "light_gray", rect.center,
-                      anchor="center")
+            self.text(
+                self.fit(label, font, rect.w - 12),
+                font,
+                "text" if active else "light_gray",
+                rect.center,
+                anchor="center",
+            )
         self.click(rect, fn)
 
     def icon(self, kind, ident, rect, border=None, fallback=""):
@@ -439,8 +516,15 @@ class UI:
             pygame.draw.rect(self.screen, (30, 30, 36), track, border_radius=5)
             pygame.draw.rect(self.screen, C["gold"] if hovered else C["frame_hi"], thumb, border_radius=5)
             # zone d'accroche élargie : glisser la poignée, ou cliquer dans la piste pour y sauter
-            self._scrollbars.append({"hit": pygame.Rect(rect.right - 18, rect.y, 18, rect.h), "key": key,
-                                     "track": track, "thumb": thumb, "max": content_h - rect.h})
+            self._scrollbars.append(
+                {
+                    "hit": pygame.Rect(rect.right - 18, rect.y, 18, rect.h),
+                    "key": key,
+                    "track": track,
+                    "thumb": thumb,
+                    "max": content_h - rect.h,
+                }
+            )
         self._scrollbar = None
 
     # ------------------------------------------------------------------ saisie
@@ -455,8 +539,8 @@ class UI:
         (self._masked.add if mask else self._masked.discard)(key)
         shown = "•" * len(value) if mask else value
         start = 0
-        if focused and self._focus_prev != key:      # le champ vient de recevoir la saisie (clic, pré-remplissage) :
-            self._caret = (key, len(value))          # curseur à la fin
+        if focused and self._focus_prev != key:  # le champ vient de recevoir la saisie (clic, pré-remplissage) :
+            self._caret = (key, len(value))  # curseur à la fin
             self._focus_prev = key
         elif not focused and self._focus_prev == key:
             self._focus_prev = None
@@ -473,15 +557,26 @@ class UI:
             visible = shown[start:end]
             mid = rect.y + rect.h // 2
             if self.select_all == key and visible:
-                pygame.draw.rect(self.screen, (58, 78, 120), (rect.x + 6, rect.y + 5, width(visible) + 4, rect.h - 10), border_radius=3)
+                pygame.draw.rect(
+                    self.screen,
+                    (58, 78, 120),
+                    (rect.x + 6, rect.y + 5, width(visible) + 4, rect.h - 10),
+                    border_radius=3,
+                )
             if visible:
                 self.text(visible, "small", "text", (rect.x + 8, mid), anchor="midleft", raw=True)
             if (pygame.time.get_ticks() // 500) % 2 == 0:
                 cx = rect.x + 8 + width(shown[start:caret])
                 pygame.draw.line(self.screen, C["gold"], (cx, rect.y + 6), (cx, rect.bottom - 7), 1)
         elif value:
-            self.text(self.fit(shown, "small", rect.w - 16, raw=True), "small", "text",
-                      (rect.x + 8, rect.y + rect.h // 2), anchor="midleft", raw=True)
+            self.text(
+                self.fit(shown, "small", rect.w - 16, raw=True),
+                "small",
+                "text",
+                (rect.x + 8, rect.y + rect.h // 2),
+                anchor="midleft",
+                raw=True,
+            )
         else:
             self.text(placeholder, "small", "gray", (rect.x + 8, rect.y + rect.h // 2), anchor="midleft")
         self._input_rects[key] = (self.cur, rect.copy(), self._frame, start)
@@ -510,7 +605,7 @@ class UI:
             index = start
             while index < len(shown):
                 left = font.size(self._glyphs(shown[start:index]))[0]
-                right = font.size(self._glyphs(shown[start:index + 1]))[0]
+                right = font.size(self._glyphs(shown[start : index + 1]))[0]
                 if rect.x + 8 + (left + right) / 2 >= mouse_x:
                     break
                 index += 1
@@ -537,17 +632,19 @@ class UI:
         if action == "select_all":
             self.select_all = key if text else None
         elif action in ("copy", "cut"):
-            if text and key not in self._masked:          # un champ masqué (clé API) n'est jamais copié
+            if text and key not in self._masked:  # un champ masqué (clé API) n'est jamais copié
                 clipboard.set_text(text)
                 if action == "cut":
                     self._set_input(key, "", 0)
         elif action == "paste":
-            pasted = "".join(ch if ch.isprintable() else " " for ch in clipboard.get_text().replace("\r\n", "\n")).strip()
+            pasted = "".join(
+                ch if ch.isprintable() else " " for ch in clipboard.get_text().replace("\r\n", "\n")
+            ).strip()
             if not pasted:
                 return
             if self.select_all == key:
                 text, caret = "", 0
-            pasted = pasted[:max(0, self._input_limit(key) - len(text))]
+            pasted = pasted[: max(0, self._input_limit(key) - len(text))]
             self._set_input(key, text[:caret] + pasted + text[caret:], caret + len(pasted))
 
     # ------------------------------------------------------------------ texte sélectionnable (fil de Hermes...)
@@ -615,7 +712,7 @@ class UI:
         out = []
         for i in range(la, lb + 1):
             text = lines[i][0]
-            out.append(text[(ca if i == la else 0):(cb if i == lb else len(text))])
+            out.append(text[(ca if i == la else 0) : (cb if i == lb else len(text))])
         return "\n".join(out).strip()
 
     def select_all_text(self, key):
@@ -657,12 +754,12 @@ class UI:
         self.screen.set_clip(None)
         pygame.draw.rect(self.screen, (18, 18, 24), rect, border_radius=6)
         pygame.draw.rect(self.screen, C["gold"], rect, 1, border_radius=6)
-        self.click(rect, lambda: None)                       # un clic dans le menu ne traverse pas vers ce qui est dessous
+        self.click(rect, lambda: None)  # un clic dans le menu ne traverse pas vers ce qui est dessous
         has_text = bool(self.inputs.get(key, ""))
         mouse = self.mouse_pos()
         for i, (label, action) in enumerate(self._MENU_ITEMS):
             item = pygame.Rect(rect.x + 4, rect.y + 4 + i * 28, rect.w - 8, 28)
-            enabled = (action == "paste" or (has_text and (action == "select_all" or key not in self._masked)))
+            enabled = action == "paste" or (has_text and (action == "select_all" or key not in self._masked))
             if enabled and item.collidepoint(mouse):
                 pygame.draw.rect(self.screen, (48, 48, 60), item, border_radius=4)
             self.text(label, "small", "text" if enabled else "gray", (item.x + 10, item.centery), anchor="midleft")
@@ -673,8 +770,9 @@ class UI:
     def chart(self, rect, points, color, fmt, title):
         """Courbe simple. points = [(timestamp, valeur)] triés par temps."""
         import time as _time
+
         x, y, w, h = rect
-        points = sorted(points)   # par date croissante
+        points = sorted(points)  # par date croissante
         self.frame(rect, title)
         plot = pygame.Rect(x + 70, y + 46, w - 90, h - 82)
         if len(points) < 2:
@@ -701,8 +799,13 @@ class UI:
         for c in coords[-60:]:
             pygame.draw.circle(self.screen, color, c, 3)
         self.text(_time.strftime("%d/%m %H:%M", _time.localtime(t0)), "tiny", "gray", (plot.x, plot.bottom + 8))
-        self.text(_time.strftime("%d/%m %H:%M", _time.localtime(t1)), "tiny", "gray", (plot.right, plot.bottom + 8),
-                  anchor="topright")
+        self.text(
+            _time.strftime("%d/%m %H:%M", _time.localtime(t1)),
+            "tiny",
+            "gray",
+            (plot.right, plot.bottom + 8),
+            anchor="topright",
+        )
         last_t, last_v = points[-1]
         self.text(fmt(last_v), "small", color, (plot.right, y + 14), anchor="topright")
 
@@ -722,8 +825,12 @@ class UI:
             pygame.draw.rect(self.screen, C["gold"], rect, 1)
             close = pygame.Rect(rect.right - 16, rect.y, 16, 16)
             pygame.draw.rect(self.screen, (20, 20, 24), close)
-            pygame.draw.line(self.screen, C["light_gray"], (close.x + 4, close.y + 4), (close.right - 4, close.bottom - 4), 1)
-            pygame.draw.line(self.screen, C["light_gray"], (close.x + 4, close.bottom - 4), (close.right - 4, close.y + 4), 1)
+            pygame.draw.line(
+                self.screen, C["light_gray"], (close.x + 4, close.y + 4), (close.right - 4, close.bottom - 4), 1
+            )
+            pygame.draw.line(
+                self.screen, C["light_gray"], (close.x + 4, close.bottom - 4), (close.right - 4, close.y + 4), 1
+            )
             self.click(close, lambda n=i: vision.remove(n))
             px += rect.w + 8
             if px > x + width - 130:
@@ -742,7 +849,9 @@ class UI:
         self.text("Capture détectée dans le presse-papier", "small", "gold", (rect.x + 14, rect.y + 10))
         thumb = toast.thumb_surface((128, 72))
         self.screen.blit(thumb, (rect.x + 14, rect.y + 34))
-        pygame.draw.rect(self.screen, C["frame_hi"], (rect.x + 14, rect.y + 34, thumb.get_width(), thumb.get_height()), 1)
+        pygame.draw.rect(
+            self.screen, C["frame_hi"], (rect.x + 14, rect.y + 34, thumb.get_width(), thumb.get_height()), 1
+        )
         self.text("La joindre à votre prochaine question ?", "tiny", "light_gray", (rect.x + 156, rect.y + 38))
 
         def accept():
@@ -750,6 +859,7 @@ class UI:
             self.notify("Capture jointe à votre prochaine question")
             if "after_attach" in self.actions:
                 self.actions["after_attach"]()
+
         self.pill((rect.x + 156, rect.y + 62, 100, 30), "Joindre", True, accept, font="tiny")
         self.pill((rect.x + 264, rect.y + 62, 100, 30), "Ignorer", False, vision.dismiss_toast, font="tiny")
 
@@ -778,28 +888,46 @@ class UI:
         text = "Micro indisponible — détails : Paramètres > Voix" if status == "error" else voice.STATUS_LABELS[status]
         if status == "idle":
             key = self.settings.get("voice.ptt_key", "F8") if self.settings else "F8"
-            text += (f" · maintenir {key}" if voice.mode == "ptt" else " · activation vocale")
+            text += f" · maintenir {key}" if voice.mode == "ptt" else " · activation vocale"
         unusable = status == "idle" and not voice.transcriber.is_configured()
-        if unusable:                       # le micro entend, mais personne ne transcrit : on le dit au lieu d'échouer
+        if unusable:  # le micro entend, mais personne ne transcrit : on le dit au lieu d'échouer
             text += " · reconnaissance non configurée (Paramètres > Voix)"
-        color = {"listening": C["red"], "transcribing": C["orange"], "speaking": C["blue"], "error": C["red"]}.get(status, C["green"])
+        color = {"listening": C["red"], "transcribing": C["orange"], "speaking": C["blue"], "error": C["red"]}.get(
+            status, C["green"]
+        )
         if unusable:
             color = C["orange"]
         width = max(210, min(self.W - 40, self.width(text, "tiny") + 90))
-        rect = (pygame.Rect(getattr(self, "_row2_left", 24), self.HEADER_ROW2, width, 28) if self.mode == "app"
-                else pygame.Rect(20, self.H - 44, width, 28))
+        rect = (
+            pygame.Rect(getattr(self, "_row2_left", 24), self.HEADER_ROW2, width, 28)
+            if self.mode == "app"
+            else pygame.Rect(20, self.H - 44, width, 28)
+        )
         pygame.draw.rect(self.screen, (16, 16, 20), rect, border_radius=14)
         pygame.draw.rect(self.screen, color, rect, 1, border_radius=14)
         pygame.draw.circle(self.screen, color, (rect.x + 14, rect.centery), 5)
         self.text(self.fit(text, "tiny", width - 90), "tiny", "text", (rect.x + 26, rect.centery), anchor="midleft")
         meter = pygame.Rect(rect.right - 54, rect.centery - 4, 44, 8)
         pygame.draw.rect(self.screen, (40, 40, 46), meter, border_radius=3)
-        pygame.draw.rect(self.screen, color, (meter.x, meter.y, int(meter.w * min(1.0, voice.level * 2)), meter.h), border_radius=3)
+        pygame.draw.rect(
+            self.screen, color, (meter.x, meter.y, int(meter.w * min(1.0, voice.level * 2)), meter.h), border_radius=3
+        )
         return rect if self.mode == "app" else None
 
     # ================================================================== fenêtres : application + overlay
     OVERLAY_TITLE = "WoW Assistant - overlay"
-    _CTX_KEYS = ("screen", "W", "H", "_buttons", "_tips", "_scroll_regions", "_scrollbars", "_clip_stack", "_clip", "_drag")
+    _CTX_KEYS = (
+        "screen",
+        "W",
+        "H",
+        "_buttons",
+        "_tips",
+        "_scroll_regions",
+        "_scrollbars",
+        "_clip_stack",
+        "_clip",
+        "_drag",
+    )
 
     @property
     def mode(self):
@@ -840,8 +968,8 @@ class UI:
         """Position de la souris dans la fenêtre courante (hors de la fenêtre : très loin)."""
         if self.cur == "overlay":
             return self._ov_mouse or (-9999, -9999)
-        if self.overlay_win is not None:                    # deux fenêtres : seule la position vue par la nôtre
-            return self._app_mouse or (-9999, -9999)       # (sinon une infobulle de l'overlay s'affiche ici)
+        if self.overlay_win is not None:  # deux fenêtres : seule la position vue par la nôtre
+            return self._app_mouse or (-9999, -9999)  # (sinon une infobulle de l'overlay s'affiche ici)
         if self._ov_mouse is None or pygame.mouse.get_focused():
             return pygame.mouse.get_pos()
         return (-9999, -9999)
@@ -853,10 +981,11 @@ class UI:
         self.use("app")
         try:
             from pygame._sdl2.video import Renderer, Window
+
             if self.overlay_win is None:
                 win = Window(self.OVERLAY_TITLE, size=size, position=pos, borderless=True)
                 try:
-                    ren = Renderer(win, accelerated=0)      # rendu logiciel : compatible avec la transparence Windows
+                    ren = Renderer(win, accelerated=0)  # rendu logiciel : compatible avec la transparence Windows
                 except Exception:
                     ren = Renderer(win)
                 self.overlay_win, self.overlay_ren = win, ren
@@ -870,9 +999,18 @@ class UI:
             return False
         surface = pygame.Surface(size).convert()
         surface.fill(overlay_win.COLOR_KEY)
-        self._ctx_store["overlay"] = {"screen": surface, "W": size[0], "H": size[1], "_buttons": [], "_tips": [],
-                                      "_scroll_regions": [], "_scrollbars": [], "_clip_stack": [], "_clip": None,
-                                      "_drag": None}
+        self._ctx_store["overlay"] = {
+            "screen": surface,
+            "W": size[0],
+            "H": size[1],
+            "_buttons": [],
+            "_tips": [],
+            "_scroll_regions": [],
+            "_scrollbars": [],
+            "_clip_stack": [],
+            "_clip": None,
+            "_drag": None,
+        }
         self.overlay_hwnd = overlay_win.find_window(self.OVERLAY_TITLE)
         self.overlay_active = overlay_win.apply_overlay_style(self.overlay_hwnd, opacity)
         self.overlay_on = self.overlay_visible = True
@@ -922,6 +1060,7 @@ class UI:
         `renew` : après un `set_mode`, le nouvel objet est créé avant que l'ancien ne soit libéré."""
         if renew or getattr(self, "_app_window", None) is None:
             from pygame._sdl2.video import Window
+
             self._app_window = Window.from_display_module()
         return self._app_window
 
@@ -961,7 +1100,7 @@ class UI:
         self.use("overlay")
         try:
             self.ctx = ctx
-            self._overlay_3d = None               # zone de la vue 3D du widget Équipement (posée au dessin)
+            self._overlay_3d = None  # zone de la vue 3D du widget Équipement (posée au dessin)
             self._engine_rect_ov = None
             self.screen.set_clip(None)
             self.screen.fill(overlay_win.COLOR_KEY)
@@ -989,6 +1128,7 @@ class UI:
             return
         try:
             from pygame._sdl2.video import Texture
+
             texture = Texture.from_surface(self.overlay_ren, self.screen)
             self.overlay_ren.clear()
             texture.draw()
@@ -1068,8 +1208,11 @@ class UI:
             if len(cache) > 400:
                 cache.clear()
             w, h = size
-            top, bottom = ((84, 70, 40), (40, 34, 24)) if active else (((62, 58, 54), (30, 29, 32)) if hover
-                                                                      else ((50, 47, 46), (25, 24, 28)))
+            top, bottom = (
+                ((84, 70, 40), (40, 34, 24))
+                if active
+                else (((62, 58, 54), (30, 29, 32)) if hover else ((50, 47, 46), (25, 24, 28)))
+            )
             surf = self._rounded_gradient((w, h), top, bottom, 5)
             lo, hi = self.BRONZE if active or hover else ((150, 128, 88), (76, 66, 50))
             border = self._rounded_gradient((w, h), lo, hi, 5)
@@ -1104,17 +1247,21 @@ class UI:
         key = (size, active, hover)
         if key not in cache:
             w, h = size
-            top, bottom = ((70, 58, 32), (30, 27, 22)) if active else (((40, 38, 36), (20, 20, 23)) if hover
-                                                                      else ((30, 29, 32), (16, 16, 19)))
+            top, bottom = (
+                ((70, 58, 32), (30, 27, 22))
+                if active
+                else (((40, 38, 36), (20, 20, 23)) if hover else ((30, 29, 32), (16, 16, 19)))
+            )
             surf = pygame.Surface((w, h), pygame.SRCALPHA)
             fill = self._rounded_gradient((w, h + 8), top, bottom, 7)
-            surf.blit(fill, (0, -8))                                   # coins arrondis seulement en bas
+            surf.blit(fill, (0, -8))  # coins arrondis seulement en bas
             lo, hi = self.BRONZE if active else ((110, 96, 70), (58, 52, 42))
             border = self._rounded_gradient((w, h + 8), lo, hi, 7)
             inner = pygame.Surface((w, h + 8), pygame.SRCALPHA)
             thick = 2 if active else 1
-            pygame.draw.rect(inner, (255, 255, 255, 255), (thick, thick, w - 2 * thick, h + 8 - 2 * thick),
-                             border_radius=6)
+            pygame.draw.rect(
+                inner, (255, 255, 255, 255), (thick, thick, w - 2 * thick, h + 8 - 2 * thick), border_radius=6
+            )
             border.blit(inner, (0, 0), special_flags=pygame.BLEND_RGBA_SUB)
             surf.blit(border, (0, -8))
             if active:
@@ -1137,12 +1284,18 @@ class UI:
         # les onglets tiennent sur la largeur : marges réduites, puis police plus petite si besoin
         available = self.W - 48 - 5 * (len(shown) - 1)
         font, pad, min_w = "small", 26, 92
-        for font, pad, min_w in (("small", 26, 92), ("small", 16, 70), ("small", 10, 56), ("tiny", 10, 48),
-                                 ("mini", 8, 40)):
+        for font, pad, min_w in (
+            ("small", 26, 92),
+            ("small", 16, 70),
+            ("small", 10, 56),
+            ("tiny", 10, 48),
+            ("mini", 8, 40),
+        ):
             if sum(max(min_w, self.title_width(titles[i], font) + pad) for i in shown) <= available:
                 break
-        widths = dict(zip(shown, self.tab_widths([self.title_width(titles[i], font) + pad for i in shown], min_w,
-                                                 available)))
+        widths = dict(
+            zip(shown, self.tab_widths([self.title_width(titles[i], font) + pad for i in shown], min_w, available))
+        )
         self._tab_rects = []
         for index in shown:
             name = titles[index]
@@ -1180,10 +1333,10 @@ class UI:
             lines.append(note)
         if not lines:
             return
-        line = note if note and note in lines else lines[0]   # une bulle : l'état de la synchro (ou l'actualisation)
+        line = note if note and note in lines else lines[0]  # une bulle : l'état de la synchro (ou l'actualisation)
         color = C["green"] if line == note else (C["orange"] if len(lines) > 1 and line != lines[0] else C["gray"])
         rect = self.header_chip(right_edge, line, color, align="right", max_w=room)
-        if len(lines) > 1:                                    # le reste au survol de la bulle
+        if len(lines) > 1:  # le reste au survol de la bulle
             self.tip(rect, {"rows": [(text, C["light_gray"], "") for text in lines]})
 
     def _draw_header_buttons(self):
@@ -1194,25 +1347,51 @@ class UI:
         self.pill(settings_rect, "Paramètres généraux", False, self.open_settings, font="small")
         self.pill(refresh_rect, "Actualiser", False, lambda: setattr(self, "refresh_requested", True), font="small")
         on = bool(self.overlay_on)
-        self.pill(overlay_rect, "Overlay On" if on else "Overlay Off", on,
-                  lambda: self.actions["to_overlay"]() if "to_overlay" in self.actions else None, font="small")
-        self.tip(refresh_rect, {"rows": [("Relit le fichier de l'addon tout de suite.", C["light_gray"], ""),
-                                          ("WoW n'écrit ses données qu'au /reload ou /ha save.", C["gray"], "")]})
-        self.tip(overlay_rect, {"rows": [("Fenêtre transparente au premier plan avec des widgets déplaçables.", C["light_gray"], ""),
-                                          ("Raccourcis globaux (Windows) : voir Paramètres généraux > Interface.", C["gray"], "")]})
+        self.pill(
+            overlay_rect,
+            "Overlay On" if on else "Overlay Off",
+            on,
+            lambda: self.actions["to_overlay"]() if "to_overlay" in self.actions else None,
+            font="small",
+        )
+        self.tip(
+            refresh_rect,
+            {
+                "rows": [
+                    ("Relit le fichier de l'addon tout de suite.", C["light_gray"], ""),
+                    ("WoW n'écrit ses données qu'au /reload ou /ha save.", C["gray"], ""),
+                ]
+            },
+        )
+        self.tip(
+            overlay_rect,
+            {
+                "rows": [
+                    ("Fenêtre transparente au premier plan avec des widgets déplaçables.", C["light_gray"], ""),
+                    ("Raccourcis globaux (Windows) : voir Paramètres généraux > Interface.", C["gray"], ""),
+                ]
+            },
+        )
         if "characters" not in self.actions:
             return overlay_rect.x - 16
         chars_rect = pygame.Rect(overlay_rect.x - 8 - 130, 10, 130, 34)
         self.pill(chars_rect, "Personnages", False, self.open_characters, font="small")
-        self.tip(chars_rect, {"rows": [("Recharger un personnage déjà vu, même jeu fermé.", C["light_gray"], ""),
-                                        ("Toutes les versions du jeu installées.", C["gray"], "")]})
+        self.tip(
+            chars_rect,
+            {
+                "rows": [
+                    ("Recharger un personnage déjà vu, même jeu fermé.", C["light_gray"], ""),
+                    ("Toutes les versions du jeu installées.", C["gray"], ""),
+                ]
+            },
+        )
         return chars_rect.x - 16
 
     # ------------------------------------------------------------------ personnages déjà vus
     def open_characters(self):
         try:
             entries = self.actions["characters"]()
-        except Exception as e:                               # noqa: BLE001 - jamais bloquant
+        except Exception as e:  # noqa: BLE001 - jamais bloquant
             self.notify(f"Personnages illisibles : {e}", 5)
             return
         self.scroll.pop("characters", None)
@@ -1231,8 +1410,13 @@ class UI:
         area = pygame.Rect(x, y + 56, w - 48, h - 180)
         entries = m["entries"]
         if not entries:
-            self.text("Aucun personnage mémorisé pour l'instant : jouez-en un avec l'addon (/ha save).", "small",
-                      "gray", area.center, anchor="center")
+            self.text(
+                "Aucun personnage mémorisé pour l'instant : jouez-en un avec l'addon (/ha save).",
+                "small",
+                "gray",
+                area.center,
+                anchor="center",
+            )
         else:
             row_h = 52
             top = self.scroll_begin("characters", area, len(entries) * row_h)
@@ -1252,8 +1436,13 @@ class UI:
                 realm = f"  ·  {e['realm']}" if e.get("realm") else ""
                 detail = f"Niveau {e['level']}  ·  {e.get('spec') or ''} {e.get('class') or ''}".replace("  ", " ")
                 self.text(self.fit(detail.strip() + realm, "tiny", 420), "tiny", "light_gray", (row.x + 12, row.y + 28))
-                self.text(version_label(e.get("version")) or "—", "small", "gold", (row.right - 12, row.y + 4),
-                          anchor="topright")
+                self.text(
+                    version_label(e.get("version")) or "—",
+                    "small",
+                    "gold",
+                    (row.right - 12, row.y + 4),
+                    anchor="topright",
+                )
                 day = time.strftime("%d/%m/%Y %H:%M", time.localtime(e["when"])) if e.get("when") else ""
                 self.text(day, "tiny", "gray", (row.right - 12, row.y + 28), anchor="topright")
                 self.click(row.clip(area), lambda k=e["key"]: self._pick_character(k))
@@ -1273,14 +1462,29 @@ class UI:
         simc_rect, paste_rect = pygame.Rect(x, y, half, h), pygame.Rect(x + half + 6, y, w - half - 6, h)
         self.pill(simc_rect, "Profil Raidbots", False, self.copy_simc_profile, font="tiny")
         self.pill(paste_rect, "Résultat Raidbots", False, self.paste_raidbots_result, font="tiny")
-        self.tip(simc_rect, {"rows": [("Copie votre profil SimulationCraft (équipement porté, talents)", C["light_gray"], ""),
-                                       ("et ouvre raidbots.com : collez-le dans Droptimizer ou Top Gear.", C["gray"], "")]})
-        self.tip(paste_rect, {"rows": [("Sur le rapport Raidbots : Ctrl+A, Ctrl+C, puis cliquez ici :", C["light_gray"], ""),
-                                        ("gardé dans les connaissances du coach et analysé par Hermes.", C["gray"], "")]})
+        self.tip(
+            simc_rect,
+            {
+                "rows": [
+                    ("Copie votre profil SimulationCraft (équipement porté, talents)", C["light_gray"], ""),
+                    ("et ouvre raidbots.com : collez-le dans Droptimizer ou Top Gear.", C["gray"], ""),
+                ]
+            },
+        )
+        self.tip(
+            paste_rect,
+            {
+                "rows": [
+                    ("Sur le rapport Raidbots : Ctrl+A, Ctrl+C, puis cliquez ici :", C["light_gray"], ""),
+                    ("gardé dans les connaissances du coach et analysé par Hermes.", C["gray"], ""),
+                ]
+            },
+        )
 
     def copy_simc_profile(self):
         import clipboard
         import simc
+
         region = (self.settings.get("bnet.region") if self.settings else "") or "eu"
         text = simc.profile(getattr(self, "last_snapshot", None) or {}, region=region)
         if not text:
@@ -1288,7 +1492,7 @@ class UI:
             return
         try:
             clipboard.set_text(text)
-        except Exception as e:                        # noqa: BLE001
+        except Exception as e:  # noqa: BLE001
             self.notify(f"Copie impossible : {e}")
             return
         self.notify("Profil SimulationCraft copié : collez-le sur raidbots.com (Droptimizer, Top Gear).", 8)
@@ -1297,9 +1501,10 @@ class UI:
     def paste_raidbots_result(self):
         import clipboard
         import simc
+
         try:
             text = clipboard.get_text() or ""
-        except Exception:                             # noqa: BLE001
+        except Exception:  # noqa: BLE001
             text = ""
         if not simc.looks_like_result(text):
             self.notify("Copiez d'abord la page du rapport Raidbots (Ctrl+A puis Ctrl+C dans le navigateur).", 8)
@@ -1309,11 +1514,13 @@ class UI:
         kb = getattr(self, "knowledge", None)
         if kb is not None:
             when = time.strftime("%d/%m/%Y")
-            kb.add("équipement", f"Simulation Raidbots du {when}", text[:1100], source=link or "joueur",
-                   status="joueur")
+            kb.add(
+                "équipement", f"Simulation Raidbots du {when}", text[:1100], source=link or "joueur", status="joueur"
+            )
         chat = getattr(self, "chat", None)
         if chat is not None and chat.uses_hermes() and "Hermes" in self.TABS:
             import chatview
+
             if chatview.send_from(self, chat, "hermes_msg", simc.RESULT_PROMPT + text):
                 self._switch_tab(self.TABS.index("Hermes"))
                 return
@@ -1335,7 +1542,7 @@ class UI:
         self.focus = None
 
     # ------------------------------------------------------------------ en-tête aux couleurs d'AetherTwin
-    BRAND_ACCENT = ((46, 196, 214), (143, 227, 238), (242, 165, 65))   # cyan → clair → ambre, comme le Hub
+    BRAND_ACCENT = ((46, 196, 214), (143, 227, 238), (242, 165, 65))  # cyan → clair → ambre, comme le Hub
     BRAND_MUTED = (143, 154, 171)
 
     @staticmethod
@@ -1360,7 +1567,9 @@ class UI:
         path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "core", "web", "logo-256.png")
         if os.path.isfile(path):
             try:
-                logo = pygame.transform.smoothscale(pygame.image.load(path).convert_alpha(), (self.BRAND_LOGO, self.BRAND_LOGO))
+                logo = pygame.transform.smoothscale(
+                    pygame.image.load(path).convert_alpha(), (self.BRAND_LOGO, self.BRAND_LOGO)
+                )
             except pygame.error:
                 logo = None
         light = self._brand_font(("segoeuil.ttf", "segoeuisl.ttf", "segoeui.ttf"), 40)
@@ -1368,7 +1577,7 @@ class UI:
         serif = self._brand_font(("palab.ttf", "constanb.ttf", "georgiab.ttf", "cambriab.ttf"), 48, bold=True)
         accent = list(zip((0.0, 0.55, 1.0), self.BRAND_ACCENT))
         space = light.render(" ", True, (0, 0, 0)).get_width()
-        parts = [                                     # (surface, ascent, espace après) : alignées sur une même ligne de base
+        parts = [  # (surface, ascent, espace après) : alignées sur une même ligne de base
             (*self._metal_text(serif, "WoW"), space),
             (self._gradient_text(bold, "Assistant", accent), bold.get_ascent(), 0),
             (light.render(" - ", True, self.BRAND_MUTED), light.get_ascent(), 0),
@@ -1401,8 +1610,14 @@ class UI:
         surf.blit(ramp, (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
         return surf
 
-    METAL_GOLD = [(0.0, (255, 246, 200)), (0.38, (247, 205, 96)), (0.52, (214, 146, 38)),
-                  (0.60, (176, 104, 22)), (0.82, (232, 170, 60)), (1.0, (128, 72, 18))]
+    METAL_GOLD = [
+        (0.0, (255, 246, 200)),
+        (0.38, (247, 205, 96)),
+        (0.52, (214, 146, 38)),
+        (0.60, (176, 104, 22)),
+        (0.82, (232, 170, 60)),
+        (1.0, (128, 72, 18)),
+    ]
 
     # or plus simple pour les petits titres : le reflet du grand « WoW » brouillerait des lettres de 15 à 24 px
     TITLE_GOLD = [(0.0, (255, 242, 190)), (0.45, (255, 210, 80)), (1.0, (200, 132, 30))]
@@ -1419,12 +1634,12 @@ class UI:
         pad, (w, h) = 3, face.get_size()
         out = pygame.Surface((w + 2 * pad + 2, h + 2 * pad + 3), pygame.SRCALPHA)
         out.blit(shadow, (pad + outline, pad + outline + 1))
-        for dx in range(-outline, outline + 1):       # contour sombre
+        for dx in range(-outline, outline + 1):  # contour sombre
             for dy in range(-outline, outline + 1):
                 if (dx or dy) and dx * dx + dy * dy <= outline * outline + 1:
                     out.blit(dark, (pad + dx, pad + dy))
         if outline > 1:
-            out.blit(shine, (pad, pad - 1))           # liseré clair en haut des lettres
+            out.blit(shine, (pad, pad - 1))  # liseré clair en haut des lettres
         out.blit(face, (pad, pad))
         return out, font.get_ascent() + pad
 
@@ -1444,8 +1659,9 @@ class UI:
                     font = pygame.font.Font(friz, size)
                 except (pygame.error, OSError):
                     font = None
-            fonts[key] = font or self._brand_font(("palab.ttf", "constanb.ttf", "georgiab.ttf", "cambriab.ttf"),
-                                                  size, bold=True)
+            fonts[key] = font or self._brand_font(
+                ("palab.ttf", "constanb.ttf", "georgiab.ttf", "cambriab.ttf"), size, bold=True
+            )
         return fonts[key]
 
     def title_width(self, text, font):
@@ -1462,8 +1678,12 @@ class UI:
                 cache.clear()
             f = self.title_font(font)
             if color is None:
-                cache[key] = self._metal_text(f, text, self.TITLE_GOLD if font != "huge" else None,
-                                              outline=1 if font in ("tiny", "small", "medium") else 2)[0]
+                cache[key] = self._metal_text(
+                    f,
+                    text,
+                    self.TITLE_GOLD if font != "huge" else None,
+                    outline=1 if font in ("tiny", "small", "medium") else 2,
+                )[0]
             else:
                 plain = f.render(text, True, self.color(color))
                 out = pygame.Surface((plain.get_width() + 8, plain.get_height() + 9), pygame.SRCALPHA)
@@ -1500,19 +1720,31 @@ class UI:
         surf.blit(mask, (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
         return surf
 
-    BRONZE = ((190, 152, 78), (92, 72, 40))         # liseré doré, du haut (éclairé) vers le bas
+    BRONZE = ((190, 152, 78), (92, 72, 40))  # liseré doré, du haut (éclairé) vers le bas
     ORNAMENT = (232, 190, 96)
 
     def _corner_marks(self, surf, rect, length=12):
         """Équerres dorées aux quatre coins et petit losange : la touche « cadre de jeu »."""
         x, y, w, h = rect
         gold, dark = self.ORNAMENT, (40, 28, 12)
-        for cx, cy, sx, sy in ((x, y, 1, 1), (x + w - 1, y, -1, 1), (x, y + h - 1, 1, -1), (x + w - 1, y + h - 1, -1, -1)):
+        for cx, cy, sx, sy in (
+            (x, y, 1, 1),
+            (x + w - 1, y, -1, 1),
+            (x, y + h - 1, 1, -1),
+            (x + w - 1, y + h - 1, -1, -1),
+        ):
             for color, off in ((dark, 1), (gold, 0)):
-                pygame.draw.line(surf, color, (cx + off * sx, cy + off * sy), (cx + (length + off) * sx, cy + off * sy), 2)
-                pygame.draw.line(surf, color, (cx + off * sx, cy + off * sy), (cx + off * sx, cy + (length + off) * sy), 2)
-            pygame.draw.polygon(surf, gold, [(cx + 3 * sx, cy), (cx + 6 * sx, cy + 3 * sy), (cx + 3 * sx, cy + 6 * sy),
-                                             (cx, cy + 3 * sy)])
+                pygame.draw.line(
+                    surf, color, (cx + off * sx, cy + off * sy), (cx + (length + off) * sx, cy + off * sy), 2
+                )
+                pygame.draw.line(
+                    surf, color, (cx + off * sx, cy + off * sy), (cx + off * sx, cy + (length + off) * sy), 2
+                )
+            pygame.draw.polygon(
+                surf,
+                gold,
+                [(cx + 3 * sx, cy), (cx + 6 * sx, cy + 3 * sy), (cx + 3 * sx, cy + 6 * sy), (cx, cy + 3 * sy)],
+            )
 
     def _frame_surface(self, w, h, shadow=True):
         """Cadre prêt à poser (ombre, liseré bronze en dégradé, fond en dégradé, reflet, coins) : un par taille.
@@ -1525,12 +1757,13 @@ class UI:
         m = 8
         surf = pygame.Surface((w + 2 * m, h + 2 * m), pygame.SRCALPHA)
         for i, alpha in enumerate((18, 28, 40, 60) if shadow else ()):  # ombre douce, décalée vers le bas
-            pygame.draw.rect(surf, (0, 0, 0, alpha), (m - 6 + i, m - 4 + i + 2, w + 12 - 2 * i, h + 12 - 2 * i),
-                             border_radius=10)
+            pygame.draw.rect(
+                surf, (0, 0, 0, alpha), (m - 6 + i, m - 4 + i + 2, w + 12 - 2 * i, h + 12 - 2 * i), border_radius=10
+            )
         pygame.draw.rect(surf, (6, 6, 8), (m - 3, m - 3, w + 6, h + 6), border_radius=9)
         surf.blit(self._rounded_gradient((w + 4, h + 4), *self.BRONZE, 8), (m - 2, m - 2))
         surf.blit(self._rounded_gradient((w - 2, h - 2), (27, 26, 31), (13, 13, 16), 6), (m + 1, m + 1))
-        self._shine(surf, (255, 232, 170, 46), (m + 8, m + 2), (m + w - 9, m + 2))   # reflet sous le liseré
+        self._shine(surf, (255, 232, 170, 46), (m + 8, m + 2), (m + w - 9, m + 2))  # reflet sous le liseré
         self._corner_marks(surf, (m - 2, m - 2, w + 4, h + 4))
         cache[(w, h, shadow)] = surf
         return surf
@@ -1542,7 +1775,7 @@ class UI:
         if b["logo"] is not None:
             self.screen.blit(b["logo"], (x, y))
             x += b["logo"].get_width() + 12
-        baseline = y + self.BRAND_LOGO // 2 + 15      # ligne de base commune, centrée sur le logo
+        baseline = y + self.BRAND_LOGO // 2 + 15  # ligne de base commune, centrée sur le logo
         for surf, ascent, after in b["parts"]:
             self.screen.blit(surf, (x, baseline - ascent))
             x += surf.get_width() + after
@@ -1564,14 +1797,14 @@ class UI:
         if isinstance(order, list) and sorted(order) == list(range(count)):
             return list(order)
         if isinstance(order, list) and len(set(order)) == len(order) and set(order) < set(range(count)):
-            return list(order) + [i for i in range(count) if i not in order]   # onglet ajouté depuis : à la fin
+            return list(order) + [i for i in range(count) if i not in order]  # onglet ajouté depuis : à la fin
         return list(range(count))
 
     def _on_resize(self, width, height):
         """Nouvelle taille de la fenêtre : on redessine à cette taille (pas d'étirement)."""
         w, h = max(self.MIN_W, int(width)), max(self.MIN_H, int(height))
         surface = pygame.display.get_surface()
-        if surface is None or surface.get_size() != (w, h):   # trop petite (on revient au minimum) ou pas encore suivie
+        if surface is None or surface.get_size() != (w, h):  # trop petite (on revient au minimum) ou pas encore suivie
             surface = pygame.display.set_mode((w, h), pygame.RESIZABLE, 32)
             try:
                 self.app_sdl_window(renew=True)
@@ -1623,7 +1856,7 @@ class UI:
         return (x1, col_w), (x2, col_w), (x2 + col_w + gap, self.W - 20 - (x2 + col_w + gap))
 
     PANEL_GAP = 10
-    CHAR_H = 336                  # fiche du personnage (en haut à gauche) : texte aéré, les métiers dessous
+    CHAR_H = 336  # fiche du personnage (en haut à gauche) : texte aéré, les métiers dessous
 
     @staticmethod
     def split_column(total, panels, gap=10):
@@ -1641,7 +1874,7 @@ class UI:
         else:
             room, short = space - sum(mins), [w - m for m, w in zip(mins, wants)]
             heights = [m + room * s // max(1, sum(short)) for m, s in zip(mins, short)]
-        heights[-1] += space - sum(heights)       # l'arrondi va au dernier panneau : la colonne tombe juste
+        heights[-1] += space - sum(heights)  # l'arrondi va au dernier panneau : la colonne tombe juste
         return heights
 
     def dashboard_heights(self, ctx):
@@ -1650,18 +1883,21 @@ class UI:
         professions = len(ctx.craft.professions) if ctx.craft and ctx.craft.professions else 1
         session = ctx.session
         session_lines = 2 if session and (session["seconds"] or session["levels"] or session["money"]) else 1
-        prof_rows = (professions + 2) // 3                    # grille d'icônes, 3 par rangée
-        left = self.split_column(body - self.CHAR_H - gap, [(48 + 96 + 10, 48 + 96 * prof_rows + 10),
-                                                    (48 + 24 + 14, 48 + 24 * session_lines + 14)], gap)
+        prof_rows = (professions + 2) // 3  # grille d'icônes, 3 par rangée
+        left = self.split_column(
+            body - self.CHAR_H - gap,
+            [(48 + 96 + 10, 48 + 96 * prof_rows + 10), (48 + 24 + 14, 48 + 24 * session_lines + 14)],
+            gap,
+        )
         prof_want = 48 + 96 * prof_rows + 10
-        if left[0] > prof_want:                               # pas de vide sous la grille des métiers
+        if left[0] > prof_want:  # pas de vide sous la grille des métiers
             left = [prof_want, left[0] + left[1] - prof_want]
         quests = len(ctx.quests.quests) or 1
         inv = ctx.inventory
         items = len(inv.top_items(60)) if inv is not None else 0
         recipes = 34 if ctx.craft is not None and ctx.craft.recipes else 0
         inv_rows = (96 + 22 * 3 + recipes + 12, 96 + 22 * max(1, items) + recipes + 12)
-        if inv is not None and inv.bags:                      # barre des sacs + sac ouvert, comme en jeu
+        if inv is not None and inv.bags:  # barre des sacs + sac ouvert, comme en jeu
             slots = max((b["slots"] for b in inv.bags), default=16)
             win = 34 + ((slots + 3) // 4) * 46 - 4 + 38
             inv_rows = (136 + win + 12, 136 + win + 12)
@@ -1683,11 +1919,22 @@ class UI:
     def _draw_character(self, c, rect):
         x, y, w, h = rect
         self.frame(rect)
-        self.text(self.fit(c.name or "—", "title", w - 30), "title", c.class_color, (x + w // 2, y + 14),
-                  anchor="midtop", shadow=True)
+        self.text(
+            self.fit(c.name or "—", "title", w - 30),
+            "title",
+            c.class_color,
+            (x + w // 2, y + 14),
+            anchor="midtop",
+            shadow=True,
+        )
         who = " ".join(part for part in (c.class_name, c.spec) if part)
-        self.text(self.fit(f"Niveau {c.level}  ·  {who}", "medium", w - 30), "medium", "text", (x + w // 2, y + 58),
-                  anchor="midtop")
+        self.text(
+            self.fit(f"Niveau {c.level}  ·  {who}", "medium", w - 30),
+            "medium",
+            "text",
+            (x + w // 2, y + 58),
+            anchor="midtop",
+        )
         # race · faction · royaume, centrés sous le pseudo (chaque morceau garde sa couleur)
         pieces = [(f"{c.race or '—'}  ·  ", "small", "light_gray"), (c.faction or "—", "small", c.faction_color)]
         if c.realm:
@@ -1705,28 +1952,57 @@ class UI:
 
         # tout le bas du panneau est centré, comme le pseudo
         gold, silver, cop = Character.split_money(c.money)
-        self.centered_line([("Or   ", "small", "gray"), (f"{gold:,} or".replace(",", " "), "medium", "gold"),
-                            (f"     {silver} arg  {cop} cu", "small", "light_gray")], x + w // 2, y + 188, w - 30)
-        self.text(self.fit(f"Zone : {c.location or '—'}", "small", w - 32), "small", "light_gray",
-                  (x + w // 2, y + 226), anchor="midtop")
+        self.centered_line(
+            [
+                ("Or   ", "small", "gray"),
+                (f"{gold:,} or".replace(",", " "), "medium", "gold"),
+                (f"     {silver} arg  {cop} cu", "small", "light_gray"),
+            ],
+            x + w // 2,
+            y + 188,
+            w - 30,
+        )
+        self.text(
+            self.fit(f"Zone : {c.location or '—'}", "small", w - 32),
+            "small",
+            "light_gray",
+            (x + w // 2, y + 226),
+            anchor="midtop",
+        )
         if c.played_total:
-            self.centered_line([("Temps de jeu   ", "small", "gray"), (format_duration(c.played_total), "medium", "text")],
-                               x + w // 2, y + 264, w - 30)
-            self.text(f"Ce niveau : {format_duration(c.played_level)}", "small", "light_gray", (x + w // 2, y + 300),
-                      anchor="midtop")
+            self.centered_line(
+                [("Temps de jeu   ", "small", "gray"), (format_duration(c.played_total), "medium", "text")],
+                x + w // 2,
+                y + 264,
+                w - 30,
+            )
+            self.text(
+                f"Ce niveau : {format_duration(c.played_level)}",
+                "small",
+                "light_gray",
+                (x + w // 2, y + 300),
+                anchor="midtop",
+            )
         else:
-            self.centered_line([("Temps de jeu   ", "small", "gray"),
-                                ("en attente (reçu après la connexion en jeu)", "small", "gray")], x + w // 2, y + 268,
-                               w - 30)
+            self.centered_line(
+                [
+                    ("Temps de jeu   ", "small", "gray"),
+                    ("en attente (reçu après la connexion en jeu)", "small", "gray"),
+                ],
+                x + w // 2,
+                y + 268,
+                w - 30,
+            )
 
     def _draw_professions(self, craft, rect):
         x, y, w, h = rect
         self.frame(rect, "Métiers")
         py = y + 48
-        if craft and craft.professions:                       # grille d'icônes, comme l'onglet Métiers
+        if craft and craft.professions:  # grille d'icônes, comme l'onglet Métiers
             import tabs
+
             cw = (w - 32 - 16) // 3
-            for i, (name, info) in enumerate(list(craft.professions.items())[:3 * max(1, (h - 58) // 96)]):
+            for i, (name, info) in enumerate(list(craft.professions.items())[: 3 * max(1, (h - 58) // 96)]):
                 short, spell = tabs._profession_look(name)
                 cell = pygame.Rect(x + 16 + (i % 3) * (cw + 8), py + (i // 3) * 96, cw, 88)
                 pygame.draw.rect(self.screen, (26, 26, 30), cell, border_radius=8)
@@ -1734,14 +2010,21 @@ class UI:
                 icon = pygame.Rect(cell.centerx - 22, cell.y + 8, 44, 44)
                 self.icon("icon", spell, icon, border=C["gold"], fallback=short)
                 level, maxl = info["level"], info.get("max_level", 0)
-                self.text(self.fit(short, "small", cw - 8), "small", "text", (cell.centerx, cell.y + 54), anchor="midtop")
-                self.text(f"{level}/{maxl}" if maxl else str(level), "tiny", "light_gray", (cell.centerx, cell.y + 71),
-                          anchor="midtop")
+                self.text(
+                    self.fit(short, "small", cw - 8), "small", "text", (cell.centerx, cell.y + 54), anchor="midtop"
+                )
+                self.text(
+                    f"{level}/{maxl}" if maxl else str(level),
+                    "tiny",
+                    "light_gray",
+                    (cell.centerx, cell.y + 71),
+                    anchor="midtop",
+                )
                 self.tip(cell, {"rows": [(name, C["gold"], f"{level}/{maxl}" if maxl else str(level))]})
             return
         if craft and craft.professions:
             rows = max(1, (h - 48 - 14) // 24)
-            name_w = min(170, int((w - 32) * 0.42))           # nom | barre | niveau : tout tient dans le cadre
+            name_w = min(170, int((w - 32) * 0.42))  # nom | barre | niveau : tout tient dans le cadre
             value_w = self.width("999/999", "small") + 8
             bar_x = x + 16 + name_w + 10
             bar_w = max(20, x + w - 16 - value_w - 8 - bar_x)
@@ -1750,8 +2033,13 @@ class UI:
                 self.text(self.fit(name, "small", name_w), "small", "text", (x + 16, py))
                 if maxl:
                     self.bar((bar_x, py + 3, bar_w, 12), 100 * level / maxl, C["green"], (28, 46, 32))
-                self.text(f"{level}/{maxl}" if maxl else str(level), "small", "light_gray",
-                          (x + w - 16, py), anchor="topright")
+                self.text(
+                    f"{level}/{maxl}" if maxl else str(level),
+                    "small",
+                    "light_gray",
+                    (x + w - 16, py),
+                    anchor="topright",
+                )
                 py += 24
         else:
             self.text("Aucun métier détecté", "small", "gray", (x + 16, py))
@@ -1767,8 +2055,9 @@ class UI:
             sign = "+" if money >= 0 else "-"
             gold, silver, _ = Character.split_money(abs(money))
             self.text(f"Or : {sign}{gold} or {silver} arg", "small", "green" if money >= 0 else "red", (x + 16, py))
-            self.text(f"Niveaux gagnés : {session['levels']}", "small", "light_gray", (x + w - 16, py),
-                      anchor="topright")
+            self.text(
+                f"Niveaux gagnés : {session['levels']}", "small", "light_gray", (x + w - 16, py), anchor="topright"
+            )
         else:
             self.text("Pas encore de changement depuis le lancement", "small", "gray", (x + 16, py))
         py += 34
@@ -1784,6 +2073,7 @@ class UI:
             self.text("Rien encore : l'activité s'ajoute à chaque écriture du jeu", "small", "gray", (x + 16, py))
             return
         from theme import EVENT_COLORS
+
         today = time.strftime("%d/%m")
         for event in events:
             t = time.localtime(event.get("t", 0))
@@ -1806,12 +2096,15 @@ class UI:
         py = y + 62
         rows = max(1, (h - 62 - 12) // 26)
         if len(ordered) > rows:
-            rows = max(1, rows - 1)                           # une ligne pour « … et N autres »
+            rows = max(1, rows - 1)  # une ligne pour « … et N autres »
         inner = w - 32
-        zone_w = int(inner * 0.30)                            # nom | état | zone, à la largeur du panneau
-        labels = [f"{QuestTracker.progress(q)[0]}/{QuestTracker.progress(q)[1]}"
-                  if QuestTracker.progress(q)[1] and q["status"] == "incomplete" else QuestTracker.status_label(q)
-                  for q in ordered[:rows]]
+        zone_w = int(inner * 0.30)  # nom | état | zone, à la largeur du panneau
+        labels = [
+            f"{QuestTracker.progress(q)[0]}/{QuestTracker.progress(q)[1]}"
+            if QuestTracker.progress(q)[1] and q["status"] == "incomplete"
+            else QuestTracker.status_label(q)
+            for q in ordered[:rows]
+        ]
         label_w = min(int(inner * 0.28), max(40, *(self.width(lb, "small") for lb in labels)) + 4)
         name_w = inner - zone_w - label_w - 16
         for quest in ordered[:rows]:
@@ -1825,8 +2118,12 @@ class UI:
             self.text(self.fit(quest["zone"], "small", zone_w), "small", "gray", (x + w - 16 - zone_w, py))
             py += 26
         if len(ordered) > rows:
-            self.text(self.fit(f"… et {len(ordered) - rows} autres  (onglet Journal des quêtes)", "small", inner),
-                      "small", "gray", (x + 16, py))
+            self.text(
+                self.fit(f"… et {len(ordered) - rows} autres  (onglet Journal des quêtes)", "small", inner),
+                "small",
+                "gray",
+                (x + 16, py),
+            )
 
     def _draw_inventory(self, inv, craft, rect):
         x, y, w, h = rect
@@ -1836,24 +2133,34 @@ class UI:
         percent = 100 * used / total if total else 0
         self.bar((x + 16, y + 46, w - 32, 14), percent, C["red"] if percent >= 95 else C["green"], (28, 46, 32))
         if not inv.bags:
-            self.text(f"{used}/{total} emplacements  ·  {inv.free_slots()} libres", "small", "light_gray",
-                      (x + 16, y + 66))
-        if inv.bags:                                          # barre des sacs (clic : ouvrir) et le sac ouvert
+            self.text(
+                f"{used}/{total} emplacements  ·  {inv.free_slots()} libres", "small", "light_gray", (x + 16, y + 66)
+            )
+        if inv.bags:  # barre des sacs (clic : ouvrir) et le sac ouvert
             import tabs
+
             opened = self.state.get("dash_bag", 0)
             if not any(b["bag"] == opened for b in inv.bags):
                 opened = inv.bags[0]["bag"]
-            bx = x + (w - (len(inv.bags) * 54 - 10)) // 2         # barre centrée sous la jauge
+            bx = x + (w - (len(inv.bags) * 54 - 10)) // 2  # barre centrée sous la jauge
             for bag in inv.bags:
                 cell = pygame.Rect(bx, y + 74, 44, 44)
                 sel = bag["bag"] == opened
                 if sel:
                     pygame.draw.rect(self.screen, C["gold"], cell.inflate(6, 6), 2, border_radius=6)
                 tabs.bag_icon(self, bag, cell, C["gold"] if sel else (110, 90, 60))
-                self.text(str(bag["slots"]), "tiny", "text", (cell.right - 3, cell.bottom - 1), anchor="bottomright",
-                          shadow=True)
-                self.tip(cell, {"rows": [(tabs._bag_name(self, bag), C["gold"], ""),
-                                         ("Clic : ouvrir ce sac", C["gray"], "")]})
+                self.text(
+                    str(bag["slots"]),
+                    "tiny",
+                    "text",
+                    (cell.right - 3, cell.bottom - 1),
+                    anchor="bottomright",
+                    shadow=True,
+                )
+                self.tip(
+                    cell,
+                    {"rows": [(tabs._bag_name(self, bag), C["gold"], ""), ("Clic : ouvrir ce sac", C["gray"], "")]},
+                )
                 self.click(cell, lambda b=bag["bag"]: self.state.update(dash_bag=b))
                 bx += 54
             bag = next(b for b in inv.bags if b["bag"] == opened)
@@ -1881,17 +2188,30 @@ class UI:
             self.text(f"x{item['quantity']}", "small", "light_gray", (x + w - 16, py), anchor="topright")
             py += 22
         if craft is not None and craft.recipes:
-            self.text(f"Recettes fabricables : {len(craft.craftable_recipes(inv))}", "small", "gold",
-                      (x + 16, y + h - 28))
+            self.text(
+                f"Recettes fabricables : {len(craft.craftable_recipes(inv))}", "small", "gold", (x + 16, y + h - 28)
+            )
 
     # ------------------------------------------------------------------ fenêtre de personnage
     def _draw_sheet(self, c, rect):
         x, y, w, h = rect
         self.frame(rect)
-        self.text(self.fit(c.display_title, "large", w - 40), "large", "text", (x + w // 2, y + 28),
-                  anchor="midtop", shadow=True)
-        self.text(self.fit(c.subtitle, "medium", w - 40), "medium", c.class_color, (x + w // 2, y + 58),
-                  anchor="midtop", shadow=True)
+        self.text(
+            self.fit(c.display_title, "large", w - 40),
+            "large",
+            "text",
+            (x + w // 2, y + 28),
+            anchor="midtop",
+            shadow=True,
+        )
+        self.text(
+            self.fit(c.subtitle, "medium", w - 40),
+            "medium",
+            c.class_color,
+            (x + w // 2, y + 58),
+            anchor="midtop",
+            shadow=True,
+        )
 
         top = y + 102
         left_x = x + 14
@@ -1908,27 +2228,29 @@ class UI:
 
         model_h = 8 * self.PITCH - (self.PITCH - self.SLOT)
         self._draw_model_placeholder((model_x, top, model_w, model_h), c)
-        if c.name:                                           # Forever : pas de royaume
+        if c.name:  # Forever : pas de royaume
             self.view3d_box((model_x, top, model_w, model_h), self.char3d_key(c), lambda: self.character_3d(c))
             self.barber_hint(c, (model_x, top, model_w, model_h))
 
         bottom_y = top + 8 * self.PITCH + 4
-        weapons = EQUIPMENT_LAYOUT["bottom"] + ([(18, "À distance")] if 18 in c.equipment else [])   # Era / TBC
+        weapons = EQUIPMENT_LAYOUT["bottom"] + ([(18, "À distance")] if 18 in c.equipment else [])  # Era / TBC
         total_w = len(weapons) * self.SLOT + (len(weapons) - 1) * 10
         wx = model_x + (model_w - total_w) // 2
         for i, (slot_id, label) in enumerate(weapons):
             self._draw_slot((wx + i * (self.SLOT + 10), bottom_y), slot_id, label, c.equipment.get(slot_id))
-        if c.name:                                           # casque / cape : sous les armes, hors de la vue 3D
-            self.helm_cloak_pills(c, (model_x, top, model_w, model_h),
-                                  below=(model_x + model_w // 2, bottom_y + self.SLOT + 10))
+        if c.name:  # casque / cape : sous les armes, hors de la vue 3D
+            self.helm_cloak_pills(
+                c, (model_x, top, model_w, model_h), below=(model_x + model_w // 2, bottom_y + self.SLOT + 10)
+            )
 
         self._draw_stats((stats_x, top, stats_w, model_h + 70), c)
         self._draw_raidbots_buttons((stats_x, y + h - 42, stats_w, 28))
         ids = [it["id"] for it in c.equipment.values()]
-        if ids:                                              # diagnostic : seulement sur la fiche du personnage
+        if ids:  # diagnostic : seulement sur la fiche du personnage
             ready, total = self.icons.stats(ids)
-            self.text(f"Icônes équipement : {ready}/{total}", "tiny", "gray", (x + w - 14, y + h - 62),
-                      anchor="topright")
+            self.text(
+                f"Icônes équipement : {ready}/{total}", "tiny", "gray", (x + w - 14, y + h - 62), anchor="topright"
+            )
 
     def _draw_model_placeholder(self, rect, c):
         tint = tuple(int(v * 0.16) + 18 for v in c.class_color)
@@ -1940,12 +2262,12 @@ class UI:
         self.model_placeholder(rect, "Modèle 3D", tint, shape="person")
 
     # ------------------------------------------------------------------ vue 3D (facultative)
-    VIEW3D_STRIP = 28        # bandeau au-dessus de la vue incrustée (aide + bouton Image / 3D)
+    VIEW3D_STRIP = 28  # bandeau au-dessus de la vue incrustée (aide + bouton Image / 3D)
 
     def view3d_enabled(self):
         if not (self.settings and self.settings.get("model3d.enabled", False) and self.media is not None):
             return False
-        if self.engine3d_active():                           # vue locale : Battle.net seulement pour Retail
+        if self.engine3d_active():  # vue locale : Battle.net seulement pour Retail
             return True
         return self.viewer3d is not None and self.media.available()
 
@@ -1955,8 +2277,11 @@ class UI:
 
     def engine3d_active(self):
         """Vue 3D locale (AetherWow3D) choisie et utilisable ; sinon la visionneuse de Wowhead."""
-        return bool(self.engine3d is not None and self.settings
-                    and self.settings.get("model3d.engine", "aetherwow3d") == "aetherwow3d")
+        return bool(
+            self.engine3d is not None
+            and self.settings
+            and self.settings.get("model3d.engine", "aetherwow3d") == "aetherwow3d"
+        )
 
     def view3d_embeddable(self):
         if self._can_embed is None:
@@ -1982,9 +2307,15 @@ class UI:
         if not self.view3d_embeddable():
             rect = (box.right - 84, box.y + 6, 78, 24)
             self.pill(rect, "Vue 3D", self.viewer3d.window_open(), self._open_view3d, font="tiny")
-            self.tip(pygame.Rect(rect), {"rows": [("Vue 3D (visionneuse de Wowhead)", C["gold"], ""),
-                                                  ("Ouvre la page dans le navigateur ; elle suit la sélection.",
-                                                   C["light_gray"], "")]})
+            self.tip(
+                pygame.Rect(rect),
+                {
+                    "rows": [
+                        ("Vue 3D (visionneuse de Wowhead)", C["gold"], ""),
+                        ("Ouvre la page dans le navigateur ; elle suit la sélection.", C["light_gray"], ""),
+                    ]
+                },
+            )
             return
         flat = bool(self.state.get("view3d_flat"))
         strip = pygame.Rect(box.x, box.y, box.w, self.VIEW3D_STRIP)
@@ -1995,19 +2326,44 @@ class UI:
         elif flat:
             hint, color = "", "gray"
         else:
-            hint, color = ("Glisser : tourner  ·  molette : zoom  ·  Ctrl+glisser : déplacer" if box.w >= 420
-                           else "Souris · molette · Ctrl"), "gray"
-            self.tip(strip, {"rows": [("Vue 3D (visionneuse de Wowhead)", C["gold"], ""),
-                                      ("Glisser : tourner · molette : zoom", C["light_gray"], ""),
-                                      ("Ctrl + glisser : déplacer le modèle", C["light_gray"], "")]})
+            hint, color = (
+                (
+                    "Glisser : tourner  ·  molette : zoom  ·  Ctrl+glisser : déplacer"
+                    if box.w >= 420
+                    else "Souris · molette · Ctrl"
+                ),
+                "gray",
+            )
+            self.tip(
+                strip,
+                {
+                    "rows": [
+                        ("Vue 3D (visionneuse de Wowhead)", C["gold"], ""),
+                        ("Glisser : tourner · molette : zoom", C["light_gray"], ""),
+                        ("Ctrl + glisser : déplacer le modèle", C["light_gray"], ""),
+                    ]
+                },
+            )
             self._embed = pygame.Rect(box.x + 1, box.y + self.VIEW3D_STRIP, box.w - 2, box.h - self.VIEW3D_STRIP - 1)
         if hint:
             self.text(self.fit(hint, "tiny", box.w - 100), "tiny", color, (box.x + 8, box.y + 7))
         pill = (box.right - 76, box.y + 3, 72, 22)
-        self.pill(pill, "Image" if not flat else "3D", False,
-                  lambda: self.state.update(view3d_flat=not self.state.get("view3d_flat")), font="tiny")
-        self.tip(pygame.Rect(pill), {"rows": [("Image Battle.net" if not flat else "Vue 3D (Wowhead)", C["gold"], ""),
-                                              ("Bascule entre l'image fixe et la vue 3D.", C["light_gray"], "")]})
+        self.pill(
+            pill,
+            "Image" if not flat else "3D",
+            False,
+            lambda: self.state.update(view3d_flat=not self.state.get("view3d_flat")),
+            font="tiny",
+        )
+        self.tip(
+            pygame.Rect(pill),
+            {
+                "rows": [
+                    ("Image Battle.net" if not flat else "Vue 3D (Wowhead)", C["gold"], ""),
+                    ("Bascule entre l'image fixe et la vue 3D.", C["light_gray"], ""),
+                ]
+            },
+        )
 
     def _engine_for(self, window):
         """Vue AetherWow3D de la fenêtre principale, ou celle de l'overlay (widget Équipement) : deux vues pour ne
@@ -2016,6 +2372,7 @@ class UI:
             return self.engine3d
         if getattr(self, "_engine_overlay", None) is None:
             from aetherwow3d.view import EngineView
+
             self._engine_overlay = EngineView(self.engine3d.wow_root, self.engine3d.cache_dir)
             self._engine_overlay._assets = self.engine3d._assets
         return self._engine_overlay
@@ -2024,7 +2381,8 @@ class UI:
         """Vue 3D locale (AetherWow3D) dessinée dans la fenêtre à partir des fichiers du jeu installé : la description
         du modèle (Battle.net, en cache) est la même que pour Wowhead, seul l'affichage change."""
         import features
-        pill = (box.right, box.y + 3, 0, 22)           # plus de bascule « Image » : le moteur local remplace les images
+
+        pill = (box.right, box.y + 3, 0, 22)  # plus de bascule « Image » : le moteur local remplace les images
         strip = pygame.Rect(box.x, box.y, box.w, self.VIEW3D_STRIP)
         pygame.draw.rect(self.screen, (11, 11, 14), strip, border_top_left_radius=6, border_top_right_radius=6)
         view = pygame.Rect(box.x + 1, box.y + self.VIEW3D_STRIP, box.w - 2, box.h - self.VIEW3D_STRIP - 1)
@@ -2045,26 +2403,46 @@ class UI:
         else:
             message = "Chargement du modèle…"
         if message:
-            self.text(self.fit(message, "small", view.w - 24), "small", "red" if engine.error else "gray",
-                      view.center, anchor="center")
+            self.text(
+                self.fit(message, "small", view.w - 24),
+                "small",
+                "red" if engine.error else "gray",
+                view.center,
+                anchor="center",
+            )
         anim = engine.animation_name() if model else ""
         right = pill[0]
         if anim and len(engine.animations) > 1:
-            rect = (pill[0] - 178, box.y + 3, 144, 22)                 # ‹ Anim. : … ›, comme le modèle de Hermes
+            rect = (pill[0] - 178, box.y + 3, 144, 22)  # ‹ Anim. : … ›, comme le modèle de Hermes
             self.pill((rect[0] - 26, rect[1], 22, 22), "‹", False, engine.previous_animation, font="tiny")
             self.pill(rect, self.fit("Anim. : " + anim, "tiny", 136), False, engine.next_animation, font="tiny")
             self.pill((rect[0] + rect[2] + 4, rect[1], 22, 22), "›", False, engine.next_animation, font="tiny")
-            self.tip(pygame.Rect(rect), {"rows": [("Animation", C["gold"], ""),
-                                                  ("‹ › : animation précédente ou suivante du modèle.",
-                                                   C["light_gray"], "")]})
+            self.tip(
+                pygame.Rect(rect),
+                {
+                    "rows": [
+                        ("Animation", C["gold"], ""),
+                        ("‹ › : animation précédente ou suivante du modèle.", C["light_gray"], ""),
+                    ]
+                },
+            )
             right = rect[0] - 26
-        hint = ("Glisser : tourner  ·  molette : zoom  ·  Ctrl+glisser : déplacer" if right - box.x >= 420
-                else "Souris · molette · Ctrl")
+        hint = (
+            "Glisser : tourner  ·  molette : zoom  ·  Ctrl+glisser : déplacer"
+            if right - box.x >= 420
+            else "Souris · molette · Ctrl"
+        )
         self.text(self.fit(hint, "tiny", right - box.x - 16), "tiny", "gray", (box.x + 8, box.y + 7))
-        self.tip(pygame.Rect(box.x, box.y, right - box.x, self.VIEW3D_STRIP),
-                 {"rows": [("Vue 3D AetherWow3D (fichiers du jeu installé)", C["gold"], ""),
-                           ("Glisser : tourner · molette : zoom", C["light_gray"], ""),
-                           ("Ctrl + glisser : déplacer le modèle", C["light_gray"], "")]})
+        self.tip(
+            pygame.Rect(box.x, box.y, right - box.x, self.VIEW3D_STRIP),
+            {
+                "rows": [
+                    ("Vue 3D AetherWow3D (fichiers du jeu installé)", C["gold"], ""),
+                    ("Glisser : tourner · molette : zoom", C["light_gray"], ""),
+                    ("Ctrl + glisser : déplacer le modèle", C["light_gray"], ""),
+                ]
+            },
+        )
 
     def _open_view3d(self):
         try:
@@ -2079,6 +2457,7 @@ class UI:
         description Battle.net (Retail)."""
         import features
         import model3d
+
         folder = features.current_folder()
         options = c.customization_options() if hasattr(c, "customization_options") else []
         if self.engine3d is None:
@@ -2087,15 +2466,18 @@ class UI:
             raise ValueError("vue 3D locale (AetherWow3D) indisponible")
         from aetherwow3d.snapshot import describe
         from aetherwow3d.view import community_data_ready, fetch_community_data
+
         if not community_data_ready(self.engine3d.cache_dir):
             fetch_community_data(self.engine3d.cache_dir)
         settings = getattr(self, "settings", None)
         hidden = {1} if settings and settings.get("model3d.hide_helm") else set()
         if settings and settings.get("model3d.hide_cloak"):
             hidden.add(15)
-        equipment = {slot: {"id": item.get("id"), "appearance": item.get("appearance"),
-                            "hiddenVisual": item.get("hiddenVisual")} for slot, item in c.equipment.items()
-                     if slot not in hidden}
+        equipment = {
+            slot: {"id": item.get("id"), "appearance": item.get("appearance"), "hiddenVisual": item.get("hiddenVisual")}
+            for slot, item in c.equipment.items()
+            if slot not in hidden
+        }
         return describe(self.engine3d.assets(folder), c.race_file, c.sex, equipment, options=options)
 
     def char3d_key(self, c):
@@ -2111,27 +2493,49 @@ class UI:
         box = pygame.Rect(box)
         bottom = box.bottom - 8
         if below is None and features.current_folder() == "_retail_" and not c.customization_options():
-            bottom -= 15 * len(self.wrap(self.BARBER_HINT, "tiny", box.w - 24)[:2]) + 12   # au-dessus de l'aide
+            bottom -= 15 * len(self.wrap(self.BARBER_HINT, "tiny", box.w - 24)[:2]) + 12  # au-dessus de l'aide
         for i, (key, label) in enumerate((("hide_cloak", "Cape"), ("hide_helm", "Casque"))):
             shown = not self.settings.get(f"model3d.{key}")
             if below is not None:
                 rect = (below[0] + 3 - (i + 1) * 84 - i * 6 + 87, below[1], 84, 24)
             else:
                 rect = (box.right - 8 - (i + 1) * 84 - i * 6, bottom - 24, 84, 24)
-            self.pill(rect, label, shown, lambda k=key: (self.settings.set(f"model3d.{k}",
-                                                                          not self.settings.get(f"model3d.{k}")),
-                                                         self.settings.save()), font="tiny", state=shown)
-            self.tip(pygame.Rect(rect), {"rows": [(f"{label} : {'montré' if shown else 'masqué'}", C["gold"], ""),
-                                                  ("Clic : montrer ou masquer sur le modèle 3D.", C["light_gray"], "")]})
+            self.pill(
+                rect,
+                label,
+                shown,
+                lambda k=key: (
+                    self.settings.set(f"model3d.{k}", not self.settings.get(f"model3d.{k}")),
+                    self.settings.save(),
+                ),
+                font="tiny",
+                state=shown,
+            )
+            self.tip(
+                pygame.Rect(rect),
+                {
+                    "rows": [
+                        (f"{label} : {'montré' if shown else 'masqué'}", C["gold"], ""),
+                        ("Clic : montrer ou masquer sur le modèle 3D.", C["light_gray"], ""),
+                    ]
+                },
+            )
 
-    BARBER_HINT = ("Le jeu ne transmet la personnalisation qu'au barbier. L'addon la retiendra dès ta prochaine "
-                   "visite chez un barbier.")
+    BARBER_HINT = (
+        "Le jeu ne transmet la personnalisation qu'au barbier. L'addon la retiendra dès ta prochaine "
+        "visite chez un barbier."
+    )
 
     def barber_hint(self, c, box):
         """Retail sans personnalisation connue : une ligne discrète en bas du cadre 3D (disparaît une fois réglé)."""
         import features
-        if (features.current_folder() != "_retail_" or c.customization_options() or not self.engine3d_active()
-                or not self.view3d_enabled()):
+
+        if (
+            features.current_folder() != "_retail_"
+            or c.customization_options()
+            or not self.engine3d_active()
+            or not self.view3d_enabled()
+        ):
             return
         box = pygame.Rect(box)
         lines = self.wrap(self.BARBER_HINT, "tiny", box.w - 24)[:2]
@@ -2146,8 +2550,10 @@ class UI:
     def _creature_cache(self):
         if getattr(self, "_creatures3d", None) is None and self.engine3d is not None:
             from aetherwow3d.creature_cache import CreatureCache
-            self._creatures3d = CreatureCache(self.engine3d.wow_root,
-                                              os.path.join(self.engine3d.cache_dir, "creature_displays.json"))
+
+            self._creatures3d = CreatureCache(
+                self.engine3d.wow_root, os.path.join(self.engine3d.cache_dir, "creature_displays.json")
+            )
         return getattr(self, "_creatures3d", None)
 
     def _bnet_ready(self):
@@ -2162,6 +2568,7 @@ class UI:
         if name or self.engine3d is None:
             return name or ""
         import features
+
         folder = features.current_folder() or "_retail_"
         store = self.__dict__.setdefault("_item_names", {})
         if folder not in store:
@@ -2172,6 +2579,7 @@ class UI:
                     store[folder] = self.engine3d.assets(folder).table("ItemSparse")
                 except Exception:
                     store[folder] = False
+
             threading.Thread(target=run, daemon=True, name="noms-objets").start()
         table = store.get(folder)
         if not table:
@@ -2207,17 +2615,22 @@ class UI:
         table « Creature » des fichiers du jeu, sinon Battle.net. Absent de la version jouée : celui de Retail."""
         import features
         import model3d
+
         folder = features.current_folder() or "_retail_"
         if not display and npc_id:
             cache = self._creature_cache()
             display = cache.display_id(folder, npc_id) if cache else 0
         if not display and npc_id and self.engine3d is not None:
-            display = (self._creature_table_display(folder, npc_id)
-                       or (folder != "_retail_" and self._creature_table_display("_retail_", npc_id)))
+            display = self._creature_table_display(folder, npc_id) or (
+                folder != "_retail_" and self._creature_table_display("_retail_", npc_id)
+            )
         if display and npc_id and self.engine3d is not None and not self._display_folder(folder, display):
             # modèle envoyé par le serveur mais absent des fichiers installés (ex. Forever) : celui des tables
-            display = (self._creature_table_display(folder, npc_id)
-                       or self._creature_table_display("_retail_", npc_id) or display)
+            display = (
+                self._creature_table_display(folder, npc_id)
+                or self._creature_table_display("_retail_", npc_id)
+                or display
+            )
         if display:
             model = model3d.display_model(display, caption)
             if self.engine3d is not None:
@@ -2225,21 +2638,24 @@ class UI:
                 if where and where != folder:
                     model["folder"] = where
             return model
-        if self.engine3d is None and self._bnet_ready():          # visionneuse Wowhead seulement
+        if self.engine3d is None and self._bnet_ready():  # visionneuse Wowhead seulement
             return model3d.creature_model(self.media.bnet, npc_id, caption)
         raise ValueError("créature pas encore vue en jeu : son modèle s'affichera après l'avoir croisée")
 
     def mount_3d(self, mount_id, caption=""):
         import features
         import model3d
+
         if self.engine3d is not None:
             try:
                 rows = self.engine3d.assets(features.current_folder()).rows_by("MountXDisplay", "MountID")
-                display = next((r["CreatureDisplayInfoID"] for r in rows.get(int(mount_id), [])
-                                if r.get("CreatureDisplayInfoID")), 0)
+                display = next(
+                    (r["CreatureDisplayInfoID"] for r in rows.get(int(mount_id), []) if r.get("CreatureDisplayInfoID")),
+                    0,
+                )
                 if display:
                     return model3d.display_model(display, caption)
-            except Exception:                              # table absente de cette version
+            except Exception:  # table absente de cette version
                 pass
             raise ValueError("monture absente des fichiers de cette version du jeu")
         return model3d.mount_model(self.media.bnet, mount_id, caption)
@@ -2247,6 +2663,7 @@ class UI:
     def pet_3d(self, species_id, creature_id=0, caption=""):
         import features
         import model3d
+
         if not creature_id and self.engine3d is not None:
             try:
                 row = self.engine3d.assets(features.current_folder()).table("BattlePetSpecies").row(int(species_id))
@@ -2273,6 +2690,7 @@ class UI:
             hwnd = self._main_hwnd()
             if self._embed is not None and not self.modal and not self._menu and self.view3d_enabled():
                 import model3d
+
                 rect = model3d.client_rect(hwnd, (self.W, self.H), self._embed)
             embedded = self.viewer3d.embed(hwnd, rect) or rect is not None
         if not self._view3d or not (embedded or self.viewer3d.window_open()):
@@ -2295,11 +2713,14 @@ class UI:
         image = self.media.surface(key)
         if image is None:
             state = self.media.state(key)
-            self.model_placeholder(rect, caption, tint, shape,
-                                   note="chargement…" if state in ("en cours", "absente") else "indisponible")
+            self.model_placeholder(
+                rect, caption, tint, shape, note="chargement…" if state in ("en cours", "absente") else "indisponible"
+            )
             if state == "erreur":
-                self.tip(pygame.Rect(rect), {"rows": [(self.media.error(key), C["orange"], "")],
-                                             "footer": "Clic : réessayer"})
+                self.tip(
+                    pygame.Rect(rect),
+                    {"rows": [(self.media.error(key), C["orange"], "")], "footer": "Clic : réessayer"},
+                )
                 self.click(pygame.Rect(rect), lambda: self.media.retry(key))
             return True
         pygame.draw.rect(self.screen, (8, 8, 11), rect, border_radius=4)
@@ -2320,10 +2741,16 @@ class UI:
         scale = min(w, h) / 440
         if shape == "person":
             pygame.draw.circle(self.screen, tint, (cx, cy - int(110 * scale * 1.4)), int(34 * scale * 1.4))
-            pygame.draw.polygon(self.screen, tint, [(cx - int(70 * scale * 1.4), cy + int(120 * scale * 1.4)),
-                                                    (cx - int(46 * scale * 1.4), cy - int(70 * scale * 1.4)),
-                                                    (cx + int(46 * scale * 1.4), cy - int(70 * scale * 1.4)),
-                                                    (cx + int(70 * scale * 1.4), cy + int(120 * scale * 1.4))])
+            pygame.draw.polygon(
+                self.screen,
+                tint,
+                [
+                    (cx - int(70 * scale * 1.4), cy + int(120 * scale * 1.4)),
+                    (cx - int(46 * scale * 1.4), cy - int(70 * scale * 1.4)),
+                    (cx + int(46 * scale * 1.4), cy - int(70 * scale * 1.4)),
+                    (cx + int(70 * scale * 1.4), cy + int(120 * scale * 1.4)),
+                ],
+            )
         else:
             r = int(min(w, h) * 0.22)
             pygame.draw.circle(self.screen, tint, (cx, cy), r)
@@ -2336,8 +2763,7 @@ class UI:
         if url:
             self.pill((x, y, 190, 32), "Ouvrir sur Wowhead", False, lambda u=url: self._open_url(u))
             x += 200
-        self.pill((x, y, 210, 32), "Envoyer à Hermes", False,
-                  lambda: self.ask_assistant(title, context, url))
+        self.pill((x, y, 210, 32), "Envoyer à Hermes", False, lambda: self.ask_assistant(title, context, url))
 
     def _draw_slot(self, pos, slot_id, label, item, size=None):
         size = size or self.SLOT
@@ -2345,8 +2771,13 @@ class UI:
         pygame.draw.rect(self.screen, (9, 9, 12), rect, border_radius=4)
         if not item:
             pygame.draw.rect(self.screen, (52, 52, 58), rect, 1, border_radius=4)
-            self.text(self.fit(SLOT_SHORT.get(slot_id, label[:4]), "tiny", rect.w - 4), "tiny", (78, 78, 86),
-                      rect.center, anchor="center")   # police plus large sous Linux : le libellé tient dans la case
+            self.text(
+                self.fit(SLOT_SHORT.get(slot_id, label[:4]), "tiny", rect.w - 4),
+                "tiny",
+                (78, 78, 86),
+                rect.center,
+                anchor="center",
+            )  # police plus large sous Linux : le libellé tient dans la case
             return
         quality = QUALITY_COLORS.get(item.get("quality", 1), (255, 255, 255))
         icon = self.icons.get(item["id"], size - 6)
@@ -2359,8 +2790,14 @@ class UI:
         pygame.draw.rect(self.screen, quality, rect, 2, border_radius=4)
         ilvl = item.get("ilvl")
         if ilvl:
-            self.text(f"{int(ilvl)}", "tiny", (255, 255, 255), (rect.right - 4, rect.bottom - 3),
-                      anchor="bottomright", shadow=True)
+            self.text(
+                f"{int(ilvl)}",
+                "tiny",
+                (255, 255, 255),
+                (rect.right - 4, rect.bottom - 3),
+                anchor="bottomright",
+                shadow=True,
+            )
         self.tip(rect, lambda it=item: self._equipment_tip(it))
         self.link(rect, self.links.url_for(item))
 
@@ -2373,16 +2810,20 @@ class UI:
         y += 88
         label, value = c.primary_stat()
         self.header((x, y, w, 28), "Caractéristiques")
-        y = self._stat_rows(x, y + 32, w, [
-            (f"{label} :", f"{value}"),
-            ("Endurance :", f"{c.get_stat('stamina')}"),
-            ("Armure :", f"{c.armor}"),
-        ])
+        y = self._stat_rows(
+            x,
+            y + 32,
+            w,
+            [
+                (f"{label} :", f"{value}"),
+                ("Endurance :", f"{c.get_stat('stamina')}"),
+                ("Armure :", f"{c.armor}"),
+            ],
+        )
 
         y += 12
         self.header((x, y, w, 28), "Améliorations")
-        rows = [("Coup critique :", f"{c.crit:g}%"), ("Hâte :", f"{c.haste:g}%"),
-                ("Maîtrise :", f"{c.mastery:g}%")]
+        rows = [("Coup critique :", f"{c.crit:g}%"), ("Hâte :", f"{c.haste:g}%"), ("Maîtrise :", f"{c.mastery:g}%")]
         if c.versatility:
             rows.append(("Polyvalence :", f"{c.versatility:g}%"))
         y = self._stat_rows(x, y + 32, w, rows)
@@ -2416,15 +2857,21 @@ class UI:
         quality = QUALITY_COLORS.get(item.get("quality", 1), (255, 255, 255))
         rows = []
         for line in item.get("tooltip", []):
-            rows.append((clean_wow_text(str(line.get("l", ""))), hex_to_rgb(line.get("c")),
-                         clean_wow_text(str(line.get("r", "")))))
-        if not rows:   # pas d'infobulle exportée : résumé minimal
+            rows.append(
+                (
+                    clean_wow_text(str(line.get("l", ""))),
+                    hex_to_rgb(line.get("c")),
+                    clean_wow_text(str(line.get("r", ""))),
+                )
+            )
+        if not rows:  # pas d'infobulle exportée : résumé minimal
             rows.append((item.get("name", ""), quality, ""))
             if item.get("ilvl"):
                 rows.append((f"Niveau d'objet {int(item['ilvl'])}", C["gold"], ""))
             if item.get("maxDurability"):
-                rows.append((f"Durabilité : {int(item.get('durability', 0))} / {int(item['maxDurability'])}",
-                             C["text"], ""))
+                rows.append(
+                    (f"Durabilité : {int(item.get('durability', 0))} / {int(item['maxDurability'])}", C["text"], "")
+                )
         url = self.links.url_for(item)
         return {"rows": rows, "border": quality, "footer": "Clic : ouvrir sur Wowhead" if url else ""}
 
@@ -2443,7 +2890,7 @@ class UI:
         return tx
 
     def _draw_tip(self, tip, mouse):
-        if isinstance(tip, str):          # texte seul : une ligne (une infobulle mal formée ne doit pas tout arrêter)
+        if isinstance(tip, str):  # texte seul : une ligne (une infobulle mal formée ne doit pas tout arrêter)
             tip = {"rows": [(tip, C["light_gray"], "")]}
         max_w = 400
         font = self.fonts["small"]
@@ -2472,7 +2919,7 @@ class UI:
         tx, ty = max(8, tx), max(8, ty)
         tx = self._tip_clear_of_3d(tx, ty, width, height, mouse)
 
-        box = pygame.Surface((width, height), pygame.SRCALPHA, 32)   # profondeur explicite (pilote sans affichage)
+        box = pygame.Surface((width, height), pygame.SRCALPHA, 32)  # profondeur explicite (pilote sans affichage)
         pygame.draw.rect(box, (10, 10, 16, 238), (0, 0, width, height), border_radius=5)
         pygame.draw.rect(box, (*border, 255), (0, 0, width, height), 1, border_radius=5)
         self.screen.blit(box, (tx, ty))
@@ -2504,12 +2951,12 @@ class UI:
                     # Dès que l'overlay a existé (même masqué), SDL gère deux fenêtres : la croix de la fenêtre
                     # principale n'envoie plus QUIT mais WINDOWCLOSE. Il faut donc quitter ici.
                     if self._event_context(event) == "overlay":
-                        self.close_overlay()    # fermer l'overlay ne quitte pas l'application
+                        self.close_overlay()  # fermer l'overlay ne quitte pas l'application
                         continue
                     self.request_quit()
                     continue
                 if event.type == getattr(pygame, "WINDOWFOCUSLOST", -1):
-                    self._keys_down.clear()     # les relâchements de touches ne nous parviendront pas
+                    self._keys_down.clear()  # les relâchements de touches ne nous parviendront pas
                 name = self._event_context(event)
                 if name == "overlay":
                     if event.type == pygame.MOUSEMOTION or event.type in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP):
@@ -2542,18 +2989,35 @@ class UI:
             return True
         if self.cur == "app" and self._handle_tab_drag(event):
             return True
-        if (self.cur == "app" and self.engine3d is not None and not self.modal and self._menu is None
-                and self.engine3d.handle_event(event, self._engine_rect, self.mouse_pos())):
+        if (
+            self.cur == "app"
+            and self.engine3d is not None
+            and not self.modal
+            and self._menu is None
+            and self.engine3d.handle_event(event, self._engine_rect, self.mouse_pos())
+        ):
             return True
-        if (self.cur == "overlay" and getattr(self, "_engine_overlay", None) is not None and self._menu is None
-                and self._engine_overlay.handle_event(event, getattr(self, "_engine_rect_ov", None),
-                                                      self.mouse_pos())):
+        if (
+            self.cur == "overlay"
+            and getattr(self, "_engine_overlay", None) is not None
+            and self._menu is None
+            and self._engine_overlay.handle_event(event, getattr(self, "_engine_rect_ov", None), self.mouse_pos())
+        ):
             return True
-        in_menu = (self._menu is not None and self._menu["win"] == self.cur and hasattr(event, "pos")
-                   and self._menu["rect"].collidepoint(event.pos))
-        if (self.mode == "overlay" and self.manager and not self.modal and not in_menu
-                and event.type in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEMOTION, pygame.MOUSEBUTTONUP)
-                and self.manager.on_event(event, self)):
+        in_menu = (
+            self._menu is not None
+            and self._menu["win"] == self.cur
+            and hasattr(event, "pos")
+            and self._menu["rect"].collidepoint(event.pos)
+        )
+        if (
+            self.mode == "overlay"
+            and self.manager
+            and not self.modal
+            and not in_menu
+            and event.type in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEMOTION, pygame.MOUSEBUTTONUP)
+            and self.manager.on_event(event, self)
+        ):
             return True
 
         if event.type == pygame.KEYUP:
@@ -2563,7 +3027,7 @@ class UI:
         if getattr(self, "_hk_capture", None) and self._hotkey_capture_event(event):
             return True
 
-        if event.type == pygame.DROPFILE and self.chat is not None:   # fichier glissé sur la fenêtre : joint à Hermes
+        if event.type == pygame.DROPFILE and self.chat is not None:  # fichier glissé sur la fenêtre : joint à Hermes
             ok, text = self.chat.attach_file(event.file)
             self.notify(text, 6)
             return True
@@ -2575,7 +3039,7 @@ class UI:
                     return True
             if not self._open_menu(event.pos):  # clic droit sur un champ : Couper / Copier / Coller
                 hit = self._sel_hit(event.pos)
-                if hit:                         # clic droit sur un texte : copie la sélection (ou tout le texte)
+                if hit:  # clic droit sur un texte : copie la sélection (ou tout le texte)
                     self.copy_selection(hit[0])
             return True
 
@@ -2606,7 +3070,7 @@ class UI:
                 return True
             if event.key == pygame.K_ESCAPE:
                 if self.mode == "overlay":
-                    return True            # l'overlay ne se ferme pas avec Échap
+                    return True  # l'overlay ne se ferme pas avec Échap
                 return False
             if self.mode == "overlay":
                 return True
@@ -2624,7 +3088,7 @@ class UI:
                     break
 
         elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-            self.focus = None   # un clic ailleurs ferme la saisie (le champ la rouvre s'il est cliqué)
+            self.focus = None  # un clic ailleurs ferme la saisie (le champ la rouvre s'il est cliqué)
             self.select_all = None
             if not in_menu and self._start_scrollbar_drag(event.pos):
                 self._menu = None
@@ -2636,10 +3100,10 @@ class UI:
                     break
             else:
                 hit = None if in_menu else self._sel_hit(event.pos)
-                if hit:                 # début d'une sélection de texte (glisser)
+                if hit:  # début d'une sélection de texte (glisser)
                     self._selection = {"key": hit[0], "a": hit[1], "b": hit[1]}
                     self._sel_drag = True
-            self._menu = None   # tout clic referme le menu contextuel
+            self._menu = None  # tout clic referme le menu contextuel
 
         elif event.type == pygame.MOUSEMOTION and self._drag:
             self._drag_scrollbar(event.pos[1])
@@ -2680,8 +3144,14 @@ class UI:
         for bar in reversed(self._scrollbars):
             if bar["hit"].collidepoint(pos):
                 thumb = bar["thumb"]
-                grab = pos[1] - thumb.y if thumb.collidepoint(pos) else thumb.h // 2   # clic dans la piste : on saute
-                self._drag = {"key": bar["key"], "track": bar["track"], "thumb_h": thumb.h, "max": bar["max"], "grab": grab}
+                grab = pos[1] - thumb.y if thumb.collidepoint(pos) else thumb.h // 2  # clic dans la piste : on saute
+                self._drag = {
+                    "key": bar["key"],
+                    "track": bar["track"],
+                    "thumb_h": thumb.h,
+                    "max": bar["max"],
+                    "grab": grab,
+                }
                 self._drag_scrollbar(pos[1])
                 return True
         return False
@@ -2709,7 +3179,7 @@ class UI:
             if callback and k != pygame.K_ESCAPE:
                 callback()
                 if key == "chat_msg":
-                    self.focus = key      # on garde la main sur le champ pour enchaîner les messages
+                    self.focus = key  # on garde la main sur le champ pour enchaîner les messages
         elif ctrl and k == pygame.K_a:
             self.edit_action("select_all", key)
         elif ctrl and k == pygame.K_c:
@@ -2719,17 +3189,17 @@ class UI:
         elif (ctrl and k == pygame.K_v) or (shift and k == pygame.K_INSERT):
             self.edit_action("paste", key)
         elif ctrl:
-            pass                           # autre raccourci Ctrl : ne rien écrire dans le champ
+            pass  # autre raccourci Ctrl : ne rien écrire dans le champ
         elif k == pygame.K_BACKSPACE:
             if selected:
                 self._set_input(key, "", 0)
             elif caret > 0:
-                self._set_input(key, text[:caret - 1] + text[caret:], caret - 1)
+                self._set_input(key, text[: caret - 1] + text[caret:], caret - 1)
         elif k == pygame.K_DELETE:
             if selected:
                 self._set_input(key, "", 0)
             elif caret < len(text):
-                self._set_input(key, text[:caret] + text[caret + 1:], caret)
+                self._set_input(key, text[:caret] + text[caret + 1 :], caret)
         elif k in (pygame.K_LEFT, pygame.K_HOME, pygame.K_RIGHT, pygame.K_END):
             if k == pygame.K_HOME or (selected and k == pygame.K_LEFT):
                 caret = 0
@@ -2776,17 +3246,25 @@ class UI:
     def close_modal(self):
         m = self.modal
         if m and m.get("type") == "quit" and m.get("previous"):
-            self.modal = m["previous"]          # « Non » : on retrouve la fenêtre qui était ouverte
+            self.modal = m["previous"]  # « Non » : on retrouve la fenêtre qui était ouverte
             return
         self.modal = None
         self.focus = None
 
     def ask_assistant(self, title, context, url="", suggestions=None, prefill=""):
         """Ouvre la fenêtre d'envoi à l'assistant (Hermes) avec le contexte fourni (quête, objet, ensemble...)."""
-        self.modal = {"type": "compose", "title": title, "context": context, "url": url,
-                      "suggestions": suggestions or ["Explique-moi ça simplement.", "Comment l'obtenir ou le faire ?",
-                                                     "Que me conseilles-tu ?"],
-                      "stage": "input", "job": None, "answer": "", "error": ""}
+        self.modal = {
+            "type": "compose",
+            "title": title,
+            "context": context,
+            "url": url,
+            "suggestions": suggestions
+            or ["Explique-moi ça simplement.", "Comment l'obtenir ou le faire ?", "Que me conseilles-tu ?"],
+            "stage": "input",
+            "job": None,
+            "answer": "",
+            "error": "",
+        }
         self.inputs["llm_msg"] = prefill
         self.on_submit["llm_msg"] = self._modal_send
         self.focus = "llm_msg"
@@ -2798,23 +3276,30 @@ class UI:
             return
         message = self.inputs.get("llm_msg", "").strip() or "Explique-moi et guide-moi."
         if not self.llm or not self.llm.is_configured():
-            m["stage"], m["error"] = "answer", ("Assistant non configuré : ouvrez les Paramètres généraux "
-                                                 "(onglet Personnage) pour choisir l'endpoint API ou l'exécutable.")
+            m["stage"], m["error"] = (
+                "answer",
+                (
+                    "Assistant non configuré : ouvrez les Paramètres généraux "
+                    "(onglet Personnage) pour choisir l'endpoint API ou l'exécutable."
+                ),
+            )
             return
         images = self.vision.payload() if self.vision else []
         note = "\n".join(n for n in (features.version_note(), features.coach_note()) if n)
-        m["job"] = self.llm.ask(f"{m['context']}\n\n" + (f"{note}\n\n" if note else "") + f"Question : {message}"
-                                + i18n.answer_note(), images)
+        m["job"] = self.llm.ask(
+            f"{m['context']}\n\n" + (f"{note}\n\n" if note else "") + f"Question : {message}" + i18n.answer_note(),
+            images,
+        )
         if self.vision:
             self.vision.clear()
         m["stage"] = "wait"
 
     def _draw_modal(self):
-        if self.mode != "overlay":      # en overlay, un voile noir cacherait la transparence
+        if self.mode != "overlay":  # en overlay, un voile noir cacherait la transparence
             dim = pygame.Surface((self.W, self.H), pygame.SRCALPHA)
             dim.fill((0, 0, 0, 175))
             self.screen.blit(dim, (0, 0))
-        self.click(pygame.Rect(0, 0, self.W, self.H), lambda: None)   # les clics hors de la fenêtre sont ignorés
+        self.click(pygame.Rect(0, 0, self.W, self.H), lambda: None)  # les clics hors de la fenêtre sont ignorés
         if self.modal["type"] == "quit":
             self._draw_quit()
         elif self.modal["type"] == "compose":
@@ -2823,6 +3308,7 @@ class UI:
             self._draw_characters(self.modal)
         elif self.modal["type"] == "guide":
             import guide
+
             guide.draw(self, self.modal)
         else:
             self._draw_settings(self.modal)
@@ -2843,15 +3329,22 @@ class UI:
         w, h = 460, 190 + extra
         rect = pygame.Rect((self.W - w) // 2, (self.H - h) // 2, w, h)
         self.frame(rect, "WoW Assistant")
-        self.text("Quitter WoW Assistant ?", "large", "gold", (rect.centerx, rect.y + 62), anchor="center",
-                  shadow=True)
+        self.text("Quitter WoW Assistant ?", "large", "gold", (rect.centerx, rect.y + 62), anchor="center", shadow=True)
         self.text("Entrée : oui  —  Échap : non", "tiny", "gray", (rect.centerx, rect.y + 92), anchor="center")
         if self.standalone_console:
             cx = rect.x + 70
-            self._check((cx, rect.y + 116, w - 140, 24), "Fermer aussi le terminal", m.get("close_terminal"),
-                        lambda: m.update(close_terminal=not m.get("close_terminal")))
-            self._check((cx, rect.y + 146, w - 140, 24), "Se souvenir du choix", m.get("remember"),
-                        lambda: m.update(remember=not m.get("remember")))
+            self._check(
+                (cx, rect.y + 116, w - 140, 24),
+                "Fermer aussi le terminal",
+                m.get("close_terminal"),
+                lambda: m.update(close_terminal=not m.get("close_terminal")),
+            )
+            self._check(
+                (cx, rect.y + 146, w - 140, 24),
+                "Se souvenir du choix",
+                m.get("remember"),
+                lambda: m.update(remember=not m.get("remember")),
+            )
         by = rect.bottom - 62
         self.pill((rect.centerx - 140, by, 130, 38), "Oui", True, self.confirm_quit)
         self.pill((rect.centerx + 10, by, 130, 38), "Non", False, self.close_modal)
@@ -2883,7 +3376,9 @@ class UI:
                     self.text(line, "small", "red" if m["error"] else "text", (area.x + 14, ry))
             self.scroll_end()
             by = rect.bottom - 64
-            self.pill((x, by, 190, 36), "Nouvelle question", False, lambda: m.update(stage="input", answer="", error=""))
+            self.pill(
+                (x, by, 190, 36), "Nouvelle question", False, lambda: m.update(stage="input", answer="", error="")
+            )
             self.pill((x + 200, by, 120, 36), "Fermer", False, self.close_modal)
             return
 
@@ -2903,8 +3398,13 @@ class UI:
         if m["stage"] == "wait":
             dots = "." * (1 + (pygame.time.get_ticks() // 400) % 3)
             self.text("Réflexion en cours" + dots, "large", "gold", (rect.centerx, rect.centery + 80), anchor="center")
-            self.text("(l'assistant peut mettre plusieurs secondes à répondre)", "small", "gray",
-                      (rect.centerx, rect.centery + 116), anchor="center")
+            self.text(
+                "(l'assistant peut mettre plusieurs secondes à répondre)",
+                "small",
+                "gray",
+                (rect.centerx, rect.centery + 116),
+                anchor="center",
+            )
             self.pill((x, rect.bottom - 64, 120, 36), "Annuler", False, self.close_modal)
             return
 
@@ -2915,8 +3415,12 @@ class UI:
             pw = self.width(suggestion, "small") + 26
             if px + pw > rect.right - 24:
                 px, py = x, py + 34
-            self.pill((px, py, pw, 28), suggestion, False,
-                      lambda t=suggestion: (self.inputs.update(llm_msg=t), setattr(self, "focus", "llm_msg")))
+            self.pill(
+                (px, py, pw, 28),
+                suggestion,
+                False,
+                lambda t=suggestion: (self.inputs.update(llm_msg=t), setattr(self, "focus", "llm_msg")),
+            )
             px += pw + 8
         self.input_box((x, py + 42, w - 48, 40), "llm_msg", "Votre message (Entrée pour envoyer)…")
         info = self.llm.describe() if self.llm else "Assistant non configuré"
@@ -2927,8 +3431,12 @@ class UI:
         by = rect.bottom - 64
         self.pill((x, by, 160, 36), "Envoyer", True, self._modal_send)
         self.pill((x + 170, by, 120, 36), "Annuler", False, self.close_modal)
-        self.pill((x + 300, by, 150, 36), "Capture", False,
-                  lambda: self.actions["capture"]() if "capture" in self.actions else None)
+        self.pill(
+            (x + 300, by, 150, 36),
+            "Capture",
+            False,
+            lambda: self.actions["capture"]() if "capture" in self.actions else None,
+        )
         self.pill((x + 460, by, 190, 36), "Message vocal", False, self._modal_voice)
 
     def _modal_voice(self):
@@ -2949,18 +3457,33 @@ class UI:
             self.focus = None
 
     # ------------------------------------------------------------------ paramètres généraux
-    _SETTINGS_FIELDS = (("set_endpoint", "llm.endpoint"), ("set_model", "llm.model"), ("set_key", "llm.api_key"),
-                        ("set_exe", "llm.exe_path"), ("set_args", "llm.exe_args"), ("set_system", "llm.system_prompt"),
-                        ("set_hk_overlay", "overlay.hotkeys.overlay"), ("set_hk_lock", "overlay.hotkeys.lock"),
-                        ("set_hk_focus", "overlay.hotkeys.focus"), ("set_hk_capture", "overlay.hotkeys.capture"),
-                        ("set_v_ptt", "voice.ptt_key"), ("set_v_stt_endpoint", "voice.stt.endpoint"),
-                        ("set_v_stt_model", "voice.stt.model"), ("set_v_stt_key", "voice.stt.api_key"),
-                        ("set_v_stt_exe", "voice.stt.exe"), ("set_v_stt_args", "voice.stt.args"),
-                        ("set_v_stt_lang", "voice.stt.language"), ("set_v_stt_vocab", "voice.stt.vocabulary"),
-                        ("set_v_tts_exe", "voice.tts.piper_exe"),
-                        ("set_v_tts_model", "voice.tts.piper_model"), ("set_v_tts_hub", "voice.tts.hub_url"),
-                        ("set_v_tts_hubvoice", "voice.tts.hub_voice"), ("set_w_openwebui", "web.openwebui_url"),
-                        ("set_w_video", "web.video_url"), ("set_w_allowed", "web.allowed_hosts"))
+    _SETTINGS_FIELDS = (
+        ("set_endpoint", "llm.endpoint"),
+        ("set_model", "llm.model"),
+        ("set_key", "llm.api_key"),
+        ("set_exe", "llm.exe_path"),
+        ("set_args", "llm.exe_args"),
+        ("set_system", "llm.system_prompt"),
+        ("set_hk_overlay", "overlay.hotkeys.overlay"),
+        ("set_hk_lock", "overlay.hotkeys.lock"),
+        ("set_hk_focus", "overlay.hotkeys.focus"),
+        ("set_hk_capture", "overlay.hotkeys.capture"),
+        ("set_v_ptt", "voice.ptt_key"),
+        ("set_v_stt_endpoint", "voice.stt.endpoint"),
+        ("set_v_stt_model", "voice.stt.model"),
+        ("set_v_stt_key", "voice.stt.api_key"),
+        ("set_v_stt_exe", "voice.stt.exe"),
+        ("set_v_stt_args", "voice.stt.args"),
+        ("set_v_stt_lang", "voice.stt.language"),
+        ("set_v_stt_vocab", "voice.stt.vocabulary"),
+        ("set_v_tts_exe", "voice.tts.piper_exe"),
+        ("set_v_tts_model", "voice.tts.piper_model"),
+        ("set_v_tts_hub", "voice.tts.hub_url"),
+        ("set_v_tts_hubvoice", "voice.tts.hub_voice"),
+        ("set_w_openwebui", "web.openwebui_url"),
+        ("set_w_video", "web.video_url"),
+        ("set_w_allowed", "web.allowed_hosts"),
+    )
 
     def open_settings(self, page="llm"):
         if not self.settings:
@@ -2968,11 +3491,25 @@ class UI:
             return
         for key, path in self._SETTINGS_FIELDS:
             self.inputs[key] = str(self.settings.get(path, ""))
-        self.modal = {"type": "settings", "page": page, "mode": self.settings.get("llm.mode", "api"),
-                      "icons": bool(self.settings.get("online_icons", True)),
-                      "models": [], "status": "", "status_ok": True, "bg": None, "test": None,
-                      "found": None, "scan": None, "checks": [], "chk_path": None, "chk_at": 0.0,
-                      "devices": None, "dev_error": "", "monitors": overlay_win.list_monitors()}
+        self.modal = {
+            "type": "settings",
+            "page": page,
+            "mode": self.settings.get("llm.mode", "api"),
+            "icons": bool(self.settings.get("online_icons", True)),
+            "models": [],
+            "status": "",
+            "status_ok": True,
+            "bg": None,
+            "test": None,
+            "found": None,
+            "scan": None,
+            "checks": [],
+            "chk_path": None,
+            "chk_at": 0.0,
+            "devices": None,
+            "dev_error": "",
+            "monitors": overlay_win.list_monitors(),
+        }
         self.inputs["set_game_path"] = str(self.settings.get("game.path", "") or WoWConfig.WOW_PATH)
         self.focus = None
 
@@ -3000,12 +3537,15 @@ class UI:
         self.settings.set("llm.mode", m["mode"])
         self.settings.set("online_icons", m["icons"])
         self.icons.enabled = m["icons"]
-        if "bn_id" in self.inputs:   # identifiants Battle.net (page Jeu) : « Enregistrer » du bas les garde aussi
+        if "bn_id" in self.inputs:  # identifiants Battle.net (page Jeu) : « Enregistrer » du bas les garde aussi
             self.settings.set("bnet.client_id", self.inputs.get("bn_id", "").strip())
             self.settings.set("bnet.client_secret", self.inputs.get("bn_secret", "").strip())
         if save:
             ok = self.settings.save()
-            m["status"], m["status_ok"] = ("Réglages enregistrés." if ok else "Impossible d'enregistrer settings.json"), ok
+            m["status"], m["status_ok"] = (
+                ("Réglages enregistrés." if ok else "Impossible d'enregistrer settings.json"),
+                ok,
+            )
             if "settings_changed" in self.actions:
                 self.actions["settings_changed"]()
 
@@ -3051,6 +3591,7 @@ class UI:
                     errors.append(f"{server['url']} : {error}")
             job["error"] = " ; ".join(errors) or ("aucun serveur actif" if not servers else "")
             job["done"] = True
+
         threading.Thread(target=work, daemon=True).start()
         m["status"], m["status_ok"] = "Recherche des modèles…", True
 
@@ -3066,8 +3607,16 @@ class UI:
         self.frame(rect, "Paramètres généraux")
         x, y = rect.x + 24, rect.y + 48
         px = x
-        for key, label in (("game", "Jeu"), ("llm", "Assistant IA"), ("overlay", "Interface"), ("widgets", "Widgets"),
-                           ("focus", "Mode Focus"), ("voice", "Voix"), ("vision", "Vision"), ("web", "Web")):
+        for key, label in (
+            ("game", "Jeu"),
+            ("llm", "Assistant IA"),
+            ("overlay", "Interface"),
+            ("widgets", "Widgets"),
+            ("focus", "Mode Focus"),
+            ("voice", "Voix"),
+            ("vision", "Vision"),
+            ("web", "Web"),
+        ):
             self.pill((px, y, 108, 30), label, m["page"] == key, lambda k=key: m.update(page=k))
             px += 113
         y += 46
@@ -3078,22 +3627,39 @@ class UI:
             m["models"] = job["models"]
             m["providers"] = job.get("providers", {})
             hosts = len({url for _name, url, _key in job["models"]})
-            m["status"], m["status_ok"] = ((f"{len(job['models'])} modèle(s) trouvé(s) sur {hosts} serveur(s)."
-                                            + (f"  Injoignable : {job['error']}" if job["error"] else ""))
-                                           if job["models"] else f"Aucun modèle : {job['error']}"), bool(job["models"])
+            m["status"], m["status_ok"] = (
+                (
+                    (
+                        f"{len(job['models'])} modèle(s) trouvé(s) sur {hosts} serveur(s)."
+                        + (f"  Injoignable : {job['error']}" if job["error"] else "")
+                    )
+                    if job["models"]
+                    else f"Aucun modèle : {job['error']}"
+                ),
+                bool(job["models"]),
+            )
         if m["test"] and m["test"].done:
             job, m["test"] = m["test"], None
-            m["status"], m["status_ok"] = ((f"Réponse reçue : {job.text[:80]}" if not job.error else f"Échec : {job.error[:120]}"),
-                                           not job.error)
+            m["status"], m["status_ok"] = (
+                (f"Réponse reçue : {job.text[:80]}" if not job.error else f"Échec : {job.error[:120]}"),
+                not job.error,
+            )
 
         by = rect.bottom - 62
         body = pygame.Rect(rect.x + 12, y - 4, rect.w - 24, by - 12 - (y - 4))
         key = "settings_" + m["page"]
         top = self.scroll_begin(key, body, m.setdefault("heights", {}).get(key, body.h))
         self._track_y = 0
-        {"game": self._settings_game, "llm": self._settings_llm, "overlay": self._settings_overlay, "widgets": self._settings_widgets,
-         "focus": self._settings_focus, "voice": self._settings_voice, "vision": self._settings_vision,
-         "web": self._settings_web}[m["page"]](m, x, top + 4, rect)
+        {
+            "game": self._settings_game,
+            "llm": self._settings_llm,
+            "overlay": self._settings_overlay,
+            "widgets": self._settings_widgets,
+            "focus": self._settings_focus,
+            "voice": self._settings_voice,
+            "vision": self._settings_vision,
+            "web": self._settings_web,
+        }[m["page"]](m, x, top + 4, rect)
         m["heights"][key] = int(self._track_y - top + 16)
         self._track_y = None
         self.scroll_end()
@@ -3104,7 +3670,12 @@ class UI:
         if m["page"] != "llm" and m["status"]:
             # le message s'arrête avant la mention de droite : il est abrégé au lieu de la chevaucher
             room = rect.right - 24 - self.fonts["tiny"].size(self._glyphs(footer))[0] - 16 - (x + 330)
-            self.text(self.fit(m["status"], "small", max(60, room)), "small", "green" if m["status_ok"] else "red", (x + 330, by + 10))
+            self.text(
+                self.fit(m["status"], "small", max(60, room)),
+                "small",
+                "green" if m["status_ok"] else "red",
+                (x + 330, by + 10),
+            )
         self.text(footer, "tiny", "gray", (rect.right - 24, by + 12), anchor="topright")
 
     def _field(self, x, y, label, key, placeholder, label_w, field_w, mask=False):
@@ -3120,10 +3691,19 @@ class UI:
         waiting = getattr(self, "_hk_capture", None) == key
         value = self.inputs.get(key, "")
         shown = "Appuie sur une touche… (Échap : annuler)" if waiting else (value or f"aucun  (défaut {default})")
-        self.pill(rect, shown, waiting, lambda: self._start_hotkey_capture(key), font="small" if not waiting else "tiny")
-        self.tip(rect, {"rows": [("Clique, puis appuie sur la touche voulue, avec Ctrl / Alt / Maj au besoin.", C["light_gray"], ""),
-                                 ("Toutes les touches (Arrêt défil, Pause, pavé numérique…) et les boutons", C["gray"], ""),
-                                 ("de souris du milieu, 4 et 5 sont acceptés.", C["gray"], "")]})
+        self.pill(
+            rect, shown, waiting, lambda: self._start_hotkey_capture(key), font="small" if not waiting else "tiny"
+        )
+        self.tip(
+            rect,
+            {
+                "rows": [
+                    ("Clique, puis appuie sur la touche voulue, avec Ctrl / Alt / Maj au besoin.", C["light_gray"], ""),
+                    ("Toutes les touches (Arrêt défil, Pause, pavé numérique…) et les boutons", C["gray"], ""),
+                    ("de souris du milieu, 4 et 5 sont acceptés.", C["gray"], ""),
+                ]
+            },
+        )
         clear = pygame.Rect(rect.right + 8, y, 38, 34)
         self.pill(clear, "×", bool(value), lambda: self.inputs.__setitem__(key, ""))
         self.tip(clear, {"rows": [("Retirer ce raccourci", C["light_gray"], "")]})
@@ -3134,15 +3714,52 @@ class UI:
         self._hk_capture = key
 
     # touches de pygame -> noms compris par hotkeys.parse_hotkey et voice.ptt_keys
-    _HK_NAMES = {"scroll lock": "ScrollLock", "pause": "Pause", "break": "Pause", "print screen": "PrintScreen",
-                 "insert": "Insert", "delete": "Delete", "home": "Home", "end": "End", "page up": "PageUp",
-                 "page down": "PageDown", "space": "Space", "tab": "Tab", "return": "Enter", "enter": "Enter",
-                 "backspace": "Backspace", "caps lock": "CapsLock", "up": "Up", "down": "Down", "left": "Left",
-                 "right": "Right", "[+]": "NumPlus", "[-]": "NumMinus", "[*]": "NumMul", "[/]": "NumDiv",
-                 "[.]": "NumDel", "keypad +": "NumPlus", "keypad -": "NumMinus", "keypad *": "NumMul",
-                 "keypad /": "NumDiv", "keypad .": "NumDel"}
-    _HK_MODIFIERS = {"left ctrl", "right ctrl", "left shift", "right shift", "left alt", "right alt", "left meta",
-                     "right meta", "left gui", "right gui", "alt gr", "mode"}
+    _HK_NAMES = {
+        "scroll lock": "ScrollLock",
+        "pause": "Pause",
+        "break": "Pause",
+        "print screen": "PrintScreen",
+        "insert": "Insert",
+        "delete": "Delete",
+        "home": "Home",
+        "end": "End",
+        "page up": "PageUp",
+        "page down": "PageDown",
+        "space": "Space",
+        "tab": "Tab",
+        "return": "Enter",
+        "enter": "Enter",
+        "backspace": "Backspace",
+        "caps lock": "CapsLock",
+        "up": "Up",
+        "down": "Down",
+        "left": "Left",
+        "right": "Right",
+        "[+]": "NumPlus",
+        "[-]": "NumMinus",
+        "[*]": "NumMul",
+        "[/]": "NumDiv",
+        "[.]": "NumDel",
+        "keypad +": "NumPlus",
+        "keypad -": "NumMinus",
+        "keypad *": "NumMul",
+        "keypad /": "NumDiv",
+        "keypad .": "NumDel",
+    }
+    _HK_MODIFIERS = {
+        "left ctrl",
+        "right ctrl",
+        "left shift",
+        "right shift",
+        "left alt",
+        "right alt",
+        "left meta",
+        "right meta",
+        "left gui",
+        "right gui",
+        "alt gr",
+        "mode",
+    }
 
     def hotkey_name(self, key, mod):
         """Nom d'un raccourci (« Ctrl+Alt+H », « ScrollLock », « Num5 ») ; None pour une touche de modification seule."""
@@ -3161,8 +3778,11 @@ class UI:
             base = name.upper()
         else:
             return None
-        parts = [label for flag, label in ((pygame.KMOD_CTRL, "Ctrl"), (pygame.KMOD_ALT, "Alt"), (pygame.KMOD_SHIFT, "Shift"))
-                 if mod & flag]
+        parts = [
+            label
+            for flag, label in ((pygame.KMOD_CTRL, "Ctrl"), (pygame.KMOD_ALT, "Alt"), (pygame.KMOD_SHIFT, "Shift"))
+            if mod & flag
+        ]
         return "+".join(parts + [base])
 
     def _hotkey_capture_event(self, event):
@@ -3182,19 +3802,31 @@ class UI:
         if event.type == pygame.MOUSEBUTTONDOWN:
             mouse = {2: "Mouse3", 6: "Mouse4", 7: "Mouse5", 8: "Mouse4", 9: "Mouse5"}.get(event.button)
             if mouse:
-                parts = [label for flag, label in ((pygame.KMOD_CTRL, "Ctrl"), (pygame.KMOD_ALT, "Alt"),
-                                                   (pygame.KMOD_SHIFT, "Shift")) if pygame.key.get_mods() & flag]
+                parts = [
+                    label
+                    for flag, label in (
+                        (pygame.KMOD_CTRL, "Ctrl"),
+                        (pygame.KMOD_ALT, "Alt"),
+                        (pygame.KMOD_SHIFT, "Shift"),
+                    )
+                    if pygame.key.get_mods() & flag
+                ]
                 self.inputs[key] = "+".join(parts + [mouse])
                 self._hk_capture = None
                 return True
-            if event.button in (1, 3):              # clic ailleurs : fin de la capture, le clic suit son cours
+            if event.button in (1, 3):  # clic ailleurs : fin de la capture, le clic suit son cours
                 self._hk_capture = None
             return False
         return False
 
     def _toggle_row(self, x, y, label, path, width=520):
         value = bool(self.settings.get(path, False))
-        self.pill((x, y, width, 32), f"{label} : " + ("oui" if value else "non"), value, lambda p=path: self._toggle_setting(p))
+        self.pill(
+            (x, y, width, 32),
+            f"{label} : " + ("oui" if value else "non"),
+            value,
+            lambda p=path: self._toggle_setting(p),
+        )
         return y + 50
 
     def _settings_icons(self, m, x, y, rect):
@@ -3209,15 +3841,45 @@ class UI:
         self.text("Icônes", "small", "label", (x, y + 8))
         game = pygame.Rect(x + 190, y, 300, 32)
         self.pill(game, "Icônes du jeu (fichiers locaux)", local, lambda: None, state=local)
-        self.tip(game, {"rows": [("Lues dans les tables et fichiers du jeu installé, pour la version du personnage.", C["light_gray"], ""),
-                                 ("Toujours utilisées en premier." if local else
-                                  "Indisponibles : dossier du jeu introuvable ou définitions des tables pas encore téléchargées.",
-                                  C["gray"], "")]})
+        self.tip(
+            game,
+            {
+                "rows": [
+                    (
+                        "Lues dans les tables et fichiers du jeu installé, pour la version du personnage.",
+                        C["light_gray"],
+                        "",
+                    ),
+                    (
+                        "Toujours utilisées en premier."
+                        if local
+                        else "Indisponibles : dossier du jeu introuvable ou définitions des tables pas encore téléchargées.",
+                        C["gray"],
+                        "",
+                    ),
+                ]
+            },
+        )
         web = pygame.Rect(x + 500, y, 330, 32)
-        self.pill(web, "Wowhead en secours : " + ("oui" if m["icons"] else "non"), m["icons"],
-                  lambda: m.update(icons=not m["icons"]))
-        self.tip(web, {"rows": [("Seulement pour ce que le jeu installé n'a pas (contenu récent, autre version).", C["light_gray"], ""),
-                                ("Non : aucune requête vers Wowhead (icônes déjà en cache conservées).", C["gray"], "")]})
+        self.pill(
+            web,
+            "Wowhead en secours : " + ("oui" if m["icons"] else "non"),
+            m["icons"],
+            lambda: m.update(icons=not m["icons"]),
+        )
+        self.tip(
+            web,
+            {
+                "rows": [
+                    (
+                        "Seulement pour ce que le jeu installé n'a pas (contenu récent, autre version).",
+                        C["light_gray"],
+                        "",
+                    ),
+                    ("Non : aucune requête vers Wowhead (icônes déjà en cache conservées).", C["gray"], ""),
+                ]
+            },
+        )
         return y + 52
 
     # ------------------------------------------------------------------ page « Jeu »
@@ -3248,6 +3910,7 @@ class UI:
                 job["paths"] = WoWConfig.detect_installs()
             finally:
                 job["done"] = True
+
         threading.Thread(target=work, daemon=True).start()
 
     def _game_browse(self):
@@ -3257,6 +3920,7 @@ class UI:
             try:
                 import tkinter
                 from tkinter import filedialog
+
                 root = tkinter.Tk()
                 root.withdraw()
                 root.attributes("-topmost", True)
@@ -3265,7 +3929,11 @@ class UI:
                 if chosen:
                     m["picked"] = chosen
             except Exception as e:
-                m["status"], m["status_ok"] = f"Sélecteur de dossier indisponible ({e}) : colle le chemin dans le champ.", False
+                m["status"], m["status_ok"] = (
+                    f"Sélecteur de dossier indisponible ({e}) : colle le chemin dans le champ.",
+                    False,
+                )
+
         threading.Thread(target=work, daemon=True).start()
 
     def _game_install_addons(self):
@@ -3277,6 +3945,7 @@ class UI:
         def work():
             try:
                 import addon_install
+
                 roots = addon_install.addon_roots(WoWConfig.WOW_PATH)
                 if not roots:
                     job["result"] = ("Aucun dossier Interface/AddOns : choisis d'abord le dossier du jeu.", False)
@@ -3288,20 +3957,25 @@ class UI:
                 if errors:
                     job["result"] = (f"{len(errors)} erreur(s) : {errors[0]}", False)
                 elif copied:
-                    job["result"] = (f"{copied} fichier(s) copié(s) dans {versions} version(s) du jeu ; en jeu : /reload", True)
+                    job["result"] = (
+                        f"{copied} fichier(s) copié(s) dans {versions} version(s) du jeu ; en jeu : /reload",
+                        True,
+                    )
                 else:
                     job["result"] = (f"Addons déjà à jour dans {versions} version(s) du jeu.", True)
             except Exception as e:
                 job["result"] = (f"Copie impossible : {e}", False)
             finally:
-                m["chk_path"] = None              # les vérifications au-dessus sont refaites tout de suite
+                m["chk_path"] = None  # les vérifications au-dessus sont refaites tout de suite
                 job["done"] = True
+
         threading.Thread(target=work, daemon=True).start()
 
     def _report_problem(self):
         """Copie un brouillon de signalement (versions seulement) et ouvre le formulaire des Issues GitHub."""
         import addon_install
         import report
+
         text = report.draft(addon_install.addon_roots(WoWConfig.WOW_PATH), i18n.language())
         try:
             clipboard.set_text(text)
@@ -3315,6 +3989,7 @@ class UI:
         import addon_install
         import quest_export
         import report
+
         try:
             dirs = quest_export.game_dirs_of(addon_install.addon_roots(WoWConfig.WOW_PATH))
             path, data = quest_export.write(dirs, app_version=report.app_version())
@@ -3329,6 +4004,7 @@ class UI:
         import addon_install
         import carto_export
         import quest_export
+
         try:
             dirs = quest_export.game_dirs_of(addon_install.addon_roots(WoWConfig.WOW_PATH))
             folder, count = carto_export.write(dirs)
@@ -3341,10 +4017,13 @@ class UI:
     def _settings_game(self, m, x, y, rect):
         self.text("Jeu : emplacement de World of Warcraft", "medium", "gold", (x, y), shadow=True)
         import guide
+
         self.pill((x + rect.w - 48 - 240, y - 4, 240, 32), "Guide de démarrage", False, lambda: guide.open_guide(self))
         y += 34
-        for line in ("Choisis le dossier « _retail_ » (celui qui contient WTF et Interface). Le dossier du jeu ou même",
-                     "WTF/Account est accepté : l'appli retrouve _retail_. Le changement est appliqué tout de suite."):
+        for line in (
+            "Choisis le dossier « _retail_ » (celui qui contient WTF et Interface). Le dossier du jeu ou même",
+            "WTF/Account est accepté : l'appli retrouve _retail_. Le changement est appliqué tout de suite.",
+        ):
             self.text(line, "small", "gray", (x, y))
             y += 22
         y += 8
@@ -3354,8 +4033,14 @@ class UI:
         if m["scan"] and m["scan"]["done"]:
             job, m["scan"] = m["scan"], None
             m["found"] = job["paths"]
-            m["status"], m["status_ok"] = (f"{len(job['paths'])} installation(s) trouvée(s)." if job["paths"]
-                                           else "Aucune installation trouvée : utilise Parcourir ou colle le chemin."), bool(job["paths"])
+            m["status"], m["status_ok"] = (
+                (
+                    f"{len(job['paths'])} installation(s) trouvée(s)."
+                    if job["paths"]
+                    else "Aucune installation trouvée : utilise Parcourir ou colle le chemin."
+                ),
+                bool(job["paths"]),
+            )
         self.text("Dossier _retail_", "small", "label", (x, y + 8))
         self.input_box((x + 150, y, rect.w - 48 - 150, 34), "set_game_path", "F:/World of Warcraft/_retail_")
         y += 46
@@ -3367,8 +4052,13 @@ class UI:
             self.text("Installations détectées (clique pour choisir) :", "small", "label", (x, y))
             y += 24
             for path in m["found"][:5]:
-                self.pill((x, y, rect.w - 48, 28), path, WoWConfig.normalize_path(self.inputs.get("set_game_path", "")) == path,
-                          lambda p=path: self._game_apply(p), font="tiny")
+                self.pill(
+                    (x, y, rect.w - 48, 28),
+                    path,
+                    WoWConfig.normalize_path(self.inputs.get("set_game_path", "")) == path,
+                    lambda p=path: self._game_apply(p),
+                    font="tiny",
+                )
                 y += 32
             if not m["found"]:
                 self.text("Rien trouvé.", "small", "gray", (x, y))
@@ -3389,30 +4079,48 @@ class UI:
         y += 6
         job = m.get("addons_job")
         busy = bool(job and not job["done"])
-        self.pill((x, y, 340, 32), "Installer / mettre à jour les addons", False,
-                  (lambda: None) if busy else self._game_install_addons)
+        self.pill(
+            (x, y, 340, 32),
+            "Installer / mettre à jour les addons",
+            False,
+            (lambda: None) if busy else self._game_install_addons,
+        )
         if job:
-            text, ok = (("Copie en cours…", True) if busy else job["result"])
-            self.text(self.fit(text, "small", rect.w - 48 - 352), "small", "green" if ok else "orange", (x + 352, y + 6))
+            text, ok = ("Copie en cours…", True) if busy else job["result"]
+            self.text(
+                self.fit(text, "small", rect.w - 48 - 352), "small", "green" if ok else "orange", (x + 352, y + 6)
+            )
         y += 40
         self.pill((x, y, 340, 32), "Signaler un problème", False, self._report_problem)
         if m.get("report_msg"):
             text, ok = m["report_msg"]
-            self.text(self.fit(text, "small", rect.w - 48 - 352), "small", "green" if ok else "orange", (x + 352, y + 6))
+            self.text(
+                self.fit(text, "small", rect.w - 48 - 352), "small", "green" if ok else "orange", (x + 352, y + 6)
+            )
         y += 40
         self.pill((x, y, 340, 32), "Préparer mes données de quêtes", False, self._export_quests)
         if m.get("quests_msg"):
             text, ok = m["quests_msg"]
-            self.text(self.fit(text, "small", rect.w - 48 - 352), "small", "green" if ok else "orange", (x + 352, y + 6))
+            self.text(
+                self.fit(text, "small", rect.w - 48 - 352), "small", "green" if ok else "orange", (x + 352, y + 6)
+            )
         y += 40
         self.pill((x, y, 340, 32), "Exporter mes cartes (Cartographe)", False, self._export_maps)
         if m.get("maps_msg"):
             text, ok = m["maps_msg"]
-            self.text(self.fit(text, "small", rect.w - 48 - 352), "small", "green" if ok else "orange", (x + 352, y + 6))
+            self.text(
+                self.fit(text, "small", rect.w - 48 - 352), "small", "green" if ok else "orange", (x + 352, y + 6)
+            )
         y += 40
         connected = WoWConfig.is_wow_installed()
-        self.text(self.fit(i18n.tr("Dossier actuellement utilisé : ") + WoWConfig.WOW_PATH, "tiny", rect.w - 48), "tiny", "green" if connected else "red", (x, y))
+        self.text(
+            self.fit(i18n.tr("Dossier actuellement utilisé : ") + WoWConfig.WOW_PATH, "tiny", rect.w - 48),
+            "tiny",
+            "green" if connected else "red",
+            (x, y),
+        )
         from tabs_market import bnet_settings
+
         y += 34
         pygame.draw.line(self.screen, C["header_border"], (x, y), (x + rect.w - 48, y), 1)
         bnet_settings(self, (x, y + 22, rect.w - 48, 220))
@@ -3432,12 +4140,21 @@ class UI:
         block = y
         describe = self.llm.hermes.describe() if self.llm else "Hermes Agent"
         self.text(describe, "small", "text", (x + 16, y + 4))
-        self.pill((x + w - 48 - 220, y, 220, 30), "Ouvrir l'onglet Hermes", False,
-                  lambda: (self._apply_settings_inputs(True), self.close_modal(),
-                           self._switch_tab(self.TABS.index("Hermes"))))
+        self.pill(
+            (x + w - 48 - 220, y, 220, 30),
+            "Ouvrir l'onglet Hermes",
+            False,
+            lambda: (
+                self._apply_settings_inputs(True),
+                self.close_modal(),
+                self._switch_tab(self.TABS.index("Hermes")),
+            ),
+        )
         y += 36
-        for line in ("Session dédiée, skills, mémoire et outils de jeu de Hermes.",
-                     "Réglages, installation du skill « wow-coach » et des outils de jeu : onglet Hermes."):
+        for line in (
+            "Session dédiée, skills, mémoire et outils de jeu de Hermes.",
+            "Réglages, installation du skill « wow-coach » et des outils de jeu : onglet Hermes.",
+        ):
             self.text(line, "tiny", "gray", (x + 16, y))
             y += 20
         y += 12
@@ -3447,12 +4164,25 @@ class UI:
         pygame.draw.line(self.screen, C["header_border"], (x, y), (rect.right - 24, y), 1)
         y += 22
         # --- 2. Serveur API (toujours affiché ; grisé quand Hermes est choisi)
-        self.pill((x, y, 420, 34), "Serveur API  (Ollama, LM Studio, Omniroute…)", not hermes,
-                  lambda: m.update(mode="api"), state=not hermes)
+        self.pill(
+            (x, y, 420, 34),
+            "Serveur API  (Ollama, LM Studio, Omniroute…)",
+            not hermes,
+            lambda: m.update(mode="api"),
+            state=not hermes,
+        )
         y += 50
         start = len(self._buttons)
         block = y
-        y = self._field(x, y, "Endpoint API", "set_endpoint", "http://127.0.0.1:11434/v1   (ou Open WebUI / Omniroute)", label_w, field_w)
+        y = self._field(
+            x,
+            y,
+            "Endpoint API",
+            "set_endpoint",
+            "http://127.0.0.1:11434/v1   (ou Open WebUI / Omniroute)",
+            label_w,
+            field_w,
+        )
         y = self._settings_servers(x, y, label_w, rect)
         y = self._field(x, y, "Modèle", "set_model", "nom du modèle (ex. claude-sonnet, llama3…)", label_w, field_w)
         self.pill((x + label_w, y, 250, 30), "Charger la liste des modèles", False, self._load_models)
@@ -3466,21 +4196,36 @@ class UI:
                 if px + pw > rect.right - 24:
                     px, y = x + label_w, y + 36
                 chosen = self.inputs.get("set_model") == name and self.inputs.get("set_endpoint", "").rstrip("/") == url
-                self.pill((px, y, pw, 28), label, chosen,
-                          lambda n=name, u=url, k=key: self.inputs.update(set_model=n, set_endpoint=u, set_key=k))
+                self.pill(
+                    (px, y, pw, 28),
+                    label,
+                    chosen,
+                    lambda n=name, u=url, k=key: self.inputs.update(set_model=n, set_endpoint=u, set_key=k),
+                )
                 px += pw + 8
             y += 44
         self._clear_key_button((x + label_w + field_w - 38, y, 38, 34), "set_key", "llm.api_key")
-        y = self._field(x, y, "Clé API (facultative)", "set_key", "laisser vide si le serveur n'en demande pas", label_w, field_w - 46, mask=True)
+        y = self._field(
+            x,
+            y,
+            "Clé API (facultative)",
+            "set_key",
+            "laisser vide si le serveur n'en demande pas",
+            label_w,
+            field_w - 46,
+            mask=True,
+        )
         y = self._field(x, y, "Consigne système", "set_system", "rôle donné à l'assistant", label_w, field_w)
-        if hermes:                # Hermes : le rôle vient du skill wow-coach et de sa propre configuration
+        if hermes:  # Hermes : le rôle vient du skill wow-coach et de sa propre configuration
             self._grey_block(pygame.Rect(x - 4, block - 6, w - 40, y - block), start)
             if self.focus in ("set_endpoint", "set_model", "set_key", "set_system"):
                 self.focus = None
         y += 6
         self.pill((x, y, 230, 32), "Tester la connexion", False, self._test_llm)
         if m["status"]:
-            self.text(self.fit(m["status"], "small", w - 330), "small", "green" if m["status_ok"] else "red", (x + 244, y + 8))
+            self.text(
+                self.fit(m["status"], "small", w - 330), "small", "green" if m["status_ok"] else "red", (x + 244, y + 8)
+            )
         self._track_y = max(self._track_y or 0, y + 40)
 
     def _grey_block(self, area, start):
@@ -3489,7 +4234,7 @@ class UI:
         veil.fill((14, 14, 18, 170))
         self.screen.blit(veil, area.topleft)
         del self._buttons[start:]
-        self.click(area, lambda: None)            # un clic dans la partie grisée ne fait rien
+        self.click(area, lambda: None)  # un clic dans la partie grisée ne fait rien
 
     @staticmethod
     def _server_label(url):
@@ -3522,8 +4267,14 @@ class UI:
         if any(s.get("url", "").rstrip("/") == url for s in servers):
             self.notify("Ce serveur est déjà dans la liste")
             return
-        servers.append({"url": url, "api_key": self.inputs.get("set_key", "").strip(), "enabled": True,
-                        "provider": guess_provider(url)})
+        servers.append(
+            {
+                "url": url,
+                "api_key": self.inputs.get("set_key", "").strip(),
+                "enabled": True,
+                "provider": guess_provider(url),
+            }
+        )
         self._save_servers(servers)
         self.notify("Serveur ajouté à la liste")
 
@@ -3557,8 +4308,15 @@ class UI:
         self.pill((x + label_w, y, 300, 28), "Ajouter l'endpoint ci-dessus à la liste", False, self._add_server)
         srect = pygame.Rect(x + label_w + 310, y, 170, 28)
         self.pill(srect, "Ajouter Strata", False, self._add_strata)
-        self.tip(srect, {"rows": [("Strata : gros modèles « mélange d'experts » en local", "text", ""),
-                                  (STRATA_ENDPOINT, "gray", "")]})
+        self.tip(
+            srect,
+            {
+                "rows": [
+                    ("Strata : gros modèles « mélange d'experts » en local", "text", ""),
+                    (STRATA_ENDPOINT, "gray", ""),
+                ]
+            },
+        )
         y += 36
         for i, server in enumerate(servers[:5]):
             on = server.get("enabled", True)
@@ -3567,8 +4325,12 @@ class UI:
             prect = pygame.Rect(x + label_w + 78, y, 132, 26)
             self.pill(prect, provider, False, lambda i=i: self._cycle_provider(i))
             self.tip(prect, {"rows": [("Fournisseur : cliquer pour changer", "text", "")]})
-            self.text(self.fit(server.get("url", ""), "small", rect.right - x - label_w - 470), "small",
-                      "text" if on else "gray", (x + label_w + 220, y + 3))
+            self.text(
+                self.fit(server.get("url", ""), "small", rect.right - x - label_w - 470),
+                "small",
+                "text" if on else "gray",
+                (x + label_w + 220, y + 3),
+            )
             self.pill((rect.right - 24 - 160, y, 100, 26), "Utiliser", False, lambda i=i: self._use_server(i))
             self.pill((rect.right - 24 - 52, y, 52, 26), "×", False, lambda i=i: self._remove_server(i))
             y += 32
@@ -3578,8 +4340,11 @@ class UI:
         return y + 6
 
     # ------------------------------------------------------------------ montants : pièces d'or, d'argent et de cuivre
-    COINS = {"gold": ((255, 222, 90), (176, 120, 10)), "silver": ((236, 238, 244), (128, 132, 142)),
-             "copper": ((232, 150, 92), (136, 70, 30))}
+    COINS = {
+        "gold": ((255, 222, 90), (176, 120, 10)),
+        "silver": ((236, 238, 244), (128, 132, 142)),
+        "copper": ((232, 150, 92), (136, 70, 30)),
+    }
 
     def coin(self, kind, size):
         """Pièce dessinée ici (aucune image du jeu) : disque à dégradé, liseré sombre, reflet."""
@@ -3676,8 +4441,10 @@ class UI:
         y += 22
         self.text("Overlay : fenêtre transparente au premier plan", "medium", "gold", (x, y), shadow=True)
         y += 38
-        for line in ("Seuls les widgets sont visibles : les zones vides laissent passer les clics vers WoW.",
-                     "WoW doit tourner en mode « Fenêtré » ou « Fenêtré (plein écran) » (pas en plein écran exclusif)."):
+        for line in (
+            "Seuls les widgets sont visibles : les zones vides laissent passer les clics vers WoW.",
+            "WoW doit tourner en mode « Fenêtré » ou « Fenêtré (plein écran) » (pas en plein écran exclusif).",
+        ):
             self.text(line, "small", "gray", (x, y))
             y += 24
         y += 20
@@ -3685,21 +4452,31 @@ class UI:
         y = self._toggle_row(x, y, "Se placer sur la fenêtre de WoW", "overlay.anchor_game")
         span = pygame.Rect(x, y, 520, 32)
         y = self._toggle_row(x, y, "Étendre sur l'écran secondaire", "overlay.span_screens")
-        self.tip(span, {"rows": [("L'overlay couvre tous les écrans : les widgets (chat de Hermes…) peuvent", C["light_gray"], ""),
-                                 ("être posés hors du jeu. Appliqué à la prochaine ouverture de l'overlay.", C["gray"], "")]})
+        self.tip(
+            span,
+            {
+                "rows": [
+                    ("L'overlay couvre tous les écrans : les widgets (chat de Hermes…) peuvent", C["light_gray"], ""),
+                    ("être posés hors du jeu. Appliqué à la prochaine ouverture de l'overlay.", C["gray"], ""),
+                ]
+            },
+        )
         y = self._toggle_row(x, y, "Verrouiller les widgets (plus de déplacement)", "overlay.locked")
         self.text("Métal des titres et cadres", "small", "label", (x, y + 6))
         px = x + 270
         for key, info in METALS.items():
-            self.pill((px, y, 110, 30), info["label"], getattr(self, "metal", "or") == key,
-                      lambda k=key: self.set_metal(k))
+            self.pill(
+                (px, y, 110, 30), info["label"], getattr(self, "metal", "or") == key, lambda k=key: self.set_metal(k)
+            )
             px += 118
         y += 44
         self.text("Opacité globale", "small", "label", (x, y + 6))
         px = x + 190
         current = int(self.settings.get("overlay.opacity", 100))
         for value in (40, 60, 80, 100):
-            self.pill((px, y, 80, 30), f"{value} %", current == value, lambda v=value: self._set_setting("overlay.opacity", v))
+            self.pill(
+                (px, y, 80, 30), f"{value} %", current == value, lambda v=value: self._set_setting("overlay.opacity", v)
+            )
             px += 88
         y += 48
         monitors = m.get("monitors") or [(0, 0, 1920, 1080)]
@@ -3707,30 +4484,59 @@ class UI:
         px = x + 270
         current = int(self.settings.get("overlay.app_monitor", -1))
         for i, (mx, my, mw, mh) in enumerate(monitors[:4]):
-            self.pill((px, y, 190, 30), f"Écran {i + 1}  ({mw}×{mh})", current == i, lambda idx=i: self._move_app_to(idx), font="tiny")
+            self.pill(
+                (px, y, 190, 30),
+                f"Écran {i + 1}  ({mw}×{mh})",
+                current == i,
+                lambda idx=i: self._move_app_to(idx),
+                font="tiny",
+            )
             px += 196
         y += 40
         self.text("Overlay si WoW est introuvable", "small", "label", (x, y + 6))
         px = x + 270
         current = int(self.settings.get("overlay.monitor", 0))
         for i, (mx, my, mw, mh) in enumerate(monitors[:4]):
-            self.pill((px, y, 190, 30), f"Écran {i + 1}  ({mw}×{mh})", current == i, lambda idx=i: self._set_setting("overlay.monitor", idx), font="tiny")
+            self.pill(
+                (px, y, 190, 30),
+                f"Écran {i + 1}  ({mw}×{mh})",
+                current == i,
+                lambda idx=i: self._set_setting("overlay.monitor", idx),
+                font="tiny",
+            )
             px += 196
         y += 40
-        self.text("La fenêtre principale reste en place quand l'overlay s'ouvre ; sa position est mémorisée à la fermeture.", "tiny", "gray", (x, y))
+        self.text(
+            "La fenêtre principale reste en place quand l'overlay s'ouvre ; sa position est mémorisée à la fermeture.",
+            "tiny",
+            "gray",
+            (x, y),
+        )
         y += 26
         self.text("Raccourcis globaux (Windows) — fonctionnent même dans WoW", "medium", "gold", (x, y), shadow=True)
         y += 36
-        self.text("Clique sur un raccourci puis appuie sur la touche (ou le bouton de souris) voulue, puis Enregistrer.",
-                  "tiny", "gray", (x, y))
+        self.text(
+            "Clique sur un raccourci puis appuie sur la touche (ou le bouton de souris) voulue, puis Enregistrer.",
+            "tiny",
+            "gray",
+            (x, y),
+        )
         y += 28
         y = self._hotkey_field(x, y, "Afficher / masquer", "set_hk_overlay", "F9")
         y = self._hotkey_field(x, y, "Verrouiller / déverrouiller", "set_hk_lock", "F10")
         y = self._hotkey_field(x, y, "Mode Focus (manuel)", "set_hk_focus", "F11")
-        self.pill((x, y + 6, 280, 34), "Lancer l'overlay maintenant", False,
-                  lambda: (self.close_modal(), self.actions["to_overlay"]()) if "to_overlay" in self.actions else None)
-        self.pill((x + 292, y + 6, 280, 34), "Réinitialiser la disposition", False,
-                  lambda: (self.manager.reset(), self.notify("Disposition réinitialisée")) if self.manager else None)
+        self.pill(
+            (x, y + 6, 280, 34),
+            "Lancer l'overlay maintenant",
+            False,
+            lambda: (self.close_modal(), self.actions["to_overlay"]()) if "to_overlay" in self.actions else None,
+        )
+        self.pill(
+            (x + 292, y + 6, 280, 34),
+            "Réinitialiser la disposition",
+            False,
+            lambda: (self.manager.reset(), self.notify("Disposition réinitialisée")) if self.manager else None,
+        )
 
     def _settings_widgets(self, m, x, y, rect):
         self.text("Widgets : activation et comportement en mode Focus", "medium", "gold", (x, y), shadow=True)
@@ -3747,12 +4553,20 @@ class UI:
                 continue
             self.text(spec.title, "small", "text", (x, y + 4))
             self.text(self.fit(spec.note, "tiny", 300), "tiny", "gray", (x, y + 22))
-            self.pill((x + 330, y, 120, 30), "Actif" if entry["enabled"] else "Masqué", entry["enabled"],
-                      lambda i=wid, v=not entry["enabled"]: self.manager.set_enabled(i, v))
+            self.pill(
+                (x + 330, y, 120, 30),
+                "Actif" if entry["enabled"] else "Masqué",
+                entry["enabled"],
+                lambda i=wid, v=not entry["enabled"]: self.manager.set_enabled(i, v),
+            )
             px = x + 520
             for value, label in (("keep", "Garder"), ("shrink", "Réduire"), ("hide", "Masquer")):
-                self.pill((px, y, 130, 30), label, entry["focus"] == value,
-                          lambda i=wid, v=value: self.manager.set_focus_behaviour(i, v))
+                self.pill(
+                    (px, y, 130, 30),
+                    label,
+                    entry["focus"] == value,
+                    lambda i=wid, v=value: self.manager.set_focus_behaviour(i, v),
+                )
                 px += 136
             y += 50
 
@@ -3783,6 +4597,7 @@ class UI:
             if self.voice:
                 self.voice.restart()
                 m["status"], m["status_ok"] = (self.voice.error, False) if self.voice.error else ("Micro changé.", True)
+
         label = current or "Micro par défaut de Windows"
         if not current:
             default = [n for n, d in m["devices"] if d]
@@ -3809,12 +4624,20 @@ class UI:
         if v.error:
             line, color = v.error, "red"
         elif testing:
-            line, color = (v.STATUS_LABELS["transcribing"] if v.status == "transcribing" else "Parle maintenant…"), "orange"
+            line, color = (
+                (v.STATUS_LABELS["transcribing"] if v.status == "transcribing" else "Parle maintenant…"),
+                "orange",
+            )
         else:
-            line, color = (m["status"] if m["status"] else "Clique sur « Tester le micro », puis dis une phrase."), ("green" if m["status_ok"] else "red")
+            line, color = (
+                (m["status"] if m["status"] else "Clique sur « Tester le micro », puis dis une phrase."),
+                ("green" if m["status_ok"] else "red"),
+            )
         meter = pygame.Rect(x, y + 4, 220, 10)
         pygame.draw.rect(self.screen, (40, 40, 46), meter, border_radius=4)
-        pygame.draw.rect(self.screen, C["green"], (meter.x, meter.y, int(meter.w * min(1.0, v.level * 2)), meter.h), border_radius=4)
+        pygame.draw.rect(
+            self.screen, C["green"], (meter.x, meter.y, int(meter.w * min(1.0, v.level * 2)), meter.h), border_radius=4
+        )
         yy = y + 22
         for text in self.wrap(line, "tiny", width)[:3]:
             self.text(text, "tiny", color, (x, yy))
@@ -3828,59 +4651,124 @@ class UI:
         self.text("Voix : micro, reconnaissance et lecture des réponses", "medium", "gold", (x, y), shadow=True)
         y += 34
         y = self._toggle_row(x, y, "Micro activé", "voice.enabled", 380)
-        y = self._pill_choice(x, y, "Mode du micro", "voice.mode", (("ptt", "Appuyer pour parler"), ("vad", "Activation vocale")), pw=190)
+        y = self._pill_choice(
+            x, y, "Mode du micro", "voice.mode", (("ptt", "Appuyer pour parler"), ("vad", "Activation vocale")), pw=190
+        )
         y = self._voice_device_row(m, x, y, rect)
         y = self._hotkey_field(x, y, "Touche (appuyer pour parler)", "set_v_ptt", "F8", 270)
         self.text("Sensibilité", "small", "label", (x, y + 6))
         px = x + 270
         for value in (1, 2, 3, 4, 5):
-            self.pill((px, y, 60, 30), str(value), int(self.settings.get("voice.sensitivity", 3)) == value,
-                      lambda v=value: self._set_setting("voice.sensitivity", v))
+            self.pill(
+                (px, y, 60, 30),
+                str(value),
+                int(self.settings.get("voice.sensitivity", 3)) == value,
+                lambda v=value: self._set_setting("voice.sensitivity", v),
+            )
             px += 68
         if self.voice:
             meter = pygame.Rect(px + 20, y + 10, 160, 12)
             pygame.draw.rect(self.screen, (40, 40, 46), meter, border_radius=4)
-            pygame.draw.rect(self.screen, C["green"], (meter.x, meter.y, int(meter.w * min(1.0, self.voice.level * 2)), meter.h), border_radius=4)
+            pygame.draw.rect(
+                self.screen,
+                C["green"],
+                (meter.x, meter.y, int(meter.w * min(1.0, self.voice.level * 2)), meter.h),
+                border_radius=4,
+            )
         y += 44
         y = self._toggle_row(x, y, "Envoyer le message dès qu'il est transcrit", "voice.auto_send", 520)
         y = self._toggle_row(x, y, "Lire les réponses de l'assistant à voix haute", "voice.speak_answers", 520)
-        y = self._pill_choice(x, y, "Reconnaissance (STT)", "voice.stt.backend",
-                              (("api", "Serveur API"), ("exe", "Programme local"), ("faster-whisper", "faster-whisper")), pw=190)
+        y = self._pill_choice(
+            x,
+            y,
+            "Reconnaissance (STT)",
+            "voice.stt.backend",
+            (("api", "Serveur API"), ("exe", "Programme local"), ("faster-whisper", "faster-whisper")),
+            pw=190,
+        )
         backend = self.settings.get("voice.stt.backend", "api")
         if backend == "api":
-            y = self._field(x, y, "Endpoint (…/v1)", "set_v_stt_endpoint", "http://127.0.0.1:5750/v1  (Hub AetherTwin, Open WebUI, faster-whisper-server…)", 270, 640)
+            y = self._field(
+                x,
+                y,
+                "Endpoint (…/v1)",
+                "set_v_stt_endpoint",
+                "http://127.0.0.1:5750/v1  (Hub AetherTwin, Open WebUI, faster-whisper-server…)",
+                270,
+                640,
+            )
             y = self._field(x, y, "Modèle / clé API", "set_v_stt_model", "whisper-1", 270, 300)
             self.input_box((x + 270 + 310, y - 44, 284, 34), "set_v_stt_key", "clé API (facultative)", mask=True)
             self._clear_key_button((x + 270 + 310 + 292, y - 44, 38, 34), "set_v_stt_key", "voice.stt.api_key")
         elif backend == "exe":
-            y = self._field(x, y, "Programme", "set_v_stt_exe", "whisper-cli.exe (whisper.cpp) ou chemin complet", 270, 640)
+            y = self._field(
+                x, y, "Programme", "set_v_stt_exe", "whisper-cli.exe (whisper.cpp) ou chemin complet", 270, 640
+            )
             y = self._field(x, y, "Arguments", "set_v_stt_args", "-m modele.bin -f {audio} -l fr -nt", 270, 640)
         else:
             # choix parmi les tailles acceptées par faster-whisper (« whisper-1 » est un nom de l'API, il y est refusé)
-            y = self._pill_choice(x, y, "Modèle faster-whisper", "voice.stt.fw_model",
-                                  tuple((name, "turbo" if name == "large-v3-turbo" else name)
-                                        for name in voice_mod.FASTER_WHISPER_MODELS), label_w=270, pw=96)
+            y = self._pill_choice(
+                x,
+                y,
+                "Modèle faster-whisper",
+                "voice.stt.fw_model",
+                tuple(
+                    (name, "turbo" if name == "large-v3-turbo" else name) for name in voice_mod.FASTER_WHISPER_MODELS
+                ),
+                label_w=270,
+                pw=96,
+            )
             device = getattr(getattr(self.voice, "transcriber", None), "last_device", "") if self.voice else ""
-            self.text("Du plus rapide (tiny) au plus précis (large-v3 ; turbo : précis et rapide sur carte graphique)."
-                      + (f" Calcul : {device}." if device else ""), "tiny", "gray", (x + 270, y - 8))
+            self.text(
+                "Du plus rapide (tiny) au plus précis (large-v3 ; turbo : précis et rapide sur carte graphique)."
+                + (f" Calcul : {device}." if device else ""),
+                "tiny",
+                "gray",
+                (x + 270, y - 8),
+            )
             y += 18
-            y = self._field(x, y, "Mots à reconnaître", "set_v_stt_vocab",
-                            "noms, lieux, sorts… séparés par des virgules (le jeu ajoute déjà perso, zone et quêtes)",
-                            270, 640)
-            y = self._toggle_row(x, y, "Corriger la phrase avec le modèle local (Ollama, un peu plus lent)",
-                                 "voice.stt.correct", 640)
-        y = self._pill_choice(x, y, "Voix (TTS)", "voice.tts.backend",
-                              (("sapi", "Voix Windows"), ("piper", "Piper"), ("hub", "Voix du Hub"),
-                               ("off", "Désactivée")), pw=150)
+            y = self._field(
+                x,
+                y,
+                "Mots à reconnaître",
+                "set_v_stt_vocab",
+                "noms, lieux, sorts… séparés par des virgules (le jeu ajoute déjà perso, zone et quêtes)",
+                270,
+                640,
+            )
+            y = self._toggle_row(
+                x, y, "Corriger la phrase avec le modèle local (Ollama, un peu plus lent)", "voice.stt.correct", 640
+            )
+        y = self._pill_choice(
+            x,
+            y,
+            "Voix (TTS)",
+            "voice.tts.backend",
+            (("sapi", "Voix Windows"), ("piper", "Piper"), ("hub", "Voix du Hub"), ("off", "Désactivée")),
+            pw=150,
+        )
         if self.settings.get("voice.tts.backend") == "hub":
             y = self._field(x, y, "Adresse du Hub", "set_v_tts_hub", "http://127.0.0.1:5750", 270, 300)
-            y = self._field(x, y, "Profil de voix", "set_v_tts_hubvoice",
-                            "vide = celui de l'assistant (aether, narrateur, fuma, robot…)", 270, 640)
+            y = self._field(
+                x,
+                y,
+                "Profil de voix",
+                "set_v_tts_hubvoice",
+                "vide = celui de l'assistant (aether, narrateur, fuma, robot…)",
+                270,
+                640,
+            )
         if self.settings.get("voice.tts.backend") == "piper":
             y = self._field(x, y, "Piper : programme", "set_v_tts_exe", "piper.exe", 270, 300)
-            y = self._field(x, y, "Piper : modèle (.onnx)", "set_v_tts_model", "C:\\...\\fr_FR-siwis-medium.onnx", 270, 640)
-        self.pill((x, y + 4, 200, 32), "Tester la voix", False,
-                  lambda: self.voice.speak("Bonjour, ceci est un test de la voix de l'assistant.") if self.voice else None)
+            y = self._field(
+                x, y, "Piper : modèle (.onnx)", "set_v_tts_model", "C:\\...\\fr_FR-siwis-medium.onnx", 270, 640
+            )
+        self.pill(
+            (x, y + 4, 200, 32),
+            "Tester la voix",
+            False,
+            lambda: self.voice.speak("Bonjour, ceci est un test de la voix de l'assistant.") if self.voice else None,
+        )
         self.pill((x + 212, y + 4, 260, 32), "Tester le micro (une phrase)", False, self._modal_voice)
         self.pill((x + 484, y + 4, 200, 32), "Guide de la voix", False, self._open_voice_guide)
         self._voice_test_status(m, x, y + 46, rect.w - 48)
@@ -3898,52 +4786,116 @@ class UI:
     def _settings_web(self, m, x, y, rect):
         self.text("Widgets web : Open WebUI et lecteur vidéo", "medium", "gold", (x, y), shadow=True)
         y += 34
-        for line in ("Chaque page s'affiche dans un processus séparé (aucun code web ne s'exécute dans l'appli), sans pont vers",
-                     "l'appli, limitée aux domaines autorisés ci-dessous. Ce n'est pas un bac à sable Windows complet.",
-                     "Nécessite pywebview :  pip install pywebview   (WebView2 est déjà présent sur Windows 10/11)."):
+        for line in (
+            "Chaque page s'affiche dans un processus séparé (aucun code web ne s'exécute dans l'appli), sans pont vers",
+            "l'appli, limitée aux domaines autorisés ci-dessous. Ce n'est pas un bac à sable Windows complet.",
+            "Nécessite pywebview :  pip install pywebview   (WebView2 est déjà présent sur Windows 10/11).",
+        ):
             self.text(line, "small", "gray", (x, y))
             y += 24
         y += 16
         y = self._field(x, y, "Adresse d'Open WebUI", "set_w_openwebui", "http://127.0.0.1:8080", 230, 660)
         y = self._field(x, y, "Adresse du lecteur vidéo", "set_w_video", "https://www.youtube.com/", 230, 660)
-        y = self._field(x, y, "Domaines autorisés", "set_w_allowed", "localhost, youtube.com, twitch.tv   (sous-domaines inclus)", 230, 660)
-        y = self._pill_choice(x, y, "Échelle Windows", "web.scale", ((1.0, "100 %"), (1.25, "125 %"), (1.5, "150 %"), (2.0, "200 %")), pw=110)
-        self.text("À ajuster si la fenêtre web n'est pas alignée avec son widget (mise à l'échelle de l'affichage).", "tiny", "gray", (x + 230, y - 8))
+        y = self._field(
+            x,
+            y,
+            "Domaines autorisés",
+            "set_w_allowed",
+            "localhost, youtube.com, twitch.tv   (sous-domaines inclus)",
+            230,
+            660,
+        )
+        y = self._pill_choice(
+            x,
+            y,
+            "Échelle Windows",
+            "web.scale",
+            ((1.0, "100 %"), (1.25, "125 %"), (1.5, "150 %"), (2.0, "200 %")),
+            pw=110,
+        )
+        self.text(
+            "À ajuster si la fenêtre web n'est pas alignée avec son widget (mise à l'échelle de l'affichage).",
+            "tiny",
+            "gray",
+            (x + 230, y - 8),
+        )
         y += 30
         for wid, label in (("openwebui", "Open WebUI"), ("video", "Lecteur vidéo")):
             enabled = bool(self.manager and self.manager.entry(wid)["enabled"])
             state = ""
             if self.webhost:
-                state = ("  —  " + self.webhost.errors[wid]) if wid in self.webhost.errors else (
-                    "  —  en cours" if self.webhost.is_running(wid) else "")
-            self.pill((x, y, 330, 32), f"Widget {label} : " + ("affiché" if enabled else "masqué"), enabled,
-                      lambda w=wid, v=not enabled: self.manager.set_enabled(w, v) if self.manager else None)
-            self.text(self.fit(state, "small", 520), "small", "red" if "—  " in state and wid in (self.webhost.errors if self.webhost else {}) else "gray",
-                      (x + 346, y + 8))
+                state = (
+                    ("  —  " + self.webhost.errors[wid])
+                    if wid in self.webhost.errors
+                    else ("  —  en cours" if self.webhost.is_running(wid) else "")
+                )
+            self.pill(
+                (x, y, 330, 32),
+                f"Widget {label} : " + ("affiché" if enabled else "masqué"),
+                enabled,
+                lambda w=wid, v=not enabled: self.manager.set_enabled(w, v) if self.manager else None,
+            )
+            self.text(
+                self.fit(state, "small", 520),
+                "small",
+                "red" if "—  " in state and wid in (self.webhost.errors if self.webhost else {}) else "gray",
+                (x + 346, y + 8),
+            )
             y += 50
-        self.text("Les widgets web s'affichent dans l'overlay (Paramètres > Interface > Lancer l'overlay).", "small", "gray", (x, y + 6))
+        self.text(
+            "Les widgets web s'affichent dans l'overlay (Paramètres > Interface > Lancer l'overlay).",
+            "small",
+            "gray",
+            (x, y + 6),
+        )
 
     def _settings_vision(self, m, x, y, rect):
         self.text("Vision : captures d'écran jointes aux questions", "medium", "gold", (x, y), shadow=True)
         y += 36
-        for line in ("Bouton « Capture » : l'overlay se masque un instant, la fenêtre de WoW est capturée, puis il réapparaît.",
-                     "Impr. écran, Win + Maj + S : toute image copiée dans le presse-papier vous est proposée (« Joindre »).",
-                     "Sur « non » : Impr. écran reste au jeu (captures pour documenter) ; « Joindre capture du jeu » prend la",
-                     "dernière image du dossier Screenshots de WoW, sans le reste du bureau.",
-                     "Nécessite la bibliothèque Pillow (pip install pillow). Le modèle de l'assistant doit accepter les images."):
+        for line in (
+            "Bouton « Capture » : l'overlay se masque un instant, la fenêtre de WoW est capturée, puis il réapparaît.",
+            "Impr. écran, Win + Maj + S : toute image copiée dans le presse-papier vous est proposée (« Joindre »).",
+            "Sur « non » : Impr. écran reste au jeu (captures pour documenter) ; « Joindre capture du jeu » prend la",
+            "dernière image du dossier Screenshots de WoW, sans le reste du bureau.",
+            "Nécessite la bibliothèque Pillow (pip install pillow). Le modèle de l'assistant doit accepter les images.",
+        ):
             self.text(line, "small", "gray", (x, y))
             y += 24
         y += 20
-        y = self._toggle_row(x, y, "Proposer à Hermes les images copiées (Impr. écran, Win + Maj + S)",
-                             "vision.watch_clipboard", 560)
-        y = self._pill_choice(x, y, "Masquage avant capture", "vision.hide_ms", ((50, "50 ms"), (80, "80 ms"), (150, "150 ms"), (300, "300 ms")), pw=110)
-        y = self._pill_choice(x, y, "Taille maximale de l'image", "vision.max_edge", ((1024, "1024 px"), (1600, "1600 px"), (2048, "2048 px")), pw=120)
+        y = self._toggle_row(
+            x, y, "Proposer à Hermes les images copiées (Impr. écran, Win + Maj + S)", "vision.watch_clipboard", 560
+        )
+        y = self._pill_choice(
+            x,
+            y,
+            "Masquage avant capture",
+            "vision.hide_ms",
+            ((50, "50 ms"), (80, "80 ms"), (150, "150 ms"), (300, "300 ms")),
+            pw=110,
+        )
+        y = self._pill_choice(
+            x,
+            y,
+            "Taille maximale de l'image",
+            "vision.max_edge",
+            ((1024, "1024 px"), (1600, "1600 px"), (2048, "2048 px")),
+            pw=120,
+        )
         y = self._hotkey_field(x, y, "Raccourci de capture", "set_hk_capture", "F7")
-        self.pill((x, y + 6, 240, 34), "Tester la capture", False,
-                  lambda: self.actions["capture"]() if "capture" in self.actions else None)
+        self.pill(
+            (x, y + 6, 240, 34),
+            "Tester la capture",
+            False,
+            lambda: self.actions["capture"]() if "capture" in self.actions else None,
+        )
         import widgets_builtin
-        self.pill((x + 256, y + 6, 240, 34), "Joindre capture du jeu", False,
-                  lambda: widgets_builtin.attach_game_screenshot(self))
+
+        self.pill(
+            (x + 256, y + 6, 240, 34),
+            "Joindre capture du jeu",
+            False,
+            lambda: widgets_builtin.attach_game_screenshot(self),
+        )
         if self.vision and self.vision.attachments:
             self.draw_attachments(x, y + 56, 600)
 
@@ -3955,18 +4907,25 @@ class UI:
         px = x + 230
         current = int(self.settings.get("focus.quiet_seconds", 5))
         for value in (3, 5, 8, 12):
-            self.pill((px, y, 90, 30), f"{value} s", current == value, lambda v=value: self._set_setting("focus.quiet_seconds", v))
+            self.pill(
+                (px, y, 90, 30),
+                f"{value} s",
+                current == value,
+                lambda v=value: self._set_setting("focus.quiet_seconds", v),
+            )
             px += 98
         y += 52
         status = self.actions["focus_status"]() if "focus_status" in self.actions else "inconnu"
         self.text("État actuel : " + status, "medium", "text", (x, y))
         y += 40
-        for line in ("WoW n'envoie rien en temps réel à une application externe : le combat est déduit du journal de combat officiel",
-                     "du jeu (dossier Logs de WoW). Activez-le une fois en jeu avec :  /ha combatlog on",
-                     "Tant que ce journal grossit, vous êtes en combat ; après quelques secondes de silence, tout revient.",
-                     "",
-                     "Raccourci manuel (Interface > Mode Focus) : automatique -> forcé actif -> forcé inactif.",
-                     "Le comportement de chaque widget (Garder / Réduire / Masquer) se règle dans la page Widgets."):
+        for line in (
+            "WoW n'envoie rien en temps réel à une application externe : le combat est déduit du journal de combat officiel",
+            "du jeu (dossier Logs de WoW). Activez-le une fois en jeu avec :  /ha combatlog on",
+            "Tant que ce journal grossit, vous êtes en combat ; après quelques secondes de silence, tout revient.",
+            "",
+            "Raccourci manuel (Interface > Mode Focus) : automatique -> forcé actif -> forcé inactif.",
+            "Le comportement de chaque widget (Garder / Réduire / Masquer) se règle dans la page Widgets.",
+        ):
             self.text(line, "small", "light_gray" if line else "gray", (x, y))
             y += 24
 

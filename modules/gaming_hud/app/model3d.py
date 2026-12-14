@@ -14,6 +14,7 @@ locale.
   la page dans le navigateur.
 - Les modèles appartiennent à Wowhead / Blizzard : usage personnel. Rien n'est extrait des fichiers du jeu.
 """
+
 import json
 import os
 import re
@@ -30,14 +31,41 @@ ZAM = "https://wow.zamimg.com/"
 JQUERY = "https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js"
 SAFE_PATH = re.compile(r"^modelviewer/live/[A-Za-z0-9_./-]+$")
 PAGE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web3d")
-TYPES = {".js": "application/javascript", ".json": "application/json", ".html": "text/html; charset=utf-8",
-         ".png": "image/png", ".webp": "image/webp", ".jpg": "image/jpeg", ".css": "text/css"}
+TYPES = {
+    ".js": "application/javascript",
+    ".json": "application/json",
+    ".html": "text/html; charset=utf-8",
+    ".png": "image/png",
+    ".webp": "image/webp",
+    ".jpg": "image/jpeg",
+    ".css": "text/css",
+}
 
 # Emplacements Battle.net (type de l'apparence) → emplacements de la visionneuse (types d'inventaire du jeu)
-SLOTS = {"HEAD": 1, "SHOULDER": 3, "SHIRT": 4, "CHEST": 5, "WAIST": 6, "LEGS": 7, "FEET": 8, "WRIST": 9,
-         "HAND": 10, "HANDS": 10, "BACK": 16, "CLOAK": 16, "TABARD": 19, "ROBE": 20, "WEAPONMAINHAND": 21,
-         "WEAPONOFFHAND": 22, "WEAPON": 21, "TWOHWEAPON": 21, "RANGED": 26, "RANGEDRIGHT": 26, "SHIELD": 22,
-         "HOLDABLE": 23}
+SLOTS = {
+    "HEAD": 1,
+    "SHOULDER": 3,
+    "SHIRT": 4,
+    "CHEST": 5,
+    "WAIST": 6,
+    "LEGS": 7,
+    "FEET": 8,
+    "WRIST": 9,
+    "HAND": 10,
+    "HANDS": 10,
+    "BACK": 16,
+    "CLOAK": 16,
+    "TABARD": 19,
+    "ROBE": 20,
+    "WEAPONMAINHAND": 21,
+    "WEAPONOFFHAND": 22,
+    "WEAPON": 21,
+    "TWOHWEAPON": 21,
+    "RANGED": 26,
+    "RANGEDRIGHT": 26,
+    "SHIELD": 22,
+    "HOLDABLE": 23,
+}
 HIDDEN_SLOTS = {"NECK", "FINGER_1", "FINGER_2", "TRINKET_1", "TRINKET_2"}
 # un emplacement de la visionneuse en remplace d'autres (une robe remplace le torse, etc.)
 SAME_PLACE = {5: (5, 20), 20: (5, 20), 21: (21,), 22: (22, 23), 23: (22, 23), 16: (16,)}
@@ -62,8 +90,10 @@ def appearance_by_id(bnet, appearance_id):
 
 def character_model(bnet, realm, name):
     """Description 3D du personnage tel qu'il apparaît (transmogrification comprise) : Battle.net « appearance »."""
-    from bnet import realm_slug
     import urllib.parse
+
+    from bnet import realm_slug
+
     path = f"/profile/wow/character/{realm_slug(realm)}/{urllib.parse.quote(name.lower())}/appearance"
     data = bnet.get(path, "profile", max_age=3600)
     items = []
@@ -72,15 +102,21 @@ def character_model(bnet, realm, name):
             continue
         try:
             found = appearance_display(bnet, it["id"])
-        except Exception:   # objet inconnu de l'API : on l'omet plutôt que de tout perdre
+        except Exception:  # objet inconnu de l'API : on l'omet plutôt que de tout perdre
             found = None
         if found:
             items.append(list(found))
-    return {"kind": "character", "race": (data.get("playable_race") or {}).get("id", 1),
-            "gender": 1 if (data.get("gender") or {}).get("type") == "FEMALE" else 0,
-            "options": [{"optionId": c["option"]["id"], "choiceId": c["choice"]["id"]}
-                        for c in data.get("customizations") or [] if c.get("option") and c.get("choice")],
-            "items": items}
+    return {
+        "kind": "character",
+        "race": (data.get("playable_race") or {}).get("id", 1),
+        "gender": 1 if (data.get("gender") or {}).get("type") == "FEMALE" else 0,
+        "options": [
+            {"optionId": c["option"]["id"], "choiceId": c["choice"]["id"]}
+            for c in data.get("customizations") or []
+            if c.get("option") and c.get("choice")
+        ],
+        "items": items,
+    }
 
 
 def display_model(display_id, caption=""):
@@ -134,15 +170,15 @@ class Viewer3D:
         self.model = {"kind": "none"}
         self.version = 0
         self.lock = threading.Lock()
-        self.proc = None              # processus webhost (fenêtre pywebview incrustée)
-        self.child = None             # sa fenêtre Win32, une fois rattachée à la fenêtre de l'appli
+        self.proc = None  # processus webhost (fenêtre pywebview incrustée)
+        self.child = None  # sa fenêtre Win32, une fois rattachée à la fenêtre de l'appli
         self.title = ""
         self.started_at = 0.0
-        self.placed = None            # dernier rectangle (pixels du client de la fenêtre parente)
+        self.placed = None  # dernier rectangle (pixels du client de la fenêtre parente)
         self.visible = False
         self.error = ""
-        self.browser_opened = False   # repli : page ouverte dans le navigateur par défaut
-        self.channels = {}            # autres canaux (« overlay ») : {nom: [modèle, version]}
+        self.browser_opened = False  # repli : page ouverte dans le navigateur par défaut
+        self.channels = {}  # autres canaux (« overlay ») : {nom: [modèle, version]}
 
     # ------------------------------------------------------------------ cycle de vie
     def start(self):
@@ -151,7 +187,7 @@ class Viewer3D:
         viewer = self
 
         class Handler(BaseHTTPRequestHandler):
-            def log_message(self, *args):   # pas de journal console à chaque fichier
+            def log_message(self, *args):  # pas de journal console à chaque fichier
                 pass
 
             def do_GET(self):
@@ -177,6 +213,7 @@ class Viewer3D:
     @staticmethod
     def can_embed():
         import importlib.util
+
         return sys.platform == "win32" and importlib.util.find_spec("webview") is not None
 
     def embed(self, parent, rect):
@@ -204,7 +241,7 @@ class Viewer3D:
                 self.error = "impossible d'incruster la fenêtre 3D"
                 return False
             self.child, self.placed, self.visible = hwnd, None, False
-            self._command({"cmd": "show"})               # pywebview affiche son contenu (créé masqué)
+            self._command({"cmd": "show"})  # pywebview affiche son contenu (créé masqué)
         rect = tuple(int(v) for v in rect)
         if rect != self.placed or not self.visible:
             _place(self.child, rect)
@@ -213,20 +250,40 @@ class Viewer3D:
 
     def _hide(self):
         if self.child and self.visible:
-            _win32().ShowWindow(self.child, 0)            # SW_HIDE
+            _win32().ShowWindow(self.child, 0)  # SW_HIDE
             self.visible = False
 
     def _spawn(self):
         import subprocess
         import tempfile
-        self.title = "WoWAssistant-3D-" + secrets.token_hex(6)   # titre unique : sert à retrouver la fenêtre
+
+        self.title = "WoWAssistant-3D-" + secrets.token_hex(6)  # titre unique : sert à retrouver la fenêtre
         script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "webhost.py")
-        args = [sys.executable, "-I", script, "--url", self.url(), "--allowed", "127.0.0.1", "--embedded",
-                "--title", self.title, "--rect", "0,0,400,400",
-                "--storage", os.path.join(self.cache_dir, "webview")]
-        self.proc = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
-                                     stderr=subprocess.DEVNULL, cwd=tempfile.gettempdir(), close_fds=True,
-                                     creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        args = [
+            sys.executable,
+            "-I",
+            script,
+            "--url",
+            self.url(),
+            "--allowed",
+            "127.0.0.1",
+            "--embedded",
+            "--title",
+            self.title,
+            "--rect",
+            "0,0,400,400",
+            "--storage",
+            os.path.join(self.cache_dir, "webview"),
+        ]
+        self.proc = subprocess.Popen(
+            args,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            cwd=tempfile.gettempdir(),
+            close_fds=True,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
         self.child, self.started_at = None, time.monotonic()
 
     def _command(self, message):
@@ -243,6 +300,7 @@ class Viewer3D:
     def open_window(self):
         """Sans pywebview : la page dans le navigateur par défaut (elle suit la sélection de l'appli)."""
         import webbrowser
+
         webbrowser.open(self.url())
         self.browser_opened = True
 
@@ -326,6 +384,7 @@ class Viewer3D:
         except (urllib.error.URLError, OSError):
             return self._send(req, 502, b"injoignable", "text/plain")
         from atomic_io import write_atomic
+
         write_atomic(local, body)
         return self._send(req, 200, body, ctype)
 
@@ -342,6 +401,7 @@ def _win32():
     if _USER32 is None:
         import ctypes
         from ctypes import wintypes
+
         u = ctypes.WinDLL("user32", use_last_error=True)
         u.FindWindowW.argtypes = [wintypes.LPCWSTR, wintypes.LPCWSTR]
         u.FindWindowW.restype = wintypes.HWND
@@ -351,8 +411,15 @@ def _win32():
         u.GetWindowLongW.restype = ctypes.c_long
         u.SetWindowLongW.argtypes = [wintypes.HWND, ctypes.c_int, ctypes.c_long]
         u.SetWindowLongW.restype = ctypes.c_long
-        u.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int, ctypes.c_int,
-                                   ctypes.c_int, ctypes.c_uint]
+        u.SetWindowPos.argtypes = [
+            wintypes.HWND,
+            wintypes.HWND,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_uint,
+        ]
         u.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
         u.GetClientRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
         _USER32 = u
@@ -367,11 +434,11 @@ def _signed(value):
 def _attach(child, parent):
     """La fenêtre pywebview devient une fenêtre enfant de celle de l'appli : elle la suit et se réduit avec elle."""
     u = _win32()
-    style = u.GetWindowLongW(child, -16)                                  # GWL_STYLE
+    style = u.GetWindowLongW(child, -16)  # GWL_STYLE
     u.SetWindowLongW(child, -16, _signed((style & ~(WS_POPUP | WS_CAPTION | WS_THICKFRAME)) | WS_CHILD))
-    ex = u.GetWindowLongW(child, -20)                                     # GWL_EXSTYLE
+    ex = u.GetWindowLongW(child, -20)  # GWL_EXSTYLE
     u.SetWindowLongW(child, -20, _signed((ex & ~(WS_EX_TOPMOST | WS_EX_APPWINDOW)) | WS_EX_TOOLWINDOW))
-    pstyle = u.GetWindowLongW(parent, -16)                                # le parent ne peint pas sous l'enfant
+    pstyle = u.GetWindowLongW(parent, -16)  # le parent ne peint pas sous l'enfant
     if not pstyle & WS_CLIPCHILDREN:
         u.SetWindowLongW(parent, -16, _signed(pstyle | WS_CLIPCHILDREN))
     return bool(u.SetParent(child, parent))
@@ -388,6 +455,7 @@ def client_rect(parent, logical_size, rect):
     bandes noires comprises). None si la fenêtre est réduite."""
     import ctypes
     from ctypes import wintypes
+
     r = wintypes.RECT()
     if not _win32().GetClientRect(parent, ctypes.byref(r)):
         return None

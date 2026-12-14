@@ -11,6 +11,7 @@ Même principe que l'apprentissage de Scantrad sur le mode manuel : le travail d
 Les textes enregistrés sont des données : ils sont rendus à Hermes comme tels, jamais exécutés. Fichier propre à
 l'appli (pas dans le dossier du jeu), écrit de façon atomique.
 """
+
 import json
 import os
 import re
@@ -20,13 +21,27 @@ import unicodedata
 
 # dans le profil Windows (comme les réglages partagés) : la même base pour toutes les copies de l'appli et pour
 # le serveur MCP lancé par Hermes, quel que soit le dossier d'où il tourne
-DEFAULT_PATH = os.path.join(os.environ.get("APPDATA") or os.path.expanduser("~"), "WoWAssistant",
-                            "coach_knowledge.json")
+DEFAULT_PATH = os.path.join(
+    os.environ.get("APPDATA") or os.path.expanduser("~"), "WoWAssistant", "coach_knowledge.json"
+)
 REVERIFY_DAYS = 45
 MAX_ENTRIES = 3000
 MAX_FACT = 1200
-TOPICS = ("règle", "quête", "build", "équipement", "talents", "métier", "donjon", "raid", "objet", "zone",
-          "mécanique", "économie", "autre")
+TOPICS = (
+    "règle",
+    "quête",
+    "build",
+    "équipement",
+    "talents",
+    "métier",
+    "donjon",
+    "raid",
+    "objet",
+    "zone",
+    "mécanique",
+    "économie",
+    "autre",
+)
 STATUSES = ("joueur", "sourcé", "rejeté")
 
 
@@ -42,7 +57,7 @@ def _words(text):
 class KnowledgeBase:
     def __init__(self, path, patch_fn=None):
         self.path = path
-        self.patch_fn = patch_fn      # -> patch du jeu installé (« 12.1.5 ») ; chaque fait est daté avec
+        self.patch_fn = patch_fn  # -> patch du jeu installé (« 12.1.5 ») ; chaque fait est daté avec
         self.entries = []
         self.version = 0
         self._lock = threading.Lock()
@@ -88,8 +103,11 @@ class KnowledgeBase:
     def add(self, topic, subject, fact, source="", status="sourcé", question=""):
         """Ajoute ou met à jour (même sujet et même thème). Retourne (ok, message, entrée)."""
         topic = topic if topic in TOPICS else "autre"
-        subject, fact, source = (str(subject or "").strip()[:200], str(fact or "").strip()[:MAX_FACT],
-                                 str(source or "").strip()[:500])
+        subject, fact, source = (
+            str(subject or "").strip()[:200],
+            str(fact or "").strip()[:MAX_FACT],
+            str(source or "").strip()[:500],
+        )
         if status not in STATUSES:
             return False, "statut inconnu", None
         if not subject or not fact:
@@ -109,14 +127,28 @@ class KnowledgeBase:
                         return False, "ce fait a été rejeté par le joueur", e
                     if patch:
                         e["patch"] = patch
-                    e.update(fact=fact, source=source, status=status, verified=now,
-                             history=(e.get("history") or [])[-4:] + [{"fact": e["fact"], "at": e["verified"]}])
+                    e.update(
+                        fact=fact,
+                        source=source,
+                        status=status,
+                        verified=now,
+                        history=(e.get("history") or [])[-4:] + [{"fact": e["fact"], "at": e["verified"]}],
+                    )
                     if question:
                         e["question"] = question[:300]
                     self._save()
                     return True, "mis à jour", e
-            entry = {"id": f"k{int(now * 1000):x}", "topic": topic, "subject": subject, "fact": fact,
-                     "source": source, "status": status, "created": now, "verified": now, "uses": 0}
+            entry = {
+                "id": f"k{int(now * 1000):x}",
+                "topic": topic,
+                "subject": subject,
+                "fact": fact,
+                "source": source,
+                "status": status,
+                "created": now,
+                "verified": now,
+                "uses": 0,
+            }
             if patch:
                 entry["patch"] = patch
             if question:
@@ -188,11 +220,19 @@ class KnowledgeBase:
                     self._save()
                 except OSError:
                     pass
-        return [{"thème": e["topic"], "sujet": e["subject"], "fait": e["fact"],
-                 "statut": {"joueur": "corrigé par le joueur (fait foi)", "sourcé": "vérifié en ligne"}[e["status"]]
-                 + (f" — à revérifier ({self.stale_reason(e, now, patch)})" if self.stale(e, now, patch) else ""),
-                 "source": e.get("source") or None, "version_du_jeu": e.get("patch") or None,
-                 "vérifié_le": time.strftime("%d/%m/%Y", time.localtime(e.get("verified", 0)))} for e in found]
+        return [
+            {
+                "thème": e["topic"],
+                "sujet": e["subject"],
+                "fait": e["fact"],
+                "statut": {"joueur": "corrigé par le joueur (fait foi)", "sourcé": "vérifié en ligne"}[e["status"]]
+                + (f" — à revérifier ({self.stale_reason(e, now, patch)})" if self.stale(e, now, patch) else ""),
+                "source": e.get("source") or None,
+                "version_du_jeu": e.get("patch") or None,
+                "vérifié_le": time.strftime("%d/%m/%Y", time.localtime(e.get("verified", 0))),
+            }
+            for e in found
+        ]
 
     def stats(self):
         self.reload_if_changed()

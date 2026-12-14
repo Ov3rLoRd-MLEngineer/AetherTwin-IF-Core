@@ -5,12 +5,12 @@ Ce qui est lu : sommets (position, normale, coordonnées de texture, os et poids
 selon l'apparence), matériaux (mélange), sous-maillages (« geosets ») et lots de dessin, os et animations (voir
 anim.py). Format : documentation publique de la communauté (wowdev.wiki, M2 / M2/.skin).
 """
+
 import struct
 
 import numpy as np
 
-VERTEX = np.dtype([("pos", "<f4", 3), ("weights", "u1", 4), ("bones", "u1", 4), ("normal", "<f4", 3),
-                   ("uv", "<f4", 4)])
+VERTEX = np.dtype([("pos", "<f4", 3), ("weights", "u1", 4), ("bones", "u1", 4), ("normal", "<f4", 3), ("uv", "<f4", 4)])
 
 
 class M2Error(Exception):
@@ -23,9 +23,9 @@ def chunks(data):
         return {"MD21": data}
     out, pos = {}, 0
     while pos + 8 <= len(data):
-        tag = data[pos:pos + 4].decode("latin-1")
+        tag = data[pos : pos + 4].decode("latin-1")
         size = struct.unpack_from("<I", data, pos + 4)[0]
-        out.setdefault(tag, data[pos + 8:pos + 8 + size])
+        out.setdefault(tag, data[pos + 8 : pos + 8 + size])
         pos += 8 + size
     return out
 
@@ -63,10 +63,12 @@ class Model:
         n, off = _array(md, 0x50)
         for k in range(n):
             kind, flags = struct.unpack_from("<II", md, off + k * 16)
-            self.textures.append({"type": kind, "flags": flags,
-                                  "file": self.texture_ids[k] if k < len(self.texture_ids) else 0})
-        self.materials = [struct.unpack_from("<HH", md, _array(md, 0x70)[1] + k * 4)
-                          for k in range(_array(md, 0x70)[0])]
+            self.textures.append(
+                {"type": kind, "flags": flags, "file": self.texture_ids[k] if k < len(self.texture_ids) else 0}
+            )
+        self.materials = [
+            struct.unpack_from("<HH", md, _array(md, 0x70)[1] + k * 4) for k in range(_array(md, 0x70)[0])
+        ]
         self.texture_lookup = self._u16(0x80)
         self.uv_lookup = self._u16(0x88)
         self.transparency_lookup = self._u16(0x90)
@@ -76,7 +78,7 @@ class Model:
         self.radius = struct.unpack_from("<f", md, 0xB8)[0]
         n, off = _array(md, 0xF0)
         self.attachments = {}
-        for k in range(n):                                          # M2Attachment : id, os, position (40 octets)
+        for k in range(n):  # M2Attachment : id, os, position (40 octets)
             aid, bone = struct.unpack_from("<IH", md, off + k * 40)
             self.attachments[aid] = (bone, struct.unpack_from("<3f", md, off + k * 40 + 8))
 
@@ -99,13 +101,39 @@ class Skin:
         self.sections = []
         for k in range(n):
             sid, level, vstart, vcount, istart, icount = struct.unpack_from("<6H", data, off + k * 48)
-            self.sections.append({"id": sid, "vstart": vstart, "vcount": vcount,
-                                  "istart": istart + (level << 16), "icount": icount})
+            self.sections.append(
+                {"id": sid, "vstart": vstart, "vcount": vcount, "istart": istart + (level << 16), "icount": icount}
+            )
         n, off = struct.unpack_from("<II", data, 36)
         self.batches = []
         for k in range(n):
-            (flags, _prio, shader, section, _geoset, color, material, layer, tex_count, tex_combo, uv_combo,
-             weight, transform) = struct.unpack_from("<BbHHHHHHHHHHH", data, off + k * 24)
-            self.batches.append({"section": section, "material": material, "layer": layer, "texture": tex_combo,
-                                 "tex_count": tex_count, "uv": uv_combo, "shader": shader, "color": color,
-                                 "flags": flags, "transform": transform, "weight": weight})
+            (
+                flags,
+                _prio,
+                shader,
+                section,
+                _geoset,
+                color,
+                material,
+                layer,
+                tex_count,
+                tex_combo,
+                uv_combo,
+                weight,
+                transform,
+            ) = struct.unpack_from("<BbHHHHHHHHHHH", data, off + k * 24)
+            self.batches.append(
+                {
+                    "section": section,
+                    "material": material,
+                    "layer": layer,
+                    "texture": tex_combo,
+                    "tex_count": tex_count,
+                    "uv": uv_combo,
+                    "shader": shader,
+                    "color": color,
+                    "flags": flags,
+                    "transform": transform,
+                    "weight": weight,
+                }
+            )

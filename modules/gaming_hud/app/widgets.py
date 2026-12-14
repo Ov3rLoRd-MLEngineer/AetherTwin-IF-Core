@@ -3,13 +3,12 @@ Hub de widgets : chaque widget est un panneau que l'on peut déplacer (glisser l
 (poignée en bas à droite), réduire, fermer ou verrouiller. La disposition est mémorisée dans layout.json.
 Mode Focus : pendant un combat, chaque widget est gardé, réduit à sa barre de titre ou masqué (au choix).
 """
+
 import json
 import os
 
-import pygame
-
 import mousepos
-
+import pygame
 from overlay import COLOR_KEY
 from theme import C
 
@@ -18,9 +17,21 @@ FOCUS_CHOICES = (("keep", "Garder"), ("shrink", "Réduire"), ("hide", "Masquer")
 
 
 class WidgetSpec:
-    def __init__(self, wid, title, size, draw, min_size=(180, 120), focus="keep", enabled=True, chrome=True,
-                 closable=True, note="", web=False):
-        self.web = web           # widget web : le corps est transparent, une fenêtre web (processus isolé) s'y superpose
+    def __init__(
+        self,
+        wid,
+        title,
+        size,
+        draw,
+        min_size=(180, 120),
+        focus="keep",
+        enabled=True,
+        chrome=True,
+        closable=True,
+        note="",
+        web=False,
+    ):
+        self.web = web  # widget web : le corps est transparent, une fenêtre web (processus isolé) s'y superpose
         self.id, self.title, self.size, self.draw = wid, title, size, draw
         self.min_size, self.focus, self.enabled = min_size, focus, enabled
         self.chrome, self.closable, self.note = chrome, closable, note
@@ -35,23 +46,32 @@ class WidgetManager:
         self.locked = False
         self.focus_active = False
         self.screen_size = (1920, 1080)
-        self._hits = []          # (rect, widget id, type) de la dernière image, du dessous vers le dessus
-        self.web_state = {}      # widgets web : {id: {"rect": zone du corps ou None, "enabled": bool}}
+        self._hits = []  # (rect, widget id, type) de la dernière image, du dessous vers le dessus
+        self.web_state = {}  # widgets web : {id: {"rect": zone du corps ou None, "enabled": bool}}
         self._drag = None
-        self._unplaced = set()   # widgets sans position mémorisée : placés automatiquement sans chevauchement
+        self._unplaced = set()  # widgets sans position mémorisée : placés automatiquement sans chevauchement
         self.load()
         self._place_unplaced()
 
     # ------------------------------------------------------------------ disposition
     def _default_entry(self, index, spec):
         col, row = index % 3, index // 3
-        return {"x": 30 + col * 330, "y": 80 + row * 60 + (index % 3) * 30, "w": spec.size[0], "h": spec.size[1],
-                "enabled": spec.enabled, "collapsed": False, "focus": spec.focus, "z": index, "auto": True}
+        return {
+            "x": 30 + col * 330,
+            "y": 80 + row * 60 + (index % 3) * 30,
+            "w": spec.size[0],
+            "h": spec.size[1],
+            "enabled": spec.enabled,
+            "collapsed": False,
+            "focus": spec.focus,
+            "z": index,
+            "auto": True,
+        }
 
     def load(self):
         stored = {}
         try:
-            with open(self.path, "r", encoding="utf-8") as f:
+            with open(self.path, encoding="utf-8") as f:
                 data = json.load(f)
             stored = data.get("widgets", {}) if isinstance(data, dict) else {}
             self.locked = bool(data.get("locked", False))
@@ -65,7 +85,7 @@ class WidgetManager:
                 entry.update({k: v for k, v in stored[wid].items() if k in entry})
                 entry.setdefault("auto", False)
                 if "auto" not in stored[wid]:
-                    entry["auto"] = False      # anciennes dispositions : on respecte les positions enregistrées
+                    entry["auto"] = False  # anciennes dispositions : on respecte les positions enregistrées
             else:
                 self._unplaced.add(wid)
             self.layout[wid] = entry
@@ -90,15 +110,18 @@ class WidgetManager:
         e = self.layout[wid]
         sw, sh = self.screen_size
         w, h = e["w"], e["h"]
-        others = [pygame.Rect(o["x"], o["y"], o["w"], TITLE_H if o["collapsed"] else o["h"])
-                  for k, o in self.layout.items() if k != wid and o["enabled"] and k not in self._unplaced]
+        others = [
+            pygame.Rect(o["x"], o["y"], o["w"], TITLE_H if o["collapsed"] else o["h"])
+            for k, o in self.layout.items()
+            if k != wid and o["enabled"] and k not in self._unplaced
+        ]
         for x in range(20, max(21, sw - w + 1), 20):
             for y in range(56, max(57, sh - h + 1), 20):
                 rect = pygame.Rect(x, y, w, h)
                 if not any(rect.colliderect(o.inflate(8, 8)) for o in others):
                     return x, y
         n = len([k for k in self.layout if k not in self._unplaced and self.layout[k]["enabled"]])
-        return 40 + 24 * (n % 8), 80 + 24 * (n % 8)     # écran trop petit : en cascade
+        return 40 + 24 * (n % 8), 80 + 24 * (n % 8)  # écran trop petit : en cascade
 
     def _place_unplaced(self):
         for wid in [w for w in self.order if w in self._unplaced]:
@@ -171,8 +194,9 @@ class WidgetManager:
     # ------------------------------------------------------------------ dessin
     def draw(self, ui, ctx):
         self._hits = []
-        self.web_state = {wid: {"rect": None, "enabled": self.layout[wid]["enabled"]}
-                          for wid, spec in self.specs.items() if spec.web}
+        self.web_state = {
+            wid: {"rect": None, "enabled": self.layout[wid]["enabled"]} for wid, spec in self.specs.items() if spec.web
+        }
         for spec, e, collapsed in self.visible():
             self.clamp(spec.id)
             x, y, w = e["x"], e["y"], e["w"]
@@ -199,7 +223,7 @@ class WidgetManager:
             if collapsed:
                 continue
             body = pygame.Rect(x + 6, y + TITLE_H + 2, w - 12, h - TITLE_H - 8)
-            if spec.web:       # zone transparente : la fenêtre web du processus isolé est visible (et cliquable) à travers
+            if spec.web:  # zone transparente : la fenêtre web du processus isolé est visible (et cliquable) à travers
                 pygame.draw.rect(ui.screen, COLOR_KEY, body)
                 self.web_state[spec.id]["rect"] = (body.x, body.y, body.w, body.h)
             ui.clip_push(body)
@@ -210,16 +234,22 @@ class WidgetManager:
             if not self.locked:
                 grip = pygame.Rect(x + w - 16, y + h - 16, 14, 14)
                 for k in (4, 8, 12):
-                    pygame.draw.line(ui.screen, C["frame_hi"], (grip.right - k, grip.bottom - 2), (grip.right - 2, grip.bottom - k), 1)
+                    pygame.draw.line(
+                        ui.screen,
+                        C["frame_hi"],
+                        (grip.right - k, grip.bottom - 2),
+                        (grip.right - 2, grip.bottom - k),
+                        1,
+                    )
                 self._hits.append((grip, spec.id, "resize"))
 
-    MEDALLION = 1.5          # médaillon de la barre : 1,5 fois sa hauteur, déborde en haut et en bas
+    MEDALLION = 1.5  # médaillon de la barre : 1,5 fois sa hauteur, déborde en haut et en bas
 
     def _draw_bare(self, ui, ctx, spec, rect):
         """Widget sans cadre standard (barre d'outils) : le médaillon du logo à gauche sert de poignée ; le bord droit
         redimensionne la barre (widgets déverrouillés)."""
         size = int(rect.h * self.MEDALLION)
-        lead = size // 2 + 6                                    # le cadre commence au milieu du médaillon
+        lead = size // 2 + 6  # le cadre commence au milieu du médaillon
         frame = pygame.Rect(rect.x + lead, rect.y, rect.w - lead, rect.h)
         ui.frame(frame)
         self._hits.append((rect, spec.id, "body"))
@@ -230,7 +260,9 @@ class WidgetManager:
         if not self.locked:
             edge = pygame.Rect(rect.right - 8, rect.y, 10, rect.h)
             for k in (0, 3):
-                pygame.draw.line(ui.screen, C["frame_hi"], (edge.x + 2 + k, rect.y + 8), (edge.x + 2 + k, rect.bottom - 8), 1)
+                pygame.draw.line(
+                    ui.screen, C["frame_hi"], (edge.x + 2 + k, rect.y + 8), (edge.x + 2 + k, rect.bottom - 8), 1
+                )
             self._hits.append((edge, spec.id, "resize"))
         inner = pygame.Rect(medal.right + 6, rect.y + 3, rect.right - 12 - medal.right - 6, rect.h - 6)
         ui.clip_push(inner)
@@ -243,7 +275,7 @@ class WidgetManager:
     def _icon_button(ui, rect, kind):
         hover = rect.collidepoint(mousepos.get())
         color = (255, 255, 255) if hover else (250, 226, 220)
-        ui.screen.blit(ui.red_button_surface(rect.size, hover), rect.topleft)   # réduire / fermer : fond rouge
+        ui.screen.blit(ui.red_button_surface(rect.size, hover), rect.topleft)  # réduire / fermer : fond rouge
         cx, cy = rect.center
         if kind in ("x", "+", "-"):
             pygame.draw.line(ui.screen, color, (cx - 3, cy), (cx + 3, cy), 1) if kind != "x" else None
@@ -275,7 +307,7 @@ class WidgetManager:
                 if kind == "resize" and not self.locked:
                     self._drag = {"id": wid, "mode": "resize", "dx": e["w"] - event.pos[0], "dy": e["h"] - event.pos[1]}
                     return True
-                return False      # clic dans le corps : les boutons du widget s'en occupent
+                return False  # clic dans le corps : les boutons du widget s'en occupent
             return False
         if event.type == pygame.MOUSEMOTION and self._drag:
             d, e = self._drag, self.layout[self._drag["id"]]
@@ -287,7 +319,7 @@ class WidgetManager:
             self.clamp(d["id"])
             return True
         if event.type == pygame.MOUSEBUTTONUP and event.button == 1 and self._drag:
-            self.layout[self._drag["id"]]["auto"] = False      # déplacé / redimensionné à la main : on ne le touche plus
+            self.layout[self._drag["id"]]["auto"] = False  # déplacé / redimensionné à la main : on ne le touche plus
             self._drag = None
             self.save()
             return True

@@ -9,25 +9,48 @@ Onglet « Talents et grimoire » : trois sous-onglets.
 - Simulateur : les mêmes arbres, toutes les classes de la version, à remplir au clic (gauche +1, droit -1) avec les
   règles du jeu (5 points par rangée, prérequis, total selon le niveau).
 """
+
 import os
 import threading
 import time
 
-import pygame
-
 import paper
+import pygame
 import talent_data as td
+from tabutil import hover as _hover
+from tabutil import message as _message
 from theme import C
-from tabutil import hover as _hover, message as _message
 from wowhead import spell_url, talent_calc_url
 
-CLASS_NAMES = {"WARRIOR": "Guerrier", "PALADIN": "Paladin", "HUNTER": "Chasseur", "ROGUE": "Voleur",
-               "PRIEST": "Prêtre", "DEATHKNIGHT": "Chevalier de la mort", "SHAMAN": "Chaman", "MAGE": "Mage",
-               "WARLOCK": "Démoniste", "MONK": "Moine", "DRUID": "Druide", "DEMONHUNTER": "Chasseur de démons",
-               "EVOKER": "Évocateur"}
+CLASS_NAMES = {
+    "WARRIOR": "Guerrier",
+    "PALADIN": "Paladin",
+    "HUNTER": "Chasseur",
+    "ROGUE": "Voleur",
+    "PRIEST": "Prêtre",
+    "DEATHKNIGHT": "Chevalier de la mort",
+    "SHAMAN": "Chaman",
+    "MAGE": "Mage",
+    "WARLOCK": "Démoniste",
+    "MONK": "Moine",
+    "DRUID": "Druide",
+    "DEMONHUNTER": "Chasseur de démons",
+    "EVOKER": "Évocateur",
+}
 TREE_CLASSES = ("WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID")
-TIER_CLASSES = ("WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "DEATHKNIGHT", "SHAMAN", "MAGE", "WARLOCK",
-                "MONK", "DRUID")
+TIER_CLASSES = (
+    "WARRIOR",
+    "PALADIN",
+    "HUNTER",
+    "ROGUE",
+    "PRIEST",
+    "DEATHKNIGHT",
+    "SHAMAN",
+    "MAGE",
+    "WARLOCK",
+    "MONK",
+    "DRUID",
+)
 ROLES = {0: "Tank", 1: "Soins", 2: "Dégâts"}
 VIEWS = (("talents", "Talents"), ("book", "Grimoire"), ("sim", "Simulateur"))
 
@@ -40,6 +63,7 @@ ARROW_ON, ARROW_OFF = (255, 200, 40), (96, 96, 100)
 # ============================================================================================ données du jeu
 def _folder():
     import features
+
     return features.current_folder()
 
 
@@ -50,7 +74,7 @@ def game_data(ui, folder, class_file):
     key = (folder, str(class_file or "").upper())
     cached = store.get(key, "absent")
     if isinstance(cached, dict) and cached.get("style") == "error" and time.time() - cached.get("at", 0) > 30:
-        cached = "absent"                           # lecture ratée (jeu en cours de mise à jour…) : on réessaie
+        cached = "absent"  # lecture ratée (jeu en cours de mise à jour…) : on réessaie
     if cached != "absent":
         return cached
     style = td.STYLE.get(folder)
@@ -71,17 +95,18 @@ def game_data(ui, folder, class_file):
             else:
                 result = {"style": "tiers", **td.mop_talents(assets, key[1])}
                 fallback = None
-            for table in ("SpellEffect", "SpellAuraOptions", "SpellMisc"):     # infobulles instantanées ensuite
+            for table in ("SpellEffect", "SpellAuraOptions", "SpellMisc"):  # infobulles instantanées ensuite
                 assets.rows_by(table, "SpellID")
             assets.table("Spell")
             icons = td.spellbook_icons(assets, key[1])
-            for item in result.get("trees", []) + result.get("specs", []):   # arbres / spés : même nom que l'onglet
+            for item in result.get("trees", []) + result.get("specs", []):  # arbres / spés : même nom que l'onglet
                 if item.get("icon"):
                     icons.setdefault(td.book_key(item["name"]), item["icon"])
             result.update(assets=assets, fallback=fallback, texts={}, book_icons=icons)
             store[key] = result
-        except Exception as exc:                    # tables illisibles : l'onglet garde l'affichage exporté
+        except Exception as exc:  # tables illisibles : l'onglet garde l'affichage exporté
             store[key] = {"style": "error", "error": str(exc), "at": time.time()}
+
     threading.Thread(target=run, daemon=True, name="talents-jeu").start()
     return None
 
@@ -102,7 +127,7 @@ def _texture(ui, file_id, folder):
     found = cache.get(file_id)
     if isinstance(found, pygame.Surface) or found is False:
         return found or None
-    if isinstance(found, tuple):                    # extraite en arrière-plan : chargée ici (fil de l'affichage)
+    if isinstance(found, tuple):  # extraite en arrière-plan : chargée ici (fil de l'affichage)
         try:
             cache[file_id] = pygame.image.load(found[1]).convert_alpha() if found[1] else False
         except pygame.error:
@@ -114,8 +139,9 @@ def _texture(ui, file_id, folder):
             cache[file_id] = False
             return None
         cache[file_id] = "loading"
-        threading.Thread(target=lambda: cache.__setitem__(file_id, ("path", game.png_path(file_id, folder))),
-                         daemon=True).start()
+        threading.Thread(
+            target=lambda: cache.__setitem__(file_id, ("path", game.png_path(file_id, folder))), daemon=True
+        ).start()
     return None
 
 
@@ -141,8 +167,9 @@ def _tree_background(ui, tree, size, folder):
     useful = whole.subsurface((0, 0, min(whole.get_width(), 298), min(whole.get_height(), 336)))
     w, h = size
     scale = max(w / useful.get_width(), h / useful.get_height())
-    scaled = pygame.transform.smoothscale(useful, (int(useful.get_width() * scale) + 1,
-                                                   int(useful.get_height() * scale) + 1))
+    scaled = pygame.transform.smoothscale(
+        useful, (int(useful.get_width() * scale) + 1, int(useful.get_height() * scale) + 1)
+    )
     out = pygame.Surface((w, h))
     out.blit(scaled, ((w - scaled.get_width()) // 2, 0))
     cache[key] = out
@@ -220,8 +247,22 @@ def _panel(ui, rect, radius=8):
     pygame.draw.rect(ui.screen, (50, 42, 26), rect, 1, border_radius=radius)
 
 
-def draw_tree(ui, panel, tree, ranks, game, folder, *, available, trees, interactive=False, tiers=7,
-              on_change=None, export_icon=None, on_reset=None):
+def draw_tree(
+    ui,
+    panel,
+    tree,
+    ranks,
+    game,
+    folder,
+    *,
+    available,
+    trees,
+    interactive=False,
+    tiers=7,
+    on_change=None,
+    export_icon=None,
+    on_reset=None,
+):
     """Un arbre à rangs (Classic, TBC, Forever) : fond du jeu, en-tête (icône, nom, points), grille des talents
     (4 colonnes), flèches des prérequis, infobulles avec le texte des sorts."""
     panel = pygame.Rect(panel)
@@ -234,13 +275,25 @@ def draw_tree(ui, panel, tree, ranks, game, folder, *, available, trees, interac
     ui.screen.blit(paper.vertical_shade(panel.w, 58, 235, 0), panel.topleft)
     ui.screen.blit(paper.vertical_shade(panel.w, 46, 0, 220), (panel.x, panel.bottom - 46))
     points = td.tree_points(tree, ranks)
-    ui.icon("icon", tree.get("icon") or export_icon, (panel.x + 10, panel.y + 9, 34, 34),
-            border=GOLD if points else (120, 98, 52), fallback=tree["name"])
-    ui.title(ui.fit(tree["name"], "medium", panel.w - (210 if on_reset else 110)), "medium",
-             (panel.x + 52, panel.y + 12))
-    num = ui.text(str(points), "large", "gold" if points else "light_gray", (panel.right - 14, panel.y + 9),
-                  anchor="topright", shadow=True)
-    if on_reset and points:                         # simulateur : vider cet arbre
+    ui.icon(
+        "icon",
+        tree.get("icon") or export_icon,
+        (panel.x + 10, panel.y + 9, 34, 34),
+        border=GOLD if points else (120, 98, 52),
+        fallback=tree["name"],
+    )
+    ui.title(
+        ui.fit(tree["name"], "medium", panel.w - (210 if on_reset else 110)), "medium", (panel.x + 52, panel.y + 12)
+    )
+    num = ui.text(
+        str(points),
+        "large",
+        "gold" if points else "light_gray",
+        (panel.right - 14, panel.y + 9),
+        anchor="topright",
+        shadow=True,
+    )
+    if on_reset and points:  # simulateur : vider cet arbre
         reset = pygame.Rect(num.x - 104, panel.y + 12, 94, 26)
         ui.pill(reset, "Réinitialiser", False, on_reset, font="tiny")
 
@@ -254,7 +307,7 @@ def draw_tree(ui, panel, tree, ranks, game, folder, *, available, trees, interac
         cy = panel.y + head + cell_h * (t["tier"] + 0.5)
         cells[t["id"]] = pygame.Rect(int(cx - size / 2), int(cy - size / 2), size, size)
     index = {t["id"]: t for t in tree["talents"]}
-    for t in tree["talents"]:                       # flèches d'abord, sous les icônes
+    for t in tree["talents"]:  # flèches d'abord, sous les icônes
         req = index.get(t["prereq"])
         if not req:
             continue
@@ -277,11 +330,14 @@ def draw_tree(ui, panel, tree, ranks, game, folder, *, available, trees, interac
         room = td.spent(trees, ranks) < available
         state = "taken" if rank else ("open" if not blockers and room else "locked")
         _talent_icon(ui, cell, t["icon"], t["name"], rank, t["max"], state, cell.collidepoint(mouse))
-        ui.tip(cell.inflate(6, 6), lambda t=t, rank=rank, blockers=blockers: _talent_tip(
-            game, t, rank, blockers, interactive))
+        ui.tip(
+            cell.inflate(6, 6),
+            lambda t=t, rank=rank, blockers=blockers: _talent_tip(game, t, rank, blockers, interactive),
+        )
         if interactive and on_change:
-            ui.click2(cell.inflate(6, 6), lambda t=t: on_change("add", tree, t),
-                      lambda t=t: on_change("remove", tree, t))
+            ui.click2(
+                cell.inflate(6, 6), lambda t=t: on_change("add", tree, t), lambda t=t: on_change("remove", tree, t)
+            )
     return panel
 
 
@@ -324,10 +380,19 @@ def draw_tiers(ui, rect, game, choices, level, *, current_spec="", interactive=F
         pygame.draw.rect(ui.screen, GOLD if active else (70, 64, 52), card, 2 if active else 1, border_radius=6)
         if active:
             ui.screen.blit(paper.glow(44, GOLD, 5, 5), (card.x + 4, card.y + 2))
-        ui.icon("icon", spec["icon"], (card.x + 9, card.y + 7, 44, 44), border=GOLD if active else None,
-                fallback=spec["name"])
-        ui.text(ui.fit(spec["name"], "medium", card.w - 70), "medium", "gold" if active else "text",
-                (card.x + 62, card.y + 9))
+        ui.icon(
+            "icon",
+            spec["icon"],
+            (card.x + 9, card.y + 7, 44, 44),
+            border=GOLD if active else None,
+            fallback=spec["name"],
+        )
+        ui.text(
+            ui.fit(spec["name"], "medium", card.w - 70),
+            "medium",
+            "gold" if active else "text",
+            (card.x + 62, card.y + 9),
+        )
         ui.text(ROLES.get(spec.get("role"), ""), "tiny", "light_gray", (card.x + 62, card.y + 34))
         cy += 66
     if glyphs:
@@ -357,19 +422,43 @@ def draw_tiers(ui, rect, game, choices, level, *, current_spec="", interactive=F
             pygame.draw.rect(ui.screen, (40, 34, 20) if picked else (24, 23, 26), card, border_radius=8)
             if picked:
                 ui.screen.blit(paper.vertical_shade(card.w, card.h, 60, 0, (255, 200, 60)), card.topleft)
-            pygame.draw.rect(ui.screen, GOLD if picked else (120, 120, 126) if hovered else (60, 58, 56), card,
-                             2 if picked else 1, border_radius=8)
+            pygame.draw.rect(
+                ui.screen,
+                GOLD if picked else (120, 120, 126) if hovered else (60, 58, 56),
+                card,
+                2 if picked else 1,
+                border_radius=8,
+            )
             size = int(min(46, card.h - 14))
             icon = pygame.Rect(card.x + 10, card.centery - size // 2, size, size)
-            _talent_icon(ui, icon, talent["icon"], talent["name"], 1 if picked else 0, 1,
-                         "taken" if picked else ("locked" if dim else "open"), hovered)
-            ui.text(ui.fit(talent["name"], "small", card.w - size - 30), "small",
-                    "gold" if picked else ("gray" if dim else "text"), (icon.right + 12, card.centery - 9))
-            ui.tip(card, lambda talent=talent, need=need, unlocked=unlocked: _tier_tip(game, talent, need,
-                                                                                      unlocked, interactive))
+            _talent_icon(
+                ui,
+                icon,
+                talent["icon"],
+                talent["name"],
+                1 if picked else 0,
+                1,
+                "taken" if picked else ("locked" if dim else "open"),
+                hovered,
+            )
+            ui.text(
+                ui.fit(talent["name"], "small", card.w - size - 30),
+                "small",
+                "gold" if picked else ("gray" if dim else "text"),
+                (icon.right + 12, card.centery - 9),
+            )
+            ui.tip(
+                card,
+                lambda talent=talent, need=need, unlocked=unlocked: _tier_tip(
+                    game, talent, need, unlocked, interactive
+                ),
+            )
             if interactive and on_pick:
-                ui.click2(card, lambda tier=tier, col=col: on_pick(tier, col, need),
-                          lambda tier=tier: on_pick(tier, None, need))
+                ui.click2(
+                    card,
+                    lambda tier=tier, col=col: on_pick(tier, col, need),
+                    lambda tier=tier: on_pick(tier, None, need),
+                )
 
 
 def _tier_tip(game, talent, need, unlocked, interactive):
@@ -412,15 +501,30 @@ def draw_glyphs(ui, rect, glyphs):
                 _talent_icon(ui, box, g.get("icon"), name, 1, 1, "taken", line.collidepoint(mouse), badge=False)
             else:
                 pygame.draw.rect(ui.screen, (10, 10, 12), box, border_radius=size // 2)
-                pygame.draw.rect(ui.screen, (90, 86, 74) if g.get("enabled") else LOCKED, box, 1,
-                                 border_radius=size // 2)
-            ui.text(ui.fit(name, "small", line.w - size - 18), "small",
-                    "text" if filled else "gray", (box.right + 8, line.centery - 9))
+                pygame.draw.rect(
+                    ui.screen, (90, 86, 74) if g.get("enabled") else LOCKED, box, 1, border_radius=size // 2
+                )
+            ui.text(
+                ui.fit(name, "small", line.w - size - 18),
+                "small",
+                "text" if filled else "gray",
+                (box.right + 8, line.centery - 9),
+            )
             yy += row
 
 
-RUNE_SLOTS = {1: "Tête", 5: "Torse", 6: "Taille", 7: "Jambes", 8: "Pieds", 9: "Poignets", 10: "Mains",
-              11: "Doigt", 12: "Doigt", 15: "Dos"}
+RUNE_SLOTS = {
+    1: "Tête",
+    5: "Torse",
+    6: "Taille",
+    7: "Jambes",
+    8: "Pieds",
+    9: "Poignets",
+    10: "Mains",
+    11: "Doigt",
+    12: "Doigt",
+    15: "Dos",
+}
 
 
 def draw_runes(ui, rect, slots):
@@ -441,8 +545,17 @@ def draw_runes(ui, rect, slots):
         known = sum(1 for r in runes if r.get("known"))
         box = pygame.Rect(area.x, area.y + (area.h - size) // 2, size, size)
         if engraved:
-            _talent_icon(ui, box, engraved.get("icon"), engraved.get("name"), 1, 1, "taken",
-                         area.collidepoint(mouse), badge=False)
+            _talent_icon(
+                ui,
+                box,
+                engraved.get("icon"),
+                engraved.get("name"),
+                1,
+                1,
+                "taken",
+                area.collidepoint(mouse),
+                badge=False,
+            )
         else:
             pygame.draw.rect(ui.screen, (10, 10, 12), box, border_radius=6)
             pygame.draw.rect(ui.screen, LOCKED, box, 1, border_radius=6)
@@ -485,6 +598,7 @@ def _retail_game(ui):
             store[key] = {"assets": assets, "fallback": None, "texts": {}}
         except Exception:
             store[key] = False
+
     threading.Thread(target=run, daemon=True, name="talents-retail").start()
     return None
 
@@ -530,8 +644,14 @@ def draw_trait_part(ui, panel, title, nodes, game, sim=None, part=""):
     ui.screen.blit(paper.vertical_shade(panel.w, 54, 230, 0), panel.topleft)
     points = sim.spent(part) if sim else trait_points(nodes)
     label = f"{points} / {sim.budget.get(part, 0)}" if sim else str(points)
-    num = ui.text(label, "large", "gold" if points else "light_gray", (panel.right - 14, panel.y + 9),
-                  anchor="topright", shadow=True)
+    num = ui.text(
+        label,
+        "large",
+        "gold" if points else "light_gray",
+        (panel.right - 14, panel.y + 9),
+        anchor="topright",
+        shadow=True,
+    )
     ui.title(ui.fit(title, "medium", max(40, num.x - panel.x - 24)), "medium", (panel.x + 14, panel.y + 12))
     if not nodes:
         ui.text("—", "medium", "gray", panel.center, anchor="center")
@@ -554,7 +674,7 @@ def draw_trait_part(ui, panel, title, nodes, game, sim=None, part=""):
         cx = ox + (n.get("x", 0) - min(xs)) * scale
         cy = oy + (n.get("y", 0) - min(ys)) * scale
         cells[n["id"]] = pygame.Rect(int(cx - size / 2), int(cy - size / 2), size, size)
-    for n in nodes:                                     # liens d'abord, sous les nœuds
+    for n in nodes:  # liens d'abord, sous les nœuds
         for target in n.get("edges") or []:
             if target not in cells:
                 continue
@@ -573,10 +693,18 @@ def draw_trait_part(ui, panel, title, nodes, game, sim=None, part=""):
         else:
             blockers, state = [], "taken" if rank else "locked"
         _talent_icon(ui, cell, entry.get("icon"), entry.get("name"), rank, top_rank, state, cell.collidepoint(mouse))
-        if n.get("type") == TRAIT_CHOICE:               # nœud à choix : liseré octogonal
+        if n.get("type") == TRAIT_CHOICE:  # nœud à choix : liseré octogonal
             r, k = cell.inflate(8, 8), 7
-            octo = [(r.x + k, r.y), (r.right - k, r.y), (r.right, r.y + k), (r.right, r.bottom - k),
-                    (r.right - k, r.bottom), (r.x + k, r.bottom), (r.x, r.bottom - k), (r.x, r.y + k)]
+            octo = [
+                (r.x + k, r.y),
+                (r.right - k, r.y),
+                (r.right, r.y + k),
+                (r.right, r.bottom - k),
+                (r.right - k, r.bottom),
+                (r.x + k, r.bottom),
+                (r.x, r.bottom - k),
+                (r.x, r.y + k),
+            ]
             pygame.draw.polygon(ui.screen, GOLD if rank else (150, 120, 70), octo, 2)
         if sim:
             shown = dict(n, rank=rank, active=sim.active.get(n["id"]))
@@ -594,8 +722,13 @@ def _trait_tip(game, node, blockers=(), interactive=False):
     rows = [("Nœud à choix", C["label"], f"Rang {rank}/{top_rank}")] if choice else []
     for e in entries if choice else [_trait_entry(node)]:
         chosen = bool(rank) and e.get("id") == node.get("active")
-        rows.append((e.get("name") or "Talent", C["gold"] if chosen or not choice else C["light_gray"],
-                     ("choisi" if chosen else "") if choice else f"Rang {rank}/{top_rank}"))
+        rows.append(
+            (
+                e.get("name") or "Talent",
+                C["gold"] if chosen or not choice else C["light_gray"],
+                ("choisi" if chosen else "") if choice else f"Rang {rank}/{top_rank}",
+            )
+        )
         desc = _spell_desc(game, e["spellID"]) if game and e.get("spellID") else ""
         if desc:
             rows.append((desc, (255, 255, 255), ""))
@@ -604,8 +737,13 @@ def _trait_tip(game, node, blockers=(), interactive=False):
     for reason in blockers:
         rows.append((reason, C["red"], ""))
     if interactive and not node.get("free"):
-        rows.append(("Clic gauche : ajouter un point" + ("  ·  sur un choix pris : l'autre talent" if choice else ""),
-                     C["gray"], ""))
+        rows.append(
+            (
+                "Clic gauche : ajouter un point" + ("  ·  sur un choix pris : l'autre talent" if choice else ""),
+                C["gray"],
+                "",
+            )
+        )
         rows.append(("Clic droit : retirer un point", C["gray"], ""))
     return {"rows": rows, "border": GOLD if rank >= top_rank else GREEN if rank else None}
 
@@ -621,8 +759,13 @@ def draw_trait_tree(ui, ctx, rect):
     gap = 14
     hero_w = int(area.w * 0.2) if hero_nodes else 0
     side = (area.w - hero_w - gap * (2 if hero_nodes else 1)) // 2
-    draw_trait_part(ui, (area.x, area.y, side, area.h),
-                    CLASS_NAMES.get(c.class_file.upper(), c.class_name or "Classe"), class_nodes, game)
+    draw_trait_part(
+        ui,
+        (area.x, area.y, side, area.h),
+        CLASS_NAMES.get(c.class_file.upper(), c.class_name or "Classe"),
+        class_nodes,
+        game,
+    )
     hx = area.x + side + gap
     if hero_nodes:
         draw_trait_part(ui, (hx, area.y, hero_w, area.h), hero_name or "Héros", hero_nodes, game)
@@ -636,8 +779,12 @@ def draw_trait_tree(ui, ctx, rect):
         parts.append(f"Héros : {trait_points(hero_nodes)}")
     ui.text("Points dépensés  ·  " + "  ·  ".join(parts), "small", "text", (bar.x + 14, bar.y + 13))
     if t.get("loadout"):
-        ui.pill((bar.right - 232, bar.y + 7, 222, 30), "Calculateur en ligne", False,
-                lambda u=talent_calc_url(t["loadout"]): ui._open_url(u))
+        ui.pill(
+            (bar.right - 232, bar.y + 7, 222, 30),
+            "Calculateur en ligne",
+            False,
+            lambda u=talent_calc_url(t["loadout"]): ui._open_url(u),
+        )
 
 
 # ============================================================================================ onglet
@@ -648,15 +795,19 @@ def draw_talents_tab(ui, ctx, rect):
     # bandeau : personnage à gauche (pas dans le simulateur : la classe simulée est dans la rangée des classes),
     # sous-onglets à droite
     if view != "sim":
-        ui.text(c.spec or CLASS_NAMES.get(c.class_file.upper(), c.class_name or ""), "large", c.class_color,
-                (x + 4, y + 2), shadow=True)
+        ui.text(
+            c.spec or CLASS_NAMES.get(c.class_file.upper(), c.class_name or ""),
+            "large",
+            c.class_color,
+            (x + 4, y + 2),
+            shadow=True,
+        )
         ui.text(f"{c.class_name} · niveau {c.level}", "small", "light_gray", (x + 6, y + 34))
     px = x + w
     for key, label in reversed(VIEWS):
         pw = max(120, ui.width(label, "medium") + 40)
         px -= pw + 8
-        ui.pill((px, y + 6, pw, 38), label, view == key, lambda k=key: ui.state.update(talent_view=k),
-                font="medium")
+        ui.pill((px, y + 6, pw, 38), label, view == key, lambda k=key: ui.state.update(talent_view=k), font="medium")
     body = pygame.Rect(x, y + 60, w, h - 60)
     if view == "book":
         draw_spellbook(ui, ctx, body)
@@ -669,6 +820,7 @@ def draw_talents_tab(ui, ctx, rect):
 def _legacy(ui, ctx, rect):
     """Retail ou tables illisibles : affichage de l'export de l'addon (ancien onglet)."""
     import tabs
+
     tabs.draw_talents_list(ui, ctx, rect)
 
 
@@ -676,7 +828,7 @@ def draw_character_talents(ui, ctx, rect):
     c, data = ctx.character, ctx.data
     folder = _folder()
     t = data.talents
-    if (t.get("tree") or {}).get("nodes"):              # Retail : arbre moderne exporté par l'addon
+    if (t.get("tree") or {}).get("nodes"):  # Retail : arbre moderne exporté par l'addon
         draw_trait_tree(ui, ctx, rect)
         return
     game = game_data(ui, folder, c.class_file)
@@ -690,7 +842,7 @@ def draw_character_talents(ui, ctx, rect):
     foot = 44
     area = pygame.Rect(x, y, w, h - foot - 8)
     runes = [s for s in t.get("runes") or [] if s.get("runes")]
-    if runes and game["style"] == "trees":              # Season of Discovery : bande des runes sous les arbres
+    if runes and game["style"] == "trees":  # Season of Discovery : bande des runes sous les arbres
         band = 78
         area.h -= band + 10
         draw_runes(ui, pygame.Rect(x, area.bottom + 10, w, band), runes)
@@ -704,20 +856,50 @@ def draw_character_talents(ui, ctx, rect):
         tabs_export = t.get("tabs") or []
         for i, tree in enumerate(trees):
             icon = tabs_export[i].get("icon") if i < len(tabs_export) else None
-            draw_tree(ui, (area.x + i * (tw + gap), area.y, tw, area.h), tree, ranks, game, folder,
-                      available=available, trees=trees, tiers=tiers, export_icon=icon)
+            draw_tree(
+                ui,
+                (area.x + i * (tw + gap), area.y, tw, area.h),
+                tree,
+                ranks,
+                game,
+                folder,
+                available=available,
+                trees=trees,
+                tiers=tiers,
+                export_icon=icon,
+            )
         used = td.spent(trees, ranks)
         summary = [(f"{td.tree_points(tree, ranks)}", tree["name"]) for tree in trees]
-        _footer(ui, (x, y + h - foot, w, foot), used, available,
-                " / ".join(p for p, _ in summary), ctx, ranks=ranks, trees=trees)
+        _footer(
+            ui,
+            (x, y + h - foot, w, foot),
+            used,
+            available,
+            " / ".join(p for p, _ in summary),
+            ctx,
+            ranks=ranks,
+            trees=trees,
+        )
         if not t.get("nodes"):
-            ui.text("Talents du personnage pas encore exportés (/ha save en jeu) : arbres vides.", "small",
-                    "orange", (x + 6, y + h - foot - 4), anchor="bottomleft")
+            ui.text(
+                "Talents du personnage pas encore exportés (/ha save en jeu) : arbres vides.",
+                "small",
+                "orange",
+                (x + 6, y + h - foot - 4),
+                anchor="bottomleft",
+            )
     else:
         choices = td.mop_choices_from_export(t.get("nodes"))
         draw_tiers(ui, area, game, choices, c.level, current_spec=c.spec or "", glyphs=t.get("glyphs"))
-        _footer(ui, (x, y + h - foot, w, foot), len(choices), sum(1 for lv in td.MOP_LEVELS if c.level >= lv),
-                "", ctx, mop=choices)
+        _footer(
+            ui,
+            (x, y + h - foot, w, foot),
+            len(choices),
+            sum(1 for lv in td.MOP_LEVELS if c.level >= lv),
+            "",
+            ctx,
+            mop=choices,
+        )
 
 
 def _footer(ui, rect, used, available, detail, ctx, ranks=None, trees=None, mop=None):
@@ -731,8 +913,7 @@ def _footer(ui, rect, used, available, detail, ctx, ranks=None, trees=None, mop=
     loadout = ctx.data.talents.get("loadout")
     if loadout:
         bx -= 230
-        ui.pill((bx, y + 7, 222, 30), "Calculateur en ligne", False,
-                lambda u=talent_calc_url(loadout): ui._open_url(u))
+        ui.pill((bx, y + 7, 222, 30), "Calculateur en ligne", False, lambda u=talent_calc_url(loadout): ui._open_url(u))
     bx -= 250
 
     def to_sim():
@@ -744,6 +925,7 @@ def _footer(ui, rect, used, available, detail, ctx, ranks=None, trees=None, mop=
         if mop is not None:
             sim["mop"][cls] = dict(mop)
         ui.state["talent_view"] = "sim"
+
     ui.pill((bx, y + 7, 242, 30), "Ouvrir dans le simulateur", False, to_sim)
 
 
@@ -760,10 +942,14 @@ def _sim_state(ui, ctx):
 def _retail_sim(ui, ctx):
     """Simulateur Retail de l'arbre exporté (refait quand l'export change : autre spé, nouveaux talents)."""
     import trait_sim
+
     tree = ctx.data.talents.get("tree") or {}
     class_nodes, hero_nodes, spec_nodes, hero_name = split_trait_tree(tree)
-    key = (ctx.character.class_file, ctx.character.spec,
-           tuple((n["id"], n.get("rank"), n.get("active")) for n in tree.get("nodes") or []))
+    key = (
+        ctx.character.class_file,
+        ctx.character.spec,
+        tuple((n["id"], n.get("rank"), n.get("active")) for n in tree.get("nodes") or []),
+    )
     held = ui.__dict__.get("_trait_sim")
     if not held or held[0] != key:
         sim = trait_sim.TraitSim(tree, {"class": class_nodes, "hero": hero_nodes, "spec": spec_nodes})
@@ -775,8 +961,9 @@ def draw_retail_simulator(ui, ctx, rect):
     """Retail : l'arbre du personnage, modifiable (classe, héros actif, spécialisation), avec les règles du jeu."""
     c, t = ctx.character, ctx.data.talents
     if not (t.get("tree") or {}).get("nodes"):
-        _message(ui, rect, ["Arbre de talents pas encore exporté.",
-                            "En jeu : /ha save (addon à jour), puis Actualiser."])
+        _message(
+            ui, rect, ["Arbre de talents pas encore exporté.", "En jeu : /ha save (addon à jour), puis Actualiser."]
+        )
         return
     sim, (class_nodes, hero_nodes, spec_nodes, hero_name) = _retail_sim(ui, ctx)
     game = _retail_game(ui)
@@ -786,26 +973,44 @@ def draw_retail_simulator(ui, ctx, rect):
     gap = 14
     hero_w = int(area.w * 0.2) if hero_nodes else 0
     side = (area.w - hero_w - gap * (2 if hero_nodes else 1)) // 2
-    draw_trait_part(ui, (area.x, area.y, side, area.h), CLASS_NAMES.get(c.class_file.upper(), c.class_name or "Classe"),
-                    class_nodes, game, sim, "class")
+    draw_trait_part(
+        ui,
+        (area.x, area.y, side, area.h),
+        CLASS_NAMES.get(c.class_file.upper(), c.class_name or "Classe"),
+        class_nodes,
+        game,
+        sim,
+        "class",
+    )
     hx = area.x + side + gap
     if hero_nodes:
         draw_trait_part(ui, (hx, area.y, hero_w, area.h), hero_name or "Héros", hero_nodes, game, sim, "hero")
         hx += hero_w + gap
-    draw_trait_part(ui, (hx, area.y, area.right - hx, area.h), c.spec or "Spécialisation", spec_nodes, game, sim,
-                    "spec")
+    draw_trait_part(
+        ui, (hx, area.y, area.right - hx, area.h), c.spec or "Spécialisation", spec_nodes, game, sim, "spec"
+    )
     bar = pygame.Rect(x, y + h - foot, w, foot)
     _panel(ui, bar, 6)
     ui.screen.blit(paper.vertical_shade(bar.w, bar.h, 255, 255, (18, 17, 20)), bar.topleft)
-    parts = [f"classe {sim.left('class')}", f"spé {sim.left('spec')}"] + ([f"héros {sim.left('hero')}"]
-                                                                          if hero_nodes else [])
-    ui.text("Points restants : " + "  ·  ".join(parts) + ("   (modifié)" if sim.changed() else ""), "small",
-            "green" if sim.changed() else "text", (bar.x + 14, bar.y + 13))
+    parts = [f"classe {sim.left('class')}", f"spé {sim.left('spec')}"] + (
+        [f"héros {sim.left('hero')}"] if hero_nodes else []
+    )
+    ui.text(
+        "Points restants : " + "  ·  ".join(parts) + ("   (modifié)" if sim.changed() else ""),
+        "small",
+        "green" if sim.changed() else "text",
+        (bar.x + 14, bar.y + 13),
+    )
     ui.pill((bar.right - 200, bar.y + 7, 190, 30), "Tout vider", False, sim.clear)
     ui.pill((bar.right - 450, bar.y + 7, 240, 30), "Reprendre mes talents", False, sim.reset)
     if not (t.get("tree") or {}).get("currency"):
-        ui.text("Budget : points dépensés par le personnage (addon à mettre à jour pour le total exact).", "tiny",
-                "orange", (x + 6, bar.y - 4), anchor="bottomleft")
+        ui.text(
+            "Budget : points dépensés par le personnage (addon à mettre à jour pour le total exact).",
+            "tiny",
+            "orange",
+            (x + 6, bar.y - 4),
+            anchor="bottomleft",
+        )
 
 
 def draw_simulator(ui, ctx, rect):
@@ -816,8 +1021,14 @@ def draw_simulator(ui, ctx, rect):
         draw_retail_simulator(ui, ctx, rect)
         return
     if style not in ("trees", "tiers"):
-        _message(ui, rect, ["Simulateur des arbres modernes : pas encore disponible pour cette version.",
-                            "Le calculateur en ligne reste accessible depuis l'onglet Talents."])
+        _message(
+            ui,
+            rect,
+            [
+                "Simulateur des arbres modernes : pas encore disponible pour cette version.",
+                "Le calculateur en ligne reste accessible depuis l'onglet Talents.",
+            ],
+        )
         return
     sim = _sim_state(ui, ctx)
     classes = TREE_CLASSES if style == "trees" else TIER_CLASSES
@@ -826,6 +1037,7 @@ def draw_simulator(ui, ctx, rect):
     x, y, w, h = rect
     # classes : une pastille par classe, à la couleur de la classe
     from character import CLASS_COLORS
+
     cw = (w - 8 * (len(classes) - 1)) / len(classes)
     for i, cls in enumerate(classes):
         r = pygame.Rect(int(x + i * (cw + 8)), y, int(cw), 34)
@@ -835,8 +1047,13 @@ def draw_simulator(ui, ctx, rect):
         if active:
             ui.screen.blit(paper.vertical_shade(r.w, r.h, 70, 0, color), r.topleft)
         pygame.draw.rect(ui.screen, color if active else (64, 62, 60), r, 2 if active else 1, border_radius=6)
-        ui.text(ui.fit(CLASS_NAMES[cls], "small", r.w - 10), "small", color if active else "light_gray", r.center,
-                anchor="center")
+        ui.text(
+            ui.fit(CLASS_NAMES[cls], "small", r.w - 10),
+            "small",
+            color if active else "light_gray",
+            r.center,
+            anchor="center",
+        )
         ui.click(r, lambda cls=cls: sim.update({"class": cls}))
     cls = sim["class"]
     max_level = td.MAX_LEVEL.get(folder, 60)
@@ -844,17 +1061,28 @@ def draw_simulator(ui, ctx, rect):
     level = c.level if sim["level"] == "char" and own else max_level
     ty = y + 44
     game = game_data(ui, folder, cls)
-    ui.pill((x, ty, 210, 32), f"Niveau maximum ({max_level})", level == max_level and sim["level"] == "max",
-            lambda: sim.update(level="max"))
+    ui.pill(
+        (x, ty, 210, 32),
+        f"Niveau maximum ({max_level})",
+        level == max_level and sim["level"] == "max",
+        lambda: sim.update(level="max"),
+    )
     if own:
-        ui.pill((x + 218, ty, 230, 32), f"Niveau du personnage ({c.level})", sim["level"] == "char",
-                lambda: sim.update(level="char"))
+        ui.pill(
+            (x + 218, ty, 230, 32),
+            f"Niveau du personnage ({c.level})",
+            sim["level"] == "char",
+            lambda: sim.update(level="char"),
+        )
     if game is None:
         _message(ui, pygame.Rect(x, ty + 44, w, h - 44 - 44), ["Lecture des arbres dans les fichiers du jeu…"])
         return
     if not game or game.get("style") == "error":
-        _message(ui, pygame.Rect(x, ty + 44, w, h - 88), ["Arbres de talents illisibles pour cette version",
-                                                          (game or {}).get("error", "")])
+        _message(
+            ui,
+            pygame.Rect(x, ty + 44, w, h - 88),
+            ["Arbres de talents illisibles pour cette version", (game or {}).get("error", "")],
+        )
         return
     area = pygame.Rect(x, ty + 44, w, h - 44 - 52)
     if game["style"] == "trees":
@@ -863,32 +1091,57 @@ def draw_simulator(ui, ctx, rect):
         available = td.points_at(level, folder)
         used = td.spent(trees, ranks)
         left = available - used
-        ui.title(f"Points restants : {max(0, left)}", "medium", (x + w - 8, ty + 4), anchor="topright",
-                 color="green" if left > 0 else None)
+        ui.title(
+            f"Points restants : {max(0, left)}",
+            "medium",
+            (x + w - 8, ty + 4),
+            anchor="topright",
+            color="green" if left > 0 else None,
+        )
 
         def change(kind, tree, talent):
             if kind == "add":
                 td.add_point(trees, tree, talent, ranks, available)
             else:
                 td.remove_point(tree, talent, ranks)
+
         tiers = max([tt["tier"] for tree in trees for tt in tree["talents"]] + [6]) + 1
         gap = 14
         tw = (area.w - gap * (len(trees) - 1)) // max(1, len(trees))
         for i, tree in enumerate(trees):
-            draw_tree(ui, (area.x + i * (tw + gap), area.y, tw, area.h), tree, ranks, game, folder,
-                      available=available, trees=trees, tiers=tiers, interactive=True, on_change=change,
-                      on_reset=lambda tree=tree: td.reset_tree(tree, ranks))
+            draw_tree(
+                ui,
+                (area.x + i * (tw + gap), area.y, tw, area.h),
+                tree,
+                ranks,
+                game,
+                folder,
+                available=available,
+                trees=trees,
+                tiers=tiers,
+                interactive=True,
+                on_change=change,
+                on_reset=lambda tree=tree: td.reset_tree(tree, ranks),
+            )
         bar = pygame.Rect(x, y + h - 44, w, 44)
         _panel(ui, bar, 6)
         ui.screen.blit(paper.vertical_shade(bar.w, bar.h, 255, 255, (18, 17, 20)), bar.topleft)
         parts = " / ".join(str(td.tree_points(tree, ranks)) for tree in trees)
-        ui.text(f"{CLASS_NAMES[cls]}  ·  {parts}  ·  {used} / {available} points  ·  niveau {level}", "small",
-                "text", (bar.x + 14, bar.y + 13))
+        ui.text(
+            f"{CLASS_NAMES[cls]}  ·  {parts}  ·  {used} / {available} points  ·  niveau {level}",
+            "small",
+            "text",
+            (bar.x + 14, bar.y + 13),
+        )
         ui.pill((bar.right - 200, bar.y + 7, 190, 30), "Tout réinitialiser", False, ranks.clear)
         if own:
             mine = td.ranks_from_export(trees, ctx.data.talents.get("nodes"))
-            ui.pill((bar.right - 450, bar.y + 7, 240, 30), "Reprendre mes talents", False,
-                    lambda: (ranks.clear(), ranks.update(mine)))
+            ui.pill(
+                (bar.right - 450, bar.y + 7, 240, 30),
+                "Reprendre mes talents",
+                False,
+                lambda: (ranks.clear(), ranks.update(mine)),
+            )
     else:
         choices = sim["mop"].setdefault(cls, {})
 
@@ -897,17 +1150,26 @@ def draw_simulator(ui, ctx, rect):
                 choices.pop(tier, None)
             elif level >= need:
                 choices[tier] = col
+
         draw_tiers(ui, area, game, choices, level, interactive=True, on_pick=pick)
         bar = pygame.Rect(x, y + h - 44, w, 44)
         _panel(ui, bar, 6)
         ui.screen.blit(paper.vertical_shade(bar.w, bar.h, 255, 255, (18, 17, 20)), bar.topleft)
-        ui.text(f"{CLASS_NAMES[cls]}  ·  {len(choices)} talents choisis  ·  niveau {level}", "small", "text",
-                (bar.x + 14, bar.y + 13))
+        ui.text(
+            f"{CLASS_NAMES[cls]}  ·  {len(choices)} talents choisis  ·  niveau {level}",
+            "small",
+            "text",
+            (bar.x + 14, bar.y + 13),
+        )
         ui.pill((bar.right - 200, bar.y + 7, 190, 30), "Tout réinitialiser", False, choices.clear)
         if own:
             mine = td.mop_choices_from_export(ctx.data.talents.get("nodes"))
-            ui.pill((bar.right - 450, bar.y + 7, 240, 30), "Reprendre mes talents", False,
-                    lambda: (choices.clear(), choices.update(mine)))
+            ui.pill(
+                (bar.right - 450, bar.y + 7, 240, 30),
+                "Reprendre mes talents",
+                False,
+                lambda: (choices.clear(), choices.update(mine)),
+            )
 
 
 # ============================================================================================ grimoire
@@ -922,7 +1184,7 @@ def draw_spellbook(ui, ctx, rect):
         _message(ui, rect, ["Grimoire non exporté", "(tapez /ha save en jeu)"])
         return
     line_index = min(ui.state.get("spell_line", 0), len(book) - 1)
-    game = game_data(ui, _folder(), ctx.character.class_file)        # icônes des onglets + textes des sorts
+    game = game_data(ui, _folder(), ctx.character.class_file)  # icônes des onglets + textes des sorts
     book_icons = game.get("book_icons", {}) if isinstance(game, dict) else {}
     query = ui.input_box((x + 4, y, 320, 30), "spell_search", "Rechercher un sort…")
     ui.text(f"{data.spell_count()} sorts", "small", "light_gray", (x + 336, y + 6))
@@ -951,8 +1213,9 @@ def draw_spellbook(ui, ctx, rect):
         ui.screen.blit(paper.rounded(paper.leather(ribbon.w, ribbon.h, seed=11 + i), 6), ribbon.topleft)
         pygame.draw.rect(ui.screen, GOLD if active else (130, 96, 46), ribbon, 2 if active else 1, border_radius=6)
         kind, ident = _line_icon(line, book_icons)
-        ui.icon(kind, ident, (ribbon.x + 14, ribbon.y + 7, 34, 34), border=GOLD if active else None,
-                fallback=line["name"])
+        ui.icon(
+            kind, ident, (ribbon.x + 14, ribbon.y + 7, 34, 34), border=GOLD if active else None, fallback=line["name"]
+        )
         ui.tip(ribbon, {"rows": [(line["name"], C["gold"], f"{len(line['spells'])} sorts")]})
         ui.click(ribbon, lambda i=i: (ui.state.update(spell_line=i), ui.state.update(spell_page=0)))
         sy += 54
@@ -961,12 +1224,14 @@ def draw_spellbook(ui, ctx, rect):
 
     inner = cover.inflate(-36, -34)
     page_w = inner.w // 2
-    pages = [pygame.Rect(inner.x, inner.y, page_w - 2, inner.h), pygame.Rect(inner.x + page_w + 2, inner.y,
-                                                                             page_w - 2, inner.h)]
+    pages = [
+        pygame.Rect(inner.x, inner.y, page_w - 2, inner.h),
+        pygame.Rect(inner.x + page_w + 2, inner.y, page_w - 2, inner.h),
+    ]
     for i, page in enumerate(pages):
-        pygame.draw.rect(ui.screen, (40, 26, 14), page.move(0, 3), border_radius=6)   # tranche des pages
+        pygame.draw.rect(ui.screen, (40, 26, 14), page.move(0, 3), border_radius=6)  # tranche des pages
         ui.screen.blit(paper.rounded(paper.parchment(page.w, page.h, seed=21 + i, strength=0.8), 6), page.topleft)
-    spine = pygame.Rect(inner.x + page_w - 22, inner.y, 44, inner.h)               # creux de la reliure
+    spine = pygame.Rect(inner.x + page_w - 22, inner.y, 44, inner.h)  # creux de la reliure
     ui.screen.blit(_spine_shadow(spine.w, spine.h), spine.topleft)
 
     per_page = PER_PAGE_ROWS * PER_PAGE_COLS
@@ -977,16 +1242,22 @@ def draw_spellbook(ui, ctx, rect):
     for side, page in enumerate(pages):
         number = spread * 2 + side
         if side == 0:
-            ui.title(ui.fit(book[line_index]["name"], "medium", page.w - 60), "medium",
-                     (page.centerx, page.y + 14), anchor="midtop", color=(92, 56, 20))
+            ui.title(
+                ui.fit(book[line_index]["name"], "medium", page.w - 60),
+                "medium",
+                (page.centerx, page.y + 14),
+                anchor="midtop",
+                color=(92, 56, 20),
+            )
             pygame.draw.line(ui.screen, (150, 116, 70), (page.x + 40, page.y + 42), (page.right - 40, page.y + 42))
-        chunk = spells[number * per_page:(number + 1) * per_page]
+        chunk = spells[number * per_page : (number + 1) * per_page]
         top = page.y + 56
         col_w = (page.w - 40) // PER_PAGE_COLS
         row_h = (page.h - 56 - 40) // PER_PAGE_ROWS
         for k, spell in enumerate(chunk):
-            cell = pygame.Rect(page.x + 20 + (k % PER_PAGE_COLS) * col_w, top + (k // PER_PAGE_COLS) * row_h,
-                               col_w - 8, row_h - 6)
+            cell = pygame.Rect(
+                page.x + 20 + (k % PER_PAGE_COLS) * col_w, top + (k // PER_PAGE_COLS) * row_h, col_w - 8, row_h - 6
+            )
             hovered = _hover(cell)
             if hovered:
                 hl = pygame.Surface(cell.size, pygame.SRCALPHA)
@@ -996,8 +1267,13 @@ def draw_spellbook(ui, ctx, rect):
             icon = pygame.Rect(cell.x + 4, cell.centery - size // 2, size, size)
             pygame.draw.rect(ui.screen, (60, 40, 20), icon.inflate(6, 6), border_radius=5)
             kind_icon, ident = ("icon", spell["icon"]) if spell.get("icon") else ("spell", spell.get("id"))
-            ui.icon(kind_icon, ident, icon, border=(130, 96, 46) if spell.get("passive") else (196, 150, 70),
-                    fallback=spell["name"])
+            ui.icon(
+                kind_icon,
+                ident,
+                icon,
+                border=(130, 96, 46) if spell.get("passive") else (196, 150, 70),
+                fallback=spell["name"],
+            )
             name_x = icon.right + 10
             _ink(ui, spell["name"], "small", ink, (name_x, cell.centery - 18), cell.right - name_x - 4)
             kind = "Passif" if spell.get("passive") else ""
@@ -1013,8 +1289,11 @@ def draw_spellbook(ui, ctx, rect):
     # coins de page cornés : page précédente / suivante
     for side, (enabled, delta) in enumerate(((spread > 0, -1), (spread * 2 + 2 < total_pages, 1))):
         page = pages[side]
-        corner = pygame.Rect(page.x + 6, page.bottom - 40, 34, 34) if side == 0 else \
-            pygame.Rect(page.right - 40, page.bottom - 40, 34, 34)
+        corner = (
+            pygame.Rect(page.x + 6, page.bottom - 40, 34, 34)
+            if side == 0
+            else pygame.Rect(page.right - 40, page.bottom - 40, 34, 34)
+        )
         color = (120, 70, 20) if enabled else (190, 170, 130)
         if enabled and _hover(corner):
             color = (170, 100, 20)
@@ -1022,8 +1301,9 @@ def draw_spellbook(ui, ctx, rect):
         d = -1 if side == 0 else 1
         pygame.draw.polygon(ui.screen, color, [(cx - 7 * d, cy - 10), (cx + 8 * d, cy), (cx - 7 * d, cy + 10)])
         if enabled:
-            ui.click(corner, lambda delta=delta: ui.state.update(spell_page=max(0, ui.state.get("spell_page", 0)
-                                                                                   + delta)))
+            ui.click(
+                corner, lambda delta=delta: ui.state.update(spell_page=max(0, ui.state.get("spell_page", 0) + delta))
+            )
             ui.tip(corner, {"rows": [("Page précédente" if delta < 0 else "Page suivante", C["gold"], "")]})
 
 
@@ -1074,6 +1354,7 @@ def _spell_tip(ui, spell):
     c = None
     try:
         import features
+
         folder = features.current_folder()
         store = ui.__dict__.get("_talent_game", {})
         c = next((g for (f, _), g in store.items() if f == folder and isinstance(g, dict) and g.get("assets")), None)

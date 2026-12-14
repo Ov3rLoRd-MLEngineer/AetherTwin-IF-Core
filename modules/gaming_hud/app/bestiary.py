@@ -11,6 +11,7 @@ Deux sources, parce qu'aucune ne suffit seule :
 Tout est gardé dans bestiary.json (à côté de l'appli, jamais dans le dossier du jeu), avec les notes du joueur.
 Lecture seule du jeu.
 """
+
 import csv
 import glob
 import json
@@ -20,13 +21,28 @@ import time
 
 # Drapeaux du journal de combat : « à moi » (le joueur et ses familiers)
 AFFILIATION_MINE = 0x1
-SPELL_EVENTS = ("SPELL_CAST_SUCCESS", "SPELL_CAST_START", "SPELL_DAMAGE", "SPELL_PERIODIC_DAMAGE",
-                "SPELL_AURA_APPLIED", "SPELL_HEAL", "SPELL_SUMMON", "RANGE_DAMAGE")
-MAX_READ_PER_POLL = 24 * 1024 * 1024     # on rattrape un gros fichier en plusieurs fois
+SPELL_EVENTS = (
+    "SPELL_CAST_SUCCESS",
+    "SPELL_CAST_START",
+    "SPELL_DAMAGE",
+    "SPELL_PERIODIC_DAMAGE",
+    "SPELL_AURA_APPLIED",
+    "SPELL_HEAL",
+    "SPELL_SUMMON",
+    "RANGE_DAMAGE",
+)
+MAX_READ_PER_POLL = 24 * 1024 * 1024  # on rattrape un gros fichier en plusieurs fois
 MAX_SPELLS = 40
 POWER_NAMES = {0: "Mana", 1: "Rage", 2: "Focalisation", 3: "Énergie", 6: "Puissance runique"}
-CLASSIFICATIONS = {"elite": "Élite", "rareelite": "Élite rare", "rare": "Rare", "worldboss": "Boss",
-                   "trivial": "Insignifiante", "minus": "Mineure", "normal": ""}
+CLASSIFICATIONS = {
+    "elite": "Élite",
+    "rareelite": "Élite rare",
+    "rare": "Rare",
+    "worldboss": "Boss",
+    "trivial": "Insignifiante",
+    "minus": "Mineure",
+    "normal": "",
+}
 
 
 def npc_id(guid):
@@ -68,13 +84,19 @@ def parse_line(line):
 
 def _advanced(fields, start):
     """Infos « journalisation avancée » (unité décrite, PV, ressource, carte, niveau) à partir de `start`."""
-    adv = fields[start:start + 17]
+    adv = fields[start : start + 17]
     if len(adv) < 17 or "-" not in adv[0] and adv[0] != "0000000000000000":
         return None
     power_type = _int(adv[8].split("|")[0], -1)
     max_power = _int(adv[10].split("|")[0])
-    return {"guid": adv[0], "hp": _int(adv[3]), "power_type": power_type, "power": max_power,
-            "map": _int(adv[14]), "level": _int(adv[16])}
+    return {
+        "guid": adv[0],
+        "hp": _int(adv[3]),
+        "power_type": power_type,
+        "power": max_power,
+        "map": _int(adv[14]),
+        "level": _int(adv[16]),
+    }
 
 
 class CombatLogReader:
@@ -82,7 +104,7 @@ class CombatLogReader:
 
     def __init__(self, store):
         self.store = store
-        self.engaged = {}      # guid de créature → True si « moi » l'a frappée ou en a été la cible
+        self.engaged = {}  # guid de créature → True si « moi » l'a frappée ou en a été la cible
         self.dead = set()
 
     def feed(self, line, parsed=None):
@@ -157,14 +179,14 @@ class Bestiary:
         # creatures : ancien bestiaire commun (avant le 06/12), gardé dans le fichier mais plus affiché ;
         # chars : {« version/royaume/nom » : {"creatures": …}} — le journal lu est rangé sous le personnage connecté
         self.data = {"created": int(time.time()), "files": {}, "creatures": {}, "chars": {}, "notes": {}}
-        self.owner = ""          # personnage suivi
-        self.addon = {}          # données de l'addon (instantané du personnage)
-        self.version = 0         # change à chaque modification : l'onglet recalcule sa liste
+        self.owner = ""  # personnage suivi
+        self.addon = {}  # données de l'addon (instantané du personnage)
+        self.version = 0  # change à chaque modification : l'onglet recalcule sa liste
         self.busy = False
         self.last_poll = 0.0
         self.error = ""
         self.reader = CombatLogReader(self)
-        self.listeners = []      # autres lecteurs des mêmes lignes (bilans de combat) : le fichier n'est lu qu'une fois
+        self.listeners = []  # autres lecteurs des mêmes lignes (bilans de combat) : le fichier n'est lu qu'une fois
         self._load()
 
     # ------------------------------------------------------------------ fichier
@@ -182,6 +204,7 @@ class Bestiary:
 
     def save(self):
         from atomic_io import write_atomic
+
         with self.lock:
             text = json.dumps(self.data, ensure_ascii=False)
         try:
@@ -263,7 +286,7 @@ class Bestiary:
                     # fichier d'avant la création du bestiaire : on ne relit pas des mois d'historique
                     known = size if os.path.getmtime(path) < self.data["created"] else 0
                     self.data["files"][name] = known
-                if known > size:      # fichier recréé
+                if known > size:  # fichier recréé
                     known = 0
                 if known == size:
                     continue
@@ -273,7 +296,7 @@ class Bestiary:
                 end = chunk.rfind(b"\n")
                 if end < 0:
                     continue
-                chunk = chunk[:end + 1]
+                chunk = chunk[: end + 1]
                 with self.lock:
                     for raw in chunk.decode("utf-8", "replace").splitlines():
                         parsed = parse_line(raw)
@@ -283,7 +306,7 @@ class Bestiary:
                         for listener in self.listeners:
                             try:
                                 listener.feed(parsed[0], parsed[1], raw)
-                            except Exception as e:      # noqa: BLE001 - un bilan raté ne bloque pas le bestiaire
+                            except Exception as e:  # noqa: BLE001 - un bilan raté ne bloque pas le bestiaire
                                 self.error = f"bilan de combat : {e}"
                     self.data["files"][name] = known + len(chunk)
                 changed = True
@@ -306,29 +329,53 @@ def merge_entry(key, log, addon, note):
     """Une fiche affichable à partir des deux sources."""
     items = addon.get("items") or {}
     loots = _int(addon.get("loots"))
-    loot = sorted(({"id": _int(i), "name": it.get("name", ""), "quality": _int(it.get("q"), 1),
-                    "count": _int(it.get("c")), "times": _int(it.get("n")),
-                    "rate": (_int(it.get("n")) / loots) if loots else 0.0}
-                   for i, it in items.items() if isinstance(it, dict)), key=lambda x: -x["times"])
-    spells = sorted(({"id": _int(s), "name": v.get("name", ""), "count": _int(v.get("count"))}
-                     for s, v in (log.get("spells") or {}).items() if isinstance(v, dict)), key=lambda x: -x["count"])
+    loot = sorted(
+        (
+            {
+                "id": _int(i),
+                "name": it.get("name", ""),
+                "quality": _int(it.get("q"), 1),
+                "count": _int(it.get("c")),
+                "times": _int(it.get("n")),
+                "rate": (_int(it.get("n")) / loots) if loots else 0.0,
+            }
+            for i, it in items.items()
+            if isinstance(it, dict)
+        ),
+        key=lambda x: -x["times"],
+    )
+    spells = sorted(
+        (
+            {"id": _int(s), "name": v.get("name", ""), "count": _int(v.get("count"))}
+            for s, v in (log.get("spells") or {}).items()
+            if isinstance(v, dict)
+        ),
+        key=lambda x: -x["count"],
+    )
     level_min = _int(addon.get("lvl")) or _int(log.get("level"))
     level_max = max(_int(addon.get("lvlMax")), level_min)
     power_type = log.get("powerType", addon.get("ptype"))
     zones = addon.get("zones") or {}
     return {
-        "id": _int(key), "name": addon.get("name") or log.get("name") or f"Créature {key}",
-        "kills": _int(log.get("kills")), "levelMin": level_min, "levelMax": level_max,
+        "id": _int(key),
+        "name": addon.get("name") or log.get("name") or f"Créature {key}",
+        "kills": _int(log.get("kills")),
+        "levelMin": level_min,
+        "levelMax": level_max,
         "hp": max(_int(log.get("hp")), _int(addon.get("hp"))),
         "power": max(_int(log.get("power")), _int(addon.get("power"))),
         "powerName": POWER_NAMES.get(_int(power_type, -1), "Ressource") if power_type is not None else "",
-        "type": addon.get("ctype", ""), "family": addon.get("family", ""),
+        "type": addon.get("ctype", ""),
+        "family": addon.get("family", ""),
         "rank": CLASSIFICATIONS.get(addon.get("class", ""), addon.get("class", "")),
         "zones": sorted(zones, key=lambda z: -_int(zones[z])) if isinstance(zones, dict) else [],
         "maps": sorted((log.get("maps") or {}), key=lambda m: -_int(log["maps"][m])),
-        "spells": spells, "loot": loot, "loots": loots, "money": _int(addon.get("money")),
+        "spells": spells,
+        "loot": loot,
+        "loots": loots,
+        "money": _int(addon.get("money")),
         "avgMoney": (_int(addon.get("money")) / loots) if loots else 0,
         "seen": max(_int(log.get("seen")), _int(addon.get("seen")), _int(log.get("lastKill"))),
-        "display": _int(addon.get("display")),          # modèle noté par l'addon en la croisant
+        "display": _int(addon.get("display")),  # modèle noté par l'addon en la croisant
         "note": note,
     }

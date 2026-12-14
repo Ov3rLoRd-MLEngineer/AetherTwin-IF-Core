@@ -22,10 +22,26 @@ FACTION_COLORS = {"Alliance": (74, 141, 255), "Horde": (214, 48, 49)}
 
 # Disposition de la fenêtre de personnage : (numéro d'emplacement WoW, libellé)
 EQUIPMENT_LAYOUT = {
-    "left": [(1, "Tête"), (2, "Cou"), (3, "Épaules"), (15, "Dos"),
-             (5, "Torse"), (4, "Chemise"), (19, "Tabard"), (9, "Poignets")],
-    "right": [(10, "Mains"), (6, "Taille"), (7, "Jambes"), (8, "Pieds"),
-              (11, "Anneau 1"), (12, "Anneau 2"), (13, "Bijou 1"), (14, "Bijou 2")],
+    "left": [
+        (1, "Tête"),
+        (2, "Cou"),
+        (3, "Épaules"),
+        (15, "Dos"),
+        (5, "Torse"),
+        (4, "Chemise"),
+        (19, "Tabard"),
+        (9, "Poignets"),
+    ],
+    "right": [
+        (10, "Mains"),
+        (6, "Taille"),
+        (7, "Jambes"),
+        (8, "Pieds"),
+        (11, "Anneau 1"),
+        (12, "Anneau 2"),
+        (13, "Bijou 1"),
+        (14, "Bijou 2"),
+    ],
     "bottom": [(16, "Main droite"), (17, "Main gauche")],
 }
 
@@ -48,9 +64,9 @@ class Character:
 
     def __init__(self):
         self.name = ""
-        self.title_name = ""    # nom + titre, comme en haut de la fenêtre de personnage
+        self.title_name = ""  # nom + titre, comme en haut de la fenêtre de personnage
         self.realm = ""
-        self.region = ""        # « EU », « US »… (addon 1.7) : règle l'API Battle.net
+        self.region = ""  # « EU », « US »… (addon 1.7) : règle l'API Battle.net
         self.level = 1
         self.class_name = ""
         self.class_file = ""
@@ -64,7 +80,7 @@ class Character:
         self.xp = 0
         self.xp_max = 0
         self.rested_xp = 0
-        self.money = 0          # en cuivre
+        self.money = 0  # en cuivre
         self.zone = ""
         self.subzone = ""
         self.armor = 0
@@ -72,17 +88,11 @@ class Character:
         self.haste = 0
         self.mastery = 0
         self.versatility = 0
-        self.equipment = {}     # numéro d'emplacement -> objet équipé
-        self.played_total = 0   # /played, en secondes
+        self.equipment = {}  # numéro d'emplacement -> objet équipé
+        self.played_total = 0  # /played, en secondes
         self.played_level = 0
         self.played_updated = 0
-        self.stats = {
-            "strength": 0,
-            "agility": 0,
-            "stamina": 0,
-            "intellect": 0,
-            "spirit": 0
-        }
+        self.stats = {"strength": 0, "agility": 0, "stamina": 0, "intellect": 0, "spirit": 0}
 
     # ------------------------------------------------------------------ mise à jour
     def update_from_dict(self, data):

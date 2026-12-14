@@ -9,6 +9,7 @@ Personnages joueurs : race + sexe + personnalisation (options / choix de Battle.
   (CharComponentTextureSections) d'images aux tailles de ChrModelMaterial. L'équipement (items.py) ajoute ses
   propres couches et sous-maillages avant l'assemblage.
 """
+
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -50,13 +51,14 @@ def blend(dst, src, mode):
 @dataclass
 class Look:
     """Ce qu'il faut montrer, avant assemblage : modifié par la personnalisation puis par l'équipement."""
+
     chr_model: dict
     model: object
     skin: object
-    geosets: dict = field(default_factory=dict)          # groupe → valeur (groupe 0 : ensemble de valeurs)
-    layers: list = field(default_factory=list)           # (ordre, type de texture, masque de sections, mode, fid)
-    extra_models: list = field(default_factory=list)     # (numéro de modèle, {groupe: valeur} ou None)
-    attached: list = field(default_factory=list)         # (numéro de modèle, textures, id d'attache) : étape 4
+    geosets: dict = field(default_factory=dict)  # groupe → valeur (groupe 0 : ensemble de valeurs)
+    layers: list = field(default_factory=list)  # (ordre, type de texture, masque de sections, mode, fid)
+    extra_models: list = field(default_factory=list)  # (numéro de modèle, {groupe: valeur} ou None)
+    attached: list = field(default_factory=list)  # (numéro de modèle, textures, id d'attache) : étape 4
     hidden_groups: set = field(default_factory=set)
     caption: str = ""
 
@@ -104,8 +106,9 @@ class Characters:
         selected = []
         for opt, opt_choices in self.options(chr_model["ID"]):
             wanted = choices.get(opt["ID"])
-            pick = next((c for c in opt_choices if c["ID"] == wanted), None) or (opt_choices[0] if opt_choices
-                                                                                 else None)
+            pick = next((c for c in opt_choices if c["ID"] == wanted), None) or (
+                opt_choices[0] if opt_choices else None
+            )
             if pick:
                 selected.append(pick["ID"])
         self._apply_choices(look, set(selected))
@@ -118,13 +121,16 @@ class Characters:
         """PNJ « personnage » (CreatureDisplayInfoExtra) : modèle de race, personnalisation et équipement du PNJ,
         puis sa peau pré-composée par le jeu (« bake ») à la place de la peau recomposée ici."""
         from .items import Equipment
+
         extra = self.assets.table("CreatureDisplayInfoExtra").row(int(extra_id))
         if extra is None:
             raise CreatureError(f"apparence de PNJ {extra_id} absente de cette version")
         race, gender = int(extra["DisplayRaceID"]), int(extra["DisplaySexID"])
         try:
-            options = self.assets.rows_by("CreatureDisplayInfoOption", "CreatureDisplayInfoExtraID").get(int(extra_id), [])
-        except Exception:                               # table absente des versions sans personnalisation moderne
+            options = self.assets.rows_by("CreatureDisplayInfoOption", "CreatureDisplayInfoExtraID").get(
+                int(extra_id), []
+            )
+        except Exception:  # table absente des versions sans personnalisation moderne
             options = []
         choices = {r["ChrCustomizationOptionID"]: r["ChrCustomizationChoiceID"] for r in options}
         look = self.look(race, gender, choices, caption)
@@ -132,12 +138,15 @@ class Characters:
             slots = self.assets.rows_by("NPCModelItemSlotDisplayInfo", "NpcModelID").get(int(extra_id), [])
         except Exception:
             slots = []
-        items = [(self.NPC_SLOTS[r["ItemSlot"]], r["ItemDisplayInfoID"]) for r in slots
-                 if r["ItemDisplayInfoID"] and r["ItemSlot"] in self.NPC_SLOTS]
+        items = [
+            (self.NPC_SLOTS[r["ItemSlot"]], r["ItemDisplayInfoID"])
+            for r in slots
+            if r["ItemDisplayInfoID"] and r["ItemSlot"] in self.NPC_SLOTS
+        ]
         Equipment(self).apply(look, items, race, gender)
         bake = extra.get("HDBakeMaterialResourcesID") or extra.get("BakeMaterialResourcesID")
         files = self.material_files(bake) if bake else []
-        if files:                                       # la peau « cuite » contient déjà visage, corps et vêtements
+        if files:  # la peau « cuite » contient déjà visage, corps et vêtements
             look.layers = [layer for layer in look.layers if layer[1] != 1] + [(0, 1, FULL, 0, files[0])]
         return look
 
@@ -151,7 +160,7 @@ class Characters:
             rows = elements.get(choice, [])
             related = [r for r in rows if r["RelatedChrCustomizationChoiceID"] in selected]
             plain = [r for r in rows if not r["RelatedChrCustomizationChoiceID"]]
-            for el in plain + related:                  # les éléments liés à un autre choix passent par-dessus
+            for el in plain + related:  # les éléments liés à un autre choix passent par-dessus
                 if el["ChrCustomizationGeosetID"]:
                     g = geo.row(el["ChrCustomizationGeosetID"])
                     if g:
@@ -166,8 +175,15 @@ class Characters:
                         files = self.material_files(m["MaterialResourcesID"])
                         for layer in targets.get(m["ChrModelTextureTargetID"], []):
                             if files:
-                                look.layers.append((layer["Layer"], layer["TextureType"],
-                                                    layer["TextureSectionTypeBitMask"], layer["BlendMode"], files[0]))
+                                look.layers.append(
+                                    (
+                                        layer["Layer"],
+                                        layer["TextureType"],
+                                        layer["TextureSectionTypeBitMask"],
+                                        layer["BlendMode"],
+                                        files[0],
+                                    )
+                                )
 
     @staticmethod
     def _set_geoset(look, group, value):
@@ -188,12 +204,16 @@ class Characters:
     def compose(self, look):
         """{type de texture: (largeur, hauteur, RGBA)} : couches empilées dans leurs sections."""
         from PIL import Image
+
         layout = look.chr_model["CharComponentTextureLayoutID"]
-        sizes = {m["TextureType"]: (m["Width"], m["Height"])
-                 for m in self.assets.rows_by("ChrModelMaterial", "CharComponentTextureLayoutsID").get(layout, [])}
-        sections = {s["SectionType"]: (s["X"], s["Y"], s["Width"], s["Height"])
-                    for s in self.assets.rows_by("CharComponentTextureSections",
-                                                 "CharComponentTextureLayoutID").get(layout, [])}
+        sizes = {
+            m["TextureType"]: (m["Width"], m["Height"])
+            for m in self.assets.rows_by("ChrModelMaterial", "CharComponentTextureLayoutsID").get(layout, [])
+        }
+        sections = {
+            s["SectionType"]: (s["X"], s["Y"], s["Width"], s["Height"])
+            for s in self.assets.rows_by("CharComponentTextureSections", "CharComponentTextureLayoutID").get(layout, [])
+        }
         canvases = {}
         for _order, kind, mask, mode, fid in sorted(look.layers, key=lambda layer: layer[0]):
             if kind not in sizes:
@@ -211,8 +231,8 @@ class Characters:
             if image.size != (rw, rh):
                 image = image.resize((rw, rh), Image.BILINEAR)
             src = np.asarray(image, np.float32) / 255.0
-            dst = canvas[y:y + rh, x:x + rw]
-            canvas[y:y + rh, x:x + rw] = blend(dst, src, mode)
+            dst = canvas[y : y + rh, x : x + rw]
+            canvas[y : y + rh, x : x + rw] = blend(dst, src, mode)
         out = {}
         for kind, canvas in canvases.items():
             pixels = (np.clip(canvas, 0, 1) * 255).astype(np.uint8)
@@ -242,7 +262,7 @@ class Characters:
         out = set()
         for group, variants in groups.items():
             if group == 0:
-                if body:                                 # groupe 0 caché (casque) : corps sans cheveux
+                if body:  # groupe 0 caché (casque) : corps sans cheveux
                     wanted = {0} if 0 in look.hidden_groups else look.geosets.get(0, {0})
                     out |= {v for v in wanted if v in variants}
                 continue
@@ -257,6 +277,7 @@ class Characters:
         """Scène finale : corps, modèles ajoutés (personnalisation, pièces d'équipement « collections ») et objets
         accrochés aux points d'attache (casque, épaulières, armes), liés aux os pour suivre les animations."""
         from .anim import Skeleton
+
         composed = self.compose(look)
         ready = {("chr", kind): value for kind, value in composed.items()}
         textures = {kind: ("chr", kind) for kind in composed}
@@ -264,7 +285,7 @@ class Characters:
         scene = build_scene(look.model, look.skin, textures, shown, self.assets, look.caption, ready)
         for entry in look.extra_models:
             fid, groups = entry[0], entry[1]
-            extra_textures = {**textures, **(entry[2] if len(entry) > 2 else {})}   # clés : numéros (pas des noms)
+            extra_textures = {**textures, **(entry[2] if len(entry) > 2 else {})}  # clés : numéros (pas des noms)
             try:
                 extra = self.assets.model(fid)
                 extra_skin = self.assets.skin(extra.skin_ids[0])

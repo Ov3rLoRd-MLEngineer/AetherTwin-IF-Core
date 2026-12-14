@@ -9,6 +9,7 @@ Données de SimulationCraft (GPL-3.0, https://github.com/simulationcraft/simc) l
 Rien n'est livré dans le dépôt : les fichiers sont téléchargés à la demande dans `cache/simc/` et la source est
 toujours citée dans les réponses (voir THIRD_PARTY.md).
 """
+
 import json
 import os
 import re
@@ -23,31 +24,68 @@ RAW = "https://raw.githubusercontent.com/simulationcraft/simc/{branch}/{path}"
 REPO = "https://github.com/simulationcraft/simc"
 LICENSE = "GPL-3.0"
 MAX_BYTES = 64 * 1024 * 1024
-MAX_AGE = 7 * 24 * 3600              # une semaine : les listes changent souvent pendant une saison
+MAX_AGE = 7 * 24 * 3600  # une semaine : les listes changent souvent pendant une saison
 
 SPELLS_FILE = "engine/dbc/generated/sc_spell_data.inc"
 ITEMS_FILE = "engine/dbc/generated/item_data.inc"
 APL_DIR = "ActionPriorityLists/default/"
 
 # classe du jeu (classFile de l'addon) -> préfixe des fichiers de SimulationCraft
-CLASS_TOKENS = {"WARRIOR": "warrior", "PALADIN": "paladin", "HUNTER": "hunter", "ROGUE": "rogue",
-                "PRIEST": "priest", "DEATHKNIGHT": "deathknight", "SHAMAN": "shaman", "MAGE": "mage",
-                "WARLOCK": "warlock", "MONK": "monk", "DRUID": "druid", "DEMONHUNTER": "demonhunter",
-                "EVOKER": "evoker"}
+CLASS_TOKENS = {
+    "WARRIOR": "warrior",
+    "PALADIN": "paladin",
+    "HUNTER": "hunter",
+    "ROGUE": "rogue",
+    "PRIEST": "priest",
+    "DEATHKNIGHT": "deathknight",
+    "SHAMAN": "shaman",
+    "MAGE": "mage",
+    "WARLOCK": "warlock",
+    "MONK": "monk",
+    "DRUID": "druid",
+    "DEMONHUNTER": "demonhunter",
+    "EVOKER": "evoker",
+}
 
-CLASS_FR = {"guerrier": "WARRIOR", "paladin": "PALADIN", "chasseur": "HUNTER", "voleur": "ROGUE",
-            "pretre": "PRIEST", "chevalier de la mort": "DEATHKNIGHT", "chaman": "SHAMAN", "mage": "MAGE",
-            "demoniste": "WARLOCK", "moine": "MONK", "druide": "DRUID", "chasseur de demons": "DEMONHUNTER",
-            "evocateur": "EVOKER"}
+CLASS_FR = {
+    "guerrier": "WARRIOR",
+    "paladin": "PALADIN",
+    "chasseur": "HUNTER",
+    "voleur": "ROGUE",
+    "pretre": "PRIEST",
+    "chevalier de la mort": "DEATHKNIGHT",
+    "chaman": "SHAMAN",
+    "mage": "MAGE",
+    "demoniste": "WARLOCK",
+    "moine": "MONK",
+    "druide": "DRUID",
+    "chasseur de demons": "DEMONHUNTER",
+    "evocateur": "EVOKER",
+}
 # actions de SimulationCraft qui ne sont pas des sorts
-GENERIC = {"call_action_list": "appelle la liste", "run_action_list": "passe à la liste", "variable": "variable",
-           "use_item": "utiliser l'objet", "use_items": "utiliser les objets à effet", "potion": "potion",
-           "snapshot_stats": "relevé des statistiques (simulation)", "invoke_external_buff": "renfort d'un allié",
-           "auto_attack": "attaque automatique", "wait": "attendre", "pool_resource": "garder la ressource",
-           "cancel_buff": "annuler l'effet", "flask": "flacon", "food": "nourriture", "augmentation": "rune",
-           "retarget_auto_attack": "changer la cible de l'attaque automatique", "start_moving": "se déplacer",
-           "stop_moving": "s'arrêter", "cancel_action": "interrompre l'action", "sequence": "suite d'actions",
-           "retarget": "changer de cible"}
+GENERIC = {
+    "call_action_list": "appelle la liste",
+    "run_action_list": "passe à la liste",
+    "variable": "variable",
+    "use_item": "utiliser l'objet",
+    "use_items": "utiliser les objets à effet",
+    "potion": "potion",
+    "snapshot_stats": "relevé des statistiques (simulation)",
+    "invoke_external_buff": "renfort d'un allié",
+    "auto_attack": "attaque automatique",
+    "wait": "attendre",
+    "pool_resource": "garder la ressource",
+    "cancel_buff": "annuler l'effet",
+    "flask": "flacon",
+    "food": "nourriture",
+    "augmentation": "rune",
+    "retarget_auto_attack": "changer la cible de l'attaque automatique",
+    "start_moving": "se déplacer",
+    "stop_moving": "s'arrêter",
+    "cancel_action": "interrompre l'action",
+    "sequence": "suite d'actions",
+    "retarget": "changer de cible",
+}
 
 _ENTRY = re.compile(r'^\s*\{\s*"((?:[^"\\]|\\.)*)"\s*,\s*(\d+)\s*,', re.M)
 _BUILD = re.compile(r"wow build level ([\d.]+)")
@@ -86,7 +124,7 @@ def fetch(path, cache_dir=CACHE, download=_download, refresh=False, branch=BRANC
     try:
         text = download(url)
     except Exception:
-        if os.path.isfile(local):                       # hors ligne : l'ancienne copie, signalée comme telle
+        if os.path.isfile(local):  # hors ligne : l'ancienne copie, signalée comme telle
             with open(local, encoding="utf-8") as f:
                 return f.read(), dict(meta, stale=True)
         raise
@@ -143,7 +181,7 @@ def parse_apl(text):
         if not m:
             continue
         name = m.group(1) or "default"
-        if not m.group(2):                       # « = » remet la liste à zéro
+        if not m.group(2):  # « = » remet la liste à zéro
             lists[name] = []
         for part in [p for p in m.group(4).split("/") if p] if m.group(2) else [m.group(4)]:
             bits = part.split(",")
@@ -151,8 +189,12 @@ def parse_apl(text):
             for opt in bits[1:]:
                 key, _, value = opt.partition("=")
                 options[key.strip()] = value.strip()
-            entry = {"action": bits[0].strip(), "options": options, "condition": options.pop("if", ""),
-                     "comment": " ".join(comment)}
+            entry = {
+                "action": bits[0].strip(),
+                "options": options,
+                "condition": options.pop("if", ""),
+                "comment": " ".join(comment),
+            }
             lists.setdefault(name, []).append(entry)
         comment = []
     return lists
@@ -175,13 +217,14 @@ def english_names(kind="spell", cache_dir=CACHE, download=_download):
     """(build, {numéro: nom anglais}, informations) pour « spell » ou « item »."""
     text, meta = fetch(SPELLS_FILE if kind == "spell" else ITEMS_FILE, cache_dir, download)
     build, names = parse_names(text)
-    if kind == "item":               # le fichier des objets ne porte pas le build : celui des sorts fait foi
+    if kind == "item":  # le fichier des objets ne porte pas le build : celui des sorts fait foi
         build = parse_names(fetch(SPELLS_FILE, cache_dir, download)[0][:500])[0]
     return build, names, meta
 
 
 def _plain(text):
     import unicodedata
+
     text = unicodedata.normalize("NFKD", str(text or "")).lower()
     return " ".join("".join(c for c in text if not unicodedata.combining(c)).replace("-", " ").split())
 
@@ -200,6 +243,7 @@ def class_token(value):
 def spec_token(value):
     """« Givre », « frost », « maîtrise des bêtes », « beast mastery » -> jeton de SimulationCraft."""
     from simc import SPEC_FR
+
     plain = _plain(value)
     for fr, token in SPEC_FR.items():
         if _plain(fr) == plain:
@@ -238,8 +282,10 @@ def rotation(class_file, spec, cache_dir=CACHE, download=_download, refresh=Fals
         text, meta = fetch(APL_DIR + name, cache_dir, download, refresh=refresh)
     except urllib.error.HTTPError as e:
         if e.code == 404:
-            raise FileNotFoundError(f"pas de liste d'actions par défaut {name} : SimulationCraft ne simule pas "
-                                    "cette spécialisation (souvent un soigneur)") from None
+            raise FileNotFoundError(
+                f"pas de liste d'actions par défaut {name} : SimulationCraft ne simule pas "
+                "cette spécialisation (souvent un soigneur)"
+            ) from None
         raise
     lists = parse_apl(text)
     return {"file": name, "lists": {n: lists[n] for n in ordered_lists(lists)}, "source": meta}

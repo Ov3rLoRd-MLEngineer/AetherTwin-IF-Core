@@ -11,14 +11,25 @@ sur Retail), pas de vol ; à la place : Camping et Héritage (« Legacy »). Rai
 Forever. Questie (base de quêtes) a une version Forever : l'addon HermesAssistant s'en sert s'il est installé.
 Classic Era (SoD, Hardcore compris) et TBC : ni hauts faits ni collections (arrivés avec WotLK puis MoP).
 """
+
 import os
 
 import gameversion
 
 # dossier de version du jeu -> version suivie par l'appli
-FOLDERS = {"_retail_": "retail", "_ptr_": "retail", "_xptr_": "retail", "_beta_": "retail", "_forever_": "forever",
-           "_classic_": "mists", "_classic_ptr_": "mists", "_classic_beta_": "mists",
-           "_anniversary_": "tbc", "_classic_era_": "classic", "_classic_era_ptr_": "classic"}
+FOLDERS = {
+    "_retail_": "retail",
+    "_ptr_": "retail",
+    "_xptr_": "retail",
+    "_beta_": "retail",
+    "_forever_": "forever",
+    "_classic_": "mists",
+    "_classic_ptr_": "mists",
+    "_classic_beta_": "mists",
+    "_anniversary_": "tbc",
+    "_classic_era_": "classic",
+    "_classic_era_ptr_": "classic",
+}
 _MODERN_ABSENT = {"mythicplus", "delves", "vault", "housing", "raidbots", "hero_talents"}
 ABSENT = {
     "retail": set(),
@@ -27,8 +38,13 @@ ABSENT = {
     "tbc": _MODERN_ABSENT | {"warband", "achievements", "collections"},
     "classic": _MODERN_ABSENT | {"warband", "achievements", "collections"},
 }
-LABELS = {"retail": "Retail", "forever": "WoW Forever", "mists": "MoP Classic", "tbc": "TBC Anniversary",
-          "classic": "Classic Era"}
+LABELS = {
+    "retail": "Retail",
+    "forever": "WoW Forever",
+    "mists": "MoP Classic",
+    "tbc": "TBC Anniversary",
+    "classic": "Classic Era",
+}
 MAX_LEVEL = {"forever": 60, "classic": 60, "tbc": 70, "mists": 90}
 # onglet -> fonction du jeu dont il dépend (caché si elle n'existe pas)
 TAB_NEEDS = {"Hauts Faits": "achievements", "Collections du bataillon": "collections"}
@@ -46,6 +62,7 @@ def current_folder():
     if _current["folder"]:
         return _current["folder"]
     from config import WoWConfig
+
     return os.path.basename(os.path.normpath(WoWConfig.WOW_PATH or "")).lower()
 
 
@@ -55,6 +72,7 @@ def flavor(game_path=None):
         return FOLDERS[_current["folder"]]
     if game_path is None:
         from config import WoWConfig
+
         game_path = WoWConfig.WOW_PATH
     folder = os.path.basename(os.path.normpath(game_path or "")).lower()
     return FOLDERS.get(folder) or gameversion.flavor(game_path)
@@ -89,6 +107,7 @@ def version_note(game_path=None):
     """« Version du jeu : Retail 12.1.5.70961. » : ajouté à chaque question à l'assistant, qui sinon devine."""
     if game_path is None:
         from config import WoWConfig
+
         game_path = WoWConfig.WOW_PATH
     build = gameversion.build_info(game_path).get("version", "")
     return f"Version du jeu : {label(game_path)}" + (f" {build}." if build else " (numéro de version inconnu).")
@@ -98,10 +117,14 @@ def coach_note(game_path=None):
     """Phrase ajoutée au contexte de l'assistant : la version change les conseils (pas de M+ sur Forever...)."""
     f = flavor(game_path)
     if f == "forever":
-        return ("Le joueur est sur WoW Forever (niveau maximum 60, pas de Mythique+, de Gouffres, de Grande Chambre "
-                "forte, de logis ni de vol ; Camping et Héritage existent) : ne conseille que ce qui existe "
-                "sur Forever.")
+        return (
+            "Le joueur est sur WoW Forever (niveau maximum 60, pas de Mythique+, de Gouffres, de Grande Chambre "
+            "forte, de logis ni de vol ; Camping et Héritage existent) : ne conseille que ce qui existe "
+            "sur Forever."
+        )
     if f in ("classic", "tbc", "mists"):
-        return (f"Le joueur est sur {LABELS[f]} (niveau maximum {MAX_LEVEL[f]}) : ne conseille que ce qui existe "
-                "dans cette version.")
+        return (
+            f"Le joueur est sur {LABELS[f]} (niveau maximum {MAX_LEVEL[f]}) : ne conseille que ce qui existe "
+            "dans cette version."
+        )
     return ""

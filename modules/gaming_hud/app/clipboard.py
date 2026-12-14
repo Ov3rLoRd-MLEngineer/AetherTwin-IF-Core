@@ -3,18 +3,20 @@ Presse-papier texte (Ctrl+C / Ctrl+V / Ctrl+X des champs de saisie).
 Windows : API Win32 via ctypes (aucune dépendance). Ailleurs, ou en cas d'erreur : tampon interne à l'appli,
 pour que copier/coller fonctionne au moins entre les champs de WoW Assistant.
 """
+
 import sys
 import time
 
 IS_WINDOWS = sys.platform.startswith("win")
 _CF_UNICODETEXT = 13
 _GMEM_MOVEABLE = 0x0002
-_local = ""            # repli : dernier texte copié dans l'appli
+_local = ""  # repli : dernier texte copié dans l'appli
 
 
 def _api():
     import ctypes
     from ctypes import wintypes
+
     user32, kernel32 = ctypes.windll.user32, ctypes.windll.kernel32
     # types explicites : sans eux, les poignées 64 bits seraient tronquées
     user32.OpenClipboard.argtypes = [wintypes.HWND]
@@ -92,7 +94,7 @@ def set_text(text):
             if not user32.SetClipboardData(_CF_UNICODETEXT, handle):
                 kernel32.GlobalFree(handle)
                 return False
-            return True                 # le système possède désormais le bloc mémoire
+            return True  # le système possède désormais le bloc mémoire
         finally:
             user32.CloseClipboard()
     except Exception:

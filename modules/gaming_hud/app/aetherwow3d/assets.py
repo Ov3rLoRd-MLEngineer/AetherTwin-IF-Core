@@ -3,11 +3,13 @@ Accès aux fichiers d'une version du jeu installé : modèles, découpages, text
 Tout est lu dans l'installation locale (lecture seule) ; seules les définitions de tables et la liste des fichiers
 viennent de la communauté (téléchargées une fois dans le cache, voir THIRD_PARTY.md).
 """
+
 import os
 import threading
 from collections import OrderedDict
 
 import casc_local
+
 from .db2 import Database
 from .listfile import Listfile
 from .m2 import Model, Skin

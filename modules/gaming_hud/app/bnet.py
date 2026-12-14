@@ -11,6 +11,7 @@ Identifiants : un « client » gratuit créé sur https://develop.battle.net (co
 saisis dans l'onglet Hôtel des ventes, gardés dans settings.json sur ce PC. Lecture seule, rien n'est envoyé au jeu.
 Chaque réponse est mise en cache dans cache/bnet/ (prix : 1 h ; images : 7 jours).
 """
+
 import base64
 import json
 import os
@@ -100,14 +101,18 @@ class BattleNet:
             if not self.configured():
                 raise BnetError("identifiants Battle.net non renseignés")
             auth = base64.b64encode(f"{self._cfg('client_id')}:{self._cfg('client_secret')}".encode()).decode()
-            request = urllib.request.Request(TOKEN_URL, data=b"grant_type=client_credentials", method="POST",
-                                             headers={"Authorization": "Basic " + auth,
-                                                      "Content-Type": "application/x-www-form-urlencoded"})
+            request = urllib.request.Request(
+                TOKEN_URL,
+                data=b"grant_type=client_credentials",
+                method="POST",
+                headers={"Authorization": "Basic " + auth, "Content-Type": "application/x-www-form-urlencoded"},
+            )
             try:
                 data = json.loads(self._open(request).decode("utf-8"))
             except urllib.error.HTTPError as e:
-                raise BnetError("identifiants refusés par Battle.net" if e.code in (400, 401)
-                                else f"Battle.net : erreur {e.code}") from e
+                raise BnetError(
+                    "identifiants refusés par Battle.net" if e.code in (400, 401) else f"Battle.net : erreur {e.code}"
+                ) from e
             except (urllib.error.URLError, OSError, ValueError) as e:
                 raise BnetError(f"Battle.net injoignable : {e}") from e
             self._token = str(data.get("access_token", ""))
@@ -131,8 +136,9 @@ class BattleNet:
         if self._fresh(cache, max_age):
             with open(cache, encoding="utf-8") as f:
                 return json.load(f)
-        request = urllib.request.Request(url, headers={"Authorization": "Bearer " + self.token(),
-                                                       "User-Agent": "WoWAssistant/1.8"})
+        request = urllib.request.Request(
+            url, headers={"Authorization": "Bearer " + self.token(), "User-Agent": "WoWAssistant/1.8"}
+        )
         try:
             data = json.loads(self._open(request).decode("utf-8"))
         except urllib.error.HTTPError as e:
@@ -143,7 +149,8 @@ class BattleNet:
         except (urllib.error.URLError, OSError, ValueError) as e:
             raise BnetError(f"Battle.net injoignable : {e}") from e
         from atomic_io import write_atomic
-        write_atomic(cache, json.dumps(data))      # plusieurs fils peuvent demander la même chose
+
+        write_atomic(cache, json.dumps(data))  # plusieurs fils peuvent demander la même chose
         return data
 
     def download(self, url, key, max_age=WEEK):
@@ -161,6 +168,7 @@ class BattleNet:
         except (urllib.error.URLError, OSError) as e:
             raise BnetError(f"image injoignable : {e}") from e
         from atomic_io import write_atomic
+
         if not write_atomic(path, body) and not os.path.isfile(path):
             raise BnetError("image non enregistrée (fichier occupé)")
         return path
@@ -170,8 +178,14 @@ class BattleNet:
         """Royaume (slug, id du royaume connecté) d'après son nom tel que le jeu l'affiche."""
         index = self.get("/data/wow/realm/index", namespace, max_age=WEEK)
         wanted = realm_slug(realm_name)
-        slug = next((r.get("slug") for r in index.get("realms", [])
-                     if r.get("slug") == wanted or str(r.get("name", "")).lower() == realm_name.lower()), wanted)
+        slug = next(
+            (
+                r.get("slug")
+                for r in index.get("realms", [])
+                if r.get("slug") == wanted or str(r.get("name", "")).lower() == realm_name.lower()
+            ),
+            wanted,
+        )
         detail = self.get(f"/data/wow/realm/{slug}", namespace, max_age=WEEK)
         href = str((detail.get("connected_realm") or {}).get("href", ""))
         match = re.search(r"/connected-realm/(\d+)", href)
@@ -230,6 +244,7 @@ class BattleNet:
     def pet_icon_name(self, species_id):
         """Nom du fichier d'icône de l'espèce (« inv_pet_… »), lu dans sa fiche Battle.net."""
         import re as re_mod
+
         pet = self.get(f"/data/wow/pet/{int(species_id)}", "static", max_age=WEEK * 4)
         match = re_mod.search(r"/icons/\d+/([A-Za-z0-9_\-]+)\.(?:jpg|png)", json.dumps(pet))
         if not match:
@@ -253,9 +268,15 @@ class BattleNet:
             items = [i for i in appearance.get("items") or [] if isinstance(i, dict) and i.get("id")]
             if items:
                 slot = appearance.get("slot") or {}
-                pieces.append({"item": int(items[0]["id"]), "name": items[0].get("name", ""),
-                               "slot": slot.get("name", ""), "slotType": slot.get("type", ""),
-                               "display": appearance.get("item_display_info_id")})
+                pieces.append(
+                    {
+                        "item": int(items[0]["id"]),
+                        "name": items[0].get("name", ""),
+                        "slot": slot.get("name", ""),
+                        "slotType": slot.get("type", ""),
+                        "display": appearance.get("item_display_info_id"),
+                    }
+                )
         if not pieces:
             raise BnetError("aucune pièce connue pour cet ensemble")
         return pieces
@@ -273,8 +294,9 @@ class BattleNet:
             raise BnetError("royaume connecté introuvable")
         data = self.get(f"/data/wow/connected-realm/{connected}/auctions", "dynamic", max_age=HOUR)
         # « buyout » est le prix du lot entier : ramené à l'unité
-        return self._summaries(data, lambda a: (a["buyout"] // max(1, int(a.get("quantity", 1))) if a.get("buyout")
-                                                else a.get("unit_price")))
+        return self._summaries(
+            data, lambda a: a["buyout"] // max(1, int(a.get("quantity", 1))) if a.get("buyout") else a.get("unit_price")
+        )
 
     def classic_auctions(self, realm_name, flavor, faction=""):
         """{item_id: résumé} de l'hôtel des ventes d'un royaume Classic. Battle.net range ces royaumes dans
@@ -300,8 +322,10 @@ class BattleNet:
             if house is None:
                 raise BnetError("aucun hôtel des ventes pour ce royaume")
             data = self.get(f"/data/wow/connected-realm/{connected}/auctions/{house}", namespace, max_age=HOUR)
-            return self._summaries(data, lambda a: (a["buyout"] // max(1, int(a.get("quantity", 1)))
-                                                    if a.get("buyout") else a.get("unit_price")))
+            return self._summaries(
+                data,
+                lambda a: a["buyout"] // max(1, int(a.get("quantity", 1))) if a.get("buyout") else a.get("unit_price"),
+            )
         raise error or BnetError("royaume introuvable sur Battle.net")
 
     @staticmethod

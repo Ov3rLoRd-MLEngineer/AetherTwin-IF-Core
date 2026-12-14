@@ -9,6 +9,7 @@ Format de recipes.json :
    "materials": [{"item_id": 12345, "name": "Nom de l'objet", "quantity": 2}]}
 ]}
 """
+
 import json
 import os
 
@@ -19,7 +20,7 @@ class CraftSystem:
     def __init__(self):
         self.professions = {}
         self.recipes = []
-        self.db_recipes = {}      # métier -> toutes ses recettes lues dans les tables du jeu (versions Classic)
+        self.db_recipes = {}  # métier -> toutes ses recettes lues dans les tables du jeu (versions Classic)
         self.db_folder = ""
 
     # ------------------------------------------------------------------ métiers
@@ -44,9 +45,7 @@ class CraftSystem:
         return changed
 
     def add_profession(self, profession_name, level=1):
-        self.professions[profession_name] = {
-            "level": level, "max_level": 0, "recipes_known": [], "skills": {}
-        }
+        self.professions[profession_name] = {"level": level, "max_level": 0, "recipes_known": [], "skills": {}}
 
     def get_profession_info(self, profession_name):
         return self.professions.get(profession_name, None)
@@ -61,27 +60,34 @@ class CraftSystem:
         if not path or not os.path.exists(path):
             return 0
         try:
-            with open(path, "r", encoding="utf-8") as f:
+            with open(path, encoding="utf-8") as f:
                 data = json.load(f)
         except (OSError, ValueError) as e:
             print(f"recipes.json illisible : {e}")
             return 0
         self.recipes = []
         for r in data.get("recipes", []):
-            self.add_recipe(r.get("id"), r.get("name", ""), r.get("profession", ""),
-                            r.get("required_level", 1), r.get("materials", []))
+            self.add_recipe(
+                r.get("id"),
+                r.get("name", ""),
+                r.get("profession", ""),
+                r.get("required_level", 1),
+                r.get("materials", []),
+            )
         return len(self.recipes)
 
     def add_recipe(self, recipe_id, name, profession, required_level=1, materials=None, source="file"):
-        self.recipes.append({
-            "id": recipe_id,
-            "name": name,
-            "profession": profession,
-            "required_level": required_level,
-            "materials": materials or [],
-            "crafted": False,
-            "source": source,
-        })
+        self.recipes.append(
+            {
+                "id": recipe_id,
+                "name": name,
+                "profession": profession,
+                "required_level": required_level,
+                "materials": materials or [],
+                "crafted": False,
+                "source": source,
+            }
+        )
 
     def load_game_recipes(self, recipes):
         """Recettes lues en jeu (fenêtre de métier ouverte) : remplacent les précédentes du jeu,
@@ -94,14 +100,23 @@ class CraftSystem:
                 for m in recipe.get("mats", []):
                     ids = m.get("ids", [])
                     if ids:
-                        materials.append({"item_id": ids[0], "item_ids": ids,
-                                          "name": m.get("name", ""), "quantity": m.get("quantity", 1)})
+                        materials.append(
+                            {
+                                "item_id": ids[0],
+                                "item_ids": ids,
+                                "name": m.get("name", ""),
+                                "quantity": m.get("quantity", 1),
+                            }
+                        )
                 self.add_recipe(recipe.get("id"), recipe.get("name", ""), profession, 0, materials, source="game")
-                if recipe.get("out"):                   # objet fabriqué (addon 1.11) : rentabilité
+                if recipe.get("out"):  # objet fabriqué (addon 1.11) : rentabilité
                     self.recipes[-1].update(out=recipe["out"], outQty=recipe.get("outQty", 1))
                 # apprise ou non (Retail liste tout le métier), catégorie de la fenêtre du jeu, icône
-                self.recipes[-1].update(learned=recipe.get("learned", True) is not False,
-                                        category=str(recipe.get("cat", "") or ""), icon=recipe.get("icon", 0) or 0)
+                self.recipes[-1].update(
+                    learned=recipe.get("learned", True) is not False,
+                    category=str(recipe.get("cat", "") or ""),
+                    icon=recipe.get("icon", 0) or 0,
+                )
         after = [r for r in self.recipes if r.get("source") == "game"]
         return before != after
 
@@ -117,13 +132,12 @@ class CraftSystem:
         found = [r for r in self.recipes if r["profession"] == profession_name]
         if not found:
             low = profession_name.lower()
-            found = [r for r in self.recipes
-                     if r["profession"].lower() in low or low in r["profession"].lower()]
+            found = [r for r in self.recipes if r["profession"].lower() in low or low in r["profession"].lower()]
         table = self.db_recipes.get(profession_name)
         if not table:
             return found
         by_id = {r["id"]: r for r in table}
-        for recipe in found:                     # recette lue en jeu sans catégorie : palier du maître de métier
+        for recipe in found:  # recette lue en jeu sans catégorie : palier du maître de métier
             if not recipe.get("category") and recipe.get("id") in by_id:
                 recipe["category"] = by_id[recipe["id"]]["category"]
         names = {r["name"] for r in found}
@@ -142,8 +156,7 @@ class CraftSystem:
         Utilise le niveau du métier si on le connaît, sinon le niveau du joueur."""
         info = self.professions.get(profession_name)
         level = info["level"] if info and info.get("level") else player_level
-        return [r for r in self.recipes
-                if r["profession"] == profession_name and r["required_level"] <= level]
+        return [r for r in self.recipes if r["profession"] == profession_name and r["required_level"] <= level]
 
     # ------------------------------------------------------------------ fabricable ?
     @staticmethod
@@ -181,7 +194,7 @@ class CraftSystem:
         for recipe in self.recipes:
             if profession_name and recipe["profession"] != profession_name:
                 continue
-            if recipe.get("learned") is False:          # recette du métier pas encore apprise
+            if recipe.get("learned") is False:  # recette du métier pas encore apprise
                 continue
             info = self.professions.get(recipe["profession"])
             level = info["level"] if info and info.get("level") else player_level

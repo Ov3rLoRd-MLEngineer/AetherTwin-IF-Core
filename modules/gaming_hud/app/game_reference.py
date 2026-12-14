@@ -10,6 +10,7 @@ Base de référence du jeu et lexique français/anglais, pour des réponses vér
 
 Chaque résultat dit d'où il vient (table, version, build de SimulationCraft). Index des noms en cache par version.
 """
+
 import gzip
 import json
 import os
@@ -29,7 +30,7 @@ KINDS = {
     "achievement": ("Achievement", "Title_lang"),
     "currency": ("CurrencyTypes", "Name_lang"),
 }
-ENGLISH = ("spell", "item")              # genres dont SimulationCraft donne les noms anglais
+ENGLISH = ("spell", "item")  # genres dont SimulationCraft donne les noms anglais
 
 
 def norm(text):
@@ -64,6 +65,7 @@ class Reference:
     def _assets(self):
         if self._assets_factory is None:
             from aetherwow3d.assets import Assets
+
             return Assets(os.path.dirname(os.path.normpath(self.game_path)), self.folder, ASSETS_CACHE)
         return self._assets_factory(os.path.dirname(os.path.normpath(self.game_path)), self.folder)
 
@@ -105,9 +107,10 @@ class Reference:
                     build, names = self._english(kind)
                 else:
                     import simc_data
+
                     build, names, _meta = simc_data.english_names(kind)
                 self._en[kind], self._en_build[kind] = names or {}, build
-            except Exception as e:               # hors ligne : les noms français restent
+            except Exception as e:  # hors ligne : les noms français restent
                 self._en[kind], self._en_build[kind] = {}, ""
                 self._en_error[kind] = f"{type(e).__name__}: {e}"
         return self._en[kind]
@@ -125,8 +128,10 @@ class Reference:
             if self._en.get(kind):
                 out["en"] = f"SimulationCraft (GPL-3.0), données générées pour le build {build or 'inconnu'}"
                 if build and build != self.version:
-                    out["attention"] = (f"noms anglais du build {build}, jeu installé en {self.version} : un nom "
-                                        "récent peut manquer ou avoir changé")
+                    out["attention"] = (
+                        f"noms anglais du build {build}, jeu installé en {self.version} : un nom "
+                        "récent peut manquer ou avoir changé"
+                    )
             else:
                 out["en"] = "indisponible" + (f" ({self._en_error[kind]})" if kind in self._en_error else "")
         return out
@@ -160,8 +165,11 @@ class Reference:
         # exact, puis début de nom, puis ailleurs ; à égalité, les numéros connus de SimulationCraft (sorts des
         # joueurs, équipement) avant les effets internes qui portent le même nom
         hits = sorted(scored, key=lambda i: (scored[i], i not in en, len(fr.get(i) or en.get(i) or ""), i))
-        return {"found": len(hits), "results": [self._entry(kind, i) for i in hits[:limit]],
-                "sources": self.sources(kind)}
+        return {
+            "found": len(hits),
+            "results": [self._entry(kind, i) for i in hits[:limit]],
+            "sources": self.sources(kind),
+        }
 
     def translate(self, term, limit=10):
         """Lexique : le terme (français ou anglais) dans l'autre langue, pour les sorts et les objets."""
@@ -169,14 +177,24 @@ class Reference:
         for kind in ENGLISH:
             res = self.search(kind, term, 100)
             rows = res["results"] if "results" in res else ([res["result"]] if res.get("found") else [])
-            pairs = {}                           # un même couple de noms pour plusieurs numéros : une seule ligne
+            pairs = {}  # un même couple de noms pour plusieurs numéros : une seule ligne
             for r in rows:
                 if r["fr"] and r["en"]:
                     pairs.setdefault((r["fr"], r["en"]), []).append(r["id"])
             if pairs:
-                out[kind] = {"results": [{"fr": fr, "en": en, "ids": ids[:10], "count": len(ids)}
-                                         for (fr, en), ids in list(pairs.items())[:limit]],
-                             "sources": res["sources"]}
-        note = "" if out else ("aucun couple français/anglais : les noms anglais ne couvrent que les sorts et "
-                               "l'équipement connus de SimulationCraft (pas les objets courants ni les quêtes)")
+                out[kind] = {
+                    "results": [
+                        {"fr": fr, "en": en, "ids": ids[:10], "count": len(ids)}
+                        for (fr, en), ids in list(pairs.items())[:limit]
+                    ],
+                    "sources": res["sources"],
+                }
+        note = (
+            ""
+            if out
+            else (
+                "aucun couple français/anglais : les noms anglais ne couvrent que les sorts et "
+                "l'équipement connus de SimulationCraft (pas les objets courants ni les quêtes)"
+            )
+        )
         return {"found": sum(len(v["results"]) for v in out.values()), "kinds": out, "note": note}

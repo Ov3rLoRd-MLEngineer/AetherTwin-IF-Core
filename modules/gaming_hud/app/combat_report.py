@@ -10,6 +10,7 @@ membres du groupe : jamais dans le dépôt).
 Par groupe (le joueur et les membres de son groupe / raid) : dégâts et soins (par seconde), dégâts subis,
 interruptions, dissipations, morts avec les derniers coups reçus, et ce qui a fait le plus mal au joueur.
 """
+
 import json
 import os
 import re
@@ -18,15 +19,30 @@ import time
 
 from bestiary import _advanced, _flags, _int
 
-REPORTS_PATH = os.path.join(os.environ.get("APPDATA") or os.path.expanduser("~"), "WoWAssistant",
-                            "combat_reports.json")
+REPORTS_PATH = os.path.join(os.environ.get("APPDATA") or os.path.expanduser("~"), "WoWAssistant", "combat_reports.json")
 MAX_REPORTS = 40
 MINE, PARTY, RAID, TYPE_PLAYER = 0x1, 0x2, 0x4, 0x400
-DAMAGE = ("SPELL_DAMAGE", "SPELL_PERIODIC_DAMAGE", "RANGE_DAMAGE", "SWING_DAMAGE", "SPELL_BUILDING_DAMAGE",
-          "DAMAGE_SPLIT")
+DAMAGE = (
+    "SPELL_DAMAGE",
+    "SPELL_PERIODIC_DAMAGE",
+    "RANGE_DAMAGE",
+    "SWING_DAMAGE",
+    "SPELL_BUILDING_DAMAGE",
+    "DAMAGE_SPLIT",
+)
 HEAL = ("SPELL_HEAL", "SPELL_PERIODIC_HEAL")
-DIFFICULTIES = {1: "Normal", 2: "Héroïque", 8: "Mythique+", 14: "Normal", 15: "Héroïque", 16: "Mythique",
-                17: "Recherche de raid", 23: "Mythique", 205: "Suivi", 208: "Gouffre"}
+DIFFICULTIES = {
+    1: "Normal",
+    2: "Héroïque",
+    8: "Mythique+",
+    14: "Normal",
+    15: "Héroïque",
+    16: "Mythique",
+    17: "Recherche de raid",
+    23: "Mythique",
+    205: "Suivi",
+    208: "Gouffre",
+}
 _TS = re.compile(r"(\d{1,2})/(\d{1,2})(?:/(\d{2,4}))?\s+(\d{1,2}):(\d{2}):(\d{2})(?:\.(\d+))?")
 
 
@@ -54,16 +70,17 @@ class _Fight:
     def __init__(self, kind, name, start, **info):
         self.kind, self.name, self.start = kind, name, start
         self.info = info
-        self.players = {}        # nom -> {damage, healing, taken, interrupts, dispels, deaths}
+        self.players = {}  # nom -> {damage, healing, taken, interrupts, dispels, deaths}
         self.me = ""
-        self.hurt_me = {}        # sort -> dégâts reçus par le joueur
-        self.recent = {}         # nom -> 5 derniers coups reçus
+        self.hurt_me = {}  # sort -> dégâts reçus par le joueur
+        self.recent = {}  # nom -> 5 derniers coups reçus
         self.deaths = []
         self.last = start
 
     def player(self, name):
-        return self.players.setdefault(_short(name), {"damage": 0, "healing": 0, "taken": 0, "interrupts": 0,
-                                                       "dispels": 0, "deaths": 0})
+        return self.players.setdefault(
+            _short(name), {"damage": 0, "healing": 0, "taken": 0, "interrupts": 0, "dispels": 0, "deaths": 0}
+        )
 
     def feed(self, event, f, t):
         self.last = t
@@ -77,11 +94,11 @@ class _Fight:
             start = base + (17 if _advanced(f, base) else 0)
             amount = _int(f[start]) if len(f) > start else 0
             if event in HEAL:
-                amount -= _int(f[start + 1]) if len(f) > start + 1 else 0      # sans le surplus de soins
+                amount -= _int(f[start + 1]) if len(f) > start + 1 else 0  # sans le surplus de soins
                 if _in_group(src_flags) and amount > 0:
                     self.player(src_name)["healing"] += amount
                 return
-            src_owner_mine = bool(src_flags & MINE)       # familiers du joueur comptés pour lui
+            src_owner_mine = bool(src_flags & MINE)  # familiers du joueur comptés pour lui
             if _in_group(src_flags):
                 self.player(src_name)["damage"] += amount
             elif src_owner_mine and self.me:
@@ -105,12 +122,27 @@ class _Fight:
 
     def report(self, end, success, duration=None):
         duration = max(1.0, duration if duration else end - self.start)
-        players = sorted(({"name": n, **p, "dps": round(p["damage"] / duration), "hps": round(p["healing"] / duration)}
-                          for n, p in self.players.items()), key=lambda p: -p["damage"])
-        return {"kind": self.kind, "name": self.name, "start": int(self.start), "duration": round(duration),
-                "success": bool(success), "me": self.me, "players": players, "deaths": self.deaths[:20],
-                "hurtMe": sorted(({"spell": s, "amount": a} for s, a in self.hurt_me.items()),
-                                 key=lambda h: -h["amount"])[:6], **self.info}
+        players = sorted(
+            (
+                {"name": n, **p, "dps": round(p["damage"] / duration), "hps": round(p["healing"] / duration)}
+                for n, p in self.players.items()
+            ),
+            key=lambda p: -p["damage"],
+        )
+        return {
+            "kind": self.kind,
+            "name": self.name,
+            "start": int(self.start),
+            "duration": round(duration),
+            "success": bool(success),
+            "me": self.me,
+            "players": players,
+            "deaths": self.deaths[:20],
+            "hurtMe": sorted(({"spell": s, "amount": a} for s, a in self.hurt_me.items()), key=lambda h: -h["amount"])[
+                :6
+            ],
+            **self.info,
+        }
 
 
 class ReportBuilder:
@@ -166,15 +198,22 @@ class ReportBuilder:
     def _control(self, event, f, t):
         if event == "ENCOUNTER_START" and len(f) >= 5:
             difficulty = _int(f[3])
-            self.encounter = _Fight("boss", f[2], t, difficulty=DIFFICULTIES.get(difficulty, f"difficulté {difficulty}"),
-                                    groupSize=_int(f[4]), keyLevel=self.run.info.get("keyLevel") if self.run else 0)
+            self.encounter = _Fight(
+                "boss",
+                f[2],
+                t,
+                difficulty=DIFFICULTIES.get(difficulty, f"difficulté {difficulty}"),
+                groupSize=_int(f[4]),
+                keyLevel=self.run.info.get("keyLevel") if self.run else 0,
+            )
         elif event == "ENCOUNTER_END" and self.encounter is not None and len(f) >= 6:
             fight_ms = _int(f[6]) if len(f) > 6 else 0
             report = self.encounter.report(t, _int(f[5]) == 1, fight_ms / 1000 if fight_ms else None)
             self.encounter = None
             if self.run is not None:
-                self.run.info.setdefault("bosses", []).append({"name": report["name"], "success": report["success"],
-                                                               "duration": report["duration"]})
+                self.run.info.setdefault("bosses", []).append(
+                    {"name": report["name"], "success": report["success"], "duration": report["duration"]}
+                )
             self._add(report)
         elif event == "CHALLENGE_MODE_START" and len(f) >= 5:
             self.run = _Fight("clé", f[1], t, keyLevel=_int(f[4]), difficulty="Mythique+")
@@ -195,23 +234,34 @@ def describe(report):
     if not report:
         return ""
     when = time.strftime("%d/%m %H:%M", time.localtime(report.get("start", 0)))
-    head = (f"{'Boss' if report['kind'] == 'boss' else 'Clé Mythique+'} : {report['name']}"
-            + (f" +{report['keyLevel']}" if report.get("keyLevel") else "")
-            + f" ({report.get('difficulty', '')}), {when}, {format_duration(report['duration'])}, "
-            + ("réussi" if report["success"] else "échec / abandon"))
+    head = (
+        f"{'Boss' if report['kind'] == 'boss' else 'Clé Mythique+'} : {report['name']}"
+        + (f" +{report['keyLevel']}" if report.get("keyLevel") else "")
+        + f" ({report.get('difficulty', '')}), {when}, {format_duration(report['duration'])}, "
+        + ("réussi" if report["success"] else "échec / abandon")
+    )
     lines = [head, f"Joueur : {report.get('me') or '?'}"]
     for p in report["players"][:10]:
-        lines.append(f"- {p['name']} : {p['dps']} DPS, {p['hps']} HPS, {p['taken']} dégâts subis, "
-                     f"{p['interrupts']} interruptions, {p['dispels']} dissipations, {p['deaths']} mort(s)")
+        lines.append(
+            f"- {p['name']} : {p['dps']} DPS, {p['hps']} HPS, {p['taken']} dégâts subis, "
+            f"{p['interrupts']} interruptions, {p['dispels']} dissipations, {p['deaths']} mort(s)"
+        )
     for d in report["deaths"][:8]:
         hits = ", ".join(f"{h['spell']} ({h['from']}, {h['amount']})" for h in d["hits"][-3:])
         lines.append(f"Mort : {d['name']} à {format_duration(d['at'])} — derniers coups : {hits or 'inconnus'}")
     if report.get("hurtMe"):
-        lines.append("Ce qui a fait le plus mal au joueur : "
-                     + ", ".join(f"{h['spell']} ({h['amount']})" for h in report["hurtMe"]))
+        lines.append(
+            "Ce qui a fait le plus mal au joueur : "
+            + ", ".join(f"{h['spell']} ({h['amount']})" for h in report["hurtMe"])
+        )
     if report.get("bosses"):
-        lines.append("Boss de la clé : " + ", ".join(f"{b['name']} ({'tué' if b['success'] else 'raté'}, "
-                                                     f"{format_duration(b['duration'])})" for b in report["bosses"]))
+        lines.append(
+            "Boss de la clé : "
+            + ", ".join(
+                f"{b['name']} ({'tué' if b['success'] else 'raté'}, {format_duration(b['duration'])})"
+                for b in report["bosses"]
+            )
+        )
     return "\n".join(lines)
 
 
@@ -221,8 +271,10 @@ def format_duration(seconds):
     return f"{seconds} s" if seconds < 60 else f"{seconds // 60} min {seconds % 60:02d} s"
 
 
-ANALYSIS_PROMPT = ("Voici le bilan de mon dernier combat, tiré du journal de combat du jeu (WoW Assistant). "
-                   "Analyse-le pour MOI (le joueur indiqué) : ce qui a coûté le combat ou du temps, mes morts et ce "
-                   "qui les a causées (mécaniques à éviter, défensifs à utiliser), mon DPS / HPS par rapport au groupe, "
-                   "les interruptions. Donne 3 conseils concrets pour la prochaine fois. Vérifie les mécaniques de boss "
-                   "sur Wowhead si besoin.\n\n")
+ANALYSIS_PROMPT = (
+    "Voici le bilan de mon dernier combat, tiré du journal de combat du jeu (WoW Assistant). "
+    "Analyse-le pour MOI (le joueur indiqué) : ce qui a coûté le combat ou du temps, mes morts et ce "
+    "qui les a causées (mécaniques à éviter, défensifs à utiliser), mon DPS / HPS par rapport au groupe, "
+    "les interruptions. Donne 3 conseils concrets pour la prochaine fois. Vérifie les mécaniques de boss "
+    "sur Wowhead si besoin.\n\n"
+)

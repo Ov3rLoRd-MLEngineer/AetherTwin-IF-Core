@@ -3,6 +3,7 @@ Images chargées en arrière-plan (rendu officiel du personnage, montures) : l'i
 un téléchargement. Une image demandée est cherchée une seule fois ; une erreur est retenue (et affichée) jusqu'au
 prochain « Réessayer ».
 """
+
 import threading
 
 import pygame
@@ -28,7 +29,7 @@ class MediaStore:
         def work():
             try:
                 path, error = loader(), ""
-            except Exception as e:   # réseau, API, fichier : affiché à la place de l'image
+            except Exception as e:  # réseau, API, fichier : affiché à la place de l'image
                 path, error = None, str(e) or e.__class__.__name__
             with self._lock:
                 self._pending.discard(key)
@@ -36,6 +37,7 @@ class MediaStore:
                     self._paths[key] = path
                 else:
                     self._errors[key] = error
+
         threading.Thread(target=work, daemon=True).start()
 
     def state(self, key):

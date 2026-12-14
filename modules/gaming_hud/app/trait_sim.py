@@ -9,6 +9,7 @@ Règles reprises du jeu :
 - retirer un rang est refusé s'il rend un autre talent choisi inaccessible (comme en jeu).
 Sans budget exporté (ancien addon), le budget d'une partie est ce que le personnage y a dépensé.
 """
+
 from collections import Counter
 
 PARTS = ("class", "hero", "spec")
@@ -60,9 +61,13 @@ class TraitSim:
 
     def spent(self, part, ranks=None, below_y=None):
         ranks = self.ranks if ranks is None else ranks
-        return sum(r for nid, r in ranks.items()
-                   if self.part[nid] == part and nid not in self.free
-                   and (below_y is None or self.nodes[nid].get("y", 0) < below_y))
+        return sum(
+            r
+            for nid, r in ranks.items()
+            if self.part[nid] == part
+            and nid not in self.free
+            and (below_y is None or self.nodes[nid].get("y", 0) < below_y)
+        )
 
     def left(self, part):
         return self.budget.get(part, 0) - self.spent(part)
@@ -93,7 +98,7 @@ class TraitSim:
         node = self.nodes[nid]
         entries = [e.get("id") for e in node.get("entries") or []]
         if self.ranks[nid] and len(entries) > 1 and self.max_rank(nid) == 1:
-            return self.choose(nid)                      # nœud à choix déjà pris : on passe à l'autre talent
+            return self.choose(nid)  # nœud à choix déjà pris : on passe à l'autre talent
         if self.ranks[nid] >= self.max_rank(nid) or self.left(self.part[nid]) <= 0 or self.blockers(nid):
             return False
         self.ranks[nid] += 1

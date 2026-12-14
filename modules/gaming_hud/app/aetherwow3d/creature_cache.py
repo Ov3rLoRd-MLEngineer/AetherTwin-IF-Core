@@ -9,6 +9,7 @@ Format d'un enregistrement : en-tête (champs compactés, noms en chaînes termi
 probabilité totale, [numéro de modèle, échelle, probabilité]… ». L'en-tête variant selon les versions, le bloc des
 modèles est cherché puis vérifié (valeurs plausibles) plutôt que lu à une position fixe.
 """
+
 import glob
 import json
 import os
@@ -56,7 +57,7 @@ def read_cache(path):
         npc, size = struct.unpack_from("<II", data, at)
         if npc == 0 and size == 0:
             break
-        record = data[at + 8:at + 8 + size]
+        record = data[at + 8 : at + 8 + size]
         display = parse_record(record)
         if display:
             out[npc] = display
@@ -89,6 +90,7 @@ class CreatureCache:
         if new and self.memory_path:
             memory.update(new)
             from atomic_io import write_atomic
+
             write_atomic(self.memory_path, json.dumps(self._memory))
 
     def display_id(self, folder, npc_id):

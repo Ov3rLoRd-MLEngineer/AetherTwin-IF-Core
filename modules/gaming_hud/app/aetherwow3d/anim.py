@@ -5,6 +5,7 @@ Squelettes et animations des modèles M2 : os (pivot, parent, pistes translation
 `Skeleton.pose(séquence, temps_ms)` rend une matrice 4x4 par os (repère du jeu), envoyée telle quelle au rendu.
 Format : documentation publique de la communauté (wowdev.wiki : M2, M2/.anim, M2/.skel).
 """
+
 import bisect
 import math
 import struct
@@ -13,12 +14,27 @@ import numpy as np
 
 from .m2 import chunks
 
-SEQ_EMBEDDED = 0x20          # données de la séquence dans le fichier du squelette (sinon : fichier .anim)
-SEQ_ALIAS = 0x40             # la séquence renvoie à une autre (aliasNext)
+SEQ_EMBEDDED = 0x20  # données de la séquence dans le fichier du squelette (sinon : fichier .anim)
+SEQ_ALIAS = 0x40  # la séquence renvoie à une autre (aliasNext)
 
-ANIMATION_NAMES = {0: "Repos", 1: "Mort", 4: "Marche", 5: "Course", 13: "Recul", 26: "Prêt", 37: "Saut",
-                   60: "Parole", 64: "Salut", 66: "Révérence", 69: "Danse", 70: "Rire", 97: "Assis",
-                   135: "Vol", 143: "Monté", 158: "Vol stationnaire"}
+ANIMATION_NAMES = {
+    0: "Repos",
+    1: "Mort",
+    4: "Marche",
+    5: "Course",
+    13: "Recul",
+    26: "Prêt",
+    37: "Saut",
+    60: "Parole",
+    64: "Salut",
+    66: "Révérence",
+    69: "Danse",
+    70: "Rire",
+    97: "Assis",
+    135: "Vol",
+    143: "Monté",
+    158: "Vol stationnaire",
+}
 
 
 def _arr(buf, off):
@@ -36,9 +52,14 @@ def _quat_matrix(q):
     x, y, z, w = q
     n = math.sqrt(x * x + y * y + z * z + w * w) or 1.0
     x, y, z, w = x / n, y / n, z / n, w / n
-    return np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
-                     [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
-                     [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]], np.float32)
+    return np.array(
+        [
+            [1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
+            [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+            [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)],
+        ],
+        np.float32,
+    )
 
 
 class Track:
@@ -61,11 +82,11 @@ class Track:
             vn, vo = _arr(self.buf, self.values[1] + seq * 8)
             if tn and vn and to + tn * 4 <= len(source):
                 times = np.frombuffer(source, "<u4", tn, to)
-                stride = 3 if self.interp >= 2 else 1               # Hermite / Bézier : valeur + 2 tangentes
+                stride = 3 if self.interp >= 2 else 1  # Hermite / Bézier : valeur + 2 tangentes
                 if self.kind == "quat":
                     raw = np.frombuffer(source, "<i2", vn * 4, vo).reshape(vn, 4)
                     vals = _quat(raw)
-                elif self.kind == "alpha":                          # opacité « fixed16 » (0..32767)
+                elif self.kind == "alpha":  # opacité « fixed16 » (0..32767)
                     vals = np.frombuffer(source, "<i2", vn, vo).astype(np.float32).reshape(vn, 1) / 32767.0
                 else:
                     vals = np.frombuffer(source, "<f4", vn * 3, vo).reshape(vn, 3)
@@ -107,8 +128,9 @@ class Bone:
 
 class Sequence:
     def __init__(self, buf, off, index):
-        (self.id, self.variation, self.duration, self.speed, self.flags, _freq, _pad, _r0, _r1, _bi,
-         _bo) = struct.unpack_from("<HHIfIhHIIHH", buf, off)
+        (self.id, self.variation, self.duration, self.speed, self.flags, _freq, _pad, _r0, _r1, _bi, _bo) = (
+            struct.unpack_from("<HHIfIhHIIHH", buf, off)
+        )
         self.next_variation, self.alias = struct.unpack_from("<hH", buf, off + 60)
         self.index = index
 
@@ -148,7 +170,7 @@ class Skeleton:
     def __init__(self, assets, model):
         self.assets = assets
         self.anim_files = dict(model.anim_files)
-        self.attachments = dict(model.attachments)               # id → (os, position)
+        self.attachments = dict(model.attachments)  # id → (os, position)
         self.uses_skel = bool(model.skeleton_id)
         if self.uses_skel:
             self._from_skel(model.skeleton_id)
@@ -166,10 +188,10 @@ class Skeleton:
         parent = struct.unpack_from("<I", ch["SKPD"], 8)[0] if len(ch.get("SKPD", b"")) >= 12 else 0
         own_afid = _afid(ch.get("AFID", b""))
         if parent and depth < 4:
-            self._from_skel(parent, depth + 1)                    # le parent d'abord, l'enfant précise ensuite
+            self._from_skel(parent, depth + 1)  # le parent d'abord, l'enfant précise ensuite
         for key, value in own_afid.items():
             self.anim_files[key] = value
-        if "SKA1" in ch:                                          # points d'attache (armes, casque…)
+        if "SKA1" in ch:  # points d'attache (armes, casque…)
             n, off = _arr(ch["SKA1"], 0)
             for k in range(n):
                 aid, bone = struct.unpack_from("<IH", ch["SKA1"], off + k * 40)
@@ -215,7 +237,7 @@ class Skeleton:
     def available(self):
         """[(index, nom)] des séquences jouables (une par animation, sans les alias)."""
         out, seen = [], set()
-        for seq in self.sequences:                  # un alias (souvent le repos) reste jouable : `pose` le suit
+        for seq in self.sequences:  # un alias (souvent le repos) reste jouable : `pose` le suit
             if seq.id in seen:
                 continue
             seen.add(seq.id)

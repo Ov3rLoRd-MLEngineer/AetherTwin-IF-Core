@@ -6,6 +6,7 @@ Tout ce qui touche au jeu passe par des fichiers : l'onglet écrit `Orihime_Regl
 Interface/AddOns (un /reload suffit pour les règles, les nouveaux sons demandent de relancer le jeu) et lit
 `Logs/WoWChatLog.txt`. Jamais de touche ni de message envoyé au jeu.
 """
+
 import os
 import threading
 import time
@@ -44,10 +45,11 @@ def _background(ui, label, fn):
         state["ori_busy"] = label
         try:
             ui.notify(fn() or f"{label} : fait.", 8)
-        except Exception as e:      # noqa: BLE001 - affiché à l'utilisateur
+        except Exception as e:  # noqa: BLE001 - affiché à l'utilisateur
             ui.notify(f"{label} : {e}", 10)
         finally:
             state["ori_busy"] = ""
+
     threading.Thread(target=work, daemon=True).start()
 
 
@@ -63,8 +65,10 @@ def install_rules(ui):
 
 def orihime_voice_used_by_hermes(ui):
     voice = ui.settings.get("orihime.piper_voice", orihime_voice.DEFAULT_VOICE)
-    return (ui.settings.get("voice.tts.backend", "") == "piper"
-            and os.path.basename(str(ui.settings.get("voice.tts.piper_model", ""))) == voice + ".onnx")
+    return (
+        ui.settings.get("voice.tts.backend", "") == "piper"
+        and os.path.basename(str(ui.settings.get("voice.tts.piper_model", ""))) == voice + ".onnx"
+    )
 
 
 def toggle_orihime_voice_for_hermes(ui):
@@ -86,9 +90,11 @@ def use_orihime_voice_for_hermes(ui):
         ui.notify("Piper introuvable : installez-le dans le Hub (Voix → Installer).", 8)
         return
     voice = ui.settings.get("orihime.piper_voice", orihime_voice.DEFAULT_VOICE)
-    if not orihime_voice_used_by_hermes(ui):              # pour pouvoir revenir en arrière
-        ui.settings.set("orihime.hermes_voice_before", {k: ui.settings.get(f"voice.tts.{k}", "")
-                                                        for k in ("backend", "piper_exe", "piper_model")})
+    if not orihime_voice_used_by_hermes(ui):  # pour pouvoir revenir en arrière
+        ui.settings.set(
+            "orihime.hermes_voice_before",
+            {k: ui.settings.get(f"voice.tts.{k}", "") for k in ("backend", "piper_exe", "piper_model")},
+        )
     ui.settings.set("voice.tts.backend", "piper")
     ui.settings.set("voice.tts.piper_exe", os.path.join(folder, "piper", "piper.exe"))
     ui.settings.set("voice.tts.piper_model", os.path.join(folder, "voices", voice + ".onnx"))
@@ -111,8 +117,10 @@ def build_pack(ui):
     pack = orihime_voice.VoicePack(PACKS_DIR, name.split("-")[0], name.split("-")[0].capitalize(), credit)
     n = pack.synthesize(synth)
     done = pack.install(_roots())
-    return f"Pack « {pack.name} » : {n} nouvelle(s) réplique(s), {pack.count()} en tout, installé dans " \
-           f"{len(done)} version(s). Relancez le jeu pour les nouveaux sons."
+    return (
+        f"Pack « {pack.name} » : {n} nouvelle(s) réplique(s), {pack.count()} en tout, installé dans "
+        f"{len(done)} version(s). Relancez le jeu pour les nouveaux sons."
+    )
 
 
 def import_lines(ui, paths):
@@ -121,10 +129,11 @@ def import_lines(ui, paths):
     transcriber = None
     try:
         from voice import Transcriber
+
         t = Transcriber(ui.settings)
         if t.is_configured():
-            transcriber = lambda audio: {"text": t.transcribe(audio)}        # noqa: E731
-    except Exception:      # noqa: BLE001 - sans Whisper, l'événement doit être choisi à la main
+            transcriber = lambda audio: {"text": t.transcribe(audio)}  # noqa: E731
+    except Exception:  # noqa: BLE001 - sans Whisper, l'événement doit être choisi à la main
         transcriber = None
     if transcriber is None:
         return "Whisper n'est pas configuré (Paramètres > Voix) : impossible de ranger les répliques seules."
@@ -132,8 +141,11 @@ def import_lines(ui, paths):
     pack.install(_roots())
     placed = [f"{f} → {e}" for f, e in result if e]
     missed = [f for f, e in result if not e]
-    return (f"{len(placed)} réplique(s) rangée(s)" + (f", {len(missed)} non reconnue(s)" if missed else "") +
-            ". Relancez le jeu pour les nouveaux sons.")
+    return (
+        f"{len(placed)} réplique(s) rangée(s)"
+        + (f", {len(missed)} non reconnue(s)" if missed else "")
+        + ". Relancez le jeu pour les nouveaux sons."
+    )
 
 
 # --------------------------------------------------------------------------- dessin
@@ -145,8 +157,10 @@ def _draw_link(ui, rect, ori):
     f = ori.filter
     lines = [
         (f"Journal de discussion : {watcher.status}", "light_gray"),
-        ("Mode raid : Hermes se tait en combat" if f.raid else "Hermes peut parler en combat (/ori raid)",
-         "gold" if f.raid else "text"),
+        (
+            "Mode raid : Hermes se tait en combat" if f.raid else "Hermes peut parler en combat (/ori raid)",
+            "gold" if f.raid else "text",
+        ),
     ]
     test = watcher.test_report()
     if test:
@@ -157,11 +171,19 @@ def _draw_link(ui, rect, ori):
         ui.text(ui.fit(text, "small", w - 32), "small", color, (x + 16, ty))
         ty += 22
     on = bool(ui.settings.get("orihime.hermes", True))
-    ui.pill((x + 16, ty + 4, 190, 28), "Hermes parle : oui" if on else "Hermes parle : non", on,
-            lambda: (ui.settings.set("orihime.hermes", not on), ui.settings.save()))
+    ui.pill(
+        (x + 16, ty + 4, 190, 28),
+        "Hermes parle : oui" if on else "Hermes parle : non",
+        on,
+        lambda: (ui.settings.set("orihime.hermes", not on), ui.settings.save()),
+    )
     same = orihime_voice_used_by_hermes(ui)
-    ui.pill((x + 216, ty + 4, w - 232, 28), "Voix d'Orihime pour Hermes : " + ("oui" if same else "non"), same,
-            lambda: toggle_orihime_voice_for_hermes(ui))
+    ui.pill(
+        (x + 216, ty + 4, w - 232, 28),
+        "Voix d'Orihime pour Hermes : " + ("oui" if same else "non"),
+        same,
+        lambda: toggle_orihime_voice_for_hermes(ui),
+    )
     ty += 44
     ui.text("Dernières phrases", "medium", "gold", (x + 16, ty), shadow=True)
     ty += 28
@@ -171,14 +193,21 @@ def _draw_link(ui, rect, ori):
     for t, text in said:
         if ty > y + h - 90:
             break
-        ui.text(ui.fit(time.strftime("%H:%M:%S ", time.localtime(t)) + text, "small", w - 32), "small", "text",
-                (x + 16, ty))
+        ui.text(
+            ui.fit(time.strftime("%H:%M:%S ", time.localtime(t)) + text, "small", w - 32), "small", "text", (x + 16, ty)
+        )
         ty += 20
     if f.summaries:
         s = f.summaries[-1]
         ui.text(ui.fit(orihime.end_phrase(s), "small", w - 32), "small", "light_gray", (x + 16, y + h - 64))
-        ui.text(ui.fit(f"Dernier combat : {s.get('duree', 0)} s — {s.get('resume_addon') or 'aucune alerte'}",
-                       "tiny", w - 32), "tiny", "gray", (x + 16, y + h - 40))
+        ui.text(
+            ui.fit(
+                f"Dernier combat : {s.get('duree', 0)} s — {s.get('resume_addon') or 'aucune alerte'}", "tiny", w - 32
+            ),
+            "tiny",
+            "gray",
+            (x + 16, y + h - 40),
+        )
 
 
 def _add_rule(ui, ori):
@@ -221,14 +250,22 @@ def _draw_rules(ui, rect, ori):
     ty += 36
     danger = state.get("ori_danger", False)
     if kind == "incantation":
-        ui.pill((x + 16, ty, 190, 26), "Sort dangereux" if danger else "Sort normal", danger,
-                lambda: state.update(ori_danger=not danger))
+        ui.pill(
+            (x + 16, ty, 190, 26),
+            "Sort dangereux" if danger else "Sort normal",
+            danger,
+            lambda: state.update(ori_danger=not danger),
+        )
     ui.pill((x + w - 16 - 110, ty, 110, 26), "Ajouter", True, lambda: _add_rule(ui, ori))
     ty += 38
     for p in list(ori.rules.proposals)[:3]:
         r = p["rule"]
-        ui.text(ui.fit(f"Hermes propose : {r['label']} ({r['kind']}) — {p.get('why', '')}", "small", w - 210),
-                "small", "gold", (x + 16, ty + 4))
+        ui.text(
+            ui.fit(f"Hermes propose : {r['label']} ({r['kind']}) — {p.get('why', '')}", "small", w - 210),
+            "small",
+            "gold",
+            (x + 16, ty + 4),
+        )
         ui.pill((x + w - 186, ty, 84, 26), "Accepter", True, lambda rid=r["id"]: ori.rules.accept(rid))
         ui.pill((x + w - 96, ty, 80, 26), "Refuser", False, lambda rid=r["id"]: ori.rules.refuse(rid))
         ty += 32
@@ -236,15 +273,27 @@ def _draw_rules(ui, rect, ori):
         if ty > y + h - 90:
             break
         what = r.get("spell") or r.get("aura") or (f"{r.get('seuil')} %" if r.get("seuil") else "")
-        ui.text(ui.fit(f"{r['label']} — {r['kind']} : {what}{' (danger)' if r.get('danger') else ''}", "small",
-                       w - 120), "small", "text", (x + 16, ty + 4))
+        ui.text(
+            ui.fit(f"{r['label']} — {r['kind']} : {what}{' (danger)' if r.get('danger') else ''}", "small", w - 120),
+            "small",
+            "text",
+            (x + 16, ty + 4),
+        )
         ui.pill((x + w - 96, ty, 80, 26), "Retirer", False, lambda rid=r["id"]: ori.rules.remove(rid))
         ty += 30
     if not ori.rules.rules and not ori.rules.proposals:
-        ui.text(ui.fit("Exemple : Incantation « Trait de l'ombre », sort dangereux.", "small", w - 32), "small",
-                "gray", (x + 16, ty))
-    ui.pill((x + 16, y + h - 44, w - 32, 30), "Installer dans le jeu (alertes + timers)", True,
-            lambda: _background(ui, "Installation", lambda: install_rules(ui)))
+        ui.text(
+            ui.fit("Exemple : Incantation « Trait de l'ombre », sort dangereux.", "small", w - 32),
+            "small",
+            "gray",
+            (x + 16, ty),
+        )
+    ui.pill(
+        (x + 16, y + h - 44, w - 32, 30),
+        "Installer dans le jeu (alertes + timers)",
+        True,
+        lambda: _background(ui, "Installation", lambda: install_rules(ui)),
+    )
 
 
 def _draw_voice_and_timers(ui, rect, ori):
@@ -255,44 +304,77 @@ def _draw_voice_and_timers(ui, rect, ori):
     ty = y + 44
     packs = orihime_voice.list_packs(PACKS_DIR)
     voice = ui.settings.get("orihime.piper_voice", orihime_voice.DEFAULT_VOICE)
-    ui.text(ui.fit(f"Synthèse : Piper {voice} (féminine par défaut)", "small", w - 32), "small", "light_gray",
-            (x + 16, ty))
+    ui.text(
+        ui.fit(f"Synthèse : Piper {voice} (féminine par défaut)", "small", w - 32), "small", "light_gray", (x + 16, ty)
+    )
     ty += 24
     for p in packs[:3]:
-        ui.text(ui.fit(f"{p.name} — {p.count()} réplique(s) — {p.manifest.get('credit', '')}", "tiny", w - 32),
-                "tiny", "text", (x + 16, ty))
+        ui.text(
+            ui.fit(f"{p.name} — {p.count()} réplique(s) — {p.manifest.get('credit', '')}", "tiny", w - 32),
+            "tiny",
+            "text",
+            (x + 16, ty),
+        )
         ty += 18
     busy = ui.state.get("ori_busy")
-    ui.pill((x + 16, ty + 6, w - 32, 28), busy or "Créer / compléter le pack de voix", not busy,
-            lambda: _background(ui, "Pack de voix", lambda: build_pack(ui)))
+    ui.pill(
+        (x + 16, ty + 6, w - 32, 28),
+        busy or "Créer / compléter le pack de voix",
+        not busy,
+        lambda: _background(ui, "Pack de voix", lambda: build_pack(ui)),
+    )
     ty += 42
     ui.input_box((x + 16, ty, w - 132, 28), "ori_import", "Vos répliques : chemins séparés par ;")
-    ui.pill((x + w - 108, ty, 92, 28), "Importer", False,
-            lambda: _background(ui, "Import", lambda: import_lines(
-                ui, [p.strip().strip('"') for p in ui.inputs.get("ori_import", "").split(";") if p.strip()])))
+    ui.pill(
+        (x + w - 108, ty, 92, 28),
+        "Importer",
+        False,
+        lambda: _background(
+            ui,
+            "Import",
+            lambda: import_lines(
+                ui, [p.strip().strip('"') for p in ui.inputs.get("ori_import", "").split(";") if p.strip()]
+            ),
+        ),
+    )
     trect = (x, y + half + 12, w, h - half - 12)
     ui.frame(trect, "Timers de boss appris")
     timers = ori.timers.timers()
     ty = trect[1] + 44
     if not timers:
-        message(ui, trect, ["Appris de vos journaux de combat (/ha combatlog on),",
-                            "après au moins un combat de boss de 30 s."])
+        message(
+            ui,
+            trect,
+            ["Appris de vos journaux de combat (/ha combatlog on),", "après au moins un combat de boss de 30 s."],
+        )
         return
     bottom = trect[1] + trect[3] - 16
     for eid, t in list(timers.items()):
         if ty > bottom - 30:
             break
         n = len(t["spells"])
-        ui.text(ui.fit(f"{t['name']} — {n} sort{'s' if n > 1 else ''}, {t['n']} combat{'s' if t['n'] > 1 else ''}",
-                       "small", w - 120), "small", "text", (x + 16, ty + 4))
+        ui.text(
+            ui.fit(
+                f"{t['name']} — {n} sort{'s' if n > 1 else ''}, {t['n']} combat{'s' if t['n'] > 1 else ''}",
+                "small",
+                w - 120,
+            ),
+            "small",
+            "text",
+            (x + 16, ty + 4),
+        )
         ui.pill((x + w - 96, ty, 80, 26), "Oublier", False, lambda e=eid: ori.timers.forget(e))
         ty += 30
         for s in t["spells"][:4]:
             if ty > bottom - 18:
                 break
             every = f", puis toutes les {s['every']:g} s" if s.get("every") else ""
-            ui.text(ui.fit(f"   {s['name']} : à {s['first']:g} s{every}", "tiny", w - 32), "tiny", "light_gray",
-                    (x + 16, ty))
+            ui.text(
+                ui.fit(f"   {s['name']} : à {s['first']:g} s{every}", "tiny", w - 32),
+                "tiny",
+                "light_gray",
+                (x + 16, ty),
+            )
             ty += 18
         ty += 6
 

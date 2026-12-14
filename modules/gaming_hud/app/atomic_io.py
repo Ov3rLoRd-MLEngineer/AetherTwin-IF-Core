@@ -5,6 +5,7 @@ Windows refuse de remplacer un fichier ouvert ailleurs (WinError 32 / 5) : chaqu
 temporaire propre au fil, puis le remplacement est retenté quelques fois. S'il échoue encore, le cache n'est
 simplement pas mis à jour (un autre fil vient de l'écrire) : jamais d'erreur pour l'appelant.
 """
+
 import os
 import threading
 import time

@@ -34,9 +34,17 @@ def recipe_profit(recipe, market):
     quantity = float(recipe.get("outQty") or 1) or 1.0
     value = int(sale * quantity * (1 - AH_CUT)) if sale else None
     profit = value - cost if value is not None and not missing else None
-    return {"name": recipe.get("name", ""), "profession": recipe.get("profession", ""), "out": out_id,
-            "quantity": quantity, "cost": cost, "value": value, "profit": profit, "missing": missing,
-            "source": source or ""}
+    return {
+        "name": recipe.get("name", ""),
+        "profession": recipe.get("profession", ""),
+        "out": out_id,
+        "quantity": quantity,
+        "cost": cost,
+        "value": value,
+        "profit": profit,
+        "missing": missing,
+        "source": source or "",
+    }
 
 
 def ranking(recipes, market, profession=""):
@@ -60,13 +68,17 @@ def describe(rows, money, limit=25):
             why = ("composants sans prix : " + ", ".join(r["missing"][:3])) if r["missing"] else "objet sans prix"
             lines.append(f"- {r['name']} ({r['profession']}) : non chiffrable ({why})")
         else:
-            lines.append(f"- {r['name']} ({r['profession']}) : coût {money(r['cost'])}, vente nette "
-                         f"{money(r['value'])}, bénéfice {'-' if r['profit'] < 0 else ''}{money(abs(r['profit']))}")
+            lines.append(
+                f"- {r['name']} ({r['profession']}) : coût {money(r['cost'])}, vente nette "
+                f"{money(r['value'])}, bénéfice {'-' if r['profit'] < 0 else ''}{money(abs(r['profit']))}"
+            )
     return "\n".join(lines)
 
 
-ADVICE_PROMPT = ("Voici la rentabilité estimée de mes recettes (prix de l'Hôtel des ventes relevés par WoW Assistant, "
-                 "commission de 5 % déduite, composants de base seulement). Dis-moi ce qui vaut la peine d'être "
-                 "fabriqué et vendu, en tenant compte des quantités vendues (un objet rare se vend lentement), de la "
-                 "qualité (rangs) et de mes spécialisations de métier. Vérifie en ligne si un prix te semble "
-                 "aberrant.\n\n")
+ADVICE_PROMPT = (
+    "Voici la rentabilité estimée de mes recettes (prix de l'Hôtel des ventes relevés par WoW Assistant, "
+    "commission de 5 % déduite, composants de base seulement). Dis-moi ce qui vaut la peine d'être "
+    "fabriqué et vendu, en tenant compte des quantités vendues (un objet rare se vend lentement), de la "
+    "qualité (rangs) et de mes spécialisations de métier. Vérifie en ligne si un prix te semble "
+    "aberrant.\n\n"
+)

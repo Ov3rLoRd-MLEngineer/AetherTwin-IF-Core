@@ -9,6 +9,7 @@ L'appli est écrite en français ; la traduction se fait à l'affichage (ui.text
 
 Les réponses des IA suivent la langue : `answer_note()` est ajouté aux questions envoyées.
 """
+
 import json
 import os
 import re
@@ -61,7 +62,7 @@ def load(lang="fr", path=None):
             _exact[fr] = en
             if " " in fr and len(fr) >= 10:
                 _fragments.append((fr, en))
-    _patterns.sort(key=lambda p: -len(p[2]))           # le modèle le plus précis d'abord
+    _patterns.sort(key=lambda p: -len(p[2]))  # le modèle le plus précis d'abord
     _fragments.sort(key=lambda f: -len(f[0]))
 
 

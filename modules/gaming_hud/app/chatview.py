@@ -3,11 +3,11 @@ Affichage commun de la conversation avec l'assistant (onglet Hermes, widget Assi
 fil des messages avec la réponse qui s'écrit au fil de l'eau, outils utilisés par Hermes, demande d'autorisation,
 zone de saisie avec Envoyer / Stop.
 """
+
 import re
 import threading
 
 import pygame
-
 import waypoints
 from theme import C
 
@@ -15,10 +15,16 @@ ROLES = {"user": ("Vous", "gold"), "assistant": ("Hermes", "green"), "error": ("
 LINE_H = {"small": 20, "tiny": 16}
 APPROVAL_H = 104
 QUICK_PROMPTS = (
-    ("Que faire maintenant ?", "Vu mon personnage, ma zone et mes quêtes en cours, que me conseilles-tu de faire "
-                               "maintenant ? Donne un plan court et concret."),
-    ("Analyse mon perso", "Analyse mon personnage (équipement, talents, métiers, progression) et donne-moi mes trois "
-                          "priorités pour progresser."),
+    (
+        "Que faire maintenant ?",
+        "Vu mon personnage, ma zone et mes quêtes en cours, que me conseilles-tu de faire "
+        "maintenant ? Donne un plan court et concret.",
+    ),
+    (
+        "Analyse mon perso",
+        "Analyse mon personnage (équipement, talents, métiers, progression) et donne-moi mes trois "
+        "priorités pour progresser.",
+    ),
     ("Équipement", "Quelles pièces de mon équipement améliorer en premier, et où les obtenir à mon niveau ?"),
     ("Talents", "Mes talents sont-ils adaptés à mon niveau et à ma spécialisation ? Propose des ajustements."),
     ("Quêtes", "Classe mes quêtes en cours par priorité et dis-moi dans quel ordre les faire."),
@@ -28,11 +34,13 @@ QUICK_PROMPTS = (
 )
 CAPTURE_PROMPT = "Analyse la capture d'écran jointe (ce que je vois en jeu) et conseille-moi."
 # « Faire vérifier » : Hermes relit sa dernière réponse, la vérifie en ligne et remplit la base de connaissances
-VERIFY_PROMPT = ("Vérifie en ligne (Wowhead en priorité, sinon une source fiable) les affirmations factuelles de ta "
-                 "réponse précédente : quêtes (XP, niveau, étapes), niveaux requis, objets, talents, lieux. Pour chaque "
-                 "fait vérifié, enregistre-le avec wow_knowledge_save (thème, sujet court, fait précis, lien de la "
-                 "page). Ne contredis pas une correction du joueur. Puis dis en quelques lignes ce qui était juste, "
-                 "ce qui était faux, et le conseil corrigé s'il change.")
+VERIFY_PROMPT = (
+    "Vérifie en ligne (Wowhead en priorité, sinon une source fiable) les affirmations factuelles de ta "
+    "réponse précédente : quêtes (XP, niveau, étapes), niveaux requis, objets, talents, lieux. Pour chaque "
+    "fait vérifié, enregistre-le avec wow_knowledge_save (thème, sujet court, fait précis, lien de la "
+    "page). Ne contredis pas une correction du joueur. Puis dis en quelques lignes ce qui était juste, "
+    "ce qui était faux, et le conseil corrigé s'il change."
+)
 
 
 def plain(text):
@@ -101,14 +109,18 @@ def draw_transcript(ui, chat, area, key, last_only=False, empty=""):
         return
     content_h = sum(LINE_H[kind] for _, _, kind in rows) + 8
     job = chat.job
-    signature = (len(chat.messages), len(getattr(job, "text", "") or ""), len(getattr(job, "events", []) or []),
-                 job is None)
+    signature = (
+        len(chat.messages),
+        len(getattr(job, "text", "") or ""),
+        len(getattr(job, "events", []) or []),
+        job is None,
+    )
     if ui.state.get(key + "_sig") != signature:
         ui.state[key + "_sig"] = signature
-        ui.scroll[key] = 10 ** 9
+        ui.scroll[key] = 10**9
     top = ui.scroll_begin(key, area, content_h)
     lines, py = [], top
-    for text, _color, kind in rows:                     # texte sélectionnable à la souris (glisser, Ctrl+C, clic droit)
+    for text, _color, kind in rows:  # texte sélectionnable à la souris (glisser, Ctrl+C, clic droit)
         lines.append((text, kind, area.x + 4, py, LINE_H[kind]))
         py += LINE_H[kind]
     ui.selectable(key, area, lines)
@@ -199,8 +211,15 @@ def draw_waypoints(ui, ways, rect):
             break
         rect_w = pygame.Rect(px, y + 2, pw, 22)
         ui.pill(rect_w, ui.fit(label, "tiny", pw - 14), False, lambda wy=way: waypoints.copy(ui, wy), font="tiny")
-        ui.tip(rect_w, {"rows": [(way["cmd"], C["light_gray"], ""),
-                                 ("Copié d'un clic : collez-le dans la discussion du jeu (addon 1.10).", C["gray"], "")]})
+        ui.tip(
+            rect_w,
+            {
+                "rows": [
+                    (way["cmd"], C["light_gray"], ""),
+                    ("Copié d'un clic : collez-le dans la discussion du jeu (addon 1.10).", C["gray"], ""),
+                ]
+            },
+        )
         px += pw + 6
     return h
 
@@ -231,10 +250,12 @@ def draw_files(ui, chat, rect):
 
 def pick_files(ui, chat):
     """Sélecteur de fichiers Windows (en arrière-plan, comme celui du dossier du jeu)."""
+
     def work():
         try:
             import tkinter
             from tkinter import filedialog
+
             root = tkinter.Tk()
             root.withdraw()
             root.attributes("-topmost", True)
@@ -246,6 +267,7 @@ def pick_files(ui, chat):
         for path in chosen or ():
             ok, text = chat.attach_file(path)
             ui.notify(text, 6)
+
     threading.Thread(target=work, daemon=True).start()
 
 
@@ -255,7 +277,8 @@ def send_from(ui, chat, key, text=None):
     message = ui.inputs.get(key, "") if text is None else text
     if text is not None and message.strip():
         import i18n
-        message += i18n.answer_note()          # questions toutes prêtes (en français) : réponse dans la langue choisie
+
+        message += i18n.answer_note()  # questions toutes prêtes (en français) : réponse dans la langue choisie
     if chat.submit(message, ui.ctx, images):
         if text is None:
             ui.inputs[key] = ""

@@ -9,6 +9,7 @@ Deux façons d'obtenir une image :
 Les images jointes sont réduites et encodées en JPEG avant d'être envoyées avec la question.
 Dépendance : Pillow (pip install pillow), chargée seulement à l'usage.
 """
+
 import base64
 import glob
 import hashlib
@@ -37,15 +38,19 @@ def game_screenshot_folders(wow_path):
 
 def latest_game_screenshot(wow_path):
     """Chemin de la capture la plus récente faite par le jeu, ou None."""
-    files = [os.path.join(folder, n) for folder in game_screenshot_folders(wow_path)
-             for n in os.listdir(folder) if n.lower().endswith(SCREENSHOT_EXT)]
+    files = [
+        os.path.join(folder, n)
+        for folder in game_screenshot_folders(wow_path)
+        for n in os.listdir(folder)
+        if n.lower().endswith(SCREENSHOT_EXT)
+    ]
     return max(files, key=os.path.getmtime) if files else None
 
 
 class Attachment:
     def __init__(self, image, source):
-        self.image = image            # image Pillow (RGB)
-        self.source = source          # "capture" ou "presse-papier"
+        self.image = image  # image Pillow (RGB)
+        self.source = source  # "capture" ou "presse-papier"
         self.created = time.time()
         self._thumb = None
 
@@ -57,6 +62,7 @@ class Attachment:
         """Miniature pygame (mise en cache)."""
         if self._thumb is None:
             import pygame
+
             img = self.image.copy()
             img.thumbnail(size)
             self._thumb = pygame.image.fromstring(img.tobytes(), img.size, "RGB")
@@ -81,7 +87,7 @@ class VisionManager:
         self._show = show or (lambda: None)
         self._game_rect = game_rect or (lambda: None)
         self.attachments = []
-        self.toast = None             # capture du presse-papier en attente de décision
+        self.toast = None  # capture du presse-papier en attente de décision
         self.toast_until = 0.0
         self.error = ""
         self._last_sig = None
@@ -94,14 +100,16 @@ class VisionManager:
     @staticmethod
     def _default_grab(bbox):
         from PIL import ImageGrab
+
         try:
             return ImageGrab.grab(bbox=bbox, all_screens=True)
-        except TypeError:             # anciennes versions de Pillow
+        except TypeError:  # anciennes versions de Pillow
             return ImageGrab.grab(bbox=bbox)
 
     @staticmethod
     def _default_clipboard():
         from PIL import Image, ImageGrab
+
         data = ImageGrab.grabclipboard()
         return data if isinstance(data, Image.Image) else None
 
@@ -110,7 +118,7 @@ class VisionManager:
         att = Attachment(image.convert("RGB"), source)
         with self._lock:
             self.attachments.append(att)
-            del self.attachments[:-4]                 # 4 images maximum
+            del self.attachments[:-4]  # 4 images maximum
         return att
 
     def remove(self, index):
@@ -160,6 +168,7 @@ class VisionManager:
             return None
         try:
             from PIL import Image
+
             with Image.open(path) as img:
                 image = img.convert("RGB")
         except ImportError:
@@ -203,7 +212,7 @@ class VisionManager:
         if signature == self._last_sig:
             return False
         self._last_sig = signature
-        if not self._primed or not propose:   # image du démarrage, ou surveillance coupée : ignorée
+        if not self._primed or not propose:  # image du démarrage, ou surveillance coupée : ignorée
             self._primed = True
             return False
         self.toast = Attachment(image.convert("RGB"), "presse-papier")

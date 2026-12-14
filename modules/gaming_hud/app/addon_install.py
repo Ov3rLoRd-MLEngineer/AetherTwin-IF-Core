@@ -13,6 +13,7 @@ Le jeu ne relit les fichiers d'un addon qu'au /reload (et un nouveau fichier .lu
     python addon_install.py                    # dossier du jeu des réglages, sinon recherche sur les disques
     python addon_install.py --wow "D:/Jeux/World of Warcraft/_retail_" --dry-run
 """
+
 import argparse
 import filecmp
 import os
@@ -63,13 +64,24 @@ def plan(roots, source=SOURCE_DIR, addons=ADDONS):
                 continue
             dst = os.path.join(root, addon)
             wanted = _files(src)
-            copy = [rel for rel in wanted
-                    if not os.path.isfile(os.path.join(dst, rel))
-                    or not filecmp.cmp(os.path.join(src, rel), os.path.join(dst, rel), shallow=False)]
+            copy = [
+                rel
+                for rel in wanted
+                if not os.path.isfile(os.path.join(dst, rel))
+                or not filecmp.cmp(os.path.join(src, rel), os.path.join(dst, rel), shallow=False)
+            ]
             extra = [rel for rel in _files(dst) if rel not in set(wanted)] if os.path.isdir(dst) else []
-            steps.append({"root": root, "addon": addon, "before": _toc_version(dst, addon),
-                          "after": _toc_version(src, addon), "copy": copy,
-                          "same": len(wanted) - len(copy), "extra": extra})
+            steps.append(
+                {
+                    "root": root,
+                    "addon": addon,
+                    "before": _toc_version(dst, addon),
+                    "after": _toc_version(src, addon),
+                    "copy": copy,
+                    "same": len(wanted) - len(copy),
+                    "extra": extra,
+                }
+            )
     return steps
 
 
@@ -109,8 +121,7 @@ def summary(steps, dry_run=False):
             state = f"{len(s['copy'])} fichier(s) à copier"
         else:
             state = f"{len(s.get('written', []))} fichier(s) copié(s)"
-        change = (f" ({s['before'] or 'absent'} → {s['after']})"
-                  if s["copy"] and s["before"] != s["after"] else "")
+        change = f" ({s['before'] or 'absent'} → {s['after']})" if s["copy"] and s["before"] != s["after"] else ""
         extra = f" ; {len(s['extra'])} fichier(s) en trop laissé(s) en place" if s["extra"] else ""
         lines.append(f"{version} · {s['addon']}{change} : {state}{extra}")
     return lines
@@ -121,6 +132,7 @@ def default_roots(wow_path=None):
     if not wow_path:
         try:
             from config import WoWConfig
+
             wow_path = WoWConfig.WOW_PATH if os.path.isdir(WoWConfig.WOW_PATH or "") else ""
             if not wow_path:
                 found = WoWConfig.detect_installs()

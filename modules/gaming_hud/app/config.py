@@ -1,6 +1,7 @@
 """
 Configuration de WoW Assistant
 """
+
 import os
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -30,12 +31,12 @@ class WoWConfig:
     # Fichiers de l'appli
     HISTORY_FILE = os.path.join(BASE_DIR, "history.json")
     ACTIVITY_FILE = os.path.join(BASE_DIR, "activity.json")
-    LAYOUT_FILE = os.path.join(BASE_DIR, "layout.json")           # disposition des widgets de l'overlay
-    CHAT_FILE = os.path.join(BASE_DIR, "chat_history.json")       # conversation avec l'assistant
+    LAYOUT_FILE = os.path.join(BASE_DIR, "layout.json")  # disposition des widgets de l'overlay
+    CHAT_FILE = os.path.join(BASE_DIR, "chat_history.json")  # conversation avec l'assistant
     SNAPSHOT_CACHE_FILE = os.path.join(BASE_DIR, "cache", "last_snapshot.json")
-    CHARACTERS_DIR = os.path.join(BASE_DIR, "cache", "characters")   # personnages déjà vus (bouton Personnages)
+    CHARACTERS_DIR = os.path.join(BASE_DIR, "cache", "characters")  # personnages déjà vus (bouton Personnages)
     RECIPES_FILE = os.path.join(BASE_DIR, "recipes.json")
-    HISTORY_MIN_INTERVAL = 300      # secondes entre deux points d'historique
+    HISTORY_MIN_INTERVAL = 300  # secondes entre deux points d'historique
     HISTORY_MAX_ENTRIES = 5000
 
     # --- Wowhead : liens et icônes -----------------------------------------------------
@@ -54,16 +55,16 @@ class WoWConfig:
     # Même principe pour les sorts, hauts faits... ({kind} = spell, achievement)
     WOWHEAD_TOOLTIP_BASE = "https://nether.wowhead.com/tooltip/{kind}/{id}?dataEnv=1"
     WOWHEAD_PAGE_BASE = "https://www.wowhead.com/{kind}={id}"
-    ICON_THROTTLE = 0.12            # pause entre deux téléchargements (politesse envers Wowhead)
+    ICON_THROTTLE = 0.12  # pause entre deux téléchargements (politesse envers Wowhead)
     ICON_URL = "https://wow.zamimg.com/images/wow/icons/large/{name}.jpg"
     ICON_CACHE_DIR = os.path.join(BASE_DIR, "cache", "icons")
     ICON_NAMES_FILE = os.path.join(BASE_DIR, "cache", "icon_names.json")
     ITEM_NAMES_FILE = os.path.join(BASE_DIR, "cache", "display_names.json")
     HTTP_TIMEOUT = 8
-    ICON_RETRY_SECONDS = 120     # nouvel essai après un échec (réseau, limite de Wowhead)
+    ICON_RETRY_SECONDS = 120  # nouvel essai après un échec (réseau, limite de Wowhead)
 
     # Dossier de l'addon (textures) et police du jeu (Friz Quadrata, si présente)
-    ADDON_TEXTURES_DIR = None   # déduit plus bas
+    ADDON_TEXTURES_DIR = None  # déduit plus bas
 
     @staticmethod
     def font_path(filename):
@@ -90,14 +91,14 @@ class WoWConfig:
         path = os.path.normpath(path)
         probes = [path]
         parent = path
-        for _ in range(3):                       # on remonte : Account -> WTF -> _retail_
+        for _ in range(3):  # on remonte : Account -> WTF -> _retail_
             parent = os.path.dirname(parent)
             probes.append(parent)
         probes += [os.path.join(path, "_retail_"), os.path.join(path, "World of Warcraft", "_retail_")]
         for probe in probes:
             if os.path.isdir(os.path.join(probe, "WTF", "Account")):
                 return probe.replace("\\", "/")
-        for probe in probes:                     # _retail_ sans WTF (jamais lancé) : on garde le dossier du jeu
+        for probe in probes:  # _retail_ sans WTF (jamais lancé) : on garde le dossier du jeu
             if os.path.basename(probe).lower() == "_retail_" and os.path.isdir(probe):
                 return probe.replace("\\", "/")
         return ""
@@ -123,13 +124,24 @@ class WoWConfig:
         for root in roots:
             if not os.path.isdir(root):
                 continue
-            for sub in ("World of Warcraft", "Games/World of Warcraft", "Program Files (x86)/World of Warcraft",
-                        "Program Files/World of Warcraft", "Jeux/World of Warcraft", "Battle.net/World of Warcraft"):
+            for sub in (
+                "World of Warcraft",
+                "Games/World of Warcraft",
+                "Program Files (x86)/World of Warcraft",
+                "Program Files/World of Warcraft",
+                "Jeux/World of Warcraft",
+                "Battle.net/World of Warcraft",
+            ):
                 add(os.path.join(root, sub, "_retail_"))
-            try:                                  # un niveau de profondeur : « E:/990Pro 2To/World of Warcraft »
+            try:  # un niveau de profondeur : « E:/990Pro 2To/World of Warcraft »
                 for name in os.listdir(root):
                     full = os.path.join(root, name)
-                    if name.startswith("$") or name in ("Windows", "Program Files", "Program Files (x86)", "ProgramData"):
+                    if name.startswith("$") or name in (
+                        "Windows",
+                        "Program Files",
+                        "Program Files (x86)",
+                        "ProgramData",
+                    ):
                         continue
                     if os.path.isdir(full):
                         add(os.path.join(full, "World of Warcraft", "_retail_"))
@@ -145,23 +157,43 @@ class WoWConfig:
             return [("Dossier _retail_", False, "introuvable : choisis le dossier qui contient WTF et Interface")]
         checks = [("Dossier _retail_", True, retail)]
         account = os.path.join(retail, "WTF", "Account")
-        checks.append(("WTF/Account", os.path.isdir(account),
-                       "trouvé" if os.path.isdir(account) else "absent : lance le jeu une fois"))
+        checks.append(
+            (
+                "WTF/Account",
+                os.path.isdir(account),
+                "trouvé" if os.path.isdir(account) else "absent : lance le jeu une fois",
+            )
+        )
         addon = os.path.join(retail, "Interface", "AddOns", WoWConfig.ADDON_NAME)
         has_addon = os.path.isdir(addon) and os.path.isfile(os.path.join(addon, WoWConfig.ADDON_TOC))
-        checks.append(("Addon " + WoWConfig.ADDON_NAME, has_addon,
-                       "installé" if has_addon else "absent : bouton « Installer / mettre à jour les addons » ci-dessous"))
+        checks.append(
+            (
+                "Addon " + WoWConfig.ADDON_NAME,
+                has_addon,
+                "installé" if has_addon else "absent : bouton « Installer / mettre à jour les addons » ci-dessous",
+            )
+        )
         data = None
         if os.path.isdir(account):
             for dirpath, _dirs, files in os.walk(account):
                 if WoWConfig.ADDON_NAME + ".lua" in files and os.path.basename(dirpath) == "SavedVariables":
                     data = os.path.join(dirpath, WoWConfig.ADDON_NAME + ".lua")
                     break
-        checks.append(("Données de l'addon", data is not None,
-                       "fichier trouvé" if data else "pas encore : en jeu, tape /ha save (ou /reload)"))
+        checks.append(
+            (
+                "Données de l'addon",
+                data is not None,
+                "fichier trouvé" if data else "pas encore : en jeu, tape /ha save (ou /reload)",
+            )
+        )
         logs = os.path.join(retail, "Logs")
-        checks.append(("Journal de combat (Focus)", os.path.isdir(logs),
-                       "dossier Logs présent" if os.path.isdir(logs) else "optionnel : /combatlog en jeu"))
+        checks.append(
+            (
+                "Journal de combat (Focus)",
+                os.path.isdir(logs),
+                "dossier Logs présent" if os.path.isdir(logs) else "optionnel : /combatlog en jeu",
+            )
+        )
         return checks
 
     @staticmethod
@@ -202,8 +234,7 @@ if SANDBOX_DIR:
 
 WoWConfig.WOW_PATH = WoWConfig.find_wow_path()
 WoWConfig.SAVED_VARIABLES_PATH = os.path.join(WoWConfig.WOW_PATH, "WTF", "Account")
-WoWConfig.ADDON_TEXTURES_DIR = os.path.join(
-    WoWConfig.WOW_PATH, "Interface", "AddOns", WoWConfig.ADDON_NAME, "Textures")
+WoWConfig.ADDON_TEXTURES_DIR = os.path.join(WoWConfig.WOW_PATH, "Interface", "AddOns", WoWConfig.ADDON_NAME, "Textures")
 
 APP_CONFIG = {
     "version": "1.9.0",

@@ -10,6 +10,7 @@ Rien n'est téléchargé, rien n'est écrit dans le dossier du jeu. Les images r
 elles ne sont jamais copiées dans le dépôt.
 Format : documentation publique de la communauté (wowdev.wiki : CASC, TACT, BLTE, Root, Encoding).
 """
+
 import bisect
 import glob
 import io
@@ -19,8 +20,13 @@ import threading
 import zlib
 from array import array
 
-PRODUCTS = {"_retail_": "wow", "_forever_": "wowf", "_classic_": "wow_classic", "_classic_era_": "wow_classic_era",
-            "_anniversary_": "wow_anniversary"}
+PRODUCTS = {
+    "_retail_": "wow",
+    "_forever_": "wowf",
+    "_classic_": "wow_classic",
+    "_classic_era_": "wow_classic_era",
+    "_anniversary_": "wow_anniversary",
+}
 
 
 class CascError(Exception):
@@ -38,12 +44,12 @@ def _blte(raw, encrypted_as_zeros=False):
         sizes, plain_sizes, pos = [len(raw) - 8], [None], 8
     else:
         count = int.from_bytes(raw[9:12], "big")
-        sizes = [int.from_bytes(raw[12 + i * 24:16 + i * 24], "big") for i in range(count)]
-        plain_sizes = [int.from_bytes(raw[16 + i * 24:20 + i * 24], "big") for i in range(count)]
+        sizes = [int.from_bytes(raw[12 + i * 24 : 16 + i * 24], "big") for i in range(count)]
+        plain_sizes = [int.from_bytes(raw[16 + i * 24 : 20 + i * 24], "big") for i in range(count)]
         pos = header
     out = bytearray()
     for size, plain in zip(sizes, plain_sizes):
-        chunk = raw[pos:pos + size]
+        chunk = raw[pos : pos + size]
         pos += size
         mode = chunk[:1]
         if mode == b"N":
@@ -144,11 +150,11 @@ class LocalCasc:
             step = key_len + offs_len + size_len
             mask = (1 << offset_bits) - 1
             for i in range(pos, pos + entries - entries % step, step):
-                key = data[i:i + key_len]
+                key = data[i : i + key_len]
                 if key in self.index:
                     continue
-                packed = int.from_bytes(data[i + key_len:i + key_len + offs_len], "big")
-                size = int.from_bytes(data[i + key_len + offs_len:i + step], "little")
+                packed = int.from_bytes(data[i + key_len : i + key_len + offs_len], "big")
+                size = int.from_bytes(data[i + key_len + offs_len : i + step], "little")
                 self.index[key] = (packed >> offset_bits, packed & mask, size)
 
     def _read_ekey(self, ekey, encrypted_as_zeros=False):
@@ -169,7 +175,7 @@ class LocalCasc:
         pages = int.from_bytes(data[9:13], "big")
         espec = int.from_bytes(data[18:22], "big")
         pos = 22 + espec
-        self._enc_first = [data[pos + i * (ckey_len + 16):pos + i * (ckey_len + 16) + ckey_len] for i in range(pages)]
+        self._enc_first = [data[pos + i * (ckey_len + 16) : pos + i * (ckey_len + 16) + ckey_len] for i in range(pages)]
         self._enc_pages = pos + pages * (ckey_len + 16)
         self._enc, self._enc_page, self._enc_keys = data, page_kb * 1024, (ckey_len, ekey_len)
 
@@ -184,15 +190,15 @@ class LocalCasc:
             count = data[i]
             if count == 0:
                 break
-            key = data[i + 6:i + 6 + ckey_len]
+            key = data[i + 6 : i + 6 + ckey_len]
             if key == ckey:
-                return data[i + 6 + ckey_len:i + 6 + ckey_len + ekey_len]
+                return data[i + 6 + ckey_len : i + 6 + ckey_len + ekey_len]
             i += 6 + ckey_len + count * ekey_len
         raise CascError("clé de contenu absente de l'encodage")
 
     def _load_root(self, data):
         """Numéros de fichier → clé de contenu (format « MFST » des clients récents, Classic compris)."""
-        self._blocks = []                              # (numéros triés, clés à la suite)
+        self._blocks = []  # (numéros triés, clés à la suite)
         if data[:4] != b"TSFM":
             raise CascError("format de root non géré")
         a, b, c = struct.unpack_from("<III", data, 4)
@@ -212,13 +218,13 @@ class LocalCasc:
                 flags, locale = struct.unpack_from("<II", data, pos + 4)
                 pos += 12
             deltas = array("i")
-            deltas.frombytes(data[pos:pos + 4 * count])
+            deltas.frombytes(data[pos : pos + 4 * count])
             pos += 4 * count
-            keys = data[pos:pos + 16 * count]
+            keys = data[pos : pos + 16 * count]
             pos += 16 * count
             if not (unnamed_ok and flags & 0x10000000):
                 pos += 8 * count
-            if count == 0 or flags & 0x80:              # 0x80 : version « violence réduite », ignorée
+            if count == 0 or flags & 0x80:  # 0x80 : version « violence réduite », ignorée
                 continue
             ids, fid = array("l"), -1
             for d in deltas:
@@ -232,7 +238,7 @@ class LocalCasc:
         for ids, keys in self._blocks:
             i = bisect.bisect_left(ids, file_id)
             if i < len(ids) and ids[i] == file_id:
-                key = keys[i * 16:i * 16 + 16]
+                key = keys[i * 16 : i * 16 + 16]
                 if key not in out:
                     out.append(key)
         return out
@@ -281,6 +287,7 @@ class LocalCasc:
 
 def blp_to_png(data):
     from PIL import Image
+
     image = Image.open(io.BytesIO(data))
     out = io.BytesIO()
     image.convert("RGBA").save(out, "PNG")
@@ -310,15 +317,17 @@ class GameIcons:
         path = os.path.join(self.cache_dir, f"{file_id}.png")
         if os.path.isfile(path):
             return path
-        order = [PRODUCTS.get(version_folder, "")] + [p for p in ("wow", "wowf", "wow_classic", "wow_anniversary",
-                                                                  "wow_classic_era")]
+        order = [PRODUCTS.get(version_folder, "")] + [
+            p for p in ("wow", "wowf", "wow_classic", "wow_anniversary", "wow_classic_era")
+        ]
         for product in dict.fromkeys(p for p in order if p):
             try:
                 png = blp_to_png(self._casc(product).get(file_id))
-            except Exception as exc:                   # version absente, fichier absent, image illisible
+            except Exception as exc:  # version absente, fichier absent, image illisible
                 self.last_error = f"{product} : {exc}"
                 continue
             from atomic_io import write_atomic
+
             write_atomic(path, png)
             return path
         return None

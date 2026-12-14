@@ -9,11 +9,22 @@ Pour chaque pièce (ItemDisplayInfo) :
 - casque : groupes de sous-maillages cachés selon la race (HelmetGeosetData : cheveux, oreilles…).
 Fichiers choisis selon la race et le sexe (ComponentModelFileData / ComponentTextureFileData).
 """
+
 # ordre d'empilement des textures sur la peau (le plus grand passe par-dessus)
 LAYER_ORDER = {4: 1, 7: 2, 8: 3, 5: 4, 20: 4, 9: 5, 10: 6, 6: 7, 19: 8, 16: 9}
 # GeosetGroup[i] de la pièce → groupe de sous-maillages du corps (valeur = 1 + GeosetGroup[i])
-GEOSET_GROUPS = {4: (8, 10), 5: (8, 10, 13, 22, 28), 20: (8, 10, 13, 22, 28), 7: (11, 9, 13), 8: (5, 20),
-                 10: (4, 23), 16: (15,), 19: (12,), 6: (18,), 9: ()}
+GEOSET_GROUPS = {
+    4: (8, 10),
+    5: (8, 10, 13, 22, 28),
+    20: (8, 10, 13, 22, 28),
+    7: (11, 9, 13),
+    8: (5, 20),
+    10: (4, 23),
+    16: (15,),
+    19: (12,),
+    6: (18,),
+    9: (),
+}
 # ordre d'application des sous-maillages (les suivants l'emportent)
 APPLY_ORDER = (4, 7, 8, 5, 20, 9, 10, 6, 19, 16, 1, 3, 21, 22, 23, 26, 13, 14, 15, 17)
 # points d'attache M2 : casque 11, épaule droite 5 / gauche 6, main droite 1, main gauche 2
@@ -103,14 +114,14 @@ class Equipment:
             tex = self.texture_file(row["ModelMaterialResourcesID"][i], race, gender)
             textures = {2: tex} if tex else {}
             points = ATTACH.get(slot)
-            if points is None:                                         # collection : épouse le squelette
+            if points is None:  # collection : épouse le squelette
                 fid = _pick(files, cmfd, race, gender)
                 if fid:
                     look.extra_models.append((fid, "follow", textures))
                 continue
-            if slot == 3:                                              # épaulières : gauche (6) et droite (5)
+            if slot == 3:  # épaulières : gauche (6) et droite (5)
                 both = {(cmfd.row(f) or {}).get("PositionIndex", -1) for f in files} >= {0, 1} if cmfd else False
-                if both and i == 0:                                    # une ressource contient les deux côtés
+                if both and i == 0:  # une ressource contient les deux côtés
                     for position, point in enumerate(points):
                         fid = self._by_position(files, cmfd, position, race, gender)
                         if fid:

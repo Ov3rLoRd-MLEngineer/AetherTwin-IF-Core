@@ -6,6 +6,7 @@ fichiers du jeu installé, puis dessinée par OpenGL hors écran et affichée da
 Aucune page web, aucun serveur : seules les définitions de tables (WoWDBDefs) et la liste des fichiers
 (wow-listfile) sont téléchargées une fois dans le cache au premier usage.
 """
+
 import json
 import os
 import threading
@@ -22,6 +23,7 @@ USER_AGENT = "AetherTwin-AetherWow3D"
 def engine_available():
     try:
         import moderngl  # noqa: F401
+
         return True
     except ImportError:
         return False
@@ -40,8 +42,11 @@ def _download(url, path):
 
 def community_data_ready(cache_dir):
     dbd = os.path.join(cache_dir, "dbd")
-    return (os.path.isfile(os.path.join(cache_dir, "listfile", "community-listfile.csv"))
-            and os.path.isdir(dbd) and any(name.endswith(".dbd") for name in os.listdir(dbd)))
+    return (
+        os.path.isfile(os.path.join(cache_dir, "listfile", "community-listfile.csv"))
+        and os.path.isdir(dbd)
+        and any(name.endswith(".dbd") for name in os.listdir(dbd))
+    )
 
 
 def fetch_community_data(cache_dir):
@@ -77,8 +82,8 @@ class EngineView:
         self.status = ""
         self._assets = {}
         self._lock = threading.Lock()
-        self._wanted = None                     # clé de la description demandée
-        self._built = None                      # (clé, scène, squelette) prêt à envoyer à la carte graphique
+        self._wanted = None  # clé de la description demandée
+        self._built = None  # (clé, scène, squelette) prêt à envoyer à la carte graphique
         self._gpu = None
         self._skeleton = None
         self._shown_key = None
@@ -86,8 +91,8 @@ class EngineView:
         self._data_thread = None
         self.yaw, self.pitch, self.zoom, self.pan = 0.5, 0.12, 1.0, [0.0, 0.0]
         self._drag = None
-        self.animations = []                    # [(index, nom)]
-        self.animation = 0                      # position dans self.animations
+        self.animations = []  # [(index, nom)]
+        self.animation = 0  # position dans self.animations
         self._t0 = time.time()
 
     # ------------------------------------------------------------------------------------------ données
@@ -103,12 +108,14 @@ class EngineView:
                     self.status = ""
                 except Exception as exc:
                     self.error = f"téléchargement impossible ({exc})"
+
             self._data_thread = threading.Thread(target=run, daemon=True)
             self._data_thread.start()
         return False
 
     def assets(self, folder):
         from .assets import Assets
+
         folder = folder or "_retail_"
         if folder not in self._assets:
             self._assets[folder] = Assets(self.wow_root, folder, self.cache_dir)
@@ -126,7 +133,7 @@ class EngineView:
         self._wanted = key
         self.error = ""
         if not self._ensure_data():
-            self._wanted = None                 # redemandé à l'image suivante, une fois les données là
+            self._wanted = None  # redemandé à l'image suivante, une fois les données là
             return
         self.status = "Construction du modèle…"
         self._thread = threading.Thread(target=self._build, args=(key, description, folder), daemon=True)
@@ -136,9 +143,11 @@ class EngineView:
         try:
             assets = self.assets(folder)
             from .anim import Skeleton
+
             if description.get("kind") == "character":
                 from .character import Characters
                 from .items import Equipment
+
                 ch = Characters(assets)
                 race, gender = int(description.get("race", 1)), int(description.get("gender", 0))
                 look = ch.look(race, gender, description.get("options") or [], description.get("caption", ""))
@@ -146,6 +155,7 @@ class EngineView:
                 scene = ch.scene(look)
             else:
                 from .creature import display_scene
+
                 scene = display_scene(assets, int(description["id"]), description.get("caption", ""))
             skeleton = scene.skeleton or Skeleton(assets, scene.model)
             with self._lock:
@@ -160,6 +170,7 @@ class EngineView:
     def handle_event(self, event, rect, pos=None):
         """Glisser : tourner ; Ctrl+glisser : déplacer ; molette : zoom. True si l'événement est pris."""
         import pygame
+
         if rect is None:
             self._drag = None
             return False
@@ -181,7 +192,7 @@ class EngineView:
             self._drag = None
             return True
         if event.type == pygame.MOUSEWHEEL and pos is not None and rect.collidepoint(pos):
-            self.zoom = max(0.4, min(6.0, self.zoom * (1.12 ** event.y)))
+            self.zoom = max(0.4, min(6.0, self.zoom * (1.12**event.y)))
             return True
         return False
 
@@ -203,11 +214,13 @@ class EngineView:
     def draw(self, surface, rect):
         """Dessine le modèle courant dans `rect` (pygame.Rect). Rend un texte d'état à afficher, ou ""."""
         import pygame
+
         with self._lock:
             built, self._built = self._built, None
         if self.renderer is None:
             try:
                 from .render import Renderer
+
                 self.renderer = Renderer()
             except Exception as exc:
                 self.error = f"OpenGL indisponible ({exc})"
@@ -219,14 +232,13 @@ class EngineView:
                 self._gpu = None
             try:
                 self._gpu = self.renderer.upload(scene)
-            except Exception as exc:                # un modèle illisible ne doit jamais fermer l'appli
+            except Exception as exc:  # un modèle illisible ne doit jamais fermer l'appli
                 self._shown_key = None
                 self.error = str(exc) or exc.__class__.__name__
                 return self.error
             self._skeleton, self._shown_key = skeleton, key
             self.animations = skeleton.available() if skeleton else []
-            stand = next((i for i, (index, _n) in enumerate(self.animations)
-                          if skeleton.sequences[index].id == 0), 0)
+            stand = next((i for i, (index, _n) in enumerate(self.animations) if skeleton.sequences[index].id == 0), 0)
             self.animation, self._t0 = stand, time.time()
             self.status = ""
             self.reset_view()
@@ -245,4 +257,3 @@ class EngineView:
         if self.renderer is not None and self._gpu is not None:
             self.renderer.release(self._gpu)
         self._gpu = None
-

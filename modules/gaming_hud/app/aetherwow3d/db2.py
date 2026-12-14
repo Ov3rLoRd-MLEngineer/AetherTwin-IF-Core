@@ -6,6 +6,7 @@ Lecture à la demande : l'index (numéro de ligne → emplacement) est construit
 que quand on la demande. Sections chiffrées (contenu pas encore sorti) : ignorées. Tables « éparses » (Spell, ItemSparse…) : champs lus
 à la suite, chaînes en clair.
 """
+
 import os
 import re
 import struct
@@ -43,9 +44,17 @@ class Definition:
                     m = COLUMN.match(ln)
                     if m:
                         notes = set((m.group(1) or "").split(","))
-                        columns.append({"name": m.group(2), "id": "id" in notes, "inline": "noninline" not in notes,
-                                        "relation": "relation" in notes, "unsigned": m.group(3) == "u",
-                                        "bits": int(m.group(4) or 32), "array": int(m.group(5) or 1)})
+                        columns.append(
+                            {
+                                "name": m.group(2),
+                                "id": "id" in notes,
+                                "inline": "noninline" not in notes,
+                                "relation": "relation" in notes,
+                                "unsigned": m.group(3) == "u",
+                                "bits": int(m.group(4) or 32),
+                                "array": int(m.group(5) or 1),
+                            }
+                        )
             for h in layouts:
                 self.layouts.setdefault(h, columns)
 
@@ -69,23 +78,35 @@ class Table:
             off = 4
         else:
             raise DB2Error(f"format {magic!r} non géré")
-        (self.record_count, self.field_count, self.record_size, _strings, _th, self.layout, _min, _max,
-         _locale) = struct.unpack_from("<9I", data, off)
+        (self.record_count, self.field_count, self.record_size, _strings, _th, self.layout, _min, _max, _locale) = (
+            struct.unpack_from("<9I", data, off)
+        )
         off += 36
         self.flags, self.id_index = struct.unpack_from("<HH", data, off)
         off += 4
-        (_total, _bitpacked, _lookup, storage_size, common_size, pallet_size,
-         section_count) = struct.unpack_from("<7I", data, off)
+        (_total, _bitpacked, _lookup, storage_size, common_size, pallet_size, section_count) = struct.unpack_from(
+            "<7I", data, off
+        )
         off += 28
-        self.sparse = bool(self.flags & 1)          # enregistrements de taille variable (Spell, ItemSparse…)
+        self.sparse = bool(self.flags & 1)  # enregistrements de taille variable (Spell, ItemSparse…)
         self.sections = []
         for _ in range(section_count):
             s = struct.unpack_from("<QIIIIIIII", data, off)
             off += 40
-            self.sections.append({"key": s[0], "offset": s[1], "records": s[2], "strings": s[3],
-                                  "records_end": s[4], "ids": s[5], "relations": s[6], "offset_map": s[7],
-                                  "copies": s[8]})
-        off += 4 * self.field_count                                     # structure des champs (redite)
+            self.sections.append(
+                {
+                    "key": s[0],
+                    "offset": s[1],
+                    "records": s[2],
+                    "strings": s[3],
+                    "records_end": s[4],
+                    "ids": s[5],
+                    "relations": s[6],
+                    "offset_map": s[7],
+                    "copies": s[8],
+                }
+            )
+        off += 4 * self.field_count  # structure des champs (redite)
         self.storage = []
         for _ in range(storage_size // 24):
             self.storage.append(struct.unpack_from("<HHIIIII", data, off))
@@ -108,8 +129,10 @@ class Table:
         self.all_columns = definition.columns(self.layout)
         self.types = definition.types
         if len(self.columns) != self.field_count:
-            raise DB2Error("définition et table ne concordent pas (%d colonnes / %d champs)"
-                           % (len(self.columns), self.field_count))
+            raise DB2Error(
+                "définition et table ne concordent pas (%d colonnes / %d champs)"
+                % (len(self.columns), self.field_count)
+            )
         self._index = {}
         self._relations = {}
         # chaînes : le décalage lu est compté dans la suite virtuelle « tous les enregistrements, puis toutes les
@@ -128,7 +151,7 @@ class Table:
         """Table éparse : après les enregistrements, identifiants, copies, table des positions (décalage, taille),
         relations, puis identifiants de la table des positions."""
         data = self.data
-        if sec["key"] and not any(data[sec["offset"]:sec["offset"] + 4096]):
+        if sec["key"] and not any(data[sec["offset"] : sec["offset"] + 4096]):
             return
         pos = sec["records_end"]
         ids = list(struct.unpack_from("<%dI" % (sec["ids"] // 4), data, pos)) if sec["ids"] else None
@@ -169,7 +192,7 @@ class Table:
                     pos += 4
                 else:
                     size = max(1, column["bits"] // 8)
-                    raw = int.from_bytes(self.data[pos:pos + size], "little", signed=not column["unsigned"])
+                    raw = int.from_bytes(self.data[pos : pos + size], "little", signed=not column["unsigned"])
                     values.append(raw)
                     pos += size
             out[column["name"]] = values if column["array"] > 1 else values[0]
@@ -182,8 +205,8 @@ class Table:
         data, start, count = self.data, sec["offset"], sec["records"]
         if count == 0:
             return
-        block = data[start:start + count * self.record_size]
-        if sec["key"] and not any(block[:4096]):                       # section chiffrée, remplie de zéros
+        block = data[start : start + count * self.record_size]
+        if sec["key"] and not any(block[:4096]):  # section chiffrée, remplie de zéros
             return
         pos = start + count * self.record_size + sec["strings"]
         ids = list(struct.unpack_from("<%dI" % (sec["ids"] // 4), data, pos)) if sec["ids"] else None
@@ -216,7 +239,7 @@ class Table:
     def _field(self, at, i, rid, column=None):
         bit_off, bit_size, _extra, kind, v1, v2, v3 = self.storage[i]
         if kind == 0:
-            elem = column["bits"] if column else (bit_size if 0 < bit_size < 32 else 32)   # id sur 8 ou 16 bits
+            elem = column["bits"] if column else (bit_size if 0 < bit_size < 32 else 32)  # id sur 8 ou 16 bits
             n = max(1, bit_size // elem)
             out = [self._bits(at, bit_off + k * elem, elem) for k in range(n)]
         elif kind in (1, 5):
@@ -259,7 +282,7 @@ class Table:
                 out.append(self.data[p:end].decode("utf-8", "replace") if 0 <= p < end else "")
             return out
         bits = column["bits"]
-        if bits < 32:                       # valeur de palette sur 4 octets : on ne garde que la largeur déclarée
+        if bits < 32:  # valeur de palette sur 4 octets : on ne garde que la largeur déclarée
             values = [v & ((1 << bits) - 1) for v in values]
         if not column["unsigned"] and bits < 64:
             values = [v - (1 << bits) if v >> (bits - 1) & 1 else v for v in values]

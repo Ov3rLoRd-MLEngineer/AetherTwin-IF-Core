@@ -1,6 +1,7 @@
 """
 Réglages de l'application (settings.json) : assistant IA, icônes en ligne...
 """
+
 import json
 import os
 
@@ -23,18 +24,29 @@ if os.environ.get("WOW_ASSISTANT_SANDBOX"):
     SETTINGS_FILE, SHARED_FILE = _sandbox, ""
 # Assistant IA (serveurs enregistrés, modèle, Hermes) : recopier le dossier de l'appli écrase son settings.json ;
 # ces réglages vivent donc aussi dans le profil, et le dernier enregistré (n'importe quelle copie) l'emporte.
-SYNCED_KEYS = ("llm.mode", "llm.endpoint", "llm.servers", "llm.model", "llm.api_key", "llm.system_prompt",
-               "hermes.transport", "hermes.reasoning", "hermes.session_id", "hermes.max_tools", "hermes.web_first")
+SYNCED_KEYS = (
+    "llm.mode",
+    "llm.endpoint",
+    "llm.servers",
+    "llm.model",
+    "llm.api_key",
+    "llm.system_prompt",
+    "hermes.transport",
+    "hermes.reasoning",
+    "hermes.session_id",
+    "hermes.max_tools",
+    "hermes.web_first",
+)
 
 DEFAULTS = {
     "llm": {
-        "mode": "api",                       # "hermes" (Hermes Agent), "api" (compatible OpenAI : Ollama, LM Studio, vLLM, Open WebUI, Omniroute...) ou "exe"
-        "endpoint": "",                      # ex. http://127.0.0.1:11434/v1
-        "servers": [],                       # serveurs enregistrés : [{"url", "api_key", "enabled"}] ; l'actif reste "endpoint"
+        "mode": "api",  # "hermes" (Hermes Agent), "api" (compatible OpenAI : Ollama, LM Studio, vLLM, Open WebUI, Omniroute...) ou "exe"
+        "endpoint": "",  # ex. http://127.0.0.1:11434/v1
+        "servers": [],  # serveurs enregistrés : [{"url", "api_key", "enabled"}] ; l'actif reste "endpoint"
         "model": "",
         "api_key": "",
         "exe_path": "hermes.exe",
-        "exe_args": "{prompt}",              # {prompt} est remplacé par la question ; sans {prompt} elle est envoyée sur l'entrée standard
+        "exe_args": "{prompt}",  # {prompt} est remplacé par la question ; sans {prompt} elle est envoyée sur l'entrée standard
         "system_prompt": "Tu es un assistant expert de World of Warcraft. Réponds en français, de façon claire et concise.",
     },
     # Hermes Agent : auto / api / cli ; session de la conversation ; réflexion demandée au modèle à chaque question
@@ -42,36 +54,54 @@ DEFAULTS = {
     # max_tools / web_first : consigne ajoutée à chaque question (0 = rien, Hermes garde son agent.max_turns)
     "hermes": {"transport": "auto", "session_id": "", "reasoning": "medium", "max_tools": 0, "web_first": False},
     "online_icons": True,
-    "guide": {"seen": False},                 # guide de démarrage proposé au premier lancement (guide.py)
-    "ui": {"language": "fr"},                 # langue de l'interface : "fr" ou "en" (i18n.py)
-    "app": {"pos": None},                     # dernière position de la fenêtre principale
-    "game": {"path": ""},                     # dossier _retail_ de WoW (vide = détection automatique)
-    "bnet": {"client_id": "", "client_secret": "", "region": ""},   # API Battle.net (facultative)
+    "guide": {"seen": False},  # guide de démarrage proposé au premier lancement (guide.py)
+    "ui": {"language": "fr"},  # langue de l'interface : "fr" ou "en" (i18n.py)
+    "app": {"pos": None},  # dernière position de la fenêtre principale
+    "game": {"path": ""},  # dossier _retail_ de WoW (vide = détection automatique)
+    "bnet": {"client_id": "", "client_secret": "", "region": ""},  # API Battle.net (facultative)
     # vue 3D, désactivée par défaut ; moteur : "aetherwow3d" (local, fichiers du jeu) ou "wowhead" (visionneuse web)
     "model3d": {"enabled": False, "engine": "aetherwow3d"},
     "overlay": {
         "start_in_overlay": False,
-        "opacity": 100,                       # 40 à 100 %
-        "anchor_game": True,                  # se place sur la fenêtre de WoW
-        "monitor": 0,                         # écran de l'overlay si WoW n'est pas trouvé (0 = écran principal)
-        "app_monitor": -1,                    # écran de la fenêtre principale (-1 = là où elle est)
-        "locked": False,                      # verrouille la position des widgets
+        "opacity": 100,  # 40 à 100 %
+        "anchor_game": True,  # se place sur la fenêtre de WoW
+        "monitor": 0,  # écran de l'overlay si WoW n'est pas trouvé (0 = écran principal)
+        "app_monitor": -1,  # écran de la fenêtre principale (-1 = là où elle est)
+        "locked": False,  # verrouille la position des widgets
         "hotkeys": {"overlay": "F9", "lock": "F10", "focus": "F11", "capture": "F7"},
     },
     "focus": {"auto": True, "quiet_seconds": 5},
     "voice": {
         "enabled": False,
-        "mode": "ptt",                        # "ptt" (appuyer pour parler) ou "vad" (activation vocale)
-        "ptt_key": "F8",                      # touche ou bouton de souris : F8, Ctrl+Space, Mouse4...
-        "device": "",                         # nom du micro (vide = micro par défaut de Windows)
-        "sensitivity": 3,                     # 1 (peu sensible) à 5 (très sensible)
-        "auto_send": True,                    # envoie le message dès qu'il est transcrit
-        "speak_answers": False,               # lit les réponses de l'assistant à voix haute
-        "stt": {"backend": "api", "endpoint": "", "model": "whisper-1", "fw_model": "small", "api_key": "", "exe": "",
-                "args": "-f {audio} -l fr -nt", "language": "fr",
-                "vocabulary": "", "correct": False, "correct_model": "", "correct_url": ""},
-        "tts": {"backend": "sapi", "rate": 0, "max_chars": 700, "piper_exe": "piper", "piper_model": "",
-                "hub_url": "http://127.0.0.1:5750", "hub_voice": ""},
+        "mode": "ptt",  # "ptt" (appuyer pour parler) ou "vad" (activation vocale)
+        "ptt_key": "F8",  # touche ou bouton de souris : F8, Ctrl+Space, Mouse4...
+        "device": "",  # nom du micro (vide = micro par défaut de Windows)
+        "sensitivity": 3,  # 1 (peu sensible) à 5 (très sensible)
+        "auto_send": True,  # envoie le message dès qu'il est transcrit
+        "speak_answers": False,  # lit les réponses de l'assistant à voix haute
+        "stt": {
+            "backend": "api",
+            "endpoint": "",
+            "model": "whisper-1",
+            "fw_model": "small",
+            "api_key": "",
+            "exe": "",
+            "args": "-f {audio} -l fr -nt",
+            "language": "fr",
+            "vocabulary": "",
+            "correct": False,
+            "correct_model": "",
+            "correct_url": "",
+        },
+        "tts": {
+            "backend": "sapi",
+            "rate": 0,
+            "max_chars": 700,
+            "piper_exe": "piper",
+            "piper_model": "",
+            "hub_url": "http://127.0.0.1:5750",
+            "hub_voice": "",
+        },
     },
     "vision": {"hide_ms": 80, "watch_clipboard": True, "max_edge": 1600},
     "web": {
@@ -79,7 +109,7 @@ DEFAULTS = {
         "video_url": "https://www.youtube.com/",
         # Seuls ces domaines (et leurs sous-domaines) peuvent s'afficher dans un widget web
         "allowed_hosts": "localhost, 127.0.0.1, youtube.com, youtu.be, twitch.tv",
-        "scale": 1.0,                         # corrige l'écart éventuel avec la mise à l'échelle de Windows (125 %, 150 %...)
+        "scale": 1.0,  # corrige l'écart éventuel avec la mise à l'échelle de Windows (125 %, 150 %...)
     },
 }
 
@@ -94,19 +124,19 @@ class Settings:
 
     def load(self):
         try:
-            with open(self.path, "r", encoding="utf-8") as f:
+            with open(self.path, encoding="utf-8") as f:
                 stored = json.load(f)
             self.data = _merge(DEFAULTS, stored if isinstance(stored, dict) else {})
         except (OSError, ValueError):
             pass
         shared = _read_json(self.shared_path)
-        for key in SHARED_KEYS:          # valeur vide ici, présente dans le profil : on la reprend
+        for key in SHARED_KEYS:  # valeur vide ici, présente dans le profil : on la reprend
             if not self.get(key) and shared.get(key):
                 self.set(key, shared[key])
-        for key in SYNCED_KEYS:          # assistant IA : le dernier enregistrement, quelle que soit la copie, l'emporte
+        for key in SYNCED_KEYS:  # assistant IA : le dernier enregistrement, quelle que soit la copie, l'emporte
             if key in shared:
                 self.set(key, shared[key])
-        if self.get("llm.mode") == "exe":     # « Programme local » retiré (23/11) : il servait à lancer Hermes
+        if self.get("llm.mode") == "exe":  # « Programme local » retiré (23/11) : il servait à lancer Hermes
             self.set("llm.mode", "hermes")
         missing = {k: self.get(k, "") or "" for k in SHARED_KEYS if self.get(k) and k not in shared}
         missing.update({k: self.get(k) for k in SYNCED_KEYS if k not in shared})
@@ -144,7 +174,7 @@ def _read_json(path):
     if not path:
         return {}
     try:
-        with open(path, "r", encoding="utf-8") as f:
+        with open(path, encoding="utf-8") as f:
             data = json.load(f)
         return data if isinstance(data, dict) else {}
     except (OSError, ValueError):
@@ -171,6 +201,6 @@ def _merge(defaults, stored):
             out[key] = _merge(value, stored.get(key, {}) if isinstance(stored.get(key), dict) else {})
         else:
             out[key] = stored.get(key, value)
-    for key, value in stored.items():   # clé inconnue des valeurs par défaut : gardée (perdue avant le 23/11)
+    for key, value in stored.items():  # clé inconnue des valeurs par défaut : gardée (perdue avant le 23/11)
         out.setdefault(key, value)
     return out

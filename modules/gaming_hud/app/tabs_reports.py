@@ -2,16 +2,23 @@
 Onglet « Bilans » : résumé de chaque boss et de chaque clé Mythique+ (journal de combat, voir combat_report.py),
 avec analyse par Hermes.
 """
+
 import time
 
-import pygame
-
 import combat_report
-from theme import C
+import pygame
 from tabutil import message
+from theme import C
 
-COLUMNS = (("Joueur", 0), ("DPS", 190), ("HPS", 270), ("Subis", 350), ("Interr.", 450), ("Dissip.", 520),
-           ("Morts", 590))
+COLUMNS = (
+    ("Joueur", 0),
+    ("DPS", 190),
+    ("HPS", 270),
+    ("Subis", 350),
+    ("Interr.", 450),
+    ("Dissip.", 520),
+    ("Morts", 590),
+)
 
 
 def _short_num(n):
@@ -28,6 +35,7 @@ def _analyse(ui, report):
     chat = getattr(ui, "chat", None)
     if chat is not None and chat.uses_hermes() and "Hermes" in ui.TABS:
         import chatview
+
         if chatview.send_from(ui, chat, "hermes_msg", prompt):
             ui._switch_tab(ui.TABS.index("Hermes"))
         return
@@ -37,9 +45,10 @@ def _analyse(ui, report):
 def _copy(ui, report):
     try:
         import clipboard
+
         clipboard.set_text(combat_report.describe(report))
         ui.notify("Bilan copié.")
-    except Exception as e:          # noqa: BLE001
+    except Exception as e:  # noqa: BLE001
         ui.notify(f"Copie impossible : {e}")
 
 
@@ -48,10 +57,20 @@ def _draw_detail(ui, rect, report):
     title = report["name"] + (f" +{report['keyLevel']}" if report.get("keyLevel") else "")
     ui.frame(rect, title)
     when = time.strftime("%d/%m/%Y %H:%M", time.localtime(report.get("start", 0)))
-    ui.text(f"{'Boss' if report['kind'] == 'boss' else 'Clé Mythique+'} · {report.get('difficulty', '')} · {when} · "
-            f"{combat_report.format_duration(report['duration'])}", "small", "light_gray", (x + 16, y + 44))
-    ui.text("Réussi" if report["success"] else "Échec / abandon", "small", "green" if report["success"] else "red",
-            (x + w - 16, y + 44), anchor="topright")
+    ui.text(
+        f"{'Boss' if report['kind'] == 'boss' else 'Clé Mythique+'} · {report.get('difficulty', '')} · {when} · "
+        f"{combat_report.format_duration(report['duration'])}",
+        "small",
+        "light_gray",
+        (x + 16, y + 44),
+    )
+    ui.text(
+        "Réussi" if report["success"] else "Échec / abandon",
+        "small",
+        "green" if report["success"] else "red",
+        (x + w - 16, y + 44),
+        anchor="topright",
+    )
     ty = y + 76
     for label, cx in COLUMNS:
         ui.text(label, "tiny", "label", (x + 16 + cx, ty))
@@ -63,8 +82,9 @@ def _draw_detail(ui, rect, report):
             pygame.draw.rect(ui.screen, (40, 36, 22), (x + 10, ty - 2, w - 20, 22), border_radius=4)
         color = "gold" if mine else "text"
         ui.text(ui.fit(p["name"], "small", 180), "small", color, (x + 16, ty))
-        for value, (_label, cx) in zip((p["dps"], p["hps"], p["taken"], p["interrupts"], p["dispels"], p["deaths"]),
-                                       COLUMNS[1:]):
+        for value, (_label, cx) in zip(
+            (p["dps"], p["hps"], p["taken"], p["interrupts"], p["dispels"], p["deaths"]), COLUMNS[1:]
+        ):
             ui.text(_short_num(value), "small", "red" if _label == "Morts" and value else color, (x + 16 + cx, ty))
         ty += 22
     ty += 10
@@ -79,12 +99,20 @@ def _draw_detail(ui, rect, report):
     for d in report["deaths"]:
         if dy > bottom - 40:
             break
-        ui.text(ui.fit(f"{d['name']} à {combat_report.format_duration(d['at'])}", "small", col_w), "small", "red",
-                (x + 16, dy))
+        ui.text(
+            ui.fit(f"{d['name']} à {combat_report.format_duration(d['at'])}", "small", col_w),
+            "small",
+            "red",
+            (x + 16, dy),
+        )
         dy += 20
         for hit in d["hits"][-2:]:
-            ui.text(ui.fit(f"   {hit['spell']} ({hit['from']}) : {_short_num(hit['amount'])}", "tiny", col_w), "tiny",
-                    "light_gray", (x + 16, dy))
+            ui.text(
+                ui.fit(f"   {hit['spell']} ({hit['from']}) : {_short_num(hit['amount'])}", "tiny", col_w),
+                "tiny",
+                "light_gray",
+                (x + 16, dy),
+            )
             dy += 18
     hy = ty
     for hit in report.get("hurtMe") or []:
@@ -108,12 +136,21 @@ def draw_reports(ui, ctx, rect):
     reports = builder.latest(40) if builder is not None else []
     ui.frame(left, f"Bilans de combat ({len(reports)})")
     if not reports:
-        message(ui, left, ["Pas encore de boss ni de clé terminés.", "En jeu : /ha combatlog on",
-                           "(journal de combat du jeu)."])
+        message(
+            ui,
+            left,
+            ["Pas encore de boss ni de clé terminés.", "En jeu : /ha combatlog on", "(journal de combat du jeu)."],
+        )
         ui.frame(right, "Bilan")
-        message(ui, right, ["Chaque boss et chaque clé Mythique+ donnent ici un bilan, analysable par Hermes.",
-                            "Analyse après coup, hors du jeu : aucun addon ne lit le combat en direct.",
-                            "La « journalisation avancée » du jeu n'est pas obligatoire."])
+        message(
+            ui,
+            right,
+            [
+                "Chaque boss et chaque clé Mythique+ donnent ici un bilan, analysable par Hermes.",
+                "Analyse après coup, hors du jeu : aucun addon ne lit le combat en direct.",
+                "La « journalisation avancée » du jeu n'est pas obligatoire.",
+            ],
+        )
         return
     state = ui.state
     selected = state.get("report_selected", 0)
@@ -129,13 +166,20 @@ def draw_reports(ui, ctx, rect):
             pygame.draw.rect(ui.screen, C["gold"] if active else C["frame"], card, 1, border_radius=6)
             name = r["name"] + (f" +{r['keyLevel']}" if r.get("keyLevel") and r["kind"] != "boss" else "")
             ui.text(ui.fit(name, "small", card.w - 110), "small", "text", (card.x + 10, card.y + 6))
-            ui.text("réussi" if r["success"] else "échec", "tiny", "green" if r["success"] else "red",
-                    (card.right - 10, card.y + 8), anchor="topright")
+            ui.text(
+                "réussi" if r["success"] else "échec",
+                "tiny",
+                "green" if r["success"] else "red",
+                (card.right - 10, card.y + 8),
+                anchor="topright",
+            )
             me = next((p for p in r["players"] if p["name"] == r.get("me")), None)
-            info = (f"{time.strftime('%d/%m %H:%M', time.localtime(r.get('start', 0)))} · "
-                    f"{combat_report.format_duration(r['duration'])}"
-                    + (f" · {_short_num(me['dps'])} DPS" if me else "") + (f" · {len(r['deaths'])} mort(s)"
-                                                                         if r["deaths"] else ""))
+            info = (
+                f"{time.strftime('%d/%m %H:%M', time.localtime(r.get('start', 0)))} · "
+                f"{combat_report.format_duration(r['duration'])}"
+                + (f" · {_short_num(me['dps'])} DPS" if me else "")
+                + (f" · {len(r['deaths'])} mort(s)" if r["deaths"] else "")
+            )
             ui.text(ui.fit(info, "tiny", card.w - 20), "tiny", "gray", (card.x + 10, card.y + 32))
             ui.click(card, lambda i=i: state.update(report_selected=i))
         ry += 64

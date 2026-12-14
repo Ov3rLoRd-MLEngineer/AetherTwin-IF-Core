@@ -2,6 +2,7 @@
 Onglet Collections du bataillon : Montures, Codex des mascottes, Jouets, Héritage, Transmoglyphe.
 Chaque collection s'affiche sur deux colonnes, avec un emplacement réservé au futur modèle 3D à droite.
 """
+
 import json
 import threading
 
@@ -9,29 +10,65 @@ import pygame
 
 try:
     import i18n
-except ImportError:      # outils sans l'interface
+except ImportError:  # outils sans l'interface
     i18n = None
 
 import model3d
-from character import CLASS_COLORS
 from icons_draw import draw_icon
 from tabutil import format_age, hover, message
-from theme import C, QUALITY_COLORS, clean_wow_text, format_gold, money_from_wow_text
+from theme import QUALITY_COLORS, C, clean_wow_text, format_gold, money_from_wow_text
 from wowhead import battle_pet_url, item_url, spell_url, transmog_set_url
 
-SUBTABS = [("mounts", "Montures"), ("pets", "Codex des mascottes"), ("toys", "Jouets"),
-           ("heirlooms", "Héritage"), ("transmog", "Transmoglyphe"), ("decor", "Décors du logis")]
+SUBTABS = [
+    ("mounts", "Montures"),
+    ("pets", "Codex des mascottes"),
+    ("toys", "Jouets"),
+    ("heirlooms", "Héritage"),
+    ("transmog", "Transmoglyphe"),
+    ("decor", "Décors du logis"),
+]
 
-PET_TYPES = {1: "Humanoïde", 2: "Draconien", 3: "Volant", 4: "Mort-vivant", 5: "Bestiole", 6: "Magique",
-             7: "Élémentaire", 8: "Bête", 9: "Aquatique", 10: "Mécanique"}
-PET_TYPE_COLORS = {1: (200, 160, 100), 2: (90, 180, 90), 3: (120, 170, 230), 4: (150, 120, 190), 5: (190, 190, 120),
-                   6: (80, 160, 230), 7: (230, 130, 60), 8: (200, 90, 90), 9: (60, 180, 200), 10: (170, 170, 175)}
+PET_TYPES = {
+    1: "Humanoïde",
+    2: "Draconien",
+    3: "Volant",
+    4: "Mort-vivant",
+    5: "Bestiole",
+    6: "Magique",
+    7: "Élémentaire",
+    8: "Bête",
+    9: "Aquatique",
+    10: "Mécanique",
+}
+PET_TYPE_COLORS = {
+    1: (200, 160, 100),
+    2: (90, 180, 90),
+    3: (120, 170, 230),
+    4: (150, 120, 190),
+    5: (190, 190, 120),
+    6: (80, 160, 230),
+    7: (230, 130, 60),
+    8: (200, 90, 90),
+    9: (60, 180, 200),
+    10: (170, 170, 175),
+}
 PET_RARITY = {1: "Médiocre", 2: "Commune", 3: "Inhabituelle", 4: "Rare"}
 
-CLASSES = [(1, "Guerrier", "WARRIOR"), (2, "Paladin", "PALADIN"), (3, "Chasseur", "HUNTER"), (4, "Voleur", "ROGUE"),
-           (5, "Prêtre", "PRIEST"), (6, "DK", "DEATHKNIGHT"), (7, "Chaman", "SHAMAN"), (8, "Mage", "MAGE"),
-           (9, "Démoniste", "WARLOCK"), (10, "Moine", "MONK"), (11, "Druide", "DRUID"), (12, "DH", "DEMONHUNTER"),
-           (13, "Évocateur", "EVOKER")]
+CLASSES = [
+    (1, "Guerrier", "WARRIOR"),
+    (2, "Paladin", "PALADIN"),
+    (3, "Chasseur", "HUNTER"),
+    (4, "Voleur", "ROGUE"),
+    (5, "Prêtre", "PRIEST"),
+    (6, "DK", "DEATHKNIGHT"),
+    (7, "Chaman", "SHAMAN"),
+    (8, "Mage", "MAGE"),
+    (9, "Démoniste", "WARLOCK"),
+    (10, "Moine", "MONK"),
+    (11, "Druide", "DRUID"),
+    (12, "DH", "DEMONHUNTER"),
+    (13, "Évocateur", "EVOKER"),
+]
 CLASS_FULL = {6: "Chevalier de la mort", 12: "Chasseur de démons"}
 # type d'armure de chaque classe (1 tissu, 2 cuir, 3 mailles, 4 plaques)
 ARMOR_OF_CLASS = {5: 1, 8: 1, 9: 1, 4: 2, 10: 2, 11: 2, 12: 2, 3: 3, 7: 3, 13: 3, 1: 4, 2: 4, 6: 4}
@@ -57,11 +94,12 @@ def _color(rgb, dim=False):
 
 def draw_collections(ui, ctx, rect):
     import features
+
     x, y, w, h = rect
     px = x
     subtabs = [(k, label) for k, label in SUBTABS if k != "decor" or features.has("housing")]
     forever = features.flavor() == "forever"
-    if forever:        # Forever : seulement ce que le jeu a vraiment exporté pour cette version
+    if forever:  # Forever : seulement ce que le jeu a vraiment exporté pour cette version
         subtabs = [(k, label) for k, label in subtabs if _has_data(ctx, k)] or subtabs[:1]
     if ui.state["collection"] not in dict(subtabs):
         ui.state["collection"] = subtabs[0][0]
@@ -70,12 +108,18 @@ def draw_collections(ui, ctx, rect):
         ui.pill((px, y, pw, 32), label, ui.state["collection"] == key, lambda k=key: ui.state.update(collection=k))
         px += pw + 6
     if features.has("warband") and not forever:
-        ui.text("Or du bataillon : " + format_gold(ctx.data.collections.get("warbandMoney", 0)), "small", "gold",
-                (x + w, y + 8), anchor="topright")
+        ui.text(
+            "Or du bataillon : " + format_gold(ctx.data.collections.get("warbandMoney", 0)),
+            "small",
+            "gold",
+            (x + w, y + 8),
+            anchor="topright",
+        )
     body = (x, y + 44, w, h - 44)
     view = ui.state["collection"]
-    {"mounts": _mounts, "pets": _pets, "toys": _toys, "heirlooms": _heirlooms, "transmog": _transmog,
-     "decor": _decor}[view](ui, ctx, body)
+    {"mounts": _mounts, "pets": _pets, "toys": _toys, "heirlooms": _heirlooms, "transmog": _transmog, "decor": _decor}[
+        view
+    ](ui, ctx, body)
 
 
 # ===========================================================================
@@ -149,11 +193,14 @@ def _retail_mount_text(ui, mount_id):
         def load():
             try:
                 table = engine.assets("_retail_").table("Mount")
-                st["rows"] = {int(r["ID"]): (r.get("SourceText_lang") or "", r.get("Description_lang") or "")
-                              for r in table.rows()}
+                st["rows"] = {
+                    int(r["ID"]): (r.get("SourceText_lang") or "", r.get("Description_lang") or "")
+                    for r in table.rows()
+                }
                 st["state"] = "ready"
             except Exception:
                 st["state"] = "absent"
+
         threading.Thread(target=load, daemon=True).start()
     return st["rows"].get(int(mount_id)) if st["state"] == "ready" else None
 
@@ -164,7 +211,7 @@ def _source_lines(raw):
     for part in str(raw or "").replace("|N", "|n").split("|n"):
         money = None
         if "|T" in part:
-            money = money_from_wow_text(part[part.find("|r") + 2:] if "|r" in part else part)
+            money = money_from_wow_text(part[part.find("|r") + 2 :] if "|r" in part else part)
         text = clean_wow_text(part).replace(" ", " ").strip()
         if not text:
             continue
@@ -187,8 +234,13 @@ def _icon_preview(ui, box, item_id, border, fallback=""):
     bx, by, bw, bh = box
     pygame.draw.rect(ui.screen, (8, 8, 11), box, border_radius=4)
     size = max(40, min(168, bw - 40, bh - 50))
-    ui.icon("item", item_id, (bx + (bw - size) // 2, by + (bh - size) // 2 - 8, size, size), border=border,
-            fallback=fallback)
+    ui.icon(
+        "item",
+        item_id,
+        (bx + (bw - size) // 2, by + (bh - size) // 2 - 8, size, size),
+        border=border,
+        fallback=fallback,
+    )
     pygame.draw.rect(ui.screen, C["frame_lo"], box, 1, border_radius=4)
     ui.text(ui.fit(NO_ITEM_RENDER, "tiny", bw - 12), "tiny", "gray", (bx + bw - 6, by + bh - 4), anchor="bottomright")
 
@@ -207,8 +259,22 @@ def _draw_text(ui, rect, top, title, title_color, rows, bottom):
         ry += LINE_H
 
 
-def _detail(ui, rect, caption, tint, shape, title, title_color, lines, url, llm_title, llm_context, media=None,
-            icon=None, view3d=None):
+def _detail(
+    ui,
+    rect,
+    caption,
+    tint,
+    shape,
+    title,
+    title_color,
+    lines,
+    url,
+    llm_title,
+    llm_context,
+    media=None,
+    icon=None,
+    view3d=None,
+):
     """L'aperçu prend toute la hauteur que le texte laisse libre.
     `media` : (clé, fonction qui rend le chemin de l'image) pour une image Battle.net (montures, mascottes) ;
     `icon` : (id de l'objet, couleur du cadre) pour les objets, que Battle.net ne rend pas."""
@@ -216,10 +282,10 @@ def _detail(ui, rect, caption, tint, shape, title, title_color, lines, url, llm_
     ui.frame(rect, "Détail")
     rows = _text_rows(ui, lines, w - 36)
     box = _preview_box(rect, rows)
-    if icon:              # une icône n'a pas besoin de toute la hauteur : place au texte (effets, ambiance)
+    if icon:  # une icône n'a pas besoin de toute la hauteur : place au texte (effets, ambiance)
         box = (box[0], box[1], box[2], min(box[3], 150))
         _icon_preview(ui, box, icon[0], icon[1], fallback=title)
-    elif media and ui.bnet_images():               # sans moteur 3D local seulement
+    elif media and ui.bnet_images():  # sans moteur 3D local seulement
         ui.media.request(*media)
         ui.media_view(box, media[0], caption, tint, shape)
     elif view3d and ui.engine3d_active():
@@ -267,24 +333,55 @@ def _context(kind, name, status, extra, url):
 def _mounts(ui, ctx, rect):
     data = ctx.data
     entries = list(data.mounts["list"])
-    if not entries:   # pas d'analyse complète : on se rabat sur la liste des montures obtenues
-        entries = [{"id": m["id"], "spellID": m["spellID"], "name": m["name"], "collected": True, "source": "", "desc": ""}
-                   for m in data.collections["mounts"]["list"]]
+    if not entries:  # pas d'analyse complète : on se rabat sur la liste des montures obtenues
+        entries = [
+            {"id": m["id"], "spellID": m["spellID"], "name": m["name"], "collected": True, "source": "", "desc": ""}
+            for m in data.collections["mounts"]["list"]
+        ]
     left, right = _layout(rect)
     owned = sum(1 for e in entries if e["collected"])
     ui.frame(left, f"Montures — {owned} obtenues / {len(entries)}")
-    _filters(ui, left[0] + 16, left[1] + 44, "mount_filter", [("all", "Toutes"), ("owned", "Obtenues"), ("missing", "Manquantes")])
+    _filters(
+        ui,
+        left[0] + 16,
+        left[1] + 44,
+        "mount_filter",
+        [("all", "Toutes"), ("owned", "Obtenues"), ("missing", "Manquantes")],
+    )
     query = ui.input_box((left[0] + 16, left[1] + 80, 360, 28), "mount_search", "Rechercher une monture…")
-    ui.text("Analyse : " + format_age(data.mounts["updated"]), "small", "gray", (left[0] + left[2] - 20, left[1] + 52), anchor="topright")
-    shown = [e for e in _owned_filter(entries, ui.state["mount_filter"], lambda m: m["collected"])
-             if query in e["name"].lower()]
+    ui.text(
+        "Analyse : " + format_age(data.mounts["updated"]),
+        "small",
+        "gray",
+        (left[0] + left[2] - 20, left[1] + 52),
+        anchor="topright",
+    )
+    shown = [
+        e
+        for e in _owned_filter(entries, ui.state["mount_filter"], lambda m: m["collected"])
+        if query in e["name"].lower()
+    ]
     shown.sort(key=lambda e: e["name"])
     area = pygame.Rect(left[0] + 10, left[1] + 120, left[2] - 20, left[3] - 132)
 
     def cell(rc, m, selected):
-        ui.icon("spell", m["spellID"], (rc.x + 5, rc.y + 5, 40, 40), border=C["gold"] if m["collected"] else C["frame"], fallback=m["name"])
-        ui.text(ui.fit(m["name"], "small", rc.w - 70), "small", "text" if m["collected"] else "gray", (rc.x + 54, rc.y + 8))
-        ui.text("Obtenue" if m["collected"] else "Manquante", "tiny", "green" if m["collected"] else "orange", (rc.x + 54, rc.y + 28))
+        ui.icon(
+            "spell",
+            m["spellID"],
+            (rc.x + 5, rc.y + 5, 40, 40),
+            border=C["gold"] if m["collected"] else C["frame"],
+            fallback=m["name"],
+        )
+        ui.text(
+            ui.fit(m["name"], "small", rc.w - 70), "small", "text" if m["collected"] else "gray", (rc.x + 54, rc.y + 8)
+        )
+        ui.text(
+            "Obtenue" if m["collected"] else "Manquante",
+            "tiny",
+            "green" if m["collected"] else "orange",
+            (rc.x + 54, rc.y + 28),
+        )
+
     _two_columns(ui, area, "mounts", shown, "mounts", lambda m: m["id"], cell)
 
     m = _selected(ui, "mounts", shown, lambda e: e["id"])
@@ -293,7 +390,7 @@ def _mounts(ui, ctx, rect):
         return
     url = spell_url(m["spellID"])
     raw_source, raw_desc, note = m["source"], m["desc"], ""
-    if not raw_source.strip():                    # Forever, MoP Classic : le jeu ne donne pas la source
+    if not raw_source.strip():  # Forever, MoP Classic : le jeu ne donne pas la source
         found = _retail_mount_text(ui, m["id"])
         if found and found[0]:
             raw_source, raw_desc = found[0], raw_desc or found[1]
@@ -317,12 +414,27 @@ def _mounts(ui, ctx, rect):
     for i, ln in enumerate(lines[:-1]):
         if len(ln) > 2 and len(lines[i + 1]) < 3 and lines[i + 1][0] != "Comment l'obtenir":
             lines[i] = ln[:2]
-    _detail(ui, right, "Image de la monture", (40, 44, 60), "object", m["name"], C["gold"],
-            lines, url, f"Monture : {m['name']}",
-            _context("Monture", m["name"], "obtenue" if m["collected"] else "pas encore obtenue", [f"Source : {source}", desc], url),
-            media=(f"mount:{m['id']}", lambda mid=m["id"]: ui.media.bnet.mount_image(mid)),
-            view3d=(f"mount:{m['id']}",
-                    lambda mid=m["id"], n=m["name"]: ui.mount_3d(mid, n)))
+    _detail(
+        ui,
+        right,
+        "Image de la monture",
+        (40, 44, 60),
+        "object",
+        m["name"],
+        C["gold"],
+        lines,
+        url,
+        f"Monture : {m['name']}",
+        _context(
+            "Monture",
+            m["name"],
+            "obtenue" if m["collected"] else "pas encore obtenue",
+            [f"Source : {source}", desc],
+            url,
+        ),
+        media=(f"mount:{m['id']}", lambda mid=m["id"]: ui.media.bnet.mount_image(mid)),
+        view3d=(f"mount:{m['id']}", lambda mid=m["id"], n=m["name"]: ui.mount_3d(mid, n)),
+    )
 
 
 # ===========================================================================
@@ -334,19 +446,36 @@ def _pets(ui, ctx, rect):
     left, right = _layout(rect)
     owned = sum(1 for e in entries if e["owned"])
     ui.frame(left, f"Codex des mascottes — {owned} possédées / {len(entries)}")
-    _filters(ui, left[0] + 16, left[1] + 44, "pet_filter", [("all", "Toutes"), ("owned", "Possédées"), ("missing", "Manquantes")])
+    _filters(
+        ui,
+        left[0] + 16,
+        left[1] + 44,
+        "pet_filter",
+        [("all", "Toutes"), ("owned", "Possédées"), ("missing", "Manquantes")],
+    )
     query = ui.input_box((left[0] + 16, left[1] + 80, 360, 28), "pet_search", "Rechercher une mascotte…")
-    ui.text("Analyse : " + format_age(data.pets["updated"]), "small", "gray", (left[0] + left[2] - 20, left[1] + 52), anchor="topright")
+    ui.text(
+        "Analyse : " + format_age(data.pets["updated"]),
+        "small",
+        "gray",
+        (left[0] + left[2] - 20, left[1] + 52),
+        anchor="topright",
+    )
     # filtre par famille
     px, py = left[0] + 16, left[1] + 116
     for tid, name in [(None, "Toutes familles")] + list(PET_TYPES.items()):
         pw = ui.width(name, "tiny") + 22
         if px + pw > left[0] + left[2] - 14:
             px, py = left[0] + 16, py + 30
-        ui.pill((px, py, pw, 24), name, ui.state["pet_type"] == tid, lambda t=tid: ui.state.update(pet_type=t), font="tiny")
+        ui.pill(
+            (px, py, pw, 24), name, ui.state["pet_type"] == tid, lambda t=tid: ui.state.update(pet_type=t), font="tiny"
+        )
         px += pw + 4
-    shown = [e for e in _owned_filter(entries, ui.state["pet_filter"], lambda p: p["owned"])
-             if query in e["name"].lower() and (ui.state["pet_type"] is None or e["type"] == ui.state["pet_type"])]
+    shown = [
+        e
+        for e in _owned_filter(entries, ui.state["pet_filter"], lambda p: p["owned"])
+        if query in e["name"].lower() and (ui.state["pet_type"] is None or e["type"] == ui.state["pet_type"])
+    ]
     shown.sort(key=lambda e: e["name"])
     if not entries:
         message(ui, left, ["Codex non exporté", "Tapez /ha scan en jeu, puis /ha save."])
@@ -354,30 +483,38 @@ def _pets(ui, ctx, rect):
 
     resolver = getattr(getattr(ui.media, "bnet", None), "pet_icon_name", None)
     if "battle-pet" not in ui.icons.resolvers and resolver is not None and ui.media.available():
-        ui.icons.resolvers["battle-pet"] = resolver   # icônes des mascottes : Battle.net
+        ui.icons.resolvers["battle-pet"] = resolver  # icônes des mascottes : Battle.net
 
     def cell(rc, p, selected):
         tint = PET_TYPE_COLORS.get(p["type"], (150, 150, 150))
         icon = pygame.Rect(rc.x + 5, rc.y + 5, 40, 40)
-        surf = (ui.icons.get(p["id"], 36, "battle-pet")
-                if "battle-pet" in ui.icons.resolvers or ui.icons.local_ready() else None)
-        if surf is not None:                       # vraie icône, bordée de la couleur de la famille
+        surf = (
+            ui.icons.get(p["id"], 36, "battle-pet")
+            if "battle-pet" in ui.icons.resolvers or ui.icons.local_ready()
+            else None
+        )
+        if surf is not None:  # vraie icône, bordée de la couleur de la famille
             pygame.draw.rect(ui.screen, (9, 9, 12), icon, border_radius=5)
             if not p["owned"]:
                 surf = surf.copy()
                 surf.fill((110, 110, 110), special_flags=pygame.BLEND_RGB_MULT)
             ui.screen.blit(surf, (icon.x + 2, icon.y + 2))
             pygame.draw.rect(ui.screen, _color(tint, dim=not p["owned"]), icon, 2, border_radius=5)
-        else:                                      # sans Battle.net : pastille de la famille
+        else:  # sans Battle.net : pastille de la famille
             pygame.draw.rect(ui.screen, _color(tint, dim=not p["owned"]), icon, border_radius=5)
             ui.text(PET_TYPES.get(p["type"], "?")[:2].upper(), "small", (10, 10, 12), icon.center, anchor="center")
         ui.text(ui.fit(p["name"], "small", rc.w - 70), "small", "text" if p["owned"] else "gray", (rc.x + 54, rc.y + 8))
         if p["owned"]:
             rarity = PET_RARITY.get(p["rarity"], "")
-            ui.text(f"Niv. {p['level']}  ·  {rarity}" + (f"  ·  ×{p['owned']}" if p["owned"] > 1 else ""), "tiny",
-                    QUALITY_COLORS.get(max(0, p["rarity"] - 1), (200, 200, 200)), (rc.x + 54, rc.y + 28))
+            ui.text(
+                f"Niv. {p['level']}  ·  {rarity}" + (f"  ·  ×{p['owned']}" if p["owned"] > 1 else ""),
+                "tiny",
+                QUALITY_COLORS.get(max(0, p["rarity"] - 1), (200, 200, 200)),
+                (rc.x + 54, rc.y + 28),
+            )
         else:
             ui.text("Manquante", "tiny", "orange", (rc.x + 54, rc.y + 28))
+
     _two_columns(ui, area, "pets", shown, "pets", lambda p: p["id"], cell)
 
     p = _selected(ui, "pets", shown, lambda e: e["id"])
@@ -387,34 +524,57 @@ def _pets(ui, ctx, rect):
     url = battle_pet_url(p["id"])
     lines = [(f"Famille : {PET_TYPES.get(p['type'], '?')}", PET_TYPE_COLORS.get(p["type"], C["light_gray"]))]
     if p["owned"]:
-        lines.append((f"Possédée ×{p['owned']}  ·  niveau max. {p['level']}  ·  {PET_RARITY.get(p['rarity'], '')}", C["green"]))
+        lines.append(
+            (f"Possédée ×{p['owned']}  ·  niveau max. {p['level']}  ·  {PET_RARITY.get(p['rarity'], '')}", C["green"])
+        )
     else:
         lines.append(("Pas encore possédée", C["orange"]))
     lines.append(("Combat de mascottes : " + ("oui" if p["battle"] else "non"), C["gray"]))
     source, desc = clean_wow_text(p["source"]).strip(), clean_wow_text(p["desc"]).strip()
     lines += [(source, C["light_gray"]), (desc, C["gray"])]
-    _detail(ui, right, "Image de la mascotte", PET_TYPE_COLORS.get(p["type"], (60, 60, 70)), "object", p["name"],
-            C["gold"], lines, url, f"Mascotte : {p['name']}",
-            _context("Mascotte de combat", p["name"], "possédée" if p["owned"] else "pas encore possédée",
-                     [f"Famille : {PET_TYPES.get(p['type'], '?')}", f"Source : {source}", desc], url),
-            media=(f"pet:{p['id']}", lambda sid=p["id"], cid=p.get("creature", 0): ui.media.bnet.pet_image(sid, cid)),
-            view3d=(f"pet:{p['id']}", lambda sid=p["id"], cid=p.get("creature", 0), n=p["name"]:
-                    ui.pet_3d(sid, cid, n)))
+    _detail(
+        ui,
+        right,
+        "Image de la mascotte",
+        PET_TYPE_COLORS.get(p["type"], (60, 60, 70)),
+        "object",
+        p["name"],
+        C["gold"],
+        lines,
+        url,
+        f"Mascotte : {p['name']}",
+        _context(
+            "Mascotte de combat",
+            p["name"],
+            "possédée" if p["owned"] else "pas encore possédée",
+            [f"Famille : {PET_TYPES.get(p['type'], '?')}", f"Source : {source}", desc],
+            url,
+        ),
+        media=(f"pet:{p['id']}", lambda sid=p["id"], cid=p.get("creature", 0): ui.media.bnet.pet_image(sid, cid)),
+        view3d=(f"pet:{p['id']}", lambda sid=p["id"], cid=p.get("creature", 0), n=p["name"]: ui.pet_3d(sid, cid, n)),
+    )
 
 
 # ===========================================================================
 #  Jouets et héritage
 # ===========================================================================
-def _simple_collection(ui, ctx, rect, view, title, entries, filter_key, search_key, subtitle_fn, caption, detail_lines_fn, kind_label):
+def _simple_collection(
+    ui, ctx, rect, view, title, entries, filter_key, search_key, subtitle_fn, caption, detail_lines_fn, kind_label
+):
     left, right = _layout(rect)
     owned = sum(1 for e in entries if e["owned"])
     ui.frame(left, f"{title} — {owned} obtenus / {len(entries)}")
-    _filters(ui, left[0] + 16, left[1] + 44, filter_key, [("all", "Tous"), ("owned", "Obtenus"), ("missing", "Manquants")])
+    _filters(
+        ui, left[0] + 16, left[1] + 44, filter_key, [("all", "Tous"), ("owned", "Obtenus"), ("missing", "Manquants")]
+    )
     query = ui.input_box((left[0] + 16, left[1] + 80, 360, 28), search_key, "Rechercher…")
     if not entries:
         message(ui, left, [f"{title} non exporté(s)", "Tapez /ha scan en jeu, puis /ha save."])
-    shown = [e for e in _owned_filter(entries, ui.state[filter_key], lambda t: t["owned"])
-             if query in (e["name"] or "").lower()]
+    shown = [
+        e
+        for e in _owned_filter(entries, ui.state[filter_key], lambda t: t["owned"])
+        if query in (e["name"] or "").lower()
+    ]
     shown.sort(key=lambda e: e["name"] or "")
     area = pygame.Rect(left[0] + 10, left[1] + 120, left[2] - 20, left[3] - 132)
 
@@ -424,6 +584,7 @@ def _simple_collection(ui, ctx, rect, view, title, entries, filter_key, search_k
         ui.icon("item", it["id"], (rc.x + 5, rc.y + 5, 40, 40), border=quality, fallback=name)
         ui.text(ui.fit(name, "small", rc.w - 70), "small", "text" if it["owned"] else "gray", (rc.x + 54, rc.y + 8))
         ui.text(subtitle_fn(it), "tiny", "green" if it["owned"] else "orange", (rc.x + 54, rc.y + 28))
+
     _two_columns(ui, area, view, shown, view, lambda t: t["id"], cell)
 
     it = _selected(ui, view, shown, lambda e: e["id"])
@@ -434,9 +595,20 @@ def _simple_collection(ui, ctx, rect, view, title, entries, filter_key, search_k
     url = item_url(it["id"])
     lines = detail_lines_fn(it) + tooltip_detail(ui, it["id"])
     color = QUALITY_COLORS.get(it.get("quality", 1), C["gold"]) if it["owned"] else C["gold"]
-    _detail(ui, right, caption, (46, 46, 56), "object", name, color, lines, url, f"{kind_label} : {name}",
-            _context(kind_label, name, "obtenu" if it["owned"] else "pas encore obtenu", [t for t, _ in lines], url),
-            icon=(it["id"], color if it["owned"] else C["frame"]))
+    _detail(
+        ui,
+        right,
+        caption,
+        (46, 46, 56),
+        "object",
+        name,
+        color,
+        lines,
+        url,
+        f"{kind_label} : {name}",
+        _context(kind_label, name, "obtenu" if it["owned"] else "pas encore obtenu", [t for t, _ in lines], url),
+        icon=(it["id"], color if it["owned"] else C["frame"]),
+    )
 
 
 def tooltip_detail(ui, item_id):
@@ -444,8 +616,10 @@ def tooltip_detail(ui, item_id):
     texts = getattr(ui, "item_texts", None)
     if texts is None:
         from wowhead import ItemTexts
-        texts = ui.item_texts = ItemTexts(enabled=bool(getattr(ui.icons, "enabled", False)),
-                                          locale=i18n.language() if i18n else "fr")
+
+        texts = ui.item_texts = ItemTexts(
+            enabled=bool(getattr(ui.icons, "enabled", False)), locale=i18n.language() if i18n else "fr"
+        )
     lines = texts.get(item_id)
     if lines is None:
         return [("Description : chargement depuis Wowhead…", C["gray"])] if texts.enabled else []
@@ -454,7 +628,7 @@ def tooltip_detail(ui, item_id):
         low = line.lower()
         if low.startswith(("utilisation", "use:", "équipé", "equip:", "chance", "chances")):
             out.append((line, C["green"]))
-        elif line[:1] in "\"“«":
+        elif line[:1] in '"“«':
             out.append((line, (255, 209, 0)))
         else:
             out.append((line, C["light_gray"]))
@@ -462,9 +636,20 @@ def tooltip_detail(ui, item_id):
 
 
 def _toys(ui, ctx, rect):
-    _simple_collection(ui, ctx, rect, "toys", "Jouets", ctx.data.toys["list"], "toy_filter", "toy_search",
-                       lambda t: "Obtenu" if t["owned"] else "Manquant", "Jouet",
-                       lambda t: [("Obtenu" if t["owned"] else "Pas encore obtenu", C["green"] if t["owned"] else C["orange"])], "Jouet")
+    _simple_collection(
+        ui,
+        ctx,
+        rect,
+        "toys",
+        "Jouets",
+        ctx.data.toys["list"],
+        "toy_filter",
+        "toy_search",
+        lambda t: "Obtenu" if t["owned"] else "Manquant",
+        "Jouet",
+        lambda t: [("Obtenu" if t["owned"] else "Pas encore obtenu", C["green"] if t["owned"] else C["orange"])],
+        "Jouet",
+    )
 
 
 def _heirlooms(ui, ctx, rect):
@@ -475,8 +660,21 @@ def _heirlooms(ui, ctx, rect):
         if h.get("source"):
             out.append((clean_wow_text(h["source"]), C["gray"]))
         return out
-    _simple_collection(ui, ctx, rect, "heirlooms", "Héritage", ctx.data.heirlooms["list"], "toy_filter", "heirloom_search",
-                       lambda t: "Obtenu" if t["owned"] else "Manquant", "Objet d'héritage", lines, "Objet d'héritage")
+
+    _simple_collection(
+        ui,
+        ctx,
+        rect,
+        "heirlooms",
+        "Héritage",
+        ctx.data.heirlooms["list"],
+        "toy_filter",
+        "heirloom_search",
+        lambda t: "Obtenu" if t["owned"] else "Manquant",
+        "Objet d'héritage",
+        lines,
+        "Objet d'héritage",
+    )
 
 
 def _decor(ui, ctx, rect):
@@ -489,11 +687,19 @@ def _decor(ui, ctx, rect):
         ui.frame(left, "Décors du logis" + (f" — {count} possédés" if count else ""))
         lines = ["Liste des décors pas encore lue.", "En jeu : /ha scan logis, puis /ha save (addon 1.11)."]
         if count:
-            lines.insert(0, f"{count} décors possédés" + (f" sur {decor['max']} au maximum" if decor.get("max") else ""))
+            lines.insert(
+                0, f"{count} décors possédés" + (f" sur {decor['max']} au maximum" if decor.get("max") else "")
+            )
         message(ui, left, lines)
         ui.frame(right, "Détail")
-        message(ui, right, ["La lecture du catalogue du logis n'a pas encore été vérifiée en jeu :",
-                            "si la liste reste vide après /ha scan logis, les compteurs restent justes."])
+        message(
+            ui,
+            right,
+            [
+                "La lecture du catalogue du logis n'a pas encore été vérifiée en jeu :",
+                "si la liste reste vide après /ha scan logis, les compteurs restent justes.",
+            ],
+        )
         return
 
     def subtitle(d):
@@ -508,8 +714,21 @@ def _decor(ui, ctx, rect):
         if decor.get("max"):
             out.append((f"Décors possédés : {decor.get('owned', 0)} / {decor['max']}", C["light_gray"]))
         return out
-    _simple_collection(ui, ctx, rect, "decor", "Décors du logis", entries, "toy_filter", "decor_search", subtitle,
-                       "Décor", lines, "Décor du logis")
+
+    _simple_collection(
+        ui,
+        ctx,
+        rect,
+        "decor",
+        "Décors du logis",
+        entries,
+        "toy_filter",
+        "decor_search",
+        subtitle,
+        "Décor",
+        lines,
+        "Décor du logis",
+    )
 
 
 # ===========================================================================
@@ -545,7 +764,7 @@ def _classes_of_set(tm_set):
 def _transmog(ui, ctx, rect):
     x, y, w, h = rect
     tm = ctx.data.transmog
-    class_id = None             # plus de choix de classe : toutes les apparences du compte
+    class_id = None  # plus de choix de classe : toutes les apparences du compte
     sel = ui.state["tm_sel"]
     info = _tm_selection(ui, ctx, sel)
 
@@ -554,10 +773,17 @@ def _transmog(ui, ctx, rect):
     ui.frame(left, "Apparences obtenues par le compte")
     # recherche juste sous le titre, date de l'analyse à côté
     query = ui.input_box((left[0] + 16, left[1] + 46, 420, 30), "tm_search", "Rechercher une apparence ou un ensemble…")
-    ui.text("Analyse : " + format_age(tm["updated"]), "small", "gray", (left[0] + left[2] - 20, left[1] + 52),
-            anchor="topright")
+    ui.text(
+        "Analyse : " + format_age(tm["updated"]),
+        "small",
+        "gray",
+        (left[0] + left[2] - 20, left[1] + 52),
+        anchor="topright",
+    )
     if not tm["cats"] and not tm["sets"]:
-        message(ui, left, ["Transmogrification non exportée", "Tapez /ha scan en jeu (transmog, ensembles), puis /ha save."])
+        message(
+            ui, left, ["Transmogrification non exportée", "Tapez /ha scan en jeu (transmog, ensembles), puis /ha save."]
+        )
         _tm_detail(ui, ctx, right, info)
         return
 
@@ -578,7 +804,11 @@ def _transmog(ui, ctx, rect):
         rows.append(("cat", cat, len(items)))
         if cat["id"] in opened or query:
             rows += [("item", (cat["id"], it, names[it["source"]]), 0) for it in items]
-    sets = [s for s in tm["sets"] if _set_ok(s, class_id) and (not query or query in s["name"].lower() or query in s["label"].lower())]
+    sets = [
+        s
+        for s in tm["sets"]
+        if _set_ok(s, class_id) and (not query or query in s["name"].lower() or query in s["label"].lower())
+    ]
     owned_sets = [s for s in sets if s["total"] and s["have"] >= s["total"]]
     todo_sets = [s for s in sets if not (s["total"] and s["have"] >= s["total"])]
     if tm["sets"]:
@@ -587,7 +817,9 @@ def _transmog(ui, ctx, rect):
             rows.append(("subhead", f"Ensembles possédés ({len(owned_sets)})", 0))
             rows += [("set", s, 0) for s in sorted(owned_sets, key=lambda s: s["name"])]
             rows.append(("subhead", f"Ensembles à obtenir ({len(todo_sets)})", 0))
-            rows += [("set", s, 0) for s in sorted(todo_sets, key=lambda s: (-s["have"] / max(1, s["total"]), s["name"]))]
+            rows += [
+                ("set", s, 0) for s in sorted(todo_sets, key=lambda s: (-s["have"] / max(1, s["total"]), s["name"]))
+            ]
     heights = {"cat": 44, "setsec": 44, "item": 30, "set": 34, "subhead": 30}
     area = pygame.Rect(left[0] + 10, left[1] + 88, left[2] - 20, left[3] - 100)
     top = ui.scroll_begin("tm_list", area, sum(heights[r[0]] for r in rows) + 8)
@@ -605,12 +837,22 @@ def _transmog(ui, ctx, rect):
                 label = data["name"] if kind == "cat" else "Ensembles"
                 ui.text(("▾ " if is_open else "▸ ") + label, "medium", "gold", (row.x + 46, row.y + 10), shadow=True)
                 if kind == "cat":
-                    ui.text(f"{count} affichées  ·  {data['collected']}/{data['total']} dans le jeu", "small", "light_gray",
-                            (row.right - 12, row.y + 12), anchor="topright")
+                    ui.text(
+                        f"{count} affichées  ·  {data['collected']}/{data['total']} dans le jeu",
+                        "small",
+                        "light_gray",
+                        (row.right - 12, row.y + 12),
+                        anchor="topright",
+                    )
                 else:
-                    ui.text(f"{len(owned_sets)} possédés  ·  {len(todo_sets)} à obtenir", "small", "light_gray",
-                            (row.right - 12, row.y + 12), anchor="topright")
-                ui.click(row, lambda k=key: (opened.remove(k) if k in opened else opened.append(k)))
+                    ui.text(
+                        f"{len(owned_sets)} possédés  ·  {len(todo_sets)} à obtenir",
+                        "small",
+                        "light_gray",
+                        (row.right - 12, row.y + 12),
+                        anchor="topright",
+                    )
+                ui.click(row, lambda k=key: opened.remove(k) if k in opened else opened.append(k))
             elif kind == "subhead":
                 ui.text(data, "small", "label", (row.x + 20, ry + 7))
             elif kind == "item":
@@ -623,7 +865,7 @@ def _transmog(ui, ctx, rect):
                     pygame.draw.rect(ui.screen, C["row_hover"], row, border_radius=4)
                 quality = QUALITY_COLORS.get(item["quality"], (255, 255, 255))
                 if not item["name"] and not ui.icons.display_name(item["id"]):
-                    ui.icons.request(item["id"])           # nom dans la langue de l'appli, lu sur Wowhead
+                    ui.icons.request(item["id"])  # nom dans la langue de l'appli, lu sur Wowhead
                 ui.text(ui.fit(name, "small", row.w - 60), "small", quality, (row.x + 30, ry + 5))
                 ui.click(row, lambda c=cat_id, s=item["source"]: ui.state.update(tm_sel=("item", c, s)))
             else:
@@ -635,9 +877,19 @@ def _transmog(ui, ctx, rect):
                 elif hover(row):
                     pygame.draw.rect(ui.screen, C["row_hover"], row, border_radius=4)
                 complete = s["total"] and s["have"] >= s["total"]
-                ui.text(ui.fit(s["name"] + (f"  —  {s['label']}" if s["label"] else ""), "small", row.w - 150), "small",
-                        "green" if complete else "text", (row.x + 30, ry + 7))
-                ui.text(f"{s['have']}/{s['total']}", "small", "green" if complete else "orange", (row.right - 12, ry + 7), anchor="topright")
+                ui.text(
+                    ui.fit(s["name"] + (f"  —  {s['label']}" if s["label"] else ""), "small", row.w - 150),
+                    "small",
+                    "green" if complete else "text",
+                    (row.x + 30, ry + 7),
+                )
+                ui.text(
+                    f"{s['have']}/{s['total']}",
+                    "small",
+                    "green" if complete else "orange",
+                    (row.right - 12, ry + 7),
+                    anchor="topright",
+                )
                 ui.click(row, lambda sid=s["id"]: ui.state.update(tm_sel=("set", sid)))
         ry += rh
     ui.scroll_end()
@@ -659,23 +911,55 @@ def _tm_selection(ui, ctx, sel):
                     ui.icons.request(item["id"])
                 cat = next((c["name"] for c in tm["cats"] if c["id"] == sel[1]), "")
                 url = item_url(item["id"])
-                lines = [(f"Catégorie : {cat}", C["light_gray"]), (_classes_of_item(item), C["gray"]),
-                         ("Apparence obtenue par le compte", C["green"])]
-                return {"title": name, "color": QUALITY_COLORS.get(item["quality"], C["gold"]), "lines": lines, "url": url,
-                        "caption": "Apparence", "item": item["id"], "equipLoc": item["equipLoc"],
-                        "quality": item["quality"], "llm_title": f"Apparence : {name}",
-                        "llm_context": _context("Apparence de transmogrification", name, "obtenue", [f"Catégorie : {cat}", _classes_of_item(item)], url)}
+                lines = [
+                    (f"Catégorie : {cat}", C["light_gray"]),
+                    (_classes_of_item(item), C["gray"]),
+                    ("Apparence obtenue par le compte", C["green"]),
+                ]
+                return {
+                    "title": name,
+                    "color": QUALITY_COLORS.get(item["quality"], C["gold"]),
+                    "lines": lines,
+                    "url": url,
+                    "caption": "Apparence",
+                    "item": item["id"],
+                    "equipLoc": item["equipLoc"],
+                    "quality": item["quality"],
+                    "llm_title": f"Apparence : {name}",
+                    "llm_context": _context(
+                        "Apparence de transmogrification",
+                        name,
+                        "obtenue",
+                        [f"Catégorie : {cat}", _classes_of_item(item)],
+                        url,
+                    ),
+                }
     else:
         for s in tm["sets"]:
             if s["id"] == sel[1]:
                 url = transmog_set_url(s["id"])
                 complete = s["total"] and s["have"] >= s["total"]
-                lines = [(s["label"], C["light_gray"]), (_classes_of_set(s), C["gray"]),
-                         (f"{s['have']}/{s['total']} pièces obtenues", C["green"] if complete else C["orange"])]
-                return {"title": s["name"], "color": C["gold"], "lines": lines, "url": url, "caption": "Ensemble", "set": s["id"],
-                        "llm_title": f"Ensemble : {s['name']}",
-                        "llm_context": _context("Ensemble de transmogrification", s["name"],
-                                                f"{s['have']}/{s['total']} pièces obtenues", [s["label"], _classes_of_set(s)], url)}
+                lines = [
+                    (s["label"], C["light_gray"]),
+                    (_classes_of_set(s), C["gray"]),
+                    (f"{s['have']}/{s['total']} pièces obtenues", C["green"] if complete else C["orange"]),
+                ]
+                return {
+                    "title": s["name"],
+                    "color": C["gold"],
+                    "lines": lines,
+                    "url": url,
+                    "caption": "Ensemble",
+                    "set": s["id"],
+                    "llm_title": f"Ensemble : {s['name']}",
+                    "llm_context": _context(
+                        "Ensemble de transmogrification",
+                        s["name"],
+                        f"{s['have']}/{s['total']} pièces obtenues",
+                        [s["label"], _classes_of_set(s)],
+                        url,
+                    ),
+                }
     return None
 
 
@@ -686,10 +970,34 @@ TM_LEFT = [(1, "Tête"), (3, "Épaules"), (15, "Dos"), (5, "Torse"), (4, "Chemis
 TM_RIGHT = [(10, "Mains"), (6, "Taille"), (7, "Jambes"), (8, "Pieds")]
 TM_BOTTOM = [(16, "Main droite"), (17, "Main gauche")]
 # emplacement de l'objet (addon : INVTYPE_… ; Battle.net : type d'apparence) → emplacement du personnage
-TM_SLOT = {"HEAD": 1, "SHOULDER": 3, "SHOULDERS": 3, "CLOAK": 15, "BACK": 15, "CHEST": 5, "ROBE": 5, "BODY": 4,
-           "SHIRT": 4, "TABARD": 19, "WRIST": 9, "WRISTS": 9, "HAND": 10, "HANDS": 10, "WAIST": 6, "LEGS": 7,
-           "FEET": 8, "WEAPON": 16, "WEAPONMAINHAND": 16, "2HWEAPON": 16, "TWOHWEAPON": 16, "RANGED": 16,
-           "RANGEDRIGHT": 16, "WEAPONOFFHAND": 17, "SHIELD": 17, "HOLDABLE": 17}
+TM_SLOT = {
+    "HEAD": 1,
+    "SHOULDER": 3,
+    "SHOULDERS": 3,
+    "CLOAK": 15,
+    "BACK": 15,
+    "CHEST": 5,
+    "ROBE": 5,
+    "BODY": 4,
+    "SHIRT": 4,
+    "TABARD": 19,
+    "WRIST": 9,
+    "WRISTS": 9,
+    "HAND": 10,
+    "HANDS": 10,
+    "WAIST": 6,
+    "LEGS": 7,
+    "FEET": 8,
+    "WEAPON": 16,
+    "WEAPONMAINHAND": 16,
+    "2HWEAPON": 16,
+    "TWOHWEAPON": 16,
+    "RANGED": 16,
+    "RANGEDRIGHT": 16,
+    "WEAPONOFFHAND": 17,
+    "SHIELD": 17,
+    "HOLDABLE": 17,
+}
 
 
 def tm_slot_of(kind):
@@ -702,22 +1010,30 @@ def _tm_apply(ui, info):
     if info.get("item"):
         slot = tm_slot_of(info.get("equipLoc"))
         if slot:
-            tried[slot] = {"item": info["item"], "name": info["title"], "quality": info.get("quality", 1),
-                           "display": None}
+            tried[slot] = {
+                "item": info["item"],
+                "name": info["title"],
+                "quality": info.get("quality", 1),
+                "display": None,
+            }
         return True
     if info.get("set"):
         if ui.media is None or not ui.media.available():
-            return True                        # sans Battle.net, pas de liste des pièces : rien à poser
+            return True  # sans Battle.net, pas de liste des pièces : rien à poser
         key = f"set:{info['set']}"
         ui.media.request(key, lambda sid=info["set"]: ui.media.bnet.set_pieces(sid))
         pieces = ui.media.value(key)
         if not pieces:
-            return ui.media.state(key) == "erreur"   # pas encore chargé : on réessaiera à l'image suivante
+            return ui.media.state(key) == "erreur"  # pas encore chargé : on réessaiera à l'image suivante
         for piece in pieces:
             slot = tm_slot_of(piece.get("slotType"))
             if slot:
-                tried[slot] = {"item": piece["item"], "name": piece.get("name", ""), "quality": 4,
-                               "display": piece.get("display")}
+                tried[slot] = {
+                    "item": piece["item"],
+                    "name": piece.get("name", ""),
+                    "quality": 4,
+                    "display": piece.get("display"),
+                }
         return True
     return True
 
@@ -729,12 +1045,14 @@ def _tm_3d_loader(ui, c, tried):
 
     def load():
         import features
+
         base = ui.character_3d(c)
         displays = []
         local = ui.engine3d_active()
         for slot, item, display in pieces:
             if local:
                 from aetherwow3d import snapshot
+
                 assets = ui.engine3d.assets(features.current_folder())
                 found = (snapshot.view_slot(assets, slot, item), snapshot.display_id(assets, item))
                 found = found if found[0] and found[1] else None
@@ -743,7 +1061,8 @@ def _tm_3d_loader(ui, c, tried):
             if found:
                 displays.append((found[0], int(display) if display else found[1]))
         return dict(model3d.try_on(base, displays), caption="Essayage")
-    return f"tm:{c.realm}:{c.name}:" + json.dumps(pieces), load        # par personnage : pas de mélange
+
+    return f"tm:{c.realm}:{c.name}:" + json.dumps(pieces), load  # par personnage : pas de mélange
 
 
 def _tm_slot(ui, rect, slot_id, label, tried, worn):
@@ -754,14 +1073,34 @@ def _tm_slot(ui, rect, slot_id, label, tried, worn):
         quality = QUALITY_COLORS.get(piece.get("quality", 1), C["gold"])
         ui.icon("item", piece["item"], rect, border=C["gold"], fallback=piece.get("name", ""))
         pygame.draw.rect(ui.screen, C["gold"], rect.inflate(4, 4), 1, border_radius=6)
-        ui.tip(rect, {"rows": [(piece.get("name") or f"Objet {piece['item']}", quality, ""),
-                               (f"{label} : essayé", C["gold"], "")], "footer": "Clic : retirer"})
+        ui.tip(
+            rect,
+            {
+                "rows": [
+                    (piece.get("name") or f"Objet {piece['item']}", quality, ""),
+                    (f"{label} : essayé", C["gold"], ""),
+                ],
+                "footer": "Clic : retirer",
+            },
+        )
         ui.click(rect, lambda s=slot_id: ui.state["tm_try"].pop(s, None))
     elif worn:
-        ui.icon("item", worn["id"], rect, border=QUALITY_COLORS.get(worn.get("quality", 1), C["frame"]),
-                fallback=worn.get("name", label))
-        ui.tip(rect, {"rows": [(worn.get("name") or label, QUALITY_COLORS.get(worn.get("quality", 1), C["text"]), ""),
-                               (f"{label} : porté", C["light_gray"], "")]})
+        ui.icon(
+            "item",
+            worn["id"],
+            rect,
+            border=QUALITY_COLORS.get(worn.get("quality", 1), C["frame"]),
+            fallback=worn.get("name", label),
+        )
+        ui.tip(
+            rect,
+            {
+                "rows": [
+                    (worn.get("name") or label, QUALITY_COLORS.get(worn.get("quality", 1), C["text"]), ""),
+                    (f"{label} : porté", C["light_gray"], ""),
+                ]
+            },
+        )
     else:
         pygame.draw.rect(ui.screen, (52, 52, 58), rect, 1, border_radius=4)
         ui.text(label[:4] + ".", "tiny", (78, 78, 86), rect.center, anchor="center")
@@ -804,14 +1143,15 @@ def _tm_detail(ui, ctx, rect, info):
         loader_key, loader = _tm_3d_loader(ui, c, tried)
         ui.view3d_box(model, loader_key, loader)
         ui.barber_hint(c, model)
-    elif c.name and ui.engine3d_active() and ui.view3d_enabled():     # vue locale : aucune clé Battle.net
+    elif c.name and ui.engine3d_active() and ui.view3d_enabled():  # vue locale : aucune clé Battle.net
         ui.model_placeholder(model, "Votre personnage", (46, 46, 56), "person")
         loader_key, loader = _tm_3d_loader(ui, c, tried)
         ui.view3d_box(model, loader_key, loader)
         ui.barber_hint(c, model)
     else:
-        ui.model_placeholder(model, "Votre personnage", (46, 46, 56), "person",
-                             note="image : API Battle.net (Paramètres > Jeu)")
+        ui.model_placeholder(
+            model, "Votre personnage", (46, 46, 56), "person", note="image : API Battle.net (Paramètres > Jeu)"
+        )
 
     by = wy + size + 10
     n = len(tried)
@@ -820,8 +1160,12 @@ def _tm_detail(ui, ctx, rect, info):
     else:
         hint = "Cliquez une apparence ou un ensemble pour le poser. Voir l'essayage : Paramètres > Jeu > Vue 3D."
     ui.text(ui.fit(hint, "tiny", w - 32), "tiny", "gray", (x + 16, by))
-    ui.pill((x + w - 16 - 190, by + 20, 190, 28), f"Tout retirer ({n})" if n else "Rien d'essayé", False,
-            lambda: (ui.state["tm_try"].clear(), ui.state.update(tm_applied=ui.state.get("tm_sel"))))
+    ui.pill(
+        (x + w - 16 - 190, by + 20, 190, 28),
+        f"Tout retirer ({n})" if n else "Rien d'essayé",
+        False,
+        lambda: (ui.state["tm_try"].clear(), ui.state.update(tm_applied=ui.state.get("tm_sel"))),
+    )
     # bloc de la sélection : fond à part, sous un filet, boutons en bas
     block = pygame.Rect(x + 8, by + 54, w - 16, y + h - 8 - (by + 54))
     pygame.draw.line(ui.screen, C["header_border"], (x + 16, by + 50), (x + w - 16, by + 50), 1)

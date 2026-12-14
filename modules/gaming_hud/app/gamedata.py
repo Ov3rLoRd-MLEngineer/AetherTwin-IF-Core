@@ -4,6 +4,7 @@ talents, grimoire, hauts faits, collections, transmogrification, monnaies, répu
 verrouillages, Grande Chambre forte, banques, statistiques.
 Et le "contexte" transmis à l'interface.
 """
+
 from types import SimpleNamespace
 
 # Valeurs par défaut de chaque section ; load() ne remplace une section que si la nouvelle est non vide
@@ -64,6 +65,7 @@ class GameData:
         char = snapshot.get("character") or {}
         if char.get("name"):
             import features
+
             owner = (char.get("name"), char.get("realm", ""), features.current_folder())
             if self._owner is not None and owner != self._owner:
                 for key, default in _DEFAULTS.items():
@@ -90,6 +92,7 @@ class GameData:
     def scan_age(self, key):
         """Secondes depuis la dernière analyse de `key` (achievements, mounts, pets, transmog...), ou None."""
         import time
+
         stamp = self.scanInfo.get(key)
         return int(time.time() - stamp) if stamp else None
 

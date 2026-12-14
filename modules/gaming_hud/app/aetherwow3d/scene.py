@@ -1,4 +1,5 @@
 """Scène prête à dessiner : sommets, parties (indices, texture, mélange), textures décodées, squelette éventuel."""
+
 import io
 from dataclasses import dataclass, field
 
@@ -10,26 +11,26 @@ OPAQUE, ALPHA_KEY, ALPHA = 0, 1, 2
 
 @dataclass
 class Part:
-    indices: np.ndarray                 # uint32, triangles, dans les sommets de la scène
-    texture: object                     # clé de texture (numéro de fichier ou nom), ou None
+    indices: np.ndarray  # uint32, triangles, dans les sommets de la scène
+    texture: object  # clé de texture (numéro de fichier ou nom), ou None
     blend: int = OPAQUE
     uv_set: int = 0
     two_sided: bool = False
     geoset: int = 0
-    order: int = 0                      # ordre de dessin (couches)
+    order: int = 0  # ordre de dessin (couches)
 
 
 @dataclass
 class Scene:
-    positions: np.ndarray               # (n, 3) float32, repère du jeu (x avant, y gauche, z haut)
+    positions: np.ndarray  # (n, 3) float32, repère du jeu (x avant, y gauche, z haut)
     normals: np.ndarray
-    uvs: np.ndarray                     # (n, 4) : deux jeux de coordonnées
-    bone_ids: np.ndarray                # (n, 4) uint8
-    bone_weights: np.ndarray            # (n, 4) uint8
+    uvs: np.ndarray  # (n, 4) : deux jeux de coordonnées
+    bone_ids: np.ndarray  # (n, 4) uint8
+    bone_weights: np.ndarray  # (n, 4) uint8
     parts: list = field(default_factory=list)
-    textures: dict = field(default_factory=dict)   # clé -> (largeur, hauteur, octets RGBA)
+    textures: dict = field(default_factory=dict)  # clé -> (largeur, hauteur, octets RGBA)
     bounds: tuple = (-1, -1, -1, 1, 1, 1)
-    skeleton: object = None             # anim.Skeleton (étape 2), ou None : pose de repos
+    skeleton: object = None  # anim.Skeleton (étape 2), ou None : pose de repos
     caption: str = ""
     attachments: list = field(default_factory=list)  # scènes accrochées (armes, épaulières…) : (scène, os, matrice)
 
@@ -51,10 +52,11 @@ class Scene:
 def _blp_palette(data):
     """BLP2 en palette (encodage 1) : index 8 bits + alpha 0/1/4/8 bits. Pillow lit mal l'alpha de ce format."""
     import struct
+
     alpha_depth = data[9]
     width, height = struct.unpack_from("<II", data, 12)
     offset = struct.unpack_from("<I", data, 20)[0]
-    palette = np.frombuffer(data, np.uint8, 1024, 148).reshape(256, 4)       # BGRA
+    palette = np.frombuffer(data, np.uint8, 1024, 148).reshape(256, 4)  # BGRA
     n = width * height
     index = np.frombuffer(data, np.uint8, n, offset)
     rgba = np.empty((n, 4), np.uint8)
@@ -75,9 +77,10 @@ def _blp_palette(data):
 def decode_texture(data):
     """Image BLP (ou PNG) → (largeur, hauteur, octets RGBA)."""
     from PIL import Image
+
     if data[:4] == b"BLP2" and data[8] == 1:
         return _blp_palette(data)
     image = Image.open(io.BytesIO(data)).convert("RGBA")
-    if data[:4] == b"BLP2" and len(data) > 9 and data[9] == 0:   # en-tête : profondeur alpha 0 → image opaque
+    if data[:4] == b"BLP2" and len(data) > 9 and data[9] == 0:  # en-tête : profondeur alpha 0 → image opaque
         image.putalpha(255)
     return image.width, image.height, image.tobytes()

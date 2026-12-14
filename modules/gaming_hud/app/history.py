@@ -2,6 +2,7 @@
 Historique de progression (niveau, XP, or, niveau d'objet) pour WoW Assistant
 Stocké dans history.json à côté de l'appli.
 """
+
 import json
 import os
 import time
@@ -13,17 +14,17 @@ class History:
         self.min_interval = min_interval
         self.max_entries = max_entries
         self.entries = []
-        self._baseline = {}   # personnage -> première entrée vue pendant cette session
-        self._latest = {}     # personnage -> dernière entrée vue pendant cette session
+        self._baseline = {}  # personnage -> première entrée vue pendant cette session
+        self._latest = {}  # personnage -> dernière entrée vue pendant cette session
         self._load()
 
     # ------------------------------------------------------------------ fichier
     def _load(self):
         try:
-            with open(self.path, "r", encoding="utf-8") as f:
+            with open(self.path, encoding="utf-8") as f:
                 data = json.load(f)
             if isinstance(data, list):
-                self.entries = data[-self.max_entries:]
+                self.entries = data[-self.max_entries :]
         except (OSError, ValueError):
             self.entries = []
 
@@ -31,7 +32,7 @@ class History:
         tmp = self.path + ".tmp"
         try:
             with open(tmp, "w", encoding="utf-8") as f:
-                json.dump(self.entries[-self.max_entries:], f, ensure_ascii=False)
+                json.dump(self.entries[-self.max_entries :], f, ensure_ascii=False)
             os.replace(tmp, self.path)
         except OSError as e:
             print(f"Historique non sauvegardé : {e}")
@@ -99,7 +100,7 @@ def snapshot_state(character, quests, data):
     ach = data.achievements
     col = data.collections
     return {
-        "t": 0,   # rempli par l'appelant (heure de l'écriture du fichier par le jeu)
+        "t": 0,  # rempli par l'appelant (heure de l'écriture du fichier par le jeu)
         "level": character.level,
         "zone": character.zone,
         "spec": character.spec,
@@ -173,7 +174,7 @@ class ActivityLog:
         self.events = []
         self.last_state = {}
         try:
-            with open(path, "r", encoding="utf-8") as f:
+            with open(path, encoding="utf-8") as f:
                 data = json.load(f)
             self.events = data.get("events", [])[-max_events:]
             self.last_state = data.get("last_state", {})
@@ -184,8 +185,9 @@ class ActivityLog:
         tmp = self.path + ".tmp"
         try:
             with open(tmp, "w", encoding="utf-8") as f:
-                json.dump({"events": self.events[-self.max_events:], "last_state": self.last_state},
-                          f, ensure_ascii=False)
+                json.dump(
+                    {"events": self.events[-self.max_events :], "last_state": self.last_state}, f, ensure_ascii=False
+                )
             os.replace(tmp, self.path)
         except OSError as e:
             print(f"Journal d'activité non sauvegardé : {e}")

@@ -5,6 +5,7 @@ Points de route : commande « /ha way [carte] x y » de l'addon (point de route 
 - Réponses de Hermes : les « /ha way ... » et les « /way #carte x y » (format TomTom) sont repérés pour être copiés
   d'un clic ; il suffit de les coller dans la discussion du jeu.
 """
+
 import re
 
 _HA = re.compile(r"/ha\s+way\s+((?:#?\d+\s+)?\d{1,3}(?:[.,]\d+)?\s+\d{1,3}(?:[.,]\d+)?)([^\n/]*)", re.I)
@@ -46,20 +47,25 @@ def extract(text, limit=6):
         if way["cmd"] not in seen:
             seen.add(way["cmd"])
             found.append(way)
-    return [w for w in found if 0 <= float(w["cmd"].split()[-2]) <= 100 and 0 <= float(w["cmd"].split()[-1]) <= 100][:limit]
+    return [w for w in found if 0 <= float(w["cmd"].split()[-2]) <= 100 and 0 <= float(w["cmd"].split()[-1]) <= 100][
+        :limit
+    ]
 
 
 def copy(ui, way):
     try:
         import clipboard
+
         clipboard.set_text(way["cmd"])
         ui.notify(f"Copié : {way['cmd']} — collez-le dans la discussion du jeu (addon 1.10).", 8)
-    except Exception as e:      # noqa: BLE001
+    except Exception as e:  # noqa: BLE001
         ui.notify(f"Copie impossible : {e}")
 
 
-LEVELING_PROMPT = ("Je veux monter de niveau efficacement. Vu mon personnage (niveau, XP de repos, zone), mes quêtes "
-                   "et ma base de connaissances, propose un parcours concret : zones dans l'ordre, campagne ou "
-                   "Chromie, donjons, quêtes qui donnent vraiment de l'XP. Vérifie en ligne la meilleure option pour "
-                   "mon niveau. Quand tu as des coordonnées (Wowhead), donne le point de route sous la forme "
-                   "« /ha way x y » avec la zone.")
+LEVELING_PROMPT = (
+    "Je veux monter de niveau efficacement. Vu mon personnage (niveau, XP de repos, zone), mes quêtes "
+    "et ma base de connaissances, propose un parcours concret : zones dans l'ordre, campagne ou "
+    "Chromie, donjons, quêtes qui donnent vraiment de l'XP. Vérifie en ligne la meilleure option pour "
+    "mon niveau. Quand tu as des coordonnées (Wowhead), donne le point de route sous la forme "
+    "« /ha way x y » avec la zone."
+)

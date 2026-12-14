@@ -1,11 +1,11 @@
 """
 Petits utilitaires partagés par les onglets.
 """
+
 import time
 
-import pygame
-
 import mousepos
+import pygame
 
 
 def hover(rect):

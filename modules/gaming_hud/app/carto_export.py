@@ -7,6 +7,7 @@ les repères (boss, victoires, morts, notes), les cases explorées en fond. Une 
 
 Rien n'est envoyé. Les noms des personnages (champ `char` des trajets) ne sont jamais écrits dans les fichiers.
 """
+
 import glob
 import html
 import os
@@ -19,8 +20,12 @@ from snapcache import version_label
 HERE = os.path.dirname(os.path.abspath(__file__))
 EXPORT_DIR = os.path.join(HERE, "exports", "cartographe")
 COLORS = ("#ffd14d", "#73ccff", "#99ff80", "#ff80bf", "#cca6ff", "#ff9959")
-MARKS = {"boss": ("#ff6650", "Boss"), "victoire": ("#ffd933", "Victoire"), "mort": ("#bfbfbf", "Mort"),
-         "note": ("#80e6ff", "Note")}
+MARKS = {
+    "boss": ("#ff6650", "Boss"),
+    "victoire": ("#ffd933", "Victoire"),
+    "mort": ("#bfbfbf", "Mort"),
+    "note": ("#80e6ff", "Note"),
+}
 CELL = {"map": 2, "world": 8}
 WIDTH, HEIGHT, PAD = 900, 640, 30
 
@@ -60,12 +65,24 @@ def places_of(db, flavor=None):
             if not isinstance(seg, dict) or not isinstance(seg.get("key"), str):
                 continue
             nums = [_num(v) for v in _values(seg.get("pts"))]
-            pts = [(nums[i], nums[i + 1]) for i in range(0, len(nums) - 1, 2)
-                   if nums[i] is not None and nums[i + 1] is not None]
+            pts = [
+                (nums[i], nums[i + 1])
+                for i in range(0, len(nums) - 1, 2)
+                if nums[i] is not None and nums[i + 1] is not None
+            ]
             if len(pts) < 2:
                 continue
-            p = out.setdefault(seg["key"], {"zone": None, "space": seg.get("space") or "map", "segs": [],
-                                            "marks": [], "cells": [], "traces": set()})
+            p = out.setdefault(
+                seg["key"],
+                {
+                    "zone": None,
+                    "space": seg.get("space") or "map",
+                    "segs": [],
+                    "marks": [],
+                    "cells": [],
+                    "traces": set(),
+                },
+            )
             p["zone"] = p["zone"] or seg.get("zone")
             p["segs"].append((ti, pts))
             p["traces"].add(ti)
@@ -79,8 +96,17 @@ def places_of(db, flavor=None):
         for key, e in _items(book):
             if not isinstance(e, dict) or not isinstance(key, str):
                 continue
-            p = out.setdefault(key, {"zone": e.get("zone"), "space": e.get("space") or "map", "segs": [],
-                                     "marks": [], "cells": [], "traces": set()})
+            p = out.setdefault(
+                key,
+                {
+                    "zone": e.get("zone"),
+                    "space": e.get("space") or "map",
+                    "segs": [],
+                    "marks": [],
+                    "cells": [],
+                    "traces": set(),
+                },
+            )
             for cell, _ in _items(e.get("cells")):
                 mm = re.match(r"^(-?\d+):(-?\d+)$", str(cell))
                 if mm:
@@ -108,27 +134,34 @@ def svg(place, title=""):
         u, v = project(space, x, y)
         return round(ox + (u - u0) * scale, 1), round(oy + (v - v0) * scale, 1)
 
-    parts = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{HEIGHT}" '
-             f'viewBox="0 0 {WIDTH} {HEIGHT}">',
-             f'<rect width="{WIDTH}" height="{HEIGHT}" fill="#0d0b09"/>',
-             f'<text x="{WIDTH / 2}" y="30" fill="#ffd166" font-family="sans-serif" font-size="20" '
-             f'text-anchor="middle">{html.escape(title or place.get("zone") or "?")}</text>']
+    parts = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{HEIGHT}" viewBox="0 0 {WIDTH} {HEIGHT}">',
+        f'<rect width="{WIDTH}" height="{HEIGHT}" fill="#0d0b09"/>',
+        f'<text x="{WIDTH / 2}" y="30" fill="#ffd166" font-family="sans-serif" font-size="20" '
+        f'text-anchor="middle">{html.escape(title or place.get("zone") or "?")}</text>',
+    ]
     cw = max(1.5, size * scale * (1.5 if space == "map" else 1))
     ch = max(1.5, size * scale)
     for cx, cy in place["cells"]:
         x, y = at((cx + 0.5) * size, (cy + 0.5) * size)
-        parts.append(f'<rect x="{x - cw / 2:.1f}" y="{y - ch / 2:.1f}" width="{cw:.1f}" height="{ch:.1f}" '
-                     'fill="#d9bf80" fill-opacity="0.16"/>')
+        parts.append(
+            f'<rect x="{x - cw / 2:.1f}" y="{y - ch / 2:.1f}" width="{cw:.1f}" height="{ch:.1f}" '
+            'fill="#d9bf80" fill-opacity="0.16"/>'
+        )
     for ti, seg in place["segs"]:
         line = " ".join(f"{a},{b}" for a, b in (at(x, y) for x, y in seg))
-        parts.append(f'<polyline points="{line}" fill="none" stroke="{COLORS[(ti - 1) % len(COLORS)]}" '
-                     'stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>')
+        parts.append(
+            f'<polyline points="{line}" fill="none" stroke="{COLORS[(ti - 1) % len(COLORS)]}" '
+            'stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>'
+        )
     for m in place["marks"]:
         color, label = MARKS.get(m.get("kind"), MARKS["note"])
         x, y = at(m["x"], m["y"])
         text = html.escape(str(m.get("text") or label))
-        parts.append(f'<circle cx="{x}" cy="{y}" r="6" fill="{color}" stroke="#000" stroke-width="1"/>'
-                     f'<text x="{x + 9}" y="{y + 4}" fill="{color}" font-family="sans-serif" font-size="12">{text}</text>')
+        parts.append(
+            f'<circle cx="{x}" cy="{y}" r="6" fill="{color}" stroke="#000" stroke-width="1"/>'
+            f'<text x="{x + 9}" y="{y + 4}" fill="{color}" font-family="sans-serif" font-size="12">{text}</text>'
+        )
     parts.append("</svg>")
     return "\n".join(parts)
 
@@ -138,7 +171,9 @@ def collect(game_dirs):
     found = []
     for game_dir in game_dirs:
         label = version_label(os.path.basename(os.path.normpath(game_dir)).lower()) or os.path.basename(game_dir)
-        for path in sorted(glob.glob(os.path.join(game_dir, "WTF", "Account", "*", "SavedVariables", "Cartographe.lua"))):
+        for path in sorted(
+            glob.glob(os.path.join(game_dir, "WTF", "Account", "*", "SavedVariables", "Cartographe.lua"))
+        ):
             try:
                 with open(path, encoding="utf-8", errors="replace") as f:
                     db = parse_lua_file(f.read()).get("CartographeDB")
@@ -157,6 +192,7 @@ def _slug(text):
 def write(game_dirs, out_dir=EXPORT_DIR):
     """Écrit un SVG par endroit et index.html ; renvoie (dossier, nombre de cartes). Rien n'est envoyé."""
     import atomic_io
+
     stamp = time.strftime("%Y%m%d_%H%M%S")
     folder = os.path.join(out_dir, stamp)
     os.makedirs(folder, exist_ok=True)
@@ -168,14 +204,18 @@ def write(game_dirs, out_dir=EXPORT_DIR):
         name = f"{_slug(label)}_{_slug(place.get('zone'))}_{_slug(key)}.svg"
         atomic_io.write_atomic(os.path.join(folder, name), drawing + "\n")
         n = sum(len(seg) for _, seg in place["segs"])
-        rows.append(f'<figure><img src="{html.escape(name)}" alt=""><figcaption>{html.escape(str(place.get("zone") or key))}'
-                    f" — {html.escape(label)} · {len(place['traces'])} trajet(s), {n} positions, "
-                    f"{len(place['marks'])} repère(s)</figcaption></figure>")
-    page = ("<!DOCTYPE html><html lang=\"fr\"><meta charset=\"utf-8\"><title>Mes cartes — Cartographe</title>"
-            "<style>body{background:#14110d;color:#e8dcc0;font-family:sans-serif;margin:24px}"
-            "figure{margin:0 0 28px}img{max-width:100%;border:1px solid #6b5530}</style>"
-            "<h1>Mes cartes (Cartographe)</h1>"
-            + ("".join(rows) or "<p>Aucun trajet enregistré : /carto rec en jeu, puis /reload ou déconnexion.</p>"))
+        rows.append(
+            f'<figure><img src="{html.escape(name)}" alt=""><figcaption>{html.escape(str(place.get("zone") or key))}'
+            f" — {html.escape(label)} · {len(place['traces'])} trajet(s), {n} positions, "
+            f"{len(place['marks'])} repère(s)</figcaption></figure>"
+        )
+    page = (
+        '<!DOCTYPE html><html lang="fr"><meta charset="utf-8"><title>Mes cartes — Cartographe</title>'
+        "<style>body{background:#14110d;color:#e8dcc0;font-family:sans-serif;margin:24px}"
+        "figure{margin:0 0 28px}img{max-width:100%;border:1px solid #6b5530}</style>"
+        "<h1>Mes cartes (Cartographe)</h1>"
+        + ("".join(rows) or "<p>Aucun trajet enregistré : /carto rec en jeu, puis /reload ou déconnexion.</p>")
+    )
     atomic_io.write_atomic(os.path.join(folder, "index.html"), page + "\n")
     return folder, len(rows)
 

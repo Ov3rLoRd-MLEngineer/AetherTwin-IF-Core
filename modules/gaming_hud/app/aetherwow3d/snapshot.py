@@ -24,7 +24,7 @@ def race_id(assets, race_file):
     if not matches:
         return 0
     playable = [i for i in matches if assets.rows_by("ChrRaceXChrModel", "ChrRacesID").get(i)]
-    return min(playable or matches)          # Pandaren : neutre, puis Alliance / Horde (même modèle)
+    return min(playable or matches)  # Pandaren : neutre, puis Alliance / Horde (même modèle)
 
 
 def display_id(assets, item_id):
@@ -89,7 +89,16 @@ def describe(assets, race_file, sex, equipment, caption="", options=None):
         display = display or display_id(assets, item_id)
         if display:
             items.append([slot, display])
-    opts = [{"optionId": int(o["optionId"]), "choiceId": int(o["choiceId"])} for o in options or []
-            if o.get("optionId") and o.get("choiceId")]
-    return {"kind": "character", "race": race, "gender": 1 if int(sex or 0) == 3 else 0, "options": opts,
-            "items": items, "caption": caption}
+    opts = [
+        {"optionId": int(o["optionId"]), "choiceId": int(o["choiceId"])}
+        for o in options or []
+        if o.get("optionId") and o.get("choiceId")
+    ]
+    return {
+        "kind": "character",
+        "race": race,
+        "gender": 1 if int(sex or 0) == 3 else 0,
+        "options": opts,
+        "items": items,
+        "caption": caption,
+    }

@@ -5,18 +5,27 @@ Toutes les recettes d'un métier lues dans les tables du jeu installé, pour les
 Tables lues (DB2, via AetherWow3D) : SkillLine (le métier), SkillLineAbility (ses sorts et le niveau requis),
 SpellName, SpellReagents (composants), SpellEffect (objet créé) et SpellMisc (icône). Rien n'est téléchargé.
 """
+
 import unicodedata
 
-PROFESSION_CATEGORIES = (9, 11)      # SkillLine.CategoryID : métiers secondaires, métiers principaux
-CREATE_ITEM = 24                     # SpellEffect.Effect : crée un objet
+PROFESSION_CATEGORIES = (9, 11)  # SkillLine.CategoryID : métiers secondaires, métiers principaux
+CREATE_ITEM = 24  # SpellEffect.Effect : crée un objet
 
 # niveau maximal des métiers par version : les tables gardent des recettes d'autres phases (Saison de la découverte,
 # Burning Crusade…) que la version ne propose pas
 SKILL_CAP = {"_classic_era_": 300, "_anniversary_": 300, "_classic_": 600}
 
 # paliers de compétence, comme les rangs du maître de métier (Apprenti, Compagnon…)
-BRACKETS = ((1, "Apprenti"), (75, "Compagnon"), (150, "Expert"), (225, "Artisan"), (300, "Maître"),
-            (375, "Grand maître"), (450, "Illustre"), (525, "Zen"))
+BRACKETS = (
+    (1, "Apprenti"),
+    (75, "Compagnon"),
+    (150, "Expert"),
+    (225, "Artisan"),
+    (300, "Maître"),
+    (375, "Grand maître"),
+    (450, "Illustre"),
+    (525, "Zen"),
+)
 
 
 def _key(name):
@@ -70,11 +79,12 @@ def profession_recipes(assets, profession, folder=""):
     def level(row):
         return max(row.get("MinSkillLineRank") or 0, row.get("TrivialSkillLineRankLow") or 0)
 
-    abilities = sorted(assets.rows_by("SkillLineAbility", "SkillLine").get(sid, []),
-                       key=lambda r: (level(r), r.get("Spell") or 0))
+    abilities = sorted(
+        assets.rows_by("SkillLineAbility", "SkillLine").get(sid, []), key=lambda r: (level(r), r.get("Spell") or 0)
+    )
     for ability in abilities:
         spell = ability.get("Spell") or 0
-        if not spell or spell in seen or not reagents.get(spell):   # sans composant : rang du métier, pas une recette
+        if not spell or spell in seen or not reagents.get(spell):  # sans composant : rang du métier, pas une recette
             continue
         name = (names.row(spell) or {}).get("Name_lang")
         rank = level(ability)
@@ -83,19 +93,34 @@ def profession_recipes(assets, profession, folder=""):
         seen.add(spell)
         seen_names.add(name)
         row = reagents[spell][0]
-        materials = [{"item_id": item, "item_ids": [item], "name": "", "quantity": count or 1}
-                     for item, count in zip(row.get("Reagent") or [], row.get("ReagentCount") or []) if item]
+        materials = [
+            {"item_id": item, "item_ids": [item], "name": "", "quantity": count or 1}
+            for item, count in zip(row.get("Reagent") or [], row.get("ReagentCount") or [])
+            if item
+        ]
         item, quantity = 0, 1
         for effect in effects.get(spell, []):
             if effect.get("Effect") == CREATE_ITEM and effect.get("EffectItemType"):
                 item, quantity = effect["EffectItemType"], max(1, effect.get("EffectBasePoints") or 1)
                 break
         # icône de l'objet fabriqué (comme en jeu) ; celle du sort seulement sans objet (enchantements)
-        icon = 0 if item else next((m.get("SpellIconFileDataID") for m in misc.get(spell, [])
-                                    if m.get("SpellIconFileDataID")), 0)
-        recipe = {"id": spell, "name": name, "profession": profession, "required_level": rank,
-                  "materials": materials, "crafted": False, "source": "db", "learned": False,
-                  "category": bracket(rank), "icon": icon or 0}
+        icon = (
+            0
+            if item
+            else next((m.get("SpellIconFileDataID") for m in misc.get(spell, []) if m.get("SpellIconFileDataID")), 0)
+        )
+        recipe = {
+            "id": spell,
+            "name": name,
+            "profession": profession,
+            "required_level": rank,
+            "materials": materials,
+            "crafted": False,
+            "source": "db",
+            "learned": False,
+            "category": bracket(rank),
+            "icon": icon or 0,
+        }
         if item:
             recipe.update(out=item, outQty=quantity)
         out.append(recipe)

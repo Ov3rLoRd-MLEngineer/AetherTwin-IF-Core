@@ -3,6 +3,7 @@ Mémorisation du dernier état connu (par personnage) : au lancement, l'interfac
 le stuff, les statistiques, les sacs, les métiers, les quêtes... du dernier personnage, même si le fichier
 du jeu est absent, vide ou en cours d'écriture.
 """
+
 import json
 import os
 import time
@@ -20,7 +21,7 @@ class SnapshotCache:
 
     def load(self):
         try:
-            with open(self.path, "r", encoding="utf-8") as f:
+            with open(self.path, encoding="utf-8") as f:
                 data = json.load(f)
             return data if isinstance(data, dict) and data.get("character") else None
         except (OSError, ValueError):
@@ -43,8 +44,9 @@ class SnapshotCache:
         Le cache n'est utilisé que pour le même personnage."""
         if not cached:
             return new
-        same_character = (new.get("character", {}).get("name") == cached.get("character", {}).get("name")
-                          and new.get("character", {}).get("realm", "") == cached.get("character", {}).get("realm", ""))
+        same_character = new.get("character", {}).get("name") == cached.get("character", {}).get("name") and new.get(
+            "character", {}
+        ).get("realm", "") == cached.get("character", {}).get("realm", "")
         if not same_character:
             return new
         merged = dict(new)
@@ -58,8 +60,15 @@ class SnapshotCache:
         return merged
 
 
-VERSION_LABELS = {"_retail_": "Retail", "_classic_": "Classic (MoP)", "_classic_era_": "Classic Era",
-                  "_anniversary_": "TBC", "_forever_": "Forever", "_ptr_": "PTR", "_beta_": "Bêta"}
+VERSION_LABELS = {
+    "_retail_": "Retail",
+    "_classic_": "Classic (MoP)",
+    "_classic_era_": "Classic Era",
+    "_anniversary_": "TBC",
+    "_forever_": "Forever",
+    "_ptr_": "PTR",
+    "_beta_": "Bêta",
+}
 
 
 def version_label(folder):
@@ -107,7 +116,7 @@ class CharacterLibrary:
 
     def load(self, key):
         try:
-            with open(self._path(key), "r", encoding="utf-8") as f:
+            with open(self._path(key), encoding="utf-8") as f:
                 data = json.load(f)
             return data if isinstance(data, dict) and data.get("character") else None
         except (OSError, ValueError):
@@ -125,9 +134,18 @@ class CharacterLibrary:
             if not data:
                 continue
             c = data["character"]
-            out.append({"key": name[:-5], "name": c.get("name", ""), "realm": c.get("realm", ""),
-                        "level": c.get("level", 0), "class": c.get("class", ""), "classFile": c.get("classFile", ""),
-                        "spec": c.get("specialization", ""), "version": data.get("gameVersion", ""),
-                        "when": data.get("fileTime") or data.get("cachedAt") or 0})
+            out.append(
+                {
+                    "key": name[:-5],
+                    "name": c.get("name", ""),
+                    "realm": c.get("realm", ""),
+                    "level": c.get("level", 0),
+                    "class": c.get("class", ""),
+                    "classFile": c.get("classFile", ""),
+                    "spec": c.get("specialization", ""),
+                    "version": data.get("gameVersion", ""),
+                    "when": data.get("fileTime") or data.get("cachedAt") or 0,
+                }
+            )
         out.sort(key=lambda e: e["when"], reverse=True)
         return out

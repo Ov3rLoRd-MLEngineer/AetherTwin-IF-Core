@@ -11,6 +11,7 @@ Trois sources, qu'on peut mélanger et compléter au fil du temps (un nouveau so
 Les sons sont écrits en MP3 (encodeur LAME de PyAV) : `PlaySoundFile` du jeu lit le MP3 et l'Ogg Vorbis, et la
 bibliothèque PyAV fournie n'a que l'encodeur Vorbis expérimental. Chaque pack garde ses crédits (voix et licence).
 """
+
 import io
 import json
 import os
@@ -142,7 +143,7 @@ def piper_synth(folder, voice=DEFAULT_VOICE, speaker=0, speed=1.05):
     """Fonction texte -> wav, avec Piper installé par le Hub (data/voice/piper)."""
     from modules.voice.engines import PiperEngine
 
-    engine = PiperEngine(os.path.abspath(folder))         # Piper tourne dans son dossier : chemin absolu
+    engine = PiperEngine(os.path.abspath(folder))  # Piper tourne dans son dossier : chemin absolu
     return lambda text: engine.synthesize(text, voice, speed=speed, speaker=speaker)
 
 
@@ -159,10 +160,14 @@ def hub_synth(base_url, profile=""):
         if profile:
             body["voice"] = profile
         req = urllib.request.Request(  # noqa: S310 - adresse locale choisie par l'utilisateur
-            base + "/v1/audio/speech", data=json.dumps(body).encode("utf-8"),
-            headers={"Content-Type": "application/json"}, method="POST")
-        with urllib.request.urlopen(req, timeout=120) as r:      # noqa: S310 - adresse locale choisie par l'utilisateur
+            base + "/v1/audio/speech",
+            data=json.dumps(body).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=120) as r:  # noqa: S310 - adresse locale choisie par l'utilisateur
             return r.read(30_000_000)
+
     return synth
 
 
@@ -247,14 +252,22 @@ class VoicePack:
     def lua(self):
         events = {e: [x["file"] for x in lines] for e, lines in self.events.items() if lines}
         from orihime import lua_value
-        return ("-- Pack de voix d'Orihime, fabriqué par WoW Assistant.\n"
-                f"-- Crédits : {self.manifest.get('credit') or 'vos enregistrements'}\n"
-                "if not OrihimeNS then return end\n"
-                f'OrihimeNS.RegisterVoice("{self.name}", ' + lua_value({
+
+        return (
+            "-- Pack de voix d'Orihime, fabriqué par WoW Assistant.\n"
+            f"-- Crédits : {self.manifest.get('credit') or 'vos enregistrements'}\n"
+            "if not OrihimeNS then return end\n"
+            f'OrihimeNS.RegisterVoice("{self.name}", '
+            + lua_value(
+                {
                     "label": self.manifest.get("label") or self.name,
                     "credit": self.manifest.get("credit") or "",
                     "base": f"Interface\\AddOns\\{PACK_PREFIX}{self.name}\\sons\\",
-                    "events": events}) + ")\n")
+                    "events": events,
+                }
+            )
+            + ")\n"
+        )
 
     def save(self):
         os.makedirs(self.dir, exist_ok=True)
@@ -262,13 +275,14 @@ class VoicePack:
             json.dump(self.manifest, f, ensure_ascii=False, indent=1)
         with open(os.path.join(self.dir, "pack.lua"), "w", encoding="utf-8", newline="\n") as f:
             f.write(self.lua())
-        toc = ("## Interface: 11509, 20506, 50504, 120107, 120105, 120100, 120007, 16001\n"
-               f"## Title: Orihime - voix {self.manifest.get('label') or self.name}\n"
-               f"## Notes: Pack de voix d'Orihime. {self.manifest.get('credit') or ''}\n"
-               "## Dependencies: Orihime\n"
-               "## IconTexture: Interface\\AddOns\\Orihime\\Media\\icon_voix\n\npack.lua\n")
-        with open(os.path.join(self.dir, f"{PACK_PREFIX}{self.name}.toc"), "w", encoding="utf-8",
-                  newline="\n") as f:
+        toc = (
+            "## Interface: 11509, 20506, 50504, 120107, 120105, 120100, 120007, 16001\n"
+            f"## Title: Orihime - voix {self.manifest.get('label') or self.name}\n"
+            f"## Notes: Pack de voix d'Orihime. {self.manifest.get('credit') or ''}\n"
+            "## Dependencies: Orihime\n"
+            "## IconTexture: Interface\\AddOns\\Orihime\\Media\\icon_voix\n\npack.lua\n"
+        )
+        with open(os.path.join(self.dir, f"{PACK_PREFIX}{self.name}.toc"), "w", encoding="utf-8", newline="\n") as f:
             f.write(toc)
 
     def count(self):
@@ -298,5 +312,5 @@ def list_packs(root):
         return out
     for d in names:
         if d.startswith(PACK_PREFIX) and os.path.isfile(os.path.join(root, d, "pack.json")):
-            out.append(VoicePack(root, d[len(PACK_PREFIX):]))
+            out.append(VoicePack(root, d[len(PACK_PREFIX) :]))
     return out

@@ -1,4 +1,5 @@
 """Position de la souris dans la fenêtre en cours de dessin (application ou overlay)."""
+
 import pygame
 
 provider = None

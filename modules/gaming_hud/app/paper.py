@@ -4,17 +4,21 @@ fois par taille avec numpy puis gardées en mémoire. Servent au grimoire, au d�
 Quand elles sont présentes, les textures générées en local (dossier textures/, voir son LISEZMOI) remplacent
 le dessin calculé : parchemin, papier du carnet, doublures de sac (cuir, coton, laine), pierre des banques.
 """
+
 import os
 
 import pygame
 
 _CACHE = {}
 TEXTURE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "textures")
-LININGS = {"cuir": ((120, 74, 44), (40, 22, 12)), "coton": ((214, 200, 170), (110, 96, 74)),
-           "laine": ((120, 36, 34), (40, 12, 12))}
+LININGS = {
+    "cuir": ((120, 74, 44), (40, 22, 12)),
+    "coton": ((214, 200, 170), (110, 96, 74)),
+    "laine": ((120, 36, 34), (40, 12, 12)),
+}
 STONE = ((120, 118, 114), (44, 42, 42))
 
-PARCHMENT = ((242, 228, 192), (160, 118, 66))       # clair au centre, bords brunis
+PARCHMENT = ((242, 228, 192), (160, 118, 66))  # clair au centre, bords brunis
 LEATHER = ((104, 60, 34), (34, 18, 10))
 INK = (58, 38, 20)
 INK_SOFT = (112, 84, 50)
@@ -24,6 +28,7 @@ def _noise(rng, w, h, cell):
     """Taches douces : grille aléatoire agrandie en bicubique."""
     import numpy as np
     from PIL import Image
+
     coarse = rng.random((max(2, h // cell + 2), max(2, w // cell + 2)))
     image = Image.fromarray((coarse * 255).astype("uint8")).resize((w, h), Image.BICUBIC)
     return np.asarray(image, dtype=float) / 255.0
@@ -31,14 +36,15 @@ def _noise(rng, w, h, cell):
 
 def _material(w, h, tones, seed, vignette=0.55, blots=0.28, grain=0.07, fibers=False):
     import numpy as np
+
     rng = np.random.default_rng(seed)
     yy, xx = np.mgrid[0:h, 0:w]
     nx = xx / max(1, w - 1) * 2 - 1
     ny = yy / max(1, h - 1) * 2 - 1
-    edge = np.clip(nx ** 4 * 0.9 + ny ** 4 * 0.9 + (nx ** 2 + ny ** 2) * 0.18, 0, 1.6)
+    edge = np.clip(nx**4 * 0.9 + ny**4 * 0.9 + (nx**2 + ny**2) * 0.18, 0, 1.6)
     t = edge * vignette + (_noise(rng, w, h, 46) - 0.5) * blots + (_noise(rng, w, h, 9) - 0.5) * blots * 0.4
     t += (rng.random((h, w)) - 0.5) * grain
-    if fibers:                                      # fibres du papier : traits horizontaux très légers
+    if fibers:  # fibres du papier : traits horizontaux très légers
         t += (_noise(rng, w, max(2, -(-h // 3)), 3).repeat(3, axis=0)[:h] - 0.5) * 0.06
     t = np.clip(t, 0, 1)[..., None]
     light, dark = (np.array(c, dtype=float) for c in tones)
@@ -93,7 +99,7 @@ def _burn(surface, dark, amount):
     yy, xx = np.mgrid[0:h, 0:w]
     nx = xx / max(1, w - 1) * 2 - 1
     ny = yy / max(1, h - 1) * 2 - 1
-    t = np.clip(nx ** 6 * 0.9 + ny ** 6 * 0.9 + (nx ** 2 + ny ** 2) * 0.12, 0, 1)[..., None] * amount
+    t = np.clip(nx**6 * 0.9 + ny**6 * 0.9 + (nx**2 + ny**2) * 0.12, 0, 1)[..., None] * amount
     img = pygame.surfarray.array3d(surface).transpose(1, 0, 2).astype(float)
     img = img * (1 - t) + np.array(dark, dtype=float) * t
     return pygame.surfarray.make_surface(np.clip(img, 0, 255).transpose(1, 0, 2).astype("uint8"))
@@ -124,9 +130,8 @@ def parchment(w, h, seed=7, strength=1.0):
         return made
     if key not in _CACHE:
         try:
-            _CACHE[key] = _material(w, h, PARCHMENT, seed, vignette=0.62 * strength, blots=0.34 * strength,
-                                    fibers=True)
-        except Exception:                           # numpy ou PIL absents : aplat
+            _CACHE[key] = _material(w, h, PARCHMENT, seed, vignette=0.62 * strength, blots=0.34 * strength, fibers=True)
+        except Exception:  # numpy ou PIL absents : aplat
             surf = pygame.Surface((w, h))
             surf.fill(PARCHMENT[0])
             _CACHE[key] = surf
@@ -170,9 +175,9 @@ def rings(screen, rect, count=None, color=(190, 190, 196)):
     step = r.w / count
     for i in range(count):
         cx = int(r.x + step * (i + 0.5))
-        pygame.draw.circle(screen, (26, 22, 18), (cx, r.y + 14), 5)             # trou
+        pygame.draw.circle(screen, (26, 22, 18), (cx, r.y + 14), 5)  # trou
         ring = pygame.Rect(cx - 6, r.y - 12, 12, 30)
-        pygame.draw.ellipse(screen, (40, 40, 44), ring.move(1, 1), 3)          # ombre
+        pygame.draw.ellipse(screen, (40, 40, 44), ring.move(1, 1), 3)  # ombre
         pygame.draw.ellipse(screen, color, ring, 3)
         pygame.draw.line(screen, (250, 250, 255), (cx - 3, r.y - 8), (cx - 3, r.y - 2), 1)
 
@@ -234,8 +239,9 @@ def glow(size, color, radius=6, spread=7):
         surf = pygame.Surface((w, w), pygame.SRCALPHA)
         for i in range(spread, 0, -1):
             alpha = int(150 * (1 - i / (spread + 1)) ** 2)
-            pygame.draw.rect(surf, (*color, alpha), (spread - i, spread - i, size + 2 * i, size + 2 * i),
-                             border_radius=radius + i)
+            pygame.draw.rect(
+                surf, (*color, alpha), (spread - i, spread - i, size + 2 * i, size + 2 * i), border_radius=radius + i
+            )
         _CACHE[key] = surf
     return _CACHE[key]
 
@@ -255,8 +261,12 @@ def vertical_shade(w, h, top_alpha, bottom_alpha, color=(0, 0, 0)):
 def corner_ornaments(screen, rect, color, size=14):
     """Équerres dorées aux quatre coins d'un cadre (reliure, page de titre)."""
     r = pygame.Rect(rect)
-    for cx, cy, dx, dy in ((r.x, r.y, 1, 1), (r.right - 1, r.y, -1, 1), (r.x, r.bottom - 1, 1, -1),
-                           (r.right - 1, r.bottom - 1, -1, -1)):
+    for cx, cy, dx, dy in (
+        (r.x, r.y, 1, 1),
+        (r.right - 1, r.y, -1, 1),
+        (r.x, r.bottom - 1, 1, -1),
+        (r.right - 1, r.bottom - 1, -1, -1),
+    ):
         pygame.draw.line(screen, color, (cx, cy), (cx + dx * size, cy), 2)
         pygame.draw.line(screen, color, (cx, cy), (cx, cy + dy * size), 2)
         pygame.draw.circle(screen, color, (cx + dx * 5, cy + dy * 5), 2)

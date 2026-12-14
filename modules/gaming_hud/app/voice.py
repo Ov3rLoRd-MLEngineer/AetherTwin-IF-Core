@@ -9,6 +9,7 @@ Module vocal : micro (appuyer pour parler ou activation vocale), reconnaissance 
 - TTS : voix de Windows (SAPI, sans installation), Piper (programme + modèle), voix du Hub AetherTwin (profils
   de voix et effets du module voice, /v1/audio/speech), ou désactivé.
 """
+
 import array
 import io
 import json
@@ -31,15 +32,22 @@ from hotkeys import IS_WINDOWS, parse_hotkey
 from llm import _split_args
 
 RATE = 16000
-BLOCK = 800                      # 50 ms
-THRESHOLDS = {1: 1500, 2: 1000, 3: 600, 4: 400, 5: 250}     # niveau RMS (16 bits) selon la sensibilité 1..5
+BLOCK = 800  # 50 ms
+THRESHOLDS = {1: 1500, 2: 1000, 3: 600, 4: 400, 5: 250}  # niveau RMS (16 bits) selon la sensibilité 1..5
 MOUSE_KEYS = {"mouse3": 0x04, "mouse4": 0x05, "mouse5": 0x06}
 _MOD_VK = {"ctrl": 0x11, "control": 0x11, "alt": 0x12, "shift": 0x10, "win": 0x5B}
 MIN_SPEECH_SECONDS = 0.4
-MAX_SPEECH_BLOCKS = 400          # 20 s
-FASTER_WHISPER_MODELS = ("tiny", "base", "small", "medium", "large-v3", "large-v3-turbo")  # proposés dans les Paramètres
-PTT_TAIL_BLOCKS = 6              # 300 ms gardées après le relâchement de la touche : la fin du dernier mot
-PREROLL_BLOCKS = 10              # 500 ms avant le début détecté : le début du premier mot
+MAX_SPEECH_BLOCKS = 400  # 20 s
+FASTER_WHISPER_MODELS = (
+    "tiny",
+    "base",
+    "small",
+    "medium",
+    "large-v3",
+    "large-v3-turbo",
+)  # proposés dans les Paramètres
+PTT_TAIL_BLOCKS = 6  # 300 ms gardées après le relâchement de la touche : la fin du dernier mot
+PREROLL_BLOCKS = 10  # 500 ms avant le début détecté : le début du premier mot
 
 
 def faster_whisper_model(choice, legacy=""):
@@ -82,6 +90,7 @@ def default_key_state(vk):
         return False
     try:
         import ctypes
+
         return bool(ctypes.windll.user32.GetAsyncKeyState(vk) & 0x8000)
     except Exception:
         return False
@@ -112,10 +121,14 @@ def _multipart(fields, files):
     boundary = uuid.uuid4().hex
     body = io.BytesIO()
     for name, value in fields.items():
-        body.write(f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"\r\n\r\n{value}\r\n'.encode("utf-8"))
+        body.write(f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"\r\n\r\n{value}\r\n'.encode())
     for name, (filename, content, ctype) in files.items():
-        body.write((f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"; filename="{filename}"\r\n'
-                    f'Content-Type: {ctype}\r\n\r\n').encode("utf-8"))
+        body.write(
+            (
+                f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"; filename="{filename}"\r\n'
+                f"Content-Type: {ctype}\r\n\r\n"
+            ).encode()
+        )
         body.write(content)
         body.write(b"\r\n")
     body.write(f"--{boundary}--\r\n".encode())
@@ -135,6 +148,7 @@ def register_nvidia_dlls():
     if not IS_WINDOWS or _NVIDIA_DLLS_ADDED:
         return list(_NVIDIA_DLLS_ADDED)
     import site
+
     roots = list(getattr(site, "getsitepackages", lambda: [])()) + [os.path.dirname(os.path.dirname(os.__file__))]
     for root in roots:
         base = os.path.join(root, "nvidia")
@@ -158,6 +172,7 @@ def cuda_usable():
     """Vrai si faster-whisper peut vraiment calculer sur la carte graphique : une carte CUDA ET cuBLAS chargeable."""
     try:
         import ctranslate2
+
         if ctranslate2.get_cuda_device_count() < 1:
             return False
     except Exception:
@@ -166,6 +181,7 @@ def cuda_usable():
         return True
     register_nvidia_dlls()
     import ctypes
+
     for dll in ("cublas64_12.dll", "cublas64_11.dll"):
         try:
             ctypes.WinDLL(dll)
@@ -176,9 +192,26 @@ def cuda_usable():
 
 
 # Mots que Whisper doit s'attendre à entendre (WoW, Hermes) : donnés en « amorce » avant chaque phrase.
-GAME_WORDS = ("Hermes", "World of Warcraft", "WoW", "quête", "quêtes", "XP", "PNJ", "donjon", "raid", "Mythique+",
-              "hôtel des ventes", "talents", "équipement", "niveau", "Aether Quest", "Orihime", "addon")
-PROMPT_MAX_CHARS = 600           # l'amorce de Whisper est limitée (~224 jetons)
+GAME_WORDS = (
+    "Hermes",
+    "World of Warcraft",
+    "WoW",
+    "quête",
+    "quêtes",
+    "XP",
+    "PNJ",
+    "donjon",
+    "raid",
+    "Mythique+",
+    "hôtel des ventes",
+    "talents",
+    "équipement",
+    "niveau",
+    "Aether Quest",
+    "Orihime",
+    "addon",
+)
+PROMPT_MAX_CHARS = 600  # l'amorce de Whisper est limitée (~224 jetons)
 
 
 def game_vocabulary(snapshot, max_quests=15):
@@ -205,11 +238,13 @@ def build_prompt(context=None, extra=""):
     text = "Conversation en français avec Hermes, l'assistant de jeu, sur World of Warcraft : " + ", ".join(words) + "."
     return text[:PROMPT_MAX_CHARS].rsplit(",", 1)[0] + "." if len(text) > PROMPT_MAX_CHARS else text
 
+
 # Phrases que Whisper invente sur du bruit ou du silence (apprises des sous-titres de vidéos) : jamais envoyées.
 PHANTOMS = re.compile(
     r"^\W*(sous[- ]titr\w*\b.*|.*amara\.org.*|merci d'avoir regardé.*|merci de (votre|ton) attention.*"
     r"|thanks? (you )?for watching.*|subtitles by .*|\.+|…+)\W*$",
-    re.IGNORECASE)
+    re.IGNORECASE,
+)
 
 
 def is_phantom(text):
@@ -222,12 +257,14 @@ CORRECT_SYSTEM = (
     "Tu corriges une phrase dictée à la voix et transcrite automatiquement, en français, par un joueur de World of "
     "Warcraft qui parle à son assistant Hermes. Corrige SEULEMENT les mots mal entendus (homophones, noms du jeu, "
     "accords) en t'aidant du vocabulaire fourni. Ne réponds pas à la question, ne reformule pas, n'ajoute rien, garde "
-    "le tutoiement ou le vouvoiement. Renvoie uniquement la phrase corrigée, sans guillemets ni commentaire.")
+    "le tutoiement ou le vouvoiement. Renvoie uniquement la phrase corrigée, sans guillemets ni commentaire."
+)
 
 
 def _similar_enough(before, after):
     """La correction ne doit toucher que quelques mots : sinon c'est une réponse ou une réécriture, on la refuse."""
     import difflib
+
     a, b = before.lower().split(), after.lower().split()
     return bool(b) and difflib.SequenceMatcher(None, a, b).ratio() >= 0.6 and len(b) <= len(a) * 1.4 + 2
 
@@ -237,13 +274,21 @@ def correct_transcript(text, vocabulary, settings, post=None):
     Retourne le texte d'origine si le modèle est injoignable, lent, ou s'il réécrit trop."""
     url = str(settings.get("voice.stt.correct_url", "") or "http://127.0.0.1:11434").rstrip("/") + "/api/chat"
     model = str(settings.get("voice.stt.correct_model", "") or "qwen3-coder:30b-a3b-64k")
-    body = {"model": model, "stream": False, "think": False, "options": {"temperature": 0},
-            "messages": [{"role": "system", "content": CORRECT_SYSTEM},
-                         {"role": "user", "content": f"Vocabulaire : {', '.join(vocabulary)}\nPhrase : {text}"}]}
+    body = {
+        "model": model,
+        "stream": False,
+        "think": False,
+        "options": {"temperature": 0},
+        "messages": [
+            {"role": "system", "content": CORRECT_SYSTEM},
+            {"role": "user", "content": f"Vocabulaire : {', '.join(vocabulary)}\nPhrase : {text}"},
+        ],
+    }
 
     def default_post(payload):
-        request = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"),
-                                         headers={"Content-Type": "application/json"}, method="POST")
+        request = urllib.request.Request(
+            url, data=json.dumps(payload).encode("utf-8"), headers={"Content-Type": "application/json"}, method="POST"
+        )
         with urllib.request.urlopen(request, timeout=20) as response:
             return json.loads(response.read().decode("utf-8"))
 
@@ -262,8 +307,8 @@ class Transcriber:
         self._model = None
         self._model_name = None
         self._device = "auto"
-        self.context = None           # fonction -> {"words": [...]} : personnage, zone, quêtes (branchée par main.py)
-        self.last_device = ""         # « carte graphique » ou « processeur » : affiché dans Paramètres > Voix
+        self.context = None  # fonction -> {"words": [...]} : personnage, zone, quêtes (branchée par main.py)
+        self.last_device = ""  # « carte graphique » ou « processeur » : affiché dans Paramètres > Voix
 
     def _cfg(self, key):
         return self.settings.get(f"voice.stt.{key}", "")
@@ -271,6 +316,7 @@ class Transcriber:
     @staticmethod
     def faster_whisper_installed():
         import importlib.util
+
         return importlib.util.find_spec("faster_whisper") is not None
 
     def backend(self):
@@ -309,8 +355,10 @@ class Transcriber:
 
     def _api(self, wav):
         if not self._cfg("endpoint"):
-            raise RuntimeError("Reconnaissance vocale : aucune adresse de serveur (Paramètres > Voix > Reconnaissance), "
-                               "ou choisir faster-whisper.")
+            raise RuntimeError(
+                "Reconnaissance vocale : aucune adresse de serveur (Paramètres > Voix > Reconnaissance), "
+                "ou choisir faster-whisper."
+            )
         fields = {"model": self._cfg("model") or "whisper-1", "response_format": "json"}
         if self._cfg("language"):
             fields["language"] = self._cfg("language")
@@ -336,8 +384,15 @@ class Transcriber:
                 f.write(wav)
             tokens = [t.strip('"') for t in _split_args(self._cfg("args") or "{audio}")]
             args = [exe] + [t.replace("{audio}", path) for t in tokens]
-            result = subprocess.run(args, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120,
-                                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            result = subprocess.run(
+                args,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=120,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
             if result.returncode != 0 and not result.stdout.strip():
                 raise RuntimeError((result.stderr or f"Code de sortie {result.returncode}").strip()[:300])
             lines = [re.sub(r"^\s*\[[^\]]*\]\s*", "", line).strip() for line in result.stdout.splitlines()]
@@ -364,9 +419,14 @@ class Transcriber:
 
     def _run_faster(self, path):
         segments, _ = self._model.transcribe(
-            path, language=self._cfg("language") or None, vad_filter=True,
+            path,
+            language=self._cfg("language") or None,
+            vad_filter=True,
             vad_parameters={"min_silence_duration_ms": 700, "speech_pad_ms": 400},
-            beam_size=5, condition_on_previous_text=False, initial_prompt=self.prompt())
+            beam_size=5,
+            condition_on_previous_text=False,
+            initial_prompt=self.prompt(),
+        )
         return " ".join(seg.text.strip() for seg in segments).strip()
 
     def _load(self, WhisperModel, name, device):
@@ -380,7 +440,9 @@ class Transcriber:
         except ImportError:
             # le « pip » nu peut viser un autre Python que celui qui fait tourner l'appli : on donne la commande exacte
             version = f"{sys.version_info.major}.{sys.version_info.minor}"
-            raise RuntimeError(f"faster-whisper absent de ce Python ({version}) : py -{version} -m pip install faster-whisper")
+            raise RuntimeError(
+                f"faster-whisper absent de ce Python ({version}) : py -{version} -m pip install faster-whisper"
+            )
         name = faster_whisper_model(self._cfg("fw_model"), self._cfg("model"))
         if self._device == "auto":
             # carte graphique seulement si cuBLAS se charge : sinon elle planterait à la première phrase
@@ -403,6 +465,7 @@ class Transcriber:
             if retry:
                 self._device, self._model = "cpu", None
                 import gc
+
                 gc.collect()
                 self._load(WhisperModel, name, "cpu")
                 return self._run_faster(path)
@@ -451,6 +514,7 @@ class Speaker:
         if IS_WINDOWS:
             try:
                 import winsound
+
                 winsound.PlaySound(None, winsound.SND_PURGE)
             except Exception:
                 pass
@@ -473,12 +537,18 @@ class Speaker:
         if not IS_WINDOWS:
             raise RuntimeError("La voix Windows (SAPI) n'est disponible que sous Windows.")
         rate = int(self._cfg("rate", 0))
-        script = ("[Console]::InputEncoding = [System.Text.Encoding]::UTF8; Add-Type -AssemblyName System.Speech; "
-                  f"$s = New-Object System.Speech.Synthesis.SpeechSynthesizer; $s.Rate = {rate}; "
-                  "$s.Speak([Console]::In.ReadToEnd())")
-        self._proc = subprocess.Popen(["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
-                                      stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                                      creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        script = (
+            "[Console]::InputEncoding = [System.Text.Encoding]::UTF8; Add-Type -AssemblyName System.Speech; "
+            f"$s = New-Object System.Speech.Synthesis.SpeechSynthesizer; $s.Rate = {rate}; "
+            "$s.Speak([Console]::In.ReadToEnd())"
+        )
+        self._proc = subprocess.Popen(
+            ["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
         self._proc.communicate(text.encode("utf-8"))
 
     def _piper(self, text):
@@ -488,9 +558,13 @@ class Speaker:
         fd, path = tempfile.mkstemp(suffix=".wav")
         os.close(fd)
         try:
-            self._proc = subprocess.Popen([exe, "--model", model, "--output_file", path], stdin=subprocess.PIPE,
-                                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            self._proc = subprocess.Popen(
+                [exe, "--model", model, "--output_file", path],
+                stdin=subprocess.PIPE,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
             self._proc.communicate(text.encode("utf-8"))
             if os.path.getsize(path) > 44:
                 self._play_wav(path)
@@ -508,9 +582,12 @@ class Speaker:
         body = {"input": text}
         if self._cfg("hub_voice").strip():
             body["voice"] = self._cfg("hub_voice").strip()
-        request = urllib.request.Request(base + "/v1/audio/speech", data=json.dumps(body).encode("utf-8"),
-                                         headers={"Content-Type": "application/json", "User-Agent": "WoWAssistant/1.7"},
-                                         method="POST")
+        request = urllib.request.Request(
+            base + "/v1/audio/speech",
+            data=json.dumps(body).encode("utf-8"),
+            headers={"Content-Type": "application/json", "User-Agent": "WoWAssistant/1.7"},
+            method="POST",
+        )
         try:
             with urllib.request.urlopen(request, timeout=120) as response:
                 wav = response.read(30_000_000)
@@ -534,9 +611,11 @@ class Speaker:
     def _play_wav(self, path):
         if IS_WINDOWS:
             import winsound
+
             winsound.PlaySound(path, winsound.SND_FILENAME)
             return
         import pygame
+
         if not pygame.mixer.get_init():
             pygame.mixer.init()
         channel = pygame.mixer.Sound(path).play()
@@ -587,8 +666,14 @@ class VoiceManager:
             return "idle"
         return "off"
 
-    STATUS_LABELS = {"off": "Micro désactivé", "idle": "Micro actif", "listening": "J'écoute…",
-                     "transcribing": "Transcription…", "speaking": "Hermes parle…", "error": "Erreur micro"}
+    STATUS_LABELS = {
+        "off": "Micro désactivé",
+        "idle": "Micro actif",
+        "listening": "J'écoute…",
+        "transcribing": "Transcription…",
+        "speaking": "Hermes parle…",
+        "error": "Erreur micro",
+    }
 
     def _reset_capture(self):
         self._preroll = deque(maxlen=PREROLL_BLOCKS)
@@ -596,7 +681,7 @@ class VoiceManager:
         self._recording = False
         self._speech = 0
         self._silence = 0
-        self._tail = 0               # blocs gardés après le relâchement de la touche
+        self._tail = 0  # blocs gardés après le relâchement de la touche
 
     # ------------------------------------------------------------------ flux audio
     # ------------------------------------------------------------------ périphériques
@@ -604,6 +689,7 @@ class VoiceManager:
     def list_input_devices():
         """[(nom, par_défaut)] des micros disponibles (sans doublons). Lève ImportError/OSError si sounddevice manque."""
         import sounddevice as sd
+
         try:
             default_in = sd.default.device[0]
         except Exception:
@@ -627,7 +713,7 @@ class VoiceManager:
             for index, dev in enumerate(devices):
                 if dev.get("max_input_channels", 0) > 0 and str(dev["name"]).strip().lower() == wanted:
                     return index
-            for index, dev in enumerate(devices):              # nom tronqué par certains pilotes
+            for index, dev in enumerate(devices):  # nom tronqué par certains pilotes
                 if dev.get("max_input_channels", 0) > 0 and wanted[:24] in str(dev["name"]).lower():
                     return index
             self.notice = f"Micro « {wanted} » introuvable : micro par défaut utilisé"
@@ -636,7 +722,7 @@ class VoiceManager:
                 return None
         except Exception:
             pass
-        for index, dev in enumerate(devices):                  # pas de micro par défaut : on prend le premier
+        for index, dev in enumerate(devices):  # pas de micro par défaut : on prend le premier
             if dev.get("max_input_channels", 0) > 0:
                 return index
         return None
@@ -648,8 +734,10 @@ class VoiceManager:
         try:
             import sounddevice as sd
         except ImportError:
-            self.error = ("Module sounddevice absent de CE Python. Dans un terminal : "
-                          f"\"{sys.executable}\" -m pip install sounddevice")
+            self.error = (
+                "Module sounddevice absent de CE Python. Dans un terminal : "
+                f'"{sys.executable}" -m pip install sounddevice'
+            )
             return False
         except OSError as e:
             self.error = "PortAudio indisponible : " + str(e)[:100]
@@ -657,8 +745,14 @@ class VoiceManager:
         try:
             self.notice = ""
             device = self._resolve_device(sd)
-            self._stream = sd.RawInputStream(samplerate=RATE, channels=1, dtype="int16", blocksize=BLOCK, device=device,
-                                             callback=lambda data, frames, t, status: self.process_block(bytes(data), time.time()))
+            self._stream = sd.RawInputStream(
+                samplerate=RATE,
+                channels=1,
+                dtype="int16",
+                blocksize=BLOCK,
+                device=device,
+                callback=lambda data, frames, t, status: self.process_block(bytes(data), time.time()),
+            )
             self._stream.start()
             self.error = ""
             return True
@@ -675,7 +769,7 @@ class VoiceManager:
                 stream.close()
             except Exception:
                 pass
-        self.error = ""          # une erreur d'ouverture ne reste pas affichée quand le micro est désactivé
+        self.error = ""  # une erreur d'ouverture ne reste pas affichée quand le micro est désactivé
         self.level = 0.0
         self._reset_capture()
 
@@ -739,7 +833,7 @@ class VoiceManager:
 
     def _finish(self):
         pcm = b"".join(self._buf)
-        spoken_blocks = len(self._buf) - getattr(self, "_pre_len", 0)      # sans le pré-enregistrement
+        spoken_blocks = len(self._buf) - getattr(self, "_pre_len", 0)  # sans le pré-enregistrement
         oneshot = self._oneshot
         self._reset_capture()
         if spoken_blocks * BLOCK / RATE < MIN_SPEECH_SECONDS or len(pcm) / 2 / RATE < MIN_SPEECH_SECONDS:
@@ -788,14 +882,21 @@ class VoiceManager:
 
     def poll(self):
         out = []
-        if self._oneshot and not self._recording and not self._transcribing and \
-                time.time() - self._oneshot_at > self.ONESHOT_TIMEOUT:
+        if (
+            self._oneshot
+            and not self._recording
+            and not self._transcribing
+            and time.time() - self._oneshot_at > self.ONESHOT_TIMEOUT
+        ):
             self._oneshot = False
             peak = int(self.peak * 100)
             if not self.enabled:
                 self.stop()
-            hint = ("le micro ne capte rien : choisis un autre périphérique" if peak < 3
-                    else "parle plus fort ou augmente la sensibilité")
+            hint = (
+                "le micro ne capte rien : choisis un autre périphérique"
+                if peak < 3
+                else "parle plus fort ou augmente la sensibilité"
+            )
             self.events.put(("error", f"Aucune voix détectée (niveau max {peak} %) : {hint}"))
         while True:
             try:

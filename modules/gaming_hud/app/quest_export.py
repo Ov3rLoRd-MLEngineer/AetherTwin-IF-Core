@@ -12,6 +12,7 @@ ce que le jeu a montré : quêtes (numéro, titre, niveau), donneurs et destinat
 Le fichier est écrit sur le PC, montré au joueur (dossier ouvert), et n'est envoyé par personne d'autre que lui,
 par le formulaire « Données de quêtes » des Issues GitHub, sous licence Apache-2.0.
 """
+
 import glob
 import json
 import os
@@ -157,9 +158,14 @@ def collect(game_dirs):
             for flavor, store in _items(questdb):
                 if not isinstance(flavor, str) or not isinstance(store, dict) or _from_pack(store):
                     continue
-                game = games.setdefault(flavor, {
-                    "version": version_label(os.path.basename(os.path.normpath(game_dir)).lower()),
-                    "patch": gameversion.patch_for(game_dir), "quests": {}})
+                game = games.setdefault(
+                    flavor,
+                    {
+                        "version": version_label(os.path.basename(os.path.normpath(game_dir)).lower()),
+                        "patch": gameversion.patch_for(game_dir),
+                        "quests": {},
+                    },
+                )
                 for qid, q in _items(store.get("quests")):
                     if isinstance(qid, int) and qid > 0:
                         e = _quest(q, banned)
@@ -170,8 +176,13 @@ def collect(game_dirs):
 
 def build(game_dirs, app_version="?"):
     """Contenu complet du fichier (dict prêt pour JSON)."""
-    return {"format": FORMAT, "license": LICENSE, "source": "appris en jeu (Aether Quest)",
-            "app": app_version, "games": collect(game_dirs)}
+    return {
+        "format": FORMAT,
+        "license": LICENSE,
+        "source": "appris en jeu (Aether Quest)",
+        "app": app_version,
+        "games": collect(game_dirs),
+    }
 
 
 def summary(data):
@@ -185,6 +196,7 @@ def summary(data):
 def write(game_dirs, out_dir=EXPORT_DIR, app_version="?"):
     """Écrit le fichier ; renvoie (chemin, données). Rien n'est envoyé."""
     import atomic_io
+
     data = build(game_dirs, app_version)
     os.makedirs(out_dir, exist_ok=True)
     path = os.path.join(out_dir, time.strftime("donnees_quetes_%Y%m%d_%H%M%S.json"))

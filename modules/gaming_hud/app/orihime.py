@@ -15,6 +15,7 @@ Orihime côté WoW Assistant : ce que l'addon écrit, ce que Hermes en dit, vos 
 Les noms des autres joueurs ne sortent jamais : l'addon écrit un emplacement (party2) et un rôle, et le texte qui
 passe à Hermes est nettoyé par le filtre de confidentialité.
 """
+
 import json
 import os
 import re
@@ -33,9 +34,17 @@ RULES_ADDON = "Orihime_Regles"
 
 ORI = re.compile(r"\[Ori\] ([a-z_]+)((?: ;[^\r\n]*)?)")
 EVENT_LABELS = {
-    "interruption": "interruption", "pv_bas": "PV bas", "ressource_basse": "mana basse", "proc": "proc",
-    "aggro": "aggro", "dissipation": "dissipation", "allie_mort": "allié mort", "regle": "alerte perso",
-    "timer": "timer de boss", "avertissement": "avertissement du boss", "fin_combat": "fin de combat",
+    "interruption": "interruption",
+    "pv_bas": "PV bas",
+    "ressource_basse": "mana basse",
+    "proc": "proc",
+    "aggro": "aggro",
+    "dissipation": "dissipation",
+    "allie_mort": "allié mort",
+    "regle": "alerte perso",
+    "timer": "timer de boss",
+    "avertissement": "avertissement du boss",
+    "fin_combat": "fin de combat",
 }
 ROLES = {"TANK": "le tank", "HEALER": "le soigneur", "DAMAGER": "un DPS"}
 
@@ -62,9 +71,9 @@ class ChatLogWatcher:
         self.logs_dir = logs_dir
         self.pos = None
         self.size = 0
-        self.recent = {}          # texte de la ligne -> instant : un chuchotement à soi-même apparaît deux fois
+        self.recent = {}  # texte de la ligne -> instant : un chuchotement à soi-même apparaît deux fois
         self.status = "pas encore lu"
-        self.tests = {}           # numéro d'essai -> canaux arrivés (/ori diag canal)
+        self.tests = {}  # numéro d'essai -> canaux arrivés (/ori diag canal)
 
     @property
     def path(self):
@@ -77,14 +86,14 @@ class ChatLogWatcher:
         except OSError:
             self.status = "journal absent (/chatlog : /ori lien chuchoter)"
             return []
-        if self.pos is None or size < self.pos:      # première lecture : on part de la fin ; fichier recréé
+        if self.pos is None or size < self.pos:  # première lecture : on part de la fin ; fichier recréé
             self.pos = size if self.pos is None else 0
         out = []
         if size > self.pos:
             with open(self.path, "rb") as f:
                 f.seek(self.pos)
                 chunk = f.read(min(size - self.pos, 4_000_000))
-            cut = chunk.rfind(b"\n") + 1               # une ligne pas encore finie sera relue
+            cut = chunk.rfind(b"\n") + 1  # une ligne pas encore finie sera relue
             self.pos += cut
             for raw in chunk[:cut].decode("utf-8", "replace").splitlines():
                 item = parse_ori(raw)
@@ -116,19 +125,19 @@ class ChatLogWatcher:
 class HermesFilter:
     """Décide quoi dire et quand. `push(item, now)` puis `due(now)` rend les phrases à dire maintenant."""
 
-    WINDOW = 20.0          # regroupement
-    MIN_GAP = 30.0         # délai minimum par type
-    BUDGET = 4             # messages par minute
-    SPOKEN = ("interruption", "pv_bas", "allie_mort", "regle", "ressource_basse")   # le reste est « déjà géré »
+    WINDOW = 20.0  # regroupement
+    MIN_GAP = 30.0  # délai minimum par type
+    BUDGET = 4  # messages par minute
+    SPOKEN = ("interruption", "pv_bas", "allie_mort", "regle", "ressource_basse")  # le reste est « déjà géré »
 
     def __init__(self, combats_path=COMBATS_PATH):
         self.combats_path = combats_path
         self.raid = False
         self.in_combat = False
-        self.pending = []      # (instant, item) en attente de regroupement
-        self.held = []         # mode raid : gardé jusqu'à la fin du combat
+        self.pending = []  # (instant, item) en attente de regroupement
+        self.held = []  # mode raid : gardé jusqu'à la fin du combat
         self.last_type = {}
-        self.sent = []         # instants des messages dits (budget)
+        self.sent = []  # instants des messages dits (budget)
         self.counts = {}
         self.summaries = []
 
@@ -161,7 +170,7 @@ class HermesFilter:
             if "raid" in f:
                 self.raid = f["raid"] == "1"
             return []
-        self.raid = f.get("raid") == "1"            # en mode raid, l'addon marque chaque ligne
+        self.raid = f.get("raid") == "1"  # en mode raid, l'addon marque chaque ligne
         if e == "fin_combat":
             return self._end(item, now)
         self.in_combat = True
@@ -193,10 +202,16 @@ class HermesFilter:
 
     def _end(self, item, now):
         f = item["fields"]
-        summary = {"t": item.get("t") or now, "duree": _int(f.get("duree")), "raid": self.raid,
-                   "alertes": dict(self.counts), "resume_addon": f.get("resume", "")}
-        missed = [i["fields"].get("sort") for i in self.held + [p[1] for p in self.pending]
-                  if i["event"] == "interruption"]
+        summary = {
+            "t": item.get("t") or now,
+            "duree": _int(f.get("duree")),
+            "raid": self.raid,
+            "alertes": dict(self.counts),
+            "resume_addon": f.get("resume", ""),
+        }
+        missed = [
+            i["fields"].get("sort") for i in self.held + [p[1] for p in self.pending] if i["event"] == "interruption"
+        ]
         summary["interruptions_ratees"] = [m for m in missed if m]
         deaths = len([i for i in self.held if i["event"] == "allie_mort"])
         summary["allies_morts"] = deaths
@@ -255,8 +270,10 @@ def end_phrase(summary):
         plural = "s" if len(missed) > 1 else ""
         parts.append(f"{len(missed)} interruption{plural} ratée{plural}")
     if summary.get("allies_morts"):
-        parts.append(f"{summary['allies_morts']} allié{'s' if summary['allies_morts'] > 1 else ''} mort"
-                     f"{'s' if summary['allies_morts'] > 1 else ''}")
+        parts.append(
+            f"{summary['allies_morts']} allié{'s' if summary['allies_morts'] > 1 else ''} mort"
+            f"{'s' if summary['allies_morts'] > 1 else ''}"
+        )
     low = summary.get("alertes", {}).get("pv_bas", 0)
     if low:
         parts.append(f"{low} passage{'s' if low > 1 else ''} sous le seuil de vie")
@@ -272,14 +289,14 @@ HOSTILE, NPC_TYPE = 0x40, 0x800
 class BossTimers:
     """Lecteur du journal de combat (branché sur le Bestiaire) qui apprend les sorts de chaque rencontre."""
 
-    MIN_FIGHT = 30.0       # secondes : un essai plus court n'apprend rien
-    MERGE = 1.5            # deux lancements plus proches (plusieurs adds) comptent pour un
+    MIN_FIGHT = 30.0  # secondes : un essai plus court n'apprend rien
+    MERGE = 1.5  # deux lancements plus proches (plusieurs adds) comptent pour un
     MAX_SPELLS = 8
 
     def __init__(self, path=TIMERS_PATH):
         self.path = path
         self.lock = threading.Lock()
-        self.data = {}         # id de rencontre (texte) -> {"name", "fights": [{"spell id": {"name", "times"}}]}
+        self.data = {}  # id de rencontre (texte) -> {"name", "fights": [{"spell id": {"name", "times"}}]}
         self.current = None
         self.version = 0
         self._load()
@@ -330,7 +347,7 @@ class BossTimers:
             return
         fight = {}
         for sid, entry in cur["casts"].items():
-            times = entry["start"] or entry["success"]      # le début d'incantation, sinon le lancement
+            times = entry["start"] or entry["success"]  # le début d'incantation, sinon le lancement
             if times:
                 fight[sid] = {"name": entry["name"], "times": times}
         with self.lock:
@@ -369,7 +386,7 @@ class BossTimers:
                 spell["_casts"] = len(rec["gaps"]) + rec["fights"]
                 spells.append(spell)
             spells.sort(key=lambda s: (-s["_casts"], s["first"]))
-            spells = spells[:self.MAX_SPELLS]
+            spells = spells[: self.MAX_SPELLS]
             for s in spells:
                 del s["_casts"]
             spells.sort(key=lambda s: s["first"])
@@ -449,8 +466,9 @@ class RulesStore:
             os.makedirs(os.path.dirname(self.path) or ".", exist_ok=True)
             tmp = self.path + ".tmp"
             with open(tmp, "w", encoding="utf-8") as f:
-                json.dump({"version": 1, "rules": self.rules, "proposals": self.proposals}, f, ensure_ascii=False,
-                          indent=1)
+                json.dump(
+                    {"version": 1, "rules": self.rules, "proposals": self.proposals}, f, ensure_ascii=False, indent=1
+                )
             os.replace(tmp, self.path)
         except OSError:
             pass
@@ -503,8 +521,11 @@ def lua_value(v, indent=""):
         inner = indent + "  "
         parts = []
         for k, val in v.items():
-            key = f"[{k}]" if isinstance(k, int) else (k if re.fullmatch(r"[A-Za-z_]\w*", str(k)) else
-                                                         f"[{lua_value(str(k))}]")
+            key = (
+                f"[{k}]"
+                if isinstance(k, int)
+                else (k if re.fullmatch(r"[A-Za-z_]\w*", str(k)) else f"[{lua_value(str(k))}]")
+            )
             parts.append(f"{inner}{key} = {lua_value(val, inner)}")
         return "{\n" + ",\n".join(parts) + "\n" + indent + "}" if parts else "{}"
     if isinstance(v, (list, tuple)):
@@ -521,8 +542,9 @@ def addon_roots(wow_path):
     parent = os.path.dirname(os.path.normpath(wow_path))
     candidates = [os.path.normpath(wow_path)]
     try:
-        candidates += [os.path.join(parent, d) for d in sorted(os.listdir(parent))
-                       if d.startswith("_") and d.endswith("_")]
+        candidates += [
+            os.path.join(parent, d) for d in sorted(os.listdir(parent)) if d.startswith("_") and d.endswith("_")
+        ]
     except OSError:
         pass
     for c in candidates:
@@ -535,15 +557,20 @@ def addon_roots(wow_path):
 def rules_addon_files(rules, timers):
     """{nom de fichier: texte} de l'addon Orihime_Regles."""
     timers_lua = {int(k) if str(k).isdigit() else k: v for k, v in (timers or {}).items()}
-    body = ("-- Écrit par WoW Assistant (onglet Orihime) : vos alertes et les timers appris de vos journaux.\n"
-            "-- Ne pas modifier à la main : il est réécrit à chaque enregistrement.\n"
-            "if not OrihimeNS then return end\n"
-            "OrihimeNS.LoadRules(" + lua_value({"source": "WoW Assistant", "rules": list(rules),
-                                                "timers": timers_lua}) + ")\n")
-    toc = ("## Interface: 11509, 20506, 50504, 120107, 120105, 120100, 120007, 16001\n"
-           "## Title: Orihime - vos alertes\n"
-           "## Notes: Écrit par WoW Assistant : vos alertes et vos timers de boss appris\n"
-           "## Dependencies: Orihime\n\nRegles.lua\n")
+    body = (
+        "-- Écrit par WoW Assistant (onglet Orihime) : vos alertes et les timers appris de vos journaux.\n"
+        "-- Ne pas modifier à la main : il est réécrit à chaque enregistrement.\n"
+        "if not OrihimeNS then return end\n"
+        "OrihimeNS.LoadRules("
+        + lua_value({"source": "WoW Assistant", "rules": list(rules), "timers": timers_lua})
+        + ")\n"
+    )
+    toc = (
+        "## Interface: 11509, 20506, 50504, 120107, 120105, 120100, 120007, 16001\n"
+        "## Title: Orihime - vos alertes\n"
+        "## Notes: Écrit par WoW Assistant : vos alertes et vos timers de boss appris\n"
+        "## Dependencies: Orihime\n\nRegles.lua\n"
+    )
     return {f"{RULES_ADDON}.toc": toc, "Regles.lua": body}
 
 
@@ -575,7 +602,7 @@ class Orihime:
         self.rules = rules if rules is not None else RulesStore()
         self.timers = timers if timers is not None else BossTimers()
         self.speak = speak
-        self.said = []            # (instant, phrase) : le journal visible dans l'onglet
+        self.said = []  # (instant, phrase) : le journal visible dans l'onglet
         self.error = ""
         self.last_poll = float("-inf")
 
@@ -593,7 +620,7 @@ class Orihime:
             if self.speak and self.enabled:
                 try:
                     self.speak(text)
-                except Exception as e:      # noqa: BLE001 - une voix en panne ne bloque pas la lecture
+                except Exception as e:  # noqa: BLE001 - une voix en panne ne bloque pas la lecture
                     self.error = str(e)[:200]
 
     def poll(self, now=None, interval=1.0):

@@ -3,6 +3,7 @@ Liste communautaire « numéro de fichier ; chemin » (wow-listfile, télécharg
 range ses fichiers que par numéro : la liste sert à retrouver les tables (dbfilesclient/*.db2) et, pour le
 diagnostic, le nom d'un modèle. Un petit index des tables est gardé à côté pour ne pas relire 150 Mo à chaque fois.
 """
+
 import json
 import os
 
@@ -34,7 +35,7 @@ class Listfile:
                     if path.endswith(".db2") and fid.isdigit():
                         tables[path.lower()] = int(fid)
         self._tables = tables
-        tmp = f"{self.index_path}.{os.getpid()}.{id(self)}.tmp"     # plusieurs lecteurs possibles en même temps
+        tmp = f"{self.index_path}.{os.getpid()}.{id(self)}.tmp"  # plusieurs lecteurs possibles en même temps
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(tables, f)
         try:
