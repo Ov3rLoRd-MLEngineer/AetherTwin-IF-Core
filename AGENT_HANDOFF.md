@@ -123,7 +123,7 @@ et passe `AGENT_HANDOFF.md`, `PROJECT_STATUS.md`, `ARCHITECTURE_MAP.md` en lectu
 2. N'écris jamais « fonctionne » pour ce que tu n'as pas exécuté. Utilise les statuts de `PROJECT_STATUS.md`.
 3. N'invente aucun chiffre, aucun résultat, aucune date. Écris `[À COMPLÉTER PAR Ov3rLoRd : …]`.
 4. Écris une entrée dans `logs/CHANGELOG_DEV.md` à chaque modification de code.
-5. Ne reformate pas `modules/gaming_hud/app/` : c'est le code d'origine de WoW Assistant (imports à plat).
+5. `modules/gaming_hud/app/` est le code d'origine de WoW Assistant (imports à plat) : il passe au correcteur comme le reste du dépôt (depuis le 14/12) ; garde-le lançable seul.
 6. Réseau : `127.0.0.1` seulement.
 7. `subprocess` : toujours une liste d'arguments. Jamais `shell=True` avec un texte venu d'un LLM.
 8. Un seul gros modèle de langage chargé à la fois. Fixe toujours `num_ctx`.

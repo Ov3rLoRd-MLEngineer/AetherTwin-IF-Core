@@ -35,6 +35,26 @@ class LaunchError(ValueError):
     """Modèle, dossier ou mode de lancement refusé."""
 
 
+# Agents de code proposés par le lanceur. Qwen Code et OpenCode parlent le format OpenAI (/v1/chat/completions),
+# servi par Ollama, llama-server et OmniRoute ; leurs consignes sont bien plus courtes que celles de Claude Code.
+AGENTS = {"claude": "Claude Code", "qwen": "Qwen Code", "opencode": "OpenCode"}
+NPM_AGENTS = {"qwen": ("qwen", "@qwen-code/qwen-code"), "opencode": ("opencode", "opencode-ai")}
+# OpenCode, option « outils essentiels » : sans sous-agents, recherche web, liste de tâches ni skills ; il garde
+# lire, écrire, modifier, chercher, les commandes et les serveurs MCP.
+OPENCODE_OFF_TOOLS = ("task", "webfetch", "todowrite", "skill")
+# Qwen Code, même option : ses outils de fichiers et de commandes ; nos serveurs MCP sont chargés à la demande
+# (tool_search, tool_call). Essai réel du 15/12 : avec --bare, il n'avait plus d'outil pour écrire un fichier et le
+# modèle a écrit dans l'Ubuntu (WSL) par notre serveur aethertwin_linux.
+QWEN_CORE_TOOLS = ("read_file", "write_file", "edit", "glob", "grep_search", "run_shell_command", "list_directory")
+QWEN_OFF_TOOLS = ("agent", "skill", "enter_worktree", "exit_worktree", "record_artifact", "list_agents", "task_stop",
+                  "send_message", "report_findings")
+FAKE_KEY = "ollama"  # valeur factice attendue par les serveurs locaux ; jamais une vraie clé
+
+
+def context_window(context: int) -> int:
+    return max(4096, min(int(context or 0) or 32768, 2_000_000))
+
+
 def claude_command(claude_dir: Path | None) -> list[str]:
     """Claude Code installé dans le dossier du Claude Code local, sinon celui du PATH, sinon npx."""
     if claude_dir:
@@ -45,6 +65,96 @@ def claude_command(claude_dir: Path | None) -> list[str]:
     if found:
         return [found]
     return ["npx", "--yes", "@anthropic-ai/claude-code"]
+
+
+def agent_command(agent: str, claude_dir: Path | None = None) -> list[str]:
+    """Commande de l'agent : celui du PATH (npm -g), sinon npx (téléchargé au lancement)."""
+    if agent == "claude":
+        return claude_command(claude_dir)
+    if agent not in NPM_AGENTS:
+        raise LaunchError("agent inconnu (claude, qwen ou opencode)")
+    exe, package = NPM_AGENTS[agent]
+    found = shutil.which(exe)
+    return [found] if found else ["npx", "--yes", package]
+
+
+def openai_base(route: str, ollama_url: str, omniroute_url: str, llamacpp_url: str) -> str:
+    """Adresse OpenAI (…/v1) du moteur choisi, pour Qwen Code et OpenCode."""
+    bases = {"ollama": ollama_url, "llamacpp": llamacpp_url, "omniroute": omniroute_url}
+    if route not in bases:
+        raise LaunchError("route inconnue (ollama, llamacpp ou omniroute)")
+    base = str(bases[route] or "").rstrip("/")
+    return base if base.endswith("/v1") else base + "/v1"
+
+
+def qwen_env(base: str, model: str, home: Path) -> dict[str, str]:
+    """Variables de Qwen Code : moteur local, réglages dans un dossier à part (QWEN_HOME), aucune statistique."""
+    if not MODEL_ID.match(model or ""):
+        raise LaunchError("identifiant de modèle invalide")
+    return {"OPENAI_BASE_URL": base, "OPENAI_API_KEY": FAKE_KEY, "OPENAI_MODEL": model, "QWEN_HOME": str(home),
+            "QWEN_USAGE_STATISTICS_ENABLED": "0"}
+
+
+def qwen_settings(home: Path, model: str, context: int) -> Path:
+    """settings.json du dossier de Qwen Code du lanceur : garde ce que le joueur y a réglé (/settings), impose
+    le moteur OpenAI, le modèle, son contexte réel, et coupe la mise à jour auto et les statistiques d'usage."""
+    path = home / "settings.json"
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        data = data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        data = {}
+
+    def section(name: str, parent: dict[str, Any]) -> dict[str, Any]:
+        value = parent.get(name)
+        parent[name] = value if isinstance(value, dict) else {}
+        return parent[name]
+
+    section("general", data)["enableAutoUpdate"] = False
+    section("privacy", data)["usageStatisticsEnabled"] = False
+    section("auth", section("security", data))["selectedType"] = "openai"
+    model_part = section("model", data)
+    model_part["name"] = model
+    section("generationConfig", model_part)["contextWindowSize"] = context_window(context)
+    home.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, indent=1), encoding="utf-8")
+    return path
+
+
+def opencode_config(path: Path, base: str, model: str, context: int, servers: dict[str, Any] | None,
+                    confirm: bool = True, essential: bool = True) -> Path:
+    """Configuration d'OpenCode (OPENCODE_CONFIG) : un fournisseur « aethertwin » vers le moteur local, nos
+    serveurs MCP, et « ask » sur les modifications et les commandes si le joueur veut confirmer."""
+    if not MODEL_ID.match(model or ""):
+        raise LaunchError("identifiant de modèle invalide")
+    window = context_window(context)
+    data: dict[str, Any] = {
+        "$schema": "https://opencode.ai/config.json", "autoupdate": False, "share": "disabled",
+        "model": f"aethertwin/{model}",
+        "provider": {"aethertwin": {
+            "npm": "@ai-sdk/openai-compatible", "name": "Moteur local (AetherTwin)",
+            "options": {"baseURL": base, "apiKey": FAKE_KEY},
+            "models": {model: {"name": model, "tool_call": True,
+                               "limit": {"context": window, "output": min(8192, window // 8)}}}}},
+        "mcp": {name: {"type": "local", "command": [spec["command"], *spec.get("args", [])], "enabled": True}
+                for name, spec in (servers or {}).items()},
+    }
+    if confirm:
+        data["permission"] = {"edit": "ask", "bash": "ask", "webfetch": "ask"}
+    if essential:
+        data["tools"] = dict.fromkeys(OPENCODE_OFF_TOOLS, False)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, indent=1), encoding="utf-8")
+    return path
+
+
+def opencode_env(config: Path, essential: bool = True) -> dict[str, str]:
+    """Variables d'OpenCode : sa config, sans mise à jour auto ni téléchargement du catalogue de modèles ; avec les
+    outils essentiels, sans les skills de Claude Code ni les autres (ils alourdissent les consignes)."""
+    env = {"OPENCODE_CONFIG": str(config), "OPENCODE_DISABLE_AUTOUPDATE": "1", "OPENCODE_DISABLE_MODELS_FETCH": "1"}
+    if essential:
+        env.update({"OPENCODE_DISABLE_CLAUDE_CODE_SKILLS": "1", "OPENCODE_DISABLE_EXTERNAL_SKILLS": "1"})
+    return env
 
 
 def windows_terminal() -> str:
@@ -70,7 +180,7 @@ def route_env(route: str, model: str, context: int, ollama_url: str, omniroute_u
         name = model
     else:
         raise LaunchError("route inconnue (ollama, llamacpp ou omniroute)")
-    window = max(4096, min(int(context or 0) or 32768, 2_000_000))
+    window = context_window(context)
     return {
         "ANTHROPIC_BASE_URL": base,
         "ANTHROPIC_AUTH_TOKEN": "ollama",  # valeur factice attendue par le serveur local
@@ -118,17 +228,23 @@ def own_servers(linux: bool | None = None) -> dict[str, dict[str, Any]]:
     return out
 
 
-def mcp_config(path: Path, role: str = "claude", linux: bool | None = None,
-               extra: dict[str, Any] | None = None) -> Path:
-    """Configuration MCP passée à Claude Code local (`--mcp-config`) : le pont vers Hermes et le Hub, puis tous nos
-    serveurs (OWN_SERVERS), puis `extra` (`dev_launcher.mcp_extra` de config/local.yaml : serveurs d'autres
-    dépôts, ex. le JRPG ; leurs chemins restent sur ce PC)."""
+def mcp_servers(role: str = "claude", linux: bool | None = None,
+                extra: dict[str, Any] | None = None) -> dict[str, dict[str, Any]]:
+    """{nom: {"command", "args"}} : le pont vers Hermes et le Hub, nos serveurs, puis ceux de `extra`."""
     servers: dict[str, Any] = {"aethertwin": {"command": hub_python(), "args": ["-I", str(BRIDGE), role]}}
     servers.update(own_servers(linux))
     for name, spec in (extra or {}).items():
         if isinstance(spec, dict) and spec.get("command"):
             servers[str(name)] = {"command": str(spec["command"]), "args": [str(a) for a in spec.get("args") or []]}
-    data = {"mcpServers": servers}
+    return servers
+
+
+def mcp_config(path: Path, role: str = "claude", linux: bool | None = None,
+               extra: dict[str, Any] | None = None) -> Path:
+    """Configuration MCP passée à Claude Code local (`--mcp-config`) : le pont vers Hermes et le Hub, puis tous nos
+    serveurs (OWN_SERVERS), puis `extra` (`dev_launcher.mcp_extra` de config/local.yaml : serveurs d'autres
+    dépôts, ex. le JRPG ; leurs chemins restent sur ce PC)."""
+    data = {"mcpServers": mcp_servers(role, linux, extra)}
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data, indent=1), encoding="utf-8")
     return path
@@ -161,17 +277,43 @@ def batch_script(env: dict[str, str], folder: Path, command: list[str], title: s
     return "\r\n".join(lines) + "\r\n"
 
 
-def write_launch(launches: Path, script: str, keep: int = 30) -> Path:
-    """Écrit le fichier de lancement (dossier du module, ignoré par Git) ; garde les 30 derniers."""
+def agent_args(agent: str, command: list[str], model: str, mcp: Path | None = None, essential: bool = True,
+               confirm: bool = True, prompt: str = "", folder: Path | None = None) -> list[str]:
+    """Arguments de Qwen Code ou d'OpenCode (le modèle et le moteur d'OpenCode sont dans sa config)."""
+    if agent == "qwen":
+        args = [*command, "--auth-type", "openai", "-m", model]
+        args += ["--mcp-config", str(mcp)] if mcp else []
+        if essential:
+            args += ["--core-tools", ",".join(QWEN_CORE_TOOLS), "--exclude-tools", ",".join(QWEN_OFF_TOOLS)]
+        args += ["--approval-mode", "default"] if confirm else []
+        return args + (["-i", prompt] if prompt else [])
+    if agent == "opencode":
+        # Dossier passé en argument : OpenCode suit la variable PWD héritée plutôt que le `cd` du .bat (essai réel).
+        return [*command, *([str(folder)] if folder else []), *(["--prompt", prompt] if prompt else [])]
+    raise LaunchError("agent inconnu (qwen ou opencode)")
+
+
+def agent_script(env: dict[str, str], folder: Path, args: list[str], title: str, banner: str) -> str:
+    """Contenu du .bat de Qwen Code ou d'OpenCode : mêmes règles que celui de Claude Code."""
+    lines = ["@echo off", "chcp 65001 >nul", f"title {_safe(title, 'titre')[:60]}"]
+    lines += [f'set "{name}="' for name in (*INHERITED_SESSION_VARS, "PWD")]
+    lines += [f'set "{key}={_safe(value, key)}"' for key, value in env.items()]
+    lines += [f'cd /d "{_safe(str(folder), "dossier")}"', "echo " + _safe(banner, "bannière")]
+    lines.append("call " + " ".join(f'"{_safe(part, "commande")}"' for part in args))
+    return "\r\n".join(lines) + "\r\n"
+
+
+def write_launch(launches: Path, script: str, keep: int = 30, prefix: str = "claude") -> Path:
+    """Écrit le fichier de lancement (dossier du module, ignoré par Git) ; garde les 30 derniers de chaque agent."""
     launches.mkdir(parents=True, exist_ok=True)
     stamp = time.strftime('%Y%m%d-%H%M%S')
     n = time.time_ns() % 1000000
-    path = launches / f"claude_{stamp}_{n:06d}.bat"
+    path = launches / f"{prefix}_{stamp}_{n:06d}.bat"
     while path.exists():  # horloge grossière (Windows) : deux lancements dans le même tic auraient le même nom
         n += 1
-        path = launches / f"claude_{stamp}_{n:06d}.bat"
-    path.write_text(script, encoding="utf-8")
-    for old in sorted(launches.glob("claude_*.bat"))[:-keep]:
+        path = launches / f"{prefix}_{stamp}_{n:06d}.bat"
+    path.write_text(script, encoding="utf-8", newline="")  # le script porte déjà ses \r\n
+    for old in sorted(launches.glob(f"{prefix}_*.bat"))[:-keep]:
         old.unlink(missing_ok=True)
     return path
 

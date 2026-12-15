@@ -3,8 +3,10 @@
 Commandes (bus, réponse sur `module.dev_launcher.result` avec le même `request_id`) :
     etat             {}                                     services, Claude Code, Hermes, préférences, relais
     modeles          {}                                     modèles Ollama, llama.cpp et OmniRoute (facultatifs)
-    lancer           {"modele", "route", "contexte", "dossier", "mode": "windows" | "hub", "mcp", "outils_essentiels",
-                      "confirmer"}   « confirmer » : Claude Code demande avant chaque action
+    lancer           {"agent": "claude" | "qwen" | "opencode", "modele", "route", "contexte", "dossier",
+                      "mode": "windows" | "hub", "mcp", "outils_essentiels", "confirmer"}
+                     « confirmer » : l'agent demande avant chaque action ; Qwen Code et OpenCode parlent le format
+                     OpenAI du moteur choisi, avec leurs réglages dans data/dev_launcher (qwen/, opencode.json)
     creer_64k        {"modele"}                             variante Ollama servie avec 64 k de contexte (travail)
     ouvrir_dossier   {"id"}                                 ouvre le dossier d'une tâche confiée dans l'Explorateur
                      écrit le lancement ; « windows » ouvre Windows Terminal, « hub » renvoie le fichier à ouvrir
@@ -203,6 +205,7 @@ class DevLauncherModule(ModuleBase):
                                       "en_ligne": catalog.service_up(self._llamacpp_url() + "/health")}},
             "claude": {"commande": "npx (téléchargé à chaque lancement)" if claude[0] == "npx" else claude[0],
                        "dossier": str(self.claude_dir or ""), "installe": claude[0] != "npx"},
+            "agents": {agent: self._agent_state(agent) for agent in launch.AGENTS},
             "windows_terminal": bool(launch.windows_terminal()),
             "hermes": hermes_link.state(exe),
             "dossiers_autorises": [str(r) for r in self.roots()],
@@ -210,6 +213,12 @@ class DevLauncherModule(ModuleBase):
             "relais": {"essai": relay_check.last_report(self.data / "relais_essai.json"),
                        "etat": relay_check.relay_state(REPO_ROOT)},
         }
+
+    def _agent_state(self, agent: str) -> dict[str, Any]:
+        command = launch.agent_command(agent, self.claude_dir)
+        installed = command[0] != "npx"
+        return {"nom": launch.AGENTS[agent], "installe": installed,
+                "commande": command[0] if installed else f"npx {command[-1]} (téléchargé au lancement)"}
 
     def _launchers(self) -> list[str]:
         """Lanceurs .bat de llama-server déclarés dans la config (une liste ; un seul chemin accepté aussi)."""
@@ -239,26 +248,74 @@ class DevLauncherModule(ModuleBase):
             raise launch.LaunchError("mode inconnu (windows ou hub)")
         env = launch.route_env(route, model, context, self._cfg("ollama_url", "http://127.0.0.1:11434"),
                                self._cfg("omniroute_url", "http://127.0.0.1:20128"), self._llamacpp_url())
-        mcp = launch.mcp_config(self.data / "mcp_claude.json", extra=self.config.get("mcp_extra")) \
-            if payload.get("mcp", True) else None
-        title = f"Claude Code · {model}"
-        tools = launch.ESSENTIAL_TOOLS if payload.get("outils_essentiels", True) else ""
+        agent = str(payload.get("agent") or "claude")
+        if agent not in launch.AGENTS:
+            raise launch.LaunchError("agent inconnu (claude, qwen ou opencode)")
+        name = launch.AGENTS[agent]
+        title = f"{name} · {model}"
+        essential = bool(payload.get("outils_essentiels", True))
         confirm = bool(payload.get("confirmer", True))
-        script = launch.batch_script(env, folder, launch.claude_command(self.claude_dir), title, mcp, tools,
-                                     confirm)
-        bat = launch.write_launch(self.data / "lancements", script)
-        self.save_prefs({"modele": model, "route": route, "contexte": context, "dossier": str(folder), "mode": mode,
-                         "mcp": bool(mcp), "outils_essentiels": bool(tools), "confirmer": confirm})
-        # Ollama coupe au contexte qu'il sert, quel que soit celui annoncé à Claude Code.
-        served = env
-        if route == "ollama":
-            window = min(int(env["CLAUDE_CODE_MAX_CONTEXT_TOKENS"]), self.served_context(model))
-            served = {**env, "CLAUDE_CODE_MAX_CONTEXT_TOKENS": str(window)}
-        warning = {"avertissement": w} if (w := self.context_warning(served)) else {}
+        use_mcp = bool(payload.get("mcp", True))
+        extra = self.config.get("mcp_extra")
+        prefs = {"agent": agent, "modele": model, "route": route, "contexte": context, "dossier": str(folder),
+                 "mode": mode, "mcp": use_mcp, "outils_essentiels": essential, "confirmer": confirm}
+        if agent == "claude":
+            mcp = launch.mcp_config(self.data / "mcp_claude.json", extra=extra) if use_mcp else None
+            tools = launch.ESSENTIAL_TOOLS if essential else ""
+            script = launch.batch_script(env, folder, launch.claude_command(self.claude_dir), title, mcp, tools,
+                                         confirm)
+            # Ollama coupe au contexte qu'il sert, quel que soit celui annoncé à Claude Code.
+            served = env
+            if route == "ollama":
+                window = min(int(env["CLAUDE_CODE_MAX_CONTEXT_TOKENS"]), self.served_context(model))
+                served = {**env, "CLAUDE_CODE_MAX_CONTEXT_TOKENS": str(window)}
+            warning = {"avertissement": w} if (w := self.context_warning(served)) else {}
+        else:
+            script, warning = self._agent_script(agent, model, route, context, folder, title, use_mcp, extra,
+                                                 essential, confirm)
+        bat = launch.write_launch(self.data / "lancements", script, prefix=agent)
+        self.save_prefs(prefs)
         if mode == "hub":
             return {"mode": "hub", "lancement": bat.name, "titre": title, **warning}
         where = launch.open_in_windows_terminal(bat, folder, title)
         return {"mode": "windows", "ouvert": where, "titre": title, **warning}
+
+    def _agent_script(self, agent: str, model: str, route: str, context: int, folder: Path, title: str,
+                      use_mcp: bool, extra: Any, essential: bool, confirm: bool) -> tuple[str, dict[str, str]]:
+        """Lancement de Qwen Code ou d'OpenCode : leurs réglages sont écrits dans le dossier du module (jamais dans
+        ceux du joueur) ; le contexte annoncé ne dépasse pas celui que sert Ollama."""
+        base = launch.openai_base(route, self._cfg("ollama_url", "http://127.0.0.1:11434"),
+                                  self._cfg("omniroute_url", "http://127.0.0.1:20128"), self._llamacpp_url())
+        window = launch.context_window(context)
+        warning: dict[str, str] = {}
+        if route == "ollama":
+            served = self.served_context(model)
+            if served < window:
+                warning = {"avertissement": f"Ollama sert ce modèle avec {served // 1024} k de contexte : "
+                                            f"{launch.AGENTS[agent]} est réglé sur cette valeur."}
+            window = min(window, served)
+        servers = launch.mcp_servers(extra=extra) if use_mcp else {}
+        command = launch.agent_command(agent)
+        if agent == "qwen":
+            home = self.data / "qwen"
+            launch.qwen_settings(home, model, window)
+            mcp = self.data / "mcp_qwen.json"
+            if servers:
+                mcp.write_text(json.dumps({"mcpServers": servers}, indent=1), encoding="utf-8")
+            env = launch.qwen_env(base, model, home)
+            args = launch.agent_args("qwen", command, model, mcp if servers else None, essential, confirm)
+        else:
+            # OpenCode donne tous les outils MCP au modèle dès le départ. Essai du 15/12 (qwen3-coder, Ollama) :
+            # avec le serveur du JRPG en plus (mcp_extra), 1 écriture de fichier réussie sur 4 ; avec nos 12
+            # serveurs, 4 sur 4. Les outils essentiels laissent donc de côté les serveurs d'autres dépôts.
+            if essential and servers:
+                servers = launch.mcp_servers()
+            config = launch.opencode_config(self.data / "opencode.json", base, model, window, servers, confirm,
+                                            essential)
+            env = launch.opencode_env(config, essential)
+            args = launch.agent_args("opencode", command, model, None, essential, confirm, folder=folder)
+        banner = f"{launch.AGENTS[agent]} local : {model} via {base}"
+        return launch.agent_script(env, folder, args, title, banner), warning
 
     def _run(self, command: str, payload: dict[str, Any]) -> Any:
         tasks = self.tasks

@@ -120,6 +120,108 @@ def test_batch_script_and_launch_files(tmp_path: Path) -> None:
     assert len(list(folder.glob("claude_*.bat"))) == 2
 
 
+# -- Qwen Code et OpenCode (15/12, à la demande d'Ov3rLoRd : agents plus légers pour les modèles locaux)
+def test_openai_agents_point_at_the_local_engine_without_a_real_key(tmp_path: Path) -> None:
+    urls = ("http://127.0.0.1:11434", "http://127.0.0.1:20128/v1", "http://127.0.0.1:8092/")
+    assert launch.openai_base("ollama", *urls) == "http://127.0.0.1:11434/v1"
+    assert launch.openai_base("omniroute", *urls) == "http://127.0.0.1:20128/v1"
+    assert launch.openai_base("llamacpp", *urls) == "http://127.0.0.1:8092/v1"
+    with pytest.raises(launch.LaunchError):
+        launch.openai_base("cloud", *urls)
+    env = launch.qwen_env("http://127.0.0.1:11434/v1", "qwen4:35b", tmp_path / "qwen")
+    assert env["OPENAI_API_KEY"] == "ollama" and env["QWEN_USAGE_STATISTICS_ENABLED"] == "0"
+    assert env["QWEN_HOME"] == str(tmp_path / "qwen")
+    with pytest.raises(launch.LaunchError):
+        launch.qwen_env("x", 'q" & calc', tmp_path)
+    with pytest.raises(launch.LaunchError):
+        launch.agent_command("aider")
+
+
+def test_qwen_settings_keep_the_player_choices(tmp_path: Path) -> None:
+    home = tmp_path / "qwen"
+    home.mkdir()
+    (home / "settings.json").write_text(json.dumps({"ui": {"theme": "Dracula"}, "general": {"vimMode": True}}),
+                                        encoding="utf-8")
+    data = json.loads(launch.qwen_settings(home, "qwen4:35b", 300_000_000).read_text(encoding="utf-8"))
+    assert data["ui"] == {"theme": "Dracula"} and data["general"] == {"vimMode": True, "enableAutoUpdate": False}
+    assert data["privacy"]["usageStatisticsEnabled"] is False and data["security"]["auth"]["selectedType"] == "openai"
+    assert data["model"]["name"] == "qwen4:35b" and data["model"]["generationConfig"]["contextWindowSize"] == 2_000_000
+    (home / "settings.json").write_text("pas du json", encoding="utf-8")
+    assert json.loads(launch.qwen_settings(home, "m", 0).read_text(encoding="utf-8"))["model"]["name"] == "m"
+    args = launch.agent_args("qwen", ["qwen.cmd"], "m", tmp_path / "mcp.json", essential=True, confirm=True,
+                             prompt="bonjour")
+    assert args[:5] == ["qwen.cmd", "--auth-type", "openai", "-m", "m"] and "--bare" not in args
+    assert "write_file" in args[args.index("--core-tools") + 1]  # sans lui, le modèle écrivait dans le WSL
+    assert args[args.index("--exclude-tools") + 1].startswith("agent,skill")
+    assert args[args.index("--approval-mode") + 1] == "default" and args[-2:] == ["-i", "bonjour"]
+    loose = launch.agent_args("qwen", ["qwen.cmd"], "m", None, essential=False, confirm=False)
+    assert "--core-tools" not in loose and "--approval-mode" not in loose and "--mcp-config" not in loose
+
+
+def test_opencode_config_carries_our_servers_and_the_confirmation(tmp_path: Path) -> None:
+    servers = launch.mcp_servers(linux=False)
+    path = launch.opencode_config(tmp_path / "oc.json", "http://127.0.0.1:11434/v1", "qwen4:35b", 65536, servers)
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert data["model"] == "aethertwin/qwen4:35b" and data["autoupdate"] is False and data["share"] == "disabled"
+    provider = data["provider"]["aethertwin"]
+    assert provider["options"] == {"baseURL": "http://127.0.0.1:11434/v1", "apiKey": "ollama"}
+    assert provider["models"]["qwen4:35b"]["limit"] == {"context": 65536, "output": 8192}
+    bridge = data["mcp"]["aethertwin"]
+    assert bridge["type"] == "local" and bridge["command"][-1] == "claude" and bridge["enabled"] is True
+    assert set(data["mcp"]) == set(servers)
+    assert data["permission"] == {"edit": "ask", "bash": "ask", "webfetch": "ask"}
+    assert data["tools"] == {"task": False, "webfetch": False, "todowrite": False, "skill": False}
+    free = json.loads(launch.opencode_config(tmp_path / "f.json", "b", "m", 0, None, confirm=False,
+                                             essential=False).read_text(encoding="utf-8"))
+    assert "permission" not in free and "tools" not in free and free["mcp"] == {}
+    env = launch.opencode_env(path)
+    assert env["OPENCODE_CONFIG"] == str(path) and env["OPENCODE_DISABLE_AUTOUPDATE"] == "1"
+    assert env["OPENCODE_DISABLE_EXTERNAL_SKILLS"] == "1" and "OPENCODE_DISABLE_EXTERNAL_SKILLS" not in \
+        launch.opencode_env(path, essential=False)
+    assert launch.agent_args("opencode", ["opencode.cmd"], "m", prompt="salut", folder=tmp_path) == [
+        "opencode.cmd", str(tmp_path), "--prompt", "salut"]
+    script = launch.agent_script(env, tmp_path, ["opencode.cmd"], "OpenCode · m", "OpenCode local : m")
+    assert f'set "OPENCODE_CONFIG={path}"' in script and 'set "CLAUDECODE="' in script and 'set "PWD="' in script
+    assert script.splitlines()[-1] == 'call "opencode.cmd"'
+    with pytest.raises(launch.LaunchError):
+        launch.agent_script(env, tmp_path, ["opencode.cmd", "a & calc"], "t", "b")
+
+
+def test_module_launches_each_agent_with_its_own_files(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from core.module_api import load_manifest
+    from modules.dev_launcher import module as dev
+    monkeypatch.setattr(dev.catalog, "num_ctx", lambda url, name: 32768)
+    monkeypatch.setattr(launch.shutil, "which", lambda exe: f"C:/npm/{exe}.cmd")
+    mod = dev.DevLauncherModule(load_manifest(Path(dev.__file__).parent), {"data_dir": str(tmp_path)})
+    work = tmp_path / "projet"
+    work.mkdir()
+    base = {"modele": "qwen4:35b-a3b-64k", "route": "ollama", "contexte": 65536, "dossier": str(work), "mode": "hub"}
+    qwen = mod.launch({**base, "agent": "qwen"})
+    assert qwen["titre"] == "Qwen Code · qwen4:35b-a3b-64k" and qwen["lancement"].startswith("qwen_")
+    assert "32 k" in qwen["avertissement"]  # Ollama sert 32 k : l'agent est réglé dessus
+    settings = json.loads((tmp_path / "qwen" / "settings.json").read_text(encoding="utf-8"))
+    assert settings["model"]["generationConfig"]["contextWindowSize"] == 32768
+    bat = (tmp_path / "lancements" / qwen["lancement"]).read_text(encoding="utf-8")
+    assert 'set "OPENAI_BASE_URL=http://127.0.0.1:11434/v1"' in bat and "--mcp-config" in bat and "--core-tools" in bat
+    assert json.loads((tmp_path / "mcp_qwen.json").read_text(encoding="utf-8"))["mcpServers"]["aethertwin"]
+    oc = mod.launch({**base, "agent": "opencode", "mcp": False, "confirmer": False})
+    assert oc["lancement"].startswith("opencode_")
+    assert f'"{work}"' in (tmp_path / "lancements" / oc["lancement"]).read_text(encoding="utf-8").splitlines()[-1]
+    config = json.loads((tmp_path / "opencode.json").read_text(encoding="utf-8"))
+    assert config["mcp"] == {} and "permission" not in config
+    assert config["provider"]["aethertwin"]["models"]["qwen4:35b-a3b-64k"]["limit"]["context"] == 32768
+    assert mod.prefs()["agent"] == "opencode"
+    mod.config["mcp_extra"] = {"aethertwin_jrpg": {"command": "py.exe", "args": ["serveur.py"]}}
+    mod.launch({**base, "agent": "opencode"})   # outils essentiels : sans les serveurs d'autres dépôts
+    assert "aethertwin_jrpg" not in json.loads((tmp_path / "opencode.json").read_text(encoding="utf-8"))["mcp"]
+    mod.launch({**base, "agent": "opencode", "outils_essentiels": False})
+    assert "aethertwin_jrpg" in json.loads((tmp_path / "opencode.json").read_text(encoding="utf-8"))["mcp"]
+    mod.launch({**base, "agent": "qwen"})       # Qwen Code charge les outils à la demande : il les garde tous
+    assert "aethertwin_jrpg" in json.loads((tmp_path / "mcp_qwen.json").read_text(encoding="utf-8"))["mcpServers"]
+    assert mod.state()["agents"]["qwen"] == {"nom": "Qwen Code", "installe": True, "commande": "C:/npm/qwen.cmd"}
+    with pytest.raises(launch.LaunchError):
+        mod.launch({**base, "agent": "aider"})
+
 def test_windows_terminal_gets_a_clean_environment(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("CLAUDE_CODE_MESSAGING_TOKEN", "secret-de-session")
     monkeypatch.setattr(launch, "windows_terminal", lambda: "wt.exe")

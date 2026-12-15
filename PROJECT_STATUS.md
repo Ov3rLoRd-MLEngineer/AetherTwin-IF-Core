@@ -1,6 +1,6 @@
 # PROJECT_STATUS — AetherTwin (I&F Core)
 
-Dernière mise à jour : **14/12/2026** (app/ sous ruff, cohabitation avec les autres addons, page « Comment ce projet est fait ») · Clôture du concours : **25/11/2026**.
+Dernière mise à jour : **15/12/2026** (Qwen Code et OpenCode dans le lanceur de l'onglet Développement) · Clôture du concours : **25/11/2026**.
 
 Statuts : `FAIT-TESTÉ` (exécuté réellement, tests verts) · `FAIT-NON-TESTÉ` (écrit, pas exécuté en
 conditions réelles) · `SIMULÉ` (fonctionne avec des doublures) · `EN COURS` (entamé, à poursuivre) · `À FAIRE`.
@@ -55,6 +55,11 @@ Les documents finaux et le gel J9 attendent sa demande.
     installer par Ov3rLoRd).
   - Page publique : section « Comment ce projet est fait » (FR/EN) : **FAIT-TESTÉ** (tests de la page).
   - La consigne de recopie vers `D:\Hermes-Agent\wow_assistant_v9` (dossier supprimé) est retirée.
+- **15/12** : onglet Développement, « Agent de code local » : Qwen Code et OpenCode à côté de Claude Code (mêmes
+  réglages, config écrite par le Hub). **FAIT-TESTÉ** avec Ollama (qwen3-coder) : outil MCP appelé et fichier écrit
+  par chaque agent, interfaces ouvertes dans le terminal du Hub de test avec la demande d'autorisation. Limite
+  mesurée : OpenCode donne tous les outils MCP dès le départ (1 réussite sur 4 avec le serveur du JRPG en plus,
+  4 sur 4 sans) ; avec llama-server et qwen4 : **À FAIRE** (serveur arrêté pendant l'essai).
 
 ## Tableau des briques
 

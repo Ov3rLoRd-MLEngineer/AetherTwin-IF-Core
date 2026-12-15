@@ -2171,14 +2171,24 @@ Consignes permanentes des outils AetherTwin chez Hermes (« prompt maître » de
 Lancement de Claude Code local : fichier de lancement (.bat), Windows Terminal ou terminal du Hub.
 
 - **`class LaunchError(ValueError)`** — Modèle, dossier ou mode de lancement refusé.
+- `def context_window(context: int) -> int`
 - `def claude_command(claude_dir: Path | None) -> list[str]` — Claude Code installé dans le dossier du Claude Code local, sinon celui du PATH, sinon npx.
+- `def agent_command(agent: str, claude_dir: Path | None=None) -> list[str]` — Commande de l'agent : celui du PATH (npm -g), sinon npx (téléchargé au lancement).
+- `def openai_base(route: str, ollama_url: str, omniroute_url: str, llamacpp_url: str) -> str` — Adresse OpenAI (…/v1) du moteur choisi, pour Qwen Code et OpenCode.
+- `def qwen_env(base: str, model: str, home: Path) -> dict[str, str]` — Variables de Qwen Code : moteur local, réglages dans un dossier à part (QWEN_HOME), aucune statistique.
+- `def qwen_settings(home: Path, model: str, context: int) -> Path` — settings.json du dossier de Qwen Code du lanceur : garde ce que le joueur y a réglé (/settings), impose
+- `def opencode_config(path: Path, base: str, model: str, context: int, servers: dict[str, Any] | None, confirm: bool=True, essential: bool=True) -> Path` — Configuration d'OpenCode (OPENCODE_CONFIG) : un fournisseur « aethertwin » vers le moteur local, nos
+- `def opencode_env(config: Path, essential: bool=True) -> dict[str, str]` — Variables d'OpenCode : sa config, sans mise à jour auto ni téléchargement du catalogue de modèles ; avec les
 - `def windows_terminal() -> str`
 - `def route_env(route: str, model: str, context: int, ollama_url: str, omniroute_url: str, llamacpp_url: str='http://127.0.0.1:8092') -> dict[str, str]` — Variables d'environnement de Claude Code pour la route choisie.
 - `def hub_python() -> str`
 - `def own_servers(linux: bool | None=None) -> dict[str, dict[str, Any]]` — {nom: {"command", "args"}} de nos serveurs présents sur ce PC (Ubuntu seulement si WSL est là).
+- `def mcp_servers(role: str='claude', linux: bool | None=None, extra: dict[str, Any] | None=None) -> dict[str, dict[str, Any]]` — {nom: {"command", "args"}} : le pont vers Hermes et le Hub, nos serveurs, puis ceux de `extra`.
 - `def mcp_config(path: Path, role: str='claude', linux: bool | None=None, extra: dict[str, Any] | None=None) -> Path` — Configuration MCP passée à Claude Code local (`--mcp-config`) : le pont vers Hermes et le Hub, puis tous nos
 - `def batch_script(env: dict[str, str], folder: Path, command: list[str], title: str, mcp: Path | None=None, tools: str='', confirm: bool=False, prompt: str='') -> str` — Contenu du .bat : variables, dossier de travail, puis Claude Code (`prompt` : premier message, facultatif).
-- `def write_launch(launches: Path, script: str, keep: int=30) -> Path` — Écrit le fichier de lancement (dossier du module, ignoré par Git) ; garde les 30 derniers.
+- `def agent_args(agent: str, command: list[str], model: str, mcp: Path | None=None, essential: bool=True, confirm: bool=True, prompt: str='', folder: Path | None=None) -> list[str]` — Arguments de Qwen Code ou d'OpenCode (le modèle et le moteur d'OpenCode sont dans sa config).
+- `def agent_script(env: dict[str, str], folder: Path, args: list[str], title: str, banner: str) -> str` — Contenu du .bat de Qwen Code ou d'OpenCode : mêmes règles que celui de Claude Code.
+- `def write_launch(launches: Path, script: str, keep: int=30, prefix: str='claude') -> Path` — Écrit le fichier de lancement (dossier du module, ignoré par Git) ; garde les 30 derniers de chaque agent.
 - `def open_in_windows_terminal(bat: Path, folder: Path, title: str, spawner: Any=subprocess.Popen) -> str` — Ouvre le lancement dans Windows Terminal (repli : une console classique).
 
 ### `modules/dev_launcher/module.py`

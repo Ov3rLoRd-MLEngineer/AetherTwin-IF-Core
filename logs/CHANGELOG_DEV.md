@@ -2986,3 +2986,52 @@ Il a autorisé les téléchargements nécessaires.
   - captures en thème sombre et clair sur un Hub de test (port 5760).
 - **Reste :** les feuilles de style des studios (calculatrice, pixel, audio, chimie…) gardent leurs propres
   couleurs ; icônes au trait à faire avec ArtCraft.
+
+## 2026-12-14 — Suites des 7 reviews externes (étapes 1 à 4)
+
+- **Agent :** Cloud
+- **Fichiers :** `CLAUDE.md`, `AGENT_HANDOFF.md`, `pyproject.toml`, `modules/gaming_hud/app/**` (88 fichiers),
+  `modules/gaming_hud/addon/HermesAssistant/` (HermesAssistant.lua, Meter.lua, Auction.lua, Locale.lua),
+  `modules/gaming_hud/addon/Orihime/Core.lua`, `modules/gaming_hud/addon/README.md`,
+  `docs/wow-assistant/index.html` et `en/index.html`, `PROJECT_STATUS.md`, tests de `tests/gaming_hud/`.
+- **Raison :** reviews de 7 IA transmises par Ov3rLoRd ; il a demandé les étapes 1 à 4 du plan proposé.
+- **Changements :**
+  - la consigne de recopie vers `D:\Hermes-Agent\wow_assistant_v9` (dossier supprimé) est retirée ;
+  - `app/` passe au correcteur : un commit mécanique (ruff --fix, ruff format, CRLF gardés), puis les cas à la
+    main ; S110, S112 et S310 restent ignorés pour `app/`, avec la raison dans pyproject.toml ;
+  - vrai bug trouvé : dans le simulateur de talents par paliers (MoP), chaque clic recevait le niveau de la
+    dernière rangée (90) ; corrigé, avec un test qui le reproduit ;
+  - cohabitation des addons avec Details/Recount/Skada, Auctionator/TSM, Questie et DBM/BigWigs (détection par
+    `IsAddOnLoaded`, sans lire leur code) ; `/ori cohabitation` ;
+  - section « Comment ce projet est fait » sur la page publique (FR/EN).
+- **Tests :** ruff propre sur tout le dépôt ; suite Windows complète verte ; clone propre sous WSL vert ; CI
+  verte après la poussée (d4e238f). La cohabitation est SIMULÉE (faux jeu lupa) : essai en jeu à faire.
+
+## 2026-12-15 — Onglet Développement : Qwen Code et OpenCode à côté de Claude Code
+
+- **Agent :** Cloud
+- **Fichiers :** `modules/dev_launcher/launch.py`, `modules/dev_launcher/module.py`, `core/web/dev.js`,
+  `core/web/dashboard.html`, `tests/dev_launcher/test_dev_launcher.py`, `THIRD_PARTY.md`, `PROJECT_STATUS.md`,
+  `AGENT_HANDOFF.md`.
+- **Raison :** Ov3rLoRd a demandé d'intégrer Qwen Code et OpenCode au lanceur (proposition « Agent de code
+  local ») : les consignes de Claude Code sont lourdes pour les modèles locaux.
+- **Changements :**
+  - choix de l'agent dans le formulaire (Claude Code, Qwen Code, OpenCode) ; les mêmes réglages (modèle, moteur,
+    contexte, dossier, MCP, confirmation, outils essentiels) s'appliquent aux trois ;
+  - Qwen Code : variables OpenAI vers le moteur local, réglages dans `data/dev_launcher/qwen` (QWEN_HOME, sans
+    statistiques d'usage ni mise à jour automatique), notre fichier MCP passé tel quel ;
+  - OpenCode : config écrite à chaque lancement (`data/dev_launcher/opencode.json`, OPENCODE_CONFIG), jamais
+    dans les réglages globaux du joueur ;
+  - le .bat était écrit en `\r\r\n` (write_text ajoutait un `\r`) : corrigé pour les trois agents.
+- **Essais réels (Ollama, qwen3-coder:30b-a3b-64k) :**
+  - les deux agents appellent notre outil de calcul et écrivent le fichier demandé, en mode sans fenêtre ;
+  - les deux s'ouvrent dans le terminal du Hub de test (port 5760), avec la demande d'autorisation ;
+  - Qwen Code avec `--bare` n'avait pas d'outil d'écriture : le modèle a écrit dans le WSL ; remplacé par
+    `--core-tools` et `--exclude-tools` ;
+  - OpenCode suivait la variable PWD héritée : dossier passé en argument, PWD vidée ;
+  - OpenCode donne tous les outils MCP dès le départ : avec le serveur du JRPG (mcp_extra), 1 écriture
+    réussie sur 4 ; avec nos 12 serveurs, 4 sur 4 ; Qwen Code (outils chargés à la demande) 4 sur 4 avec les
+    13. Les outils essentiels d'OpenCode laissent donc de côté les serveurs d'autres dépôts.
+- **Tests :** voir l'entrée de commit (ruff, suite Windows, clone WSL).
+- **Reste :** les tâches confiées par Hermes utilisent toujours Claude Code ; le banc comparatif des trois
+  agents sur les mêmes tâches est à faire.

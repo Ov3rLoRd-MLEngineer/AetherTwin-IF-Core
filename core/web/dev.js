@@ -1,5 +1,5 @@
 "use strict";
-// Onglet Développement : lanceur de Claude Code local, terminaux du Hub, pont Hermes, tâches confiées, relais.
+// Onglet Développement : lanceur d'agent de code local (Claude Code, Qwen Code, OpenCode), terminaux du Hub, pont Hermes, tâches confiées, relais.
 // Dépend de dashboard.js (chargé avant) : $, el, api, post, modulesByName.
 
 const dev = { models: [], filter: "tous", selected: null, prefs: {}, terminals: [], term: "", roots: [], timer: 0,
@@ -57,7 +57,7 @@ function renderServices(state, models) {
     svc(s.omniroute.en_ligne ? "on" : "opt", "OmniRoute (facultatif)", s.omniroute.en_ligne
       ? `En ligne · ${o && o.source ? `liste ${o.source}` : "liste indisponible"}${s.omniroute.cle ? "" : " · clé absente"}`
       : "Arrêté : Ollama suffit"),
-    svc(state.claude.installe ? "on" : "opt", "Claude Code", state.claude.installe ? "Installé (Claude Code local)" : state.claude.commande),
+    ...Object.values(state.agents || {}).map((a) => svc(a.installe ? "on" : "opt", a.nom, a.installe ? "Installé" : a.commande)),
     svc(state.windows_terminal ? "on" : "opt", "Windows Terminal", state.windows_terminal ? "Disponible" : "Absent : console classique"),
     svc(h.installe ? (h.pont ? "on" : "opt") : "off", "Hermes Agent", h.installe ? (h.pont ? "Pont MCP branché" : "Pont MCP non branché") : "Introuvable"),
   );
@@ -162,6 +162,8 @@ async function loadDev() {
   }
   if (!$("dev-folder").value) $("dev-folder").value = dev.prefs.dossier || state.claude.dossier || "";
   if (dev.prefs.mode) for (const r of document.querySelectorAll('input[name="dev-mode"]')) r.checked = r.value === dev.prefs.mode;
+  if (dev.prefs.agent) for (const r of document.querySelectorAll('input[name="dev-agent"]')) r.checked = r.value === dev.prefs.agent;
+  agentChanged();
   if (dev.prefs.mcp === false) $("dev-mcp").checked = false;
   if (dev.prefs.outils_essentiels === false) $("dev-tools").checked = false;
   if (dev.prefs.confirmer === false) $("dev-confirm").checked = false;
@@ -179,19 +181,36 @@ async function loadDev() {
 }
 
 // ---------- lancement ----------
+const AGENT_NOTES = {
+  claude: "Consignes et outils complets (~25 k jetons) : 64 k de contexte ou plus conseillés.",
+  qwen: "Fait pour les modèles Qwen ; consignes courtes, nos outils MCP chargés à la demande. Réglages à part "
+    + "(data/dev_launcher/qwen), sans statistiques d'usage.",
+  opencode: "Agent polyvalent, modes Build et Plan (touche Tab). Il donne tous les outils MCP au modèle dès le départ : "
+    + "avec les outils essentiels, seulement les serveurs d'AetherTwin. Sa config est écrite à chaque lancement "
+    + "(data/dev_launcher/opencode.json) ; tes réglages globaux ne sont pas touchés.",
+};
+const AGENT_NAMES = { claude: "Claude Code", qwen: "Qwen Code", opencode: "OpenCode" };
+const currentAgent = () => (document.querySelector('input[name="dev-agent"]:checked') || {}).value || "claude";
+function agentChanged() {
+  const agent = currentAgent();
+  $("dev-agent-note").textContent = AGENT_NOTES[agent] || "";
+  $("dev-go").textContent = `Lancer ${AGENT_NAMES[agent] || "l'agent"}`;
+}
+
 async function launchClaude(event) {
   event.preventDefault();
   const box = $("dev-launch-result");
   if (!dev.selected) { box.hidden = false; box.replaceChildren(el("p", { class: "warn" }, "Choisis d'abord un modèle.")); return; }
   const mode = document.querySelector('input[name="dev-mode"]:checked').value;
-  const result = await devCall("lancer", { modele: dev.selected.id, route: dev.selected.route, contexte: Number($("dev-context").value),
+  const agent = currentAgent();
+  const result = await devCall("lancer", { agent, modele: dev.selected.id, route: dev.selected.route, contexte: Number($("dev-context").value),
     dossier: $("dev-folder").value.trim(), mode, mcp: $("dev-mcp").checked, outils_essentiels: $("dev-tools").checked,
     confirmer: $("dev-confirm").checked }, event.submitter, box);
   if (!result) return;
   box.hidden = false;
   const warning = result.avertissement ? [el("p", { class: "warn" }, `Attention : ${result.avertissement}`)] : [];
   if (result.mode === "windows") {
-    box.replaceChildren(el("p", { class: "good" }, `Claude Code lancé dans ${result.ouvert}.`), ...warning);
+    box.replaceChildren(el("p", { class: "good" }, `${AGENT_NAMES[agent]} lancé dans ${result.ouvert}.`), ...warning);
     return;
   }
   box.replaceChildren(...warning);
@@ -360,6 +379,7 @@ document.addEventListener("subtab", (event) => {
 });
 for (const chip of document.querySelectorAll("[data-ctx]")) chip.addEventListener("click", () => { $("dev-context").value = chip.dataset.ctx; });
 $("dev-launch").addEventListener("submit", launchClaude);
+for (const r of document.querySelectorAll('input[name="dev-agent"]')) r.addEventListener("change", agentChanged);
 $("dev-shell").addEventListener("click", (event) => openTerminal({ dossier: $("dev-folder").value.trim(), titre: "Invite de commandes" }, event.currentTarget));
 $("dev-term-close").addEventListener("click", closeTerminal);
 $("dev-refresh").addEventListener("click", loadDev);
